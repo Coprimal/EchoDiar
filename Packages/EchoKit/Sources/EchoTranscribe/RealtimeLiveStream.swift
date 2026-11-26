@@ -221,7 +221,8 @@ public actor RealtimeLiveStream {
     public enum State: Sendable, Equatable {
         case connecting, live, reconnecting
         /// Stopped for this recording: "auth", "payment", "plan_limit" (a concurrency refusal), "config" (no key,
-        /// unsupported language, e.g. Speechmatics without one), "http_<code>", or a provider's error kind.
+        /// unsupported language, e.g. Speechmatics without one), "offline" (Offline mode), "http_<code>", or a
+        /// provider's error kind.
         case failed(kind: String)
     }
 
@@ -699,6 +700,11 @@ public actor RealtimeLiveStream {
     /// `closeMessages`; a keep-alive while no audio flows; a ping when due. nil once the session is gone.
     private func step(_ id: Int) -> Step? {
         guard let current = sessions[id] else { return nil }
+        // Offline mode was turned on: nothing more is sent, the socket closes now and the channel stops.
+        if NetworkPolicy.offline {
+            fail(id, kind: Self.offlineKind, permanent: true)
+            return nil
+        }
         let now = ContinuousClock.now
         if current.phase == .live, !current.rotating, let rotateAt = current.rotateAt, now >= rotateAt { rotate(id) }
         if current.phase == .live, let old = current.successorOf,
@@ -910,6 +916,8 @@ public actor RealtimeLiveStream {
             }
         case LLMError.provider, LLMError.invalidBaseURL:
             return ("config", true)
+        case is NetworkPolicyError:
+            return (offlineKind, true)
         case is URLError:
             return ("network", false)
         default:
@@ -933,6 +941,8 @@ public actor RealtimeLiveStream {
     // MARK: - Helpers
 
     static let overlapSamples = Int(SpeakerLabelReconciler.labelOverlapSeconds) * captureRate
+    /// The failure kind of a channel stopped by Offline mode.
+    public static let offlineKind = "offline"
 
     private func setState(_ channel: Int, _ state: State) {
         guard channels[channel].state != state else { return }

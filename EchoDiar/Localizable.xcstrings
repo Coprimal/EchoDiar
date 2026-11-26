@@ -5977,6 +5977,34 @@
         }
       }
     },
+    "Cloud and CLI providers are unavailable in offline mode." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los proveedores en la nube y CLI no están disponibles en el modo sin conexión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fournisseurs cloud et CLI ne sont pas disponibles en mode hors ligne."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các nhà cung cấp đám mây và CLI không khả dụng ở chế độ ngoại tuyến."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式下无法使用云端和 CLI 提供商。"
+          }
+        }
+      }
+    },
     "Cloud diarization" : {
       "localizations" : {
         "es" : {
@@ -16753,6 +16781,146 @@
         }
       }
     },
+    "Offline" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngoại tuyến"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线"
+          }
+        }
+      }
+    },
+    "Offline mode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo sin conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode hors ligne"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ ngoại tuyến"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式"
+          }
+        }
+      }
+    },
+    "Offline mode is on. Click to change it in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo sin conexión está activado. Haz clic para cambiarlo en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode hors ligne est activé. Cliquez pour le modifier dans Réglages."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ ngoại tuyến đang bật. Bấm để thay đổi trong Cài đặt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式已打开。点按可在“设置”中更改。"
+          }
+        }
+      }
+    },
+    "Offline mode is on. Update checks are off until you turn it off in Settings › General." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo sin conexión está activado. La búsqueda de actualizaciones está desactivada hasta que lo desactives en Ajustes › General."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode hors ligne est activé. La recherche de mises à jour est désactivée jusqu’à ce que vous le désactiviez dans Réglages › Général."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ ngoại tuyến đang bật. Việc kiểm tra bản cập nhật sẽ tắt cho đến khi bạn tắt chế độ này trong Cài đặt › Chung."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式已打开。在“设置 › 通用”中将其关闭之前，不会检查更新。"
+          }
+        }
+      }
+    },
+    "Offline mode is on: live cloud transcription stopped. The recording continues." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo sin conexión está activado: la transcripción en directo en la nube se ha detenido. La grabación continúa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode hors ligne est activé : la transcription cloud en direct est arrêtée. L’enregistrement continue."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ ngoại tuyến đang bật: đã dừng chép lời trực tiếp trên đám mây. Vẫn tiếp tục ghi âm."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式已打开：云端实时转写已停止。录音仍在继续。"
+          }
+        }
+      }
+    },
     "Older" : {
       "localizations" : {
         "es" : {
@@ -23990,6 +24158,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在停止…"
+          }
+        }
+      }
+    },
+    "Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detiene las descargas de modelos, la búsqueda de actualizaciones y los proveedores en la nube y CLI. Los modelos en el dispositivo y los servidores locales de este Mac siguen funcionando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrête le téléchargement des modèles, la recherche de mises à jour et les fournisseurs cloud et CLI. Les modèles sur l’appareil et les serveurs locaux de ce Mac continuent de fonctionner."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dừng tải mô hình, kiểm tra bản cập nhật, cùng các nhà cung cấp đám mây và CLI. Các mô hình chạy trên máy và máy chủ cục bộ trên máy Mac này vẫn hoạt động."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止下载模型、检查更新以及云端和 CLI 提供商。这台 Mac 上的设备端模型和本地服务器仍可正常使用。"
           }
         }
       }

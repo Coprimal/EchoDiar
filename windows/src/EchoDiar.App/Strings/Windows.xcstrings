@@ -5701,6 +5701,36 @@
         }
       }
     },
+    "Windows may still check for App Installer updates and download Phi Silica by itself." : {
+      "comment" : "Windows only: Views/Settings/GeneralSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows aún puede buscar por sí solo actualizaciones de App Installer y descargar Phi Silica."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows peut encore rechercher de lui-même les mises à jour d’App Installer et télécharger Phi Silica."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows vẫn có thể tự kiểm tra bản cập nhật qua App Installer và tự tải về Phi Silica."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows 仍可能自行检查 App Installer 更新并下载 Phi Silica。"
+          }
+        }
+      }
+    },
     "Windows shows a warning when you install EchoDiar because it is not yet signed with a certificate from a public authority. EchoDiar is open source and built by GitHub Actions; every release lists its SHA-256 checksums. EchoDiar's own certificate is trusted on this PC so that updates install." : {
       "comment" : "Windows only: Views/Settings/AboutSettingsPage.xaml.cs.",
       "extractionState" : "manual",

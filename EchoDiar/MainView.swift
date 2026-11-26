@@ -163,6 +163,7 @@ struct MainView: View {
             leadingItems
             // Pushes the other capsules to the trailing edge.
             flexibleSpacer
+            offlineItem
             updateItem
             layoutItem
             revealItem
@@ -357,6 +358,20 @@ struct MainView: View {
 
     private var showsUpdate: Bool { updater.updateAvailable && !model.isRecording && !model.isStarting }
 
+    /// Its own capsule, first of the trailing ones, while Offline mode is on; opens Settings › General, where it is
+    /// turned off.
+    @ToolbarContentBuilder private var offlineItem: some ToolbarContent {
+        if model.settings.offlineMode {
+            ToolbarItem {
+                SingleToolbarButton(title: "Offline", systemImage: "wifi.slash", showsTitle: true) {
+                    model.openSettings(tab: .general)
+                }
+                .help("Offline mode is on. Click to change it in Settings.")
+            }
+            fixedSpacer
+        }
+    }
+
     /// The shown conversation's title, left-aligned after the record capsule, with its date, duration and size under
     /// it; double-click to rename it in a popover (Return saves, Esc or a click elsewhere cancels), drag to move the
     /// window. Plain text, without a capsule. The first item to drop into the overflow menu.
@@ -440,6 +455,14 @@ struct MainView: View {
     private static let trailingButtonsWidth: CGFloat = 208
 
     private var updateWidth: CGFloat { showsUpdate ? 52 : 0 }
+    /// The Offline capsule, icon and title, and the gap after it.
+    private var offlineWidth: CGFloat { model.settings.offlineMode ? Self.offlineCapsuleWidth : 0 }
+    /// The localized title's width in the label's font, plus 63 pt for the icon, the padding and the gap (104 pt in
+    /// English): "Sin conexión" or "Ngoại tuyến" are 30 pt wider than "Offline".
+    private static let offlineCapsuleWidth: CGFloat = {
+        let title = String(localized: "Offline") as NSString
+        return ceil(title.size(withAttributes: [.font: NSFont.preferredFont(forTextStyle: .body)]).width) + 63
+    }()
     /// The layout button's capsule and the gap after it.
     private var layoutWidth: CGFloat { showsLayoutItem ? 52 : 0 }
     /// The record capsule's screen, camera bubble and microphone buttons, there only while recording (a conversation
@@ -450,7 +473,7 @@ struct MainView: View {
     /// pushing buttons into the overflow menu.
     private var titleWidth: CGFloat {
         min(Self.titleMaxWidth,
-            windowWidth - Self.leadingWidth - Self.trailingButtonsWidth - updateWidth - layoutWidth
+            windowWidth - Self.leadingWidth - Self.trailingButtonsWidth - offlineWidth - updateWidth - layoutWidth
                 - recordingButtonsWidth)
     }
 
@@ -965,17 +988,22 @@ private struct SingleToolbarButton: View {
     var iconColor: Color?
     /// On macOS 26: a bigger font for an icon that should stand out (Update).
     var iconFont: Font = .body
+    /// The title beside the icon (Offline), in a capsule highlight as wide as both.
+    var showsTitle = false
     let action: () -> Void
 
     var body: some View {
         if #available(macOS 26, *) {
             Button(action: action) {
-                label
-                    .labelStyle(.iconOnly)
-                    .font(iconFont)
-                    .imageScale(.large)
+                Group {
+                    if showsTitle { label.labelStyle(.titleAndIcon) } else { label.labelStyle(.iconOnly) }
+                }
+                .font(iconFont)
+                .imageScale(.large)
             }
-            .buttonStyle(Highlight())
+            .buttonStyle(Highlight(showsTitle: showsTitle))
+        } else if showsTitle {
+            Button(action: action) { label.labelStyle(.titleAndIcon) }
         } else {
             Button(action: action) { label }
         }
@@ -994,27 +1022,39 @@ private struct SingleToolbarButton: View {
     }
 
     /// AppKit pads the item less on the sides than above and below: 36 by 24 makes the capsule round. The highlight
-    /// is as big as a group button's.
+    /// is as big as a group button's. With a title: as tall, with a capsule highlight as wide as the label.
     private struct Highlight: ButtonStyle {
+        var showsTitle = false
+
         func makeBody(configuration: Configuration) -> some View {
-            HoverCircle(configuration: configuration)
+            HoverCircle(configuration: configuration, showsTitle: showsTitle)
         }
 
         private struct HoverCircle: View {
             let configuration: ButtonStyleConfiguration
+            let showsTitle: Bool
             @State private var hovered = false
 
+            private var fill: Color {
+                configuration.isPressed ? Palette.pressedFill : hovered ? Palette.hoverFill : .clear
+            }
+
             var body: some View {
-                configuration.label
-                    .frame(width: 36, height: 24)
-                    .background {
-                        Circle()
-                            .fill(configuration.isPressed ? Palette.pressedFill : hovered ? Palette.hoverFill : .clear)
-                            .frame(width: 28, height: 28)
+                Group {
+                    if showsTitle {
+                        configuration.label
+                            .padding(.horizontal, 10)
+                            .frame(height: 24)
+                            .background { Capsule().fill(fill).frame(height: 28) }
+                    } else {
+                        configuration.label
+                            .frame(width: 36, height: 24)
+                            .background { Circle().fill(fill).frame(width: 28, height: 28) }
                     }
-                    .contentShape(Rectangle())
-                    .animation(Motion.hover, value: hovered)
-                    .onHover { hovered = $0 }
+                }
+                .contentShape(Rectangle())
+                .animation(Motion.hover, value: hovered)
+                .onHover { hovered = $0 }
             }
         }
     }

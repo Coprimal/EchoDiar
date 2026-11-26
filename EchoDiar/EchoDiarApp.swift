@@ -88,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // Before `start`: the end prompt's notification buttons reach the model through it.
         model.endPromptNotifier.install(model: model)
         model.start()
+        // After `model.start()`, which applies Offline mode (`NetworkPolicy.offline`) first: the first check sees it.
         if !measuring { updater.start() }
     }
 

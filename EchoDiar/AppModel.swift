@@ -490,6 +490,8 @@ final class AppModel {
     /// `--measure`, `--transcribe`, `--download-model` and `--delete-model`.
     func start() {
         settings = store.load()
+        // Before anything here or the updater (started after this) reaches the network.
+        applyOfflineMode(turnedOn: false)
         // Before any launch-time automatic path (library indexing, retried transcriptions) reads the providers.
         updateSettings { $0 = $0.migratingProviderAvailability().migratingAISettings() }
         recovery = (NSApp.delegate as? AppDelegate)?.recovery
@@ -1717,7 +1719,7 @@ final class AppModel {
     var cloudEngineConfigs: [ProviderConfig] {
         _ = keychainVersion
         return providerConfigs.filter { config in
-            config.isAvailable(hasKey: hasSavedKey(config.id)) && CloudTranscription.isComplete(config)
+            isProviderUsable(config) && CloudTranscription.isComplete(config)
                 && (!CloudTranscription.needsKey(config) || hasSavedKey(config.id))
         }
     }
@@ -1727,7 +1729,7 @@ final class AppModel {
     var cloudDiarizerConfigs: [ProviderConfig] {
         _ = keychainVersion
         return providerConfigs.filter { config in
-            config.isAvailable(hasKey: hasSavedKey(config.id))
+            isProviderUsable(config)
                 && CloudTranscription.diarizationPresets.contains(config.preset ?? "")
                 && CloudTranscription.supports(config) && CloudTranscription.destination(for: config) != nil
                 && (!CloudTranscription.needsKey(config) || hasSavedKey(config.id))
@@ -2140,11 +2142,13 @@ final class AppModel {
             || updated.globalPauseHotKeyEnabled != settings.globalPauseHotKeyEnabled
         let notificationTurnedOn = updated.endPromptNotification && !settings.endPromptNotification
         let notificationTurnedOff = !updated.endPromptNotification && settings.endPromptNotification
+        let offlineTurnedOn = updated.offlineMode && !settings.offlineMode
         let ragChanged = updated.ragEnabled != settings.ragEnabled
             || updated.embeddingModelID != settings.embeddingModelID
             // An edit of the API embedder's `embeddingModel` changes `providers`.
             || (updated.embeddingModelID.hasPrefix(Self.apiEmbedderPrefix) && updated.providers != settings.providers)
         settings = updated
+        applyOfflineMode(turnedOn: offlineTurnedOn)
         if !updated.screenRecordingEnabled { systemAudioOff = false }
         do {
             try store.save(updated)
@@ -2342,7 +2346,7 @@ extension AppModel {
             }
         }
         for config in providerConfigs
-        where config.isAvailable(hasKey: hasSavedKey(config.id)) && config.kind != .speechToText {
+        where isProviderUsable(config) && config.kind != .speechToText {
             let kind: AIProvider.Kind
             switch config.kind {
             case .cli: kind = .cli

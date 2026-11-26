@@ -92,6 +92,8 @@ struct LiveTranscriptView: View {
         case "payment": String(localized: "\(name) needs billing or credits on your account.")
         case "plan_limit": String(localized: "Your \(name) plan's limit on live sessions was reached.")
         case "config": String(localized: "\(name) doesn't support these settings or this language live.")
+        case RealtimeLiveStream.offlineKind:
+            String(localized: "Offline mode is on: live cloud transcription stopped. The recording continues.")
         default: String(localized: "The connection to \(name) was lost.")
         }
     }

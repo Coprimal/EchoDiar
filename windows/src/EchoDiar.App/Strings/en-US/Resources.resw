@@ -750,6 +750,10 @@
     <value>Cloud APIs</value>
     <comment>Cloud APIs</comment>
   </data>
+  <data name="CloudAndCLIProvidersAreUnavailableInOfflineMode" xml:space="preserve">
+    <value>Cloud and CLI providers are unavailable in offline mode.</value>
+    <comment>Cloud and CLI providers are unavailable in offline mode.</comment>
+  </data>
   <data name="CloudDiarization" xml:space="preserve">
     <value>Cloud diarization</value>
     <comment>Cloud diarization</comment>
@@ -2654,6 +2658,26 @@
     <value>Offers to record when a meeting app starts using the microphone.</value>
     <comment>Offers to record when a meeting app starts using the microphone.</comment>
   </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Offline</value>
+    <comment>Offline</comment>
+  </data>
+  <data name="OfflineMode" xml:space="preserve">
+    <value>Offline mode</value>
+    <comment>Offline mode</comment>
+  </data>
+  <data name="OfflineModeIsOnClickToChangeItInSettings" xml:space="preserve">
+    <value>Offline mode is on. Click to change it in Settings.</value>
+    <comment>Offline mode is on. Click to change it in Settings.</comment>
+  </data>
+  <data name="OfflineModeIsOnLiveCloudTranscriptionStoppedTheRecordingCont" xml:space="preserve">
+    <value>Offline mode is on: live cloud transcription stopped. The recording continues.</value>
+    <comment>Offline mode is on: live cloud transcription stopped. The recording continues.</comment>
+  </data>
+  <data name="OfflineModeIsOnUpdateChecksAreOffUntilYouTurnItOffInSettings" xml:space="preserve">
+    <value>Offline mode is on. Update checks are off until you turn it off in Settings › General.</value>
+    <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
+  </data>
   <data name="Older" xml:space="preserve">
     <value>Older</value>
     <comment>Older</comment>
@@ -3826,6 +3850,10 @@
     <value>Stopping in {0} s</value>
     <comment>Stopping in %lld s</comment>
   </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
+    <value>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>Storage</value>
     <comment>Storage</comment>
@@ -4941,6 +4969,10 @@
   <data name="WindowsAISystem" xml:space="preserve">
     <value>Windows AI (system)</value>
     <comment>Windows AI (system)</comment>
+  </data>
+  <data name="WindowsMayStillCheckForAppInstallerUpdatesAndDownloadPhiSili" xml:space="preserve">
+    <value>Windows may still check for App Installer updates and download Phi Silica by itself.</value>
+    <comment>Windows may still check for App Installer updates and download Phi Silica by itself.</comment>
   </data>
   <data name="WindowsShowsAWarningWhenYouInstallEchoDiarBecauseItIsNotYetS" xml:space="preserve">
     <value>Windows shows a warning when you install EchoDiar because it is not yet signed with a certificate from a public authority. EchoDiar is open source and built by GitHub Actions; every release lists its SHA-256 checksums. EchoDiar's own certificate is trusted on this PC so that updates install.</value>

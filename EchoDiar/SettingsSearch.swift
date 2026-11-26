@@ -42,6 +42,8 @@ struct SettingsSearchItem: Identifiable {
         // General
         .init(title: "Launch at login", keywords: ["startup", "login item", "open at login"], tab: .general),
         .init(title: "App language", keywords: ["language", "locale", "interface", "relaunch"], tab: .general),
+        .init(title: "Offline mode", keywords: ["offline", "network", "internet", "airplane", "no connection", "privacy"],
+              tab: .general),
         .init(title: "Show floating indicator while recording", keywords: ["pill", "overlay", "floating"], tab: .general),
         .init(title: "Hide it while an EchoDiar window is in front",
               keywords: ["floating indicator", "pill", "hide"], tab: .general),

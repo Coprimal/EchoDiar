@@ -750,6 +750,10 @@
     <value>API cloud</value>
     <comment>Cloud APIs</comment>
   </data>
+  <data name="CloudAndCLIProvidersAreUnavailableInOfflineMode" xml:space="preserve">
+    <value>Les fournisseurs cloud et CLI ne sont pas disponibles en mode hors ligne.</value>
+    <comment>Cloud and CLI providers are unavailable in offline mode.</comment>
+  </data>
   <data name="CloudDiarization" xml:space="preserve">
     <value>Diarisation cloud</value>
     <comment>Cloud diarization</comment>
@@ -2654,6 +2658,26 @@
     <value>Propose d’enregistrer quand une app de réunion commence à utiliser le microphone.</value>
     <comment>Offers to record when a meeting app starts using the microphone.</comment>
   </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Hors ligne</value>
+    <comment>Offline</comment>
+  </data>
+  <data name="OfflineMode" xml:space="preserve">
+    <value>Mode hors ligne</value>
+    <comment>Offline mode</comment>
+  </data>
+  <data name="OfflineModeIsOnClickToChangeItInSettings" xml:space="preserve">
+    <value>Le mode hors ligne est activé. Cliquez pour le modifier dans Réglages.</value>
+    <comment>Offline mode is on. Click to change it in Settings.</comment>
+  </data>
+  <data name="OfflineModeIsOnLiveCloudTranscriptionStoppedTheRecordingCont" xml:space="preserve">
+    <value>Le mode hors ligne est activé : la transcription cloud en direct est arrêtée. L’enregistrement continue.</value>
+    <comment>Offline mode is on: live cloud transcription stopped. The recording continues.</comment>
+  </data>
+  <data name="OfflineModeIsOnUpdateChecksAreOffUntilYouTurnItOffInSettings" xml:space="preserve">
+    <value>Le mode hors ligne est activé. La recherche de mises à jour est désactivée jusqu’à ce que vous le désactiviez dans Réglages › Général.</value>
+    <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
+  </data>
   <data name="Older" xml:space="preserve">
     <value>Plus anciennes</value>
     <comment>Older</comment>
@@ -3814,6 +3838,10 @@
     <value>Arrêt dans {0} s</value>
     <comment>Stopping in %lld s</comment>
   </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
+    <value>Arrête le téléchargement des modèles, la recherche de mises à jour et les fournisseurs cloud et CLI. Les modèles sur l’appareil et les serveurs locaux de ce Mac continuent de fonctionner.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>Stockage</value>
     <comment>Storage</comment>
@@ -4929,6 +4957,10 @@
   <data name="WindowsAISystem" xml:space="preserve">
     <value>Windows AI (système)</value>
     <comment>Windows AI (system)</comment>
+  </data>
+  <data name="WindowsMayStillCheckForAppInstallerUpdatesAndDownloadPhiSili" xml:space="preserve">
+    <value>Windows peut encore rechercher de lui-même les mises à jour d’App Installer et télécharger Phi Silica.</value>
+    <comment>Windows may still check for App Installer updates and download Phi Silica by itself.</comment>
   </data>
   <data name="WindowsShowsAWarningWhenYouInstallEchoDiarBecauseItIsNotYetS" xml:space="preserve">
     <value>Windows affiche un avertissement lorsque vous installez EchoDiar, car il n’est pas encore signé avec un certificat d’une autorité publique. EchoDiar est open source et compilé par GitHub Actions ; chaque version indique ses sommes de contrôle SHA-256. Le certificat propre à EchoDiar est approuvé sur ce PC pour que les mises à jour s’installent.</value>

@@ -726,6 +726,10 @@
     <value>API đám mây</value>
     <comment>Cloud APIs</comment>
   </data>
+  <data name="CloudAndCLIProvidersAreUnavailableInOfflineMode" xml:space="preserve">
+    <value>Các nhà cung cấp đám mây và CLI không khả dụng ở chế độ ngoại tuyến.</value>
+    <comment>Cloud and CLI providers are unavailable in offline mode.</comment>
+  </data>
   <data name="CloudDiarization" xml:space="preserve">
     <value>Phân biệt người nói trên đám mây</value>
     <comment>Cloud diarization</comment>
@@ -2550,6 +2554,26 @@
     <value>Đề nghị ghi âm khi một ứng dụng họp bắt đầu dùng micrô.</value>
     <comment>Offers to record when a meeting app starts using the microphone.</comment>
   </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Ngoại tuyến</value>
+    <comment>Offline</comment>
+  </data>
+  <data name="OfflineMode" xml:space="preserve">
+    <value>Chế độ ngoại tuyến</value>
+    <comment>Offline mode</comment>
+  </data>
+  <data name="OfflineModeIsOnClickToChangeItInSettings" xml:space="preserve">
+    <value>Chế độ ngoại tuyến đang bật. Bấm để thay đổi trong Cài đặt.</value>
+    <comment>Offline mode is on. Click to change it in Settings.</comment>
+  </data>
+  <data name="OfflineModeIsOnLiveCloudTranscriptionStoppedTheRecordingCont" xml:space="preserve">
+    <value>Chế độ ngoại tuyến đang bật: đã dừng chép lời trực tiếp trên đám mây. Vẫn tiếp tục ghi âm.</value>
+    <comment>Offline mode is on: live cloud transcription stopped. The recording continues.</comment>
+  </data>
+  <data name="OfflineModeIsOnUpdateChecksAreOffUntilYouTurnItOffInSettings" xml:space="preserve">
+    <value>Chế độ ngoại tuyến đang bật. Việc kiểm tra bản cập nhật sẽ tắt cho đến khi bạn tắt chế độ này trong Cài đặt › Chung.</value>
+    <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
+  </data>
   <data name="Older" xml:space="preserve">
     <value>Cũ hơn</value>
     <comment>Older</comment>
@@ -3710,6 +3734,10 @@
     <value>Dừng sau {0} giây</value>
     <comment>Stopping in %lld s</comment>
   </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
+    <value>Dừng tải mô hình, kiểm tra bản cập nhật, cùng các nhà cung cấp đám mây và CLI. Các mô hình chạy trên máy và máy chủ cục bộ trên máy Mac này vẫn hoạt động.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>Dung lượng</value>
     <comment>Storage</comment>
@@ -4761,6 +4789,10 @@
   <data name="WindowsAISystem" xml:space="preserve">
     <value>Windows AI (hệ thống)</value>
     <comment>Windows AI (system)</comment>
+  </data>
+  <data name="WindowsMayStillCheckForAppInstallerUpdatesAndDownloadPhiSili" xml:space="preserve">
+    <value>Windows vẫn có thể tự kiểm tra bản cập nhật qua App Installer và tự tải về Phi Silica.</value>
+    <comment>Windows may still check for App Installer updates and download Phi Silica by itself.</comment>
   </data>
   <data name="WindowsShowsAWarningWhenYouInstallEchoDiarBecauseItIsNotYetS" xml:space="preserve">
     <value>Windows hiển thị cảnh báo khi bạn cài đặt EchoDiar vì ứng dụng chưa được ký bằng chứng chỉ của một tổ chức cấp chứng chỉ công khai. EchoDiar là phần mềm nguồn mở, được GitHub Actions xây dựng; mỗi bản phát hành đều liệt kê các mã băm SHA-256 của mình. Chứng chỉ riêng của EchoDiar được tin cậy trên máy tính này để các bản cập nhật có thể cài đặt.</value>

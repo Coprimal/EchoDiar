@@ -750,6 +750,10 @@
     <value>API en la nube</value>
     <comment>Cloud APIs</comment>
   </data>
+  <data name="CloudAndCLIProvidersAreUnavailableInOfflineMode" xml:space="preserve">
+    <value>Los proveedores en la nube y CLI no están disponibles en el modo sin conexión.</value>
+    <comment>Cloud and CLI providers are unavailable in offline mode.</comment>
+  </data>
   <data name="CloudDiarization" xml:space="preserve">
     <value>Diarización en la nube</value>
     <comment>Cloud diarization</comment>
@@ -2654,6 +2658,26 @@
     <value>Ofrece grabar cuando una app de reuniones empieza a usar el micrófono.</value>
     <comment>Offers to record when a meeting app starts using the microphone.</comment>
   </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Sin conexión</value>
+    <comment>Offline</comment>
+  </data>
+  <data name="OfflineMode" xml:space="preserve">
+    <value>Modo sin conexión</value>
+    <comment>Offline mode</comment>
+  </data>
+  <data name="OfflineModeIsOnClickToChangeItInSettings" xml:space="preserve">
+    <value>El modo sin conexión está activado. Haz clic para cambiarlo en Ajustes.</value>
+    <comment>Offline mode is on. Click to change it in Settings.</comment>
+  </data>
+  <data name="OfflineModeIsOnLiveCloudTranscriptionStoppedTheRecordingCont" xml:space="preserve">
+    <value>El modo sin conexión está activado: la transcripción en directo en la nube se ha detenido. La grabación continúa.</value>
+    <comment>Offline mode is on: live cloud transcription stopped. The recording continues.</comment>
+  </data>
+  <data name="OfflineModeIsOnUpdateChecksAreOffUntilYouTurnItOffInSettings" xml:space="preserve">
+    <value>El modo sin conexión está activado. La búsqueda de actualizaciones está desactivada hasta que lo desactives en Ajustes › General.</value>
+    <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
+  </data>
   <data name="Older" xml:space="preserve">
     <value>Más antiguas</value>
     <comment>Older</comment>
@@ -3814,6 +3838,10 @@
     <value>Se detiene en {0} s</value>
     <comment>Stopping in %lld s</comment>
   </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
+    <value>Detiene las descargas de modelos, la búsqueda de actualizaciones y los proveedores en la nube y CLI. Los modelos en el dispositivo y los servidores locales de este Mac siguen funcionando.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>Almacenamiento</value>
     <comment>Storage</comment>
@@ -4929,6 +4957,10 @@
   <data name="WindowsAISystem" xml:space="preserve">
     <value>Windows AI (sistema)</value>
     <comment>Windows AI (system)</comment>
+  </data>
+  <data name="WindowsMayStillCheckForAppInstallerUpdatesAndDownloadPhiSili" xml:space="preserve">
+    <value>Windows aún puede buscar por sí solo actualizaciones de App Installer y descargar Phi Silica.</value>
+    <comment>Windows may still check for App Installer updates and download Phi Silica by itself.</comment>
   </data>
   <data name="WindowsShowsAWarningWhenYouInstallEchoDiarBecauseItIsNotYetS" xml:space="preserve">
     <value>Windows muestra una advertencia al instalar EchoDiar porque todavía no está firmado con un certificado de una autoridad pública. EchoDiar es de código abierto y se compila con GitHub Actions; cada versión indica sus sumas de comprobación SHA-256. El certificado propio de EchoDiar es de confianza en este PC para que se instalen las actualizaciones.</value>

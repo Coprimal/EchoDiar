@@ -3,8 +3,8 @@ import EchoCore
 import ServiceManagement
 import SwiftUI
 
-/// The General tab: login item, app language, floating indicator, delete confirmation, the consent message and the
-/// onboarding again.
+/// The General tab: login item, app language, Offline mode, floating indicator, delete confirmation, the consent
+/// message and the onboarding again.
 struct GeneralSettingsView: View {
     let model: AppModel
     @State private var loginItemNote: String?
@@ -33,6 +33,12 @@ struct GeneralSettingsView: View {
                             .disabled(relaunchBlocker != nil)
                             .help(relaunchBlocker.map { Text($0) } ?? Text(verbatim: ""))
                     }
+                }
+            }
+            Section {
+                Toggle(isOn: model.setting(\.offlineMode)) {
+                    Text("Offline mode")
+                    Text("Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.")
                 }
             }
             Section("Floating indicator") {
