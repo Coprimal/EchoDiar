@@ -5551,6 +5551,36 @@
         }
       }
     },
+    "While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends." : {
+      "comment" : "Windows only: Views/Settings/TranscriptionSettingsPage.xaml.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si una grabación sigue en pausa este tiempo, se libera el modelo que la transcribe; se vuelve a cargar al reanudar. Los demás modelos se liberan en cuanto termina su tarea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quand un enregistrement reste en pause aussi longtemps, le modèle qui le transcrit est libéré ; il se recharge quand vous reprenez. Les autres modèles sont libérés dès que leur tâche se termine."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Khi bản ghi âm tạm dừng lâu như vậy, mô hình đang chép lời bản ghi âm đó sẽ được giải phóng; mô hình sẽ tải lại khi bạn tiếp tục. Các mô hình khác được giải phóng ngay khi xong việc."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录音暂停达到此时长时，将释放用于转写它的模型；继续录音时会重新载入。其他模型会在任务结束后立即释放。"
+          }
+        }
+      }
+    },
     "Why Windows warns about EchoDiar" : {
       "comment" : "Windows only: Views/Settings/AboutSettingsPage.xaml.",
       "extractionState" : "manual",

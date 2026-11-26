@@ -34,7 +34,7 @@ final class AppModel {
 
     /// DEBUG harness launch args handled here; they skip onboarding and auto-queued work.
     static let harnessArguments: Set<String> = [
-        "--transcribe", "--download-model", "--delete-model", "--measure", "--measure-screen",
+        "--transcribe", "--download-model", "--delete-model", "--measure", "--measure-screen", "--measure-chat",
     ]
 
     private(set) var settings = AppSettings()
@@ -490,10 +490,11 @@ final class AppModel {
     }
 
     /// Called once by the AppDelegate after the main window is built. Dispatches the DEBUG harness launch args
-    /// `--measure`, `--transcribe`, `--download-model` and `--delete-model`.
+    /// `--measure`, `--measure-chat`, `--transcribe`, `--download-model` and `--delete-model`.
     func start() {
         settings = store.load()
         aiService.setSpellingTerms(settings.vocabulary)
+        aiService.setModelIdleMinutes(settings.modelIdleMinutes)
         // Before anything here or the updater (started after this) reaches the network.
         applyOfflineMode(turnedOn: false)
         // Before any launch-time automatic path (library indexing, retried transcriptions) reads the providers.
@@ -502,8 +503,9 @@ final class AppModel {
         observeSnapshots()
         terminateObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: nil
-        ) { [engine, screenRecording] _ in
+        ) { [engine, screenRecording, aiService] _ in
             engine.stop(reason: .user)
+            aiService.releaseWarmModel()
             // Posted on the main thread: removes the key tap and releases the camera explicitly.
             MainActor.assumeIsolated { screenRecording.hideOverlays() }
         }
@@ -536,7 +538,7 @@ final class AppModel {
             openMeetingLink: { [weak self] in self?.openMeetingLink($0) })
 
         #if DEBUG
-        if runMeasureHarness() || runTranscribeHarness() || runModelHarness() { return }
+        if runMeasureHarness() || runMeasureChatHarness() || runTranscribeHarness() || runModelHarness() { return }
         if runScreenHarness(settingsDirectory: store.directory, transcriberStarted: { [weak self] in
             guard let self else { return false }
             return recordingTranscriber != nil || harnessTranscriberAttached
@@ -1951,6 +1953,8 @@ final class AppModel {
                 // Its `library.reload(id:)` too, so it does not list the conversation again after the trash.
                 await job.task.value
             }
+            // Its transcript stays in the warm chat model's state until that model is unloaded.
+            aiService.releaseWarmModel(conversation: id)
             do {
                 try await library.delete(id: id)
             } catch {
@@ -2058,6 +2062,8 @@ final class AppModel {
         for id in ids where !isBusy(id) {
             let whole = conversations.first { $0.id == id }.map { !$0.hasAudio && !$0.hasVideo } ?? false
             if whole, route == .conversation(id) { route = .list }
+            // Its transcript stays in the warm chat model's state until that model is unloaded.
+            aiService.releaseWarmModel(conversation: id)
             do {
                 try await library.deleteTranscriptsAndAI(id: id)
             } catch {
@@ -2156,6 +2162,7 @@ final class AppModel {
             || (updated.embeddingModelID.hasPrefix(Self.apiEmbedderPrefix) && updated.providers != settings.providers)
         settings = updated
         aiService.setSpellingTerms(updated.vocabulary)
+        aiService.setModelIdleMinutes(updated.modelIdleMinutes)
         applyOfflineMode(turnedOn: offlineTurnedOn)
         if !updated.screenRecordingEnabled { systemAudioOff = false }
         do {
@@ -2335,7 +2342,7 @@ final class AppModel {
             return AppleFoundationModelProvider()
         case .mlx:
             guard modelStore.isInstalled(entryID), let folder = modelStore.folder(for: entryID) else { return nil }
-            return MLXProvider(entryID: entryID, folder: folder)
+            return MLXProvider(entryID: entryID, folder: folder, kvReuse: true)
         default:
             return nil
         }
@@ -3263,6 +3270,201 @@ extension AppModel {
             }
             do { try run.write(error: nil) } catch { Self.fail("error: cannot write result.json: \(error)") }
             try? fm.removeItem(at: folder)
+            Self.finish(0, out.appendingPathComponent("result.json").path)
+        }
+        return true
+    }
+
+    /// One question of `--measure-chat`: seconds from the `AIService.ask` call to the generator's start
+    /// (`promptSeconds`: gate, excerpts, prompt), to its first text (`ttftSeconds`) and to the stream's end.
+    private struct ChatAnswer: Sendable {
+        var question: String
+        var answer: String
+        var promptSeconds: Double?
+        var ttftSeconds: Double?
+        var totalSeconds: Double
+        var call: TimedGenerator.Call?
+    }
+
+    /// `--measure-chat <transcript.json> --out <dir> --questions "q1|q2" [--model <MLX catalog id>]
+    /// [--kv-reuse on|off] [--tag <git sha>]`: asks the questions one after the other about the transcript through
+    /// `AIService.ask` (the app's question path: `ModelLoadGate`, `TranscriptChunker.questionExcerpts`,
+    /// `PromptBuilder.questionMessages`, `chat.json`; each later question gets the earlier ones as history, as in the
+    /// app), and writes `result.json` to `--out`. The transcript is copied into a temp conversation folder
+    /// (`EchoDiar-measure-chat-<uuid>`, removed after a successful run) with a fixed title and its `createdAt`, so the
+    /// prompts are the same in every run; a fresh `AIService` (no custom vocabulary), answer language "auto", length
+    /// concise, 10 history messages. The model (default `mlx-qwen3.5-4b`, installed) is loaded once before the first
+    /// question (`withLoadedChatModel`, as the app's warm holder) and unloaded after the last, whatever `--kv-reuse`
+    /// says, through `HeldLocalModel`: each job's `withLoadedModel` reuses it, so later questions find it warm.
+    /// Answers are greedy (temperature 0). `--kv-reuse on|off` (off) is passed to `MLXProvider`. `result.json`:
+    /// `loadSeconds`, per question `ttftSeconds`, `promptSeconds`, `totalSeconds`, the answer (as saved in
+    /// `chat.json`) and the text of its first 64 tokens (`first64Tokens`, the answer re-encoded with the model's
+    /// tokenizer), the prompt's SHA-256, `promptTokens`, `reusedTokens` (0 = none), `generatedTokens`,
+    /// `generationSeconds` (first token until generation stopped) and `tokensPerSecond`; the prefix snapshot's
+    /// `snapshotBytes` (its arrays when built; also as `snapshotMB`, the MB of `maxFootprintMB`), `snapshotSeconds`
+    /// (its prefill) and `snapshotsBuilt`; peak `phys_footprint` per phase (`start`, `load`, `q1`...) and overall.
+    /// Exit 0 on success, else 1 with the message on stderr (and in `result.json` once `--out` exists).
+    private func runMeasureChatHarness() -> Bool {
+        guard ProcessInfo.processInfo.arguments.contains("--measure-chat") else { return false }
+        guard let transcriptPath = Self.harnessValue(after: "--measure-chat"),
+              let outPath = Self.harnessValue(after: "--out"),
+              let questionList = Self.harnessValue(after: "--questions")
+        else {
+            Self.fail("usage: --measure-chat <transcript.json> --out <dir> --questions \"q1|q2\" "
+                + "[--model <MLX catalog id>] [--kv-reuse on|off] [--tag <git sha>]")
+        }
+        let out = URL(fileURLWithPath: outPath, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        } catch {
+            Self.fail("error: cannot create \(out.path): \(error.localizedDescription)")
+        }
+        let peaks = FootprintPeaks()
+        let macOS = ProcessInfo.processInfo.operatingSystemVersionString
+        let system = ["hwModel": MeasureRun.hardwareModel(), "macOS": macOS]
+        var fields: [String: Any] = [
+            "system": system,
+            "start": MeasureRun.conditions(), "otherInstances": MeasureRun.otherInstances(), "appNap": "suppressed",
+        ]
+        let write: (_ fields: [String: Any], _ error: String?) throws -> Void = { fields, error in
+            var result = fields
+            let (phases, maxMB) = peaks.finish()
+            result["phases"] = phases
+            result["maxFootprintMB"] = maxMB
+            result["end"] = MeasureRun.conditions()
+            result["error"] = error ?? NSNull()
+            let data = try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
+            try data.write(to: out.appendingPathComponent("result.json"), options: .atomic)
+        }
+        let fail: (_ fields: [String: Any], _ message: String) -> Never = { fields, message in
+            do { try write(fields, message) } catch { Self.writeError("error: cannot write result.json: \(error)") }
+            Self.fail(message)
+        }
+
+        let modelID = Self.harnessValue(after: "--model") ?? "mlx-qwen3.5-4b"
+        let kvReuse = Self.harnessValue(after: "--kv-reuse") ?? "off"
+        let questions = questionList.components(separatedBy: "|")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let (language, length, historyLimit, temperature) = ("auto", AnswerLength.concise, 10, Float(0))
+        fields["tag"] = Self.harnessValue(after: "--tag") ?? NSNull()
+        fields["options"] = [
+            "transcript": transcriptPath, "model": modelID, "kvReuse": kvReuse, "questions": questions,
+            "language": language, "length": length.rawValue, "historyLimit": historyLimit, "temperature": temperature,
+        ] as [String: Any]
+        guard ["on", "off"].contains(kvReuse) else { fail(fields, "error: --kv-reuse takes on or off") }
+        guard !questions.isEmpty else { fail(fields, "error: --questions has no question") }
+        guard let entry = ModelCatalog.entry(id: modelID), entry.kind == .llm, entry.runtime == .mlx,
+              modelStore.isInstalled(modelID), let modelFolder = modelStore.folder(for: modelID) else {
+            fail(fields, "error: \(modelID) is not an installed MLX model")
+        }
+        let stats = MLXStatsRecorder()
+        let mlx = MLXProvider(entryID: modelID, folder: modelFolder, kvReuse: kvReuse == "on", stats: stats)
+
+        // The conversation, in a temp folder (never the Conversations root): `ask` appends to its `chat.json`.
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("EchoDiar-measure-chat-\(UUID().uuidString)", isDirectory: true)
+        fields["folder"] = folder.path
+        let transcript: Transcript
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(
+                at: URL(fileURLWithPath: transcriptPath), to: folder.appendingPathComponent(Transcript.fileName))
+            transcript = try Transcript.read(from: folder)
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            fail(fields, "error: cannot read the transcript: \(error.localizedDescription)")
+        }
+        let conversation = Conversation(
+            id: UUID(), title: "Weekly planning call", customTitle: true, createdAt: transcript.createdAt,
+            duration: transcript.segments.last?.end ?? 0, status: .transcribed, hasTranscript: true, folder: folder)
+        let service = AIService(gate: modelGate)
+        // A windowless process gets App Napped, which the app answering in its window is not.
+        let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "--measure-chat")
+        let setup = fields
+        Task {
+            var fields = setup
+            let clock = ContinuousClock()
+            let loadStart = clock.now
+            peaks.enter("load")
+            let loadSeconds: Double
+            let answers: [ChatAnswer]
+            do {
+                // The chat load (`withLoadedChatModel`), as the app's warm holder does: only it applies `kvReuse`.
+                (loadSeconds, answers) = try await mlx.withLoadedChatModel(model: modelID) { generator in
+                    let loaded = clock.now
+                    let timed = TimedGenerator(base: generator, temperature: temperature) { peaks.sample() }
+                    let held = HeldLocalModel(base: mlx, generator: timed)
+                    var done: [ChatAnswer] = []
+                    for (index, question) in questions.enumerated() {
+                        peaks.enter("q\(index + 1)")
+                        let history = ChatLog.read(from: folder).messages
+                        let asked = clock.now
+                        let stream = service.ask(
+                            question: question, conversation: conversation, transcript: transcript, summary: nil,
+                            history: history, historyLimit: historyLimit, provider: held, providerID: modelID,
+                            model: modelID, language: language, length: length)
+                        for try await _ in stream {}
+                        let ended = clock.now
+                        peaks.sample()
+                        let call = timed.calls.count > index ? timed.calls[index] : nil
+                        let saved = ChatLog.read(from: folder).messages.last { $0.role == .assistant }
+                        done.append(ChatAnswer(
+                            question: question, answer: saved?.text ?? "",
+                            promptSeconds: call.map { ($0.start - asked) / .seconds(1) },
+                            ttftSeconds: call?.firstText.map { ($0 - asked) / .seconds(1) },
+                            totalSeconds: (ended - asked) / .seconds(1), call: call))
+                    }
+                    return ((loaded - loadStart) / .seconds(1), done)
+                }
+            } catch {
+                ProcessInfo.processInfo.endActivity(activity)
+                try? FileManager.default.removeItem(at: folder)
+                fail(fields, "error: \(error.localizedDescription)")
+            }
+            // The answers are read: the temp conversation is no longer needed, also when the run fails below.
+            try? FileManager.default.removeItem(at: folder)
+            peaks.enter("unloaded")
+            ProcessInfo.processInfo.endActivity(activity)
+            var results: [[String: Any]] = []
+            let calls = stats.all
+            for (index, answer) in answers.enumerated() {
+                let first64 = try? await mlx.leadingTokens(of: answer.answer, count: 64)
+                var result: [String: Any] = [
+                    "question": answer.question, "answer": answer.answer, "first64Tokens": first64 ?? NSNull(),
+                    "promptSeconds": answer.promptSeconds ?? NSNull(), "ttftSeconds": answer.ttftSeconds ?? NSNull(),
+                    "totalSeconds": answer.totalSeconds, "promptSHA256": answer.call?.promptSHA256 ?? NSNull(),
+                    "cachedContextPart": answer.call?.cachedContext ?? NSNull(),
+                    "maxTokens": answer.call?.maxTokens ?? NSNull(),
+                ]
+                if index < calls.count {
+                    let call = calls[index]
+                    result["promptTokens"] = call.promptTokens
+                    result["reusedTokens"] = call.reusedTokens
+                    result["generatedTokens"] = call.generatedTokens
+                    result["generationSeconds"] = call.generationSeconds
+                    result["tokensPerSecond"] = call.generationSeconds > 0
+                        ? Double(call.generatedTokens) / call.generationSeconds : NSNull()
+                }
+                results.append(result)
+            }
+            // The prefix snapshot (`--kv-reuse on`): the bytes of its arrays when it was built, in bytes and in the
+            // MB of `maxFootprintMB`, and the time of its prefill; the last one built when there were more.
+            if let built = calls.last(where: { $0.snapshotBytes != nil }), let bytes = built.snapshotBytes {
+                fields["snapshotBytes"] = bytes
+                fields["snapshotMB"] = MeasureRun.megabytes(UInt64(bytes))
+                fields["snapshotSeconds"] = built.snapshotSeconds ?? NSNull()
+            }
+            fields["snapshotsBuilt"] = calls.count { $0.snapshotBytes != nil }
+            fields["loadSeconds"] = loadSeconds
+            fields["questions"] = results
+            // The answers must have streamed through the generator, from a prompt with the cached context part.
+            if let missing = answers.firstIndex(where: {
+                $0.answer.isEmpty || $0.ttftSeconds == nil || $0.call?.cachedContext != true
+            }) {
+                fail(fields, "error: question \(missing + 1) has no answer, no first text or no cached context part "
+                    + "(the transcript went as excerpts)")
+            }
+            do { try write(fields, nil) } catch { Self.fail("error: cannot write result.json: \(error)") }
             Self.finish(0, out.appendingPathComponent("result.json").path)
         }
         return true

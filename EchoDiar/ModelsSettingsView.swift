@@ -42,7 +42,7 @@ struct ModelsSettingsView: View {
                 ForEach(idleMinutesOptions, id: \.self) { Text("\($0) min").tag($0) }
             } label: {
                 Text("Free unused models after")
-                Text("While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.")
+                Text("While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.")
             }
             // Also in Storage › Audio: the same setting.
             Toggle(isOn: model.setting(\.deleteAudioAfterTranscription)) {

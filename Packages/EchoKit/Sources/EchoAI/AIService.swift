@@ -10,7 +10,8 @@ import Synchronization
 /// job's `jobID` must be unique among the running jobs. A title job names an archived chat and saves nothing. A
 /// catch-up appends to the recording's `catchups.json` and never runs on an in-app model. In-app models
 /// (`LocalLLMProvider`: Foundation Models, MLX) run the whole job inside `ModelLoadGate` (owner `.llm`), loaded once
-/// and unloaded before the gate is released.
+/// and unloaded before the gate is released; except the questions of `ask` on a model that `keepsWarm`, which a
+/// `WarmModel` keeps loaded (holding the gate) between the questions of one conversation.
 public actor AIService {
     public enum Update: Equatable, Sendable {
         /// What a long job is doing ("Reading part 2 of 5…"), before the answer starts.
@@ -41,6 +42,8 @@ public actor AIService {
 
     private let gate: ModelLoadGate
     private nonisolated let jobs = Jobs()
+    /// The in-app chat model kept loaded between the questions of one conversation.
+    private nonisolated let warm = WarmModels()
     /// The custom vocabulary whose spelling line ends the system message of every summary, question and catch-up.
     private nonisolated let vocabulary = Mutex(Vocabulary([]))
 
@@ -52,6 +55,22 @@ public actor AIService {
     public nonisolated func setSpellingTerms(_ terms: [String]) {
         let vocabulary = Vocabulary(terms)
         self.vocabulary.withLock { $0 = vocabulary }
+    }
+
+    /// How long a chat model kept warm between questions stays loaded without a question (the "free unused models
+    /// after" setting); holders started afterwards use it.
+    public nonisolated func setModelIdleMinutes(_ minutes: Int) {
+        warm.setIdle(.seconds(minutes * 60))
+    }
+
+    /// Unloads the chat model kept warm between questions, once no question uses it (app quit).
+    public nonisolated func releaseWarmModel() {
+        warm.quit()
+    }
+
+    /// Unloads the chat model kept warm for `conversation`, if any, once no question uses it (conversation deleted).
+    public nonisolated func releaseWarmModel(conversation: UUID) {
+        warm.quit(conversation: conversation)
     }
 
     /// Ends every running job, saving what each has streamed; their streams then finish without an error.
@@ -119,7 +138,8 @@ public actor AIService {
     ) -> AsyncThrowingStream<Update, Error> {
         let asked = Date()
         let vocabulary = vocabulary.withLock { $0 }
-        return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
+        let warmKey = WarmModel.Key(conversation: conversation.id, providerID: providerID, model: model)
+        return job(id: jobID, provider: provider, model: model, warmKey: warmKey) { [self] backend, yield, isStopped in
             let turns = Self.turns(history, limit: historyLimit)
             let language = Self.answerLanguage(setting: language, provider: provider)
             let context = await provider.contextWindow(model: model)
@@ -292,13 +312,14 @@ public actor AIService {
 
     /// Runs `work` as job `id` in a task that the stream's end cancels, and `stop()` or `stop(id)` too (`work`'s
     /// `isStopped` then says so and the stream finishes without an error). An in-app model is loaded inside the gate
-    /// for the whole job and unloaded before the gate is released, also on error and cancellation.
+    /// for the whole job and unloaded before the gate is released, also on error and cancellation; with `warmKey`, a
+    /// model that `keepsWarm` is lent by `warm` instead and stays loaded after the job.
     private nonisolated func job(
-        id: UUID, provider: any LLMProvider, model: String,
+        id: UUID, provider: any LLMProvider, model: String, warmKey: WarmModel.Key? = nil,
         _ work: @escaping @Sendable (Backend, @escaping @Sendable (Update) -> Void, @escaping @Sendable () -> Bool)
             async throws -> Void
     ) -> AsyncThrowingStream<Update, Error> {
-        let (gate, jobs) = (gate, jobs)
+        let (gate, jobs, warm) = (gate, jobs, warm)
         let isStopped: @Sendable () -> Bool = { jobs.stopped.withLock { $0.contains(id) } }
         return AsyncThrowingStream { continuation in
             // Registered under the lock: the task's own removal waits for it, also when the job ends at once.
@@ -310,7 +331,14 @@ public actor AIService {
                     }
                     do {
                         let yield: @Sendable (Update) -> Void = { continuation.yield($0) }
-                        if let local = provider as? any LocalLLMProvider {
+                        if let local = provider as? any LocalLLMProvider, local.keepsWarm, let warmKey {
+                            let lease = try await warm.lend(
+                                warmKey, provider: local, gate: gate,
+                                waiting: { yield(.status(Self.waitingStatus)) },
+                                loading: { yield(.status(Self.loadingStatus)) })
+                            defer { lease.holder.giveBack() }
+                            try await work(.local(lease.generator), yield, isStopped)
+                        } else if let local = provider as? any LocalLLMProvider {
                             // A recording transcriber holds the gate for the whole recording; a transcription for its run.
                             yield(.status(Self.waitingStatus))
                             try await gate.withExclusiveModel(owner: .llm) {

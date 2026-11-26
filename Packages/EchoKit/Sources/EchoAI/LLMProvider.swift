@@ -71,6 +71,16 @@ public protocol LocalLLMProvider: LLMProvider {
     func withLoadedModel<T: Sendable>(
         model: String, _ body: @Sendable (any LocalLLMGenerator) async throws -> T
     ) async throws -> T
+
+    /// `withLoadedModel` for the chat questions of one conversation (`WarmModel`), which may share state between
+    /// them (MLX: the prompt prefix); `withLoadedModel` unless the provider says otherwise.
+    func withLoadedChatModel<T: Sendable>(
+        model: String, _ body: @Sendable (any LocalLLMGenerator) async throws -> T
+    ) async throws -> T
+
+    /// Whether `AIService` keeps the model loaded between the questions of one conversation (`WarmModel`); false
+    /// unless the provider says so.
+    var keepsWarm: Bool { get }
 }
 
 /// A loaded in-app model, valid inside `LocalLLMProvider.withLoadedModel`.
@@ -80,9 +90,31 @@ public protocol LocalLLMGenerator: Sendable {
     func generate(
         messages: [LLMMessage], maxTokens: Int, onText: @escaping @Sendable (String) -> Void
     ) async throws -> String
+
+    /// `generate(messages:maxTokens:onText:)` with a sampling `temperature` (0 = greedy); nil = the model's default.
+    func generate(
+        messages: [LLMMessage], maxTokens: Int, temperature: Float?, onText: @escaping @Sendable (String) -> Void
+    ) async throws -> String
+}
+
+extension LocalLLMGenerator {
+    /// Generators without a temperature setting ignore it.
+    public func generate(
+        messages: [LLMMessage], maxTokens: Int, temperature: Float?, onText: @escaping @Sendable (String) -> Void
+    ) async throws -> String {
+        try await generate(messages: messages, maxTokens: maxTokens, onText: onText)
+    }
 }
 
 extension LocalLLMProvider {
+    public var keepsWarm: Bool { false }
+
+    public func withLoadedChatModel<T: Sendable>(
+        model: String, _ body: @Sendable (any LocalLLMGenerator) async throws -> T
+    ) async throws -> T {
+        try await withLoadedModel(model: model, body)
+    }
+
     /// One answer with the model loaded for it alone (no `ModelLoadGate`); `AIService` uses `withLoadedModel`.
     public func stream(messages: [LLMMessage], model: String, maxTokens: Int) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in

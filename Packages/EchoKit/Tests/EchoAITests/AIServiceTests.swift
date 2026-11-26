@@ -8,7 +8,7 @@ import Testing
 /// version, a cancelled job saves nothing (also after a stop, and `cancel` waits for it), a stopped job saves what it
 /// streamed (stopping one job leaves the others running), and an in-app model is unloaded before the gate is released. Also guards how many earlier chat messages a
 /// question sends, the catch-up job (appended to `catchups.json`, never on an in-app model) and the live question
-/// (appended to `chat.json` marked `live`).
+/// (appended to `chat.json` marked `live`), and the chat model kept warm between the questions of one conversation.
 struct AIServiceTests {
     /// Answers every request with `reply`, in two pieces, and reports a small context to force map-reduce.
     final class FakeProvider: LLMProvider {
@@ -123,6 +123,35 @@ struct AIServiceTests {
         func contextWindow(model: String) async -> Int { 128_000 }
     }
 
+    /// An in-app model `AIService` keeps warm between questions: counts its loads and says whether it is loaded.
+    final class WarmLocalProvider: LocalLLMProvider {
+        let loads = Mutex(0)
+        let loaded = Mutex(false)
+
+        var keepsWarm: Bool { true }
+
+        struct Generator: LocalLLMGenerator {
+            func generate(
+                messages: [LLMMessage], maxTokens: Int, onText: @escaping @Sendable (String) -> Void
+            ) async throws -> String {
+                onText("Ship on Friday.")
+                return "Ship on Friday."
+            }
+        }
+
+        func withLoadedModel<T: Sendable>(
+            model: String, _ body: @Sendable (any LocalLLMGenerator) async throws -> T
+        ) async throws -> T {
+            loads.withLock { $0 += 1 }
+            loaded.withLock { $0 = true }
+            defer { loaded.withLock { $0 = false } }
+            return try await body(Generator())
+        }
+
+        func listModels() async throws -> [String] { ["local"] }
+        func contextWindow(model: String) async -> Int { 128_000 }
+    }
+
     private func transcript(turns: Int) -> Transcript {
         Transcript(segments: (0..<turns).map { index in
             Transcript.Segment(
@@ -197,6 +226,90 @@ struct AIServiceTests {
         }
         #expect(Conversation.readSummary(from: conversation.folder) == nil)
         #expect(try !Conversation.read(from: conversation.folder).hasSummary)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func chatModelStaysWarmBetweenQuestionsAndLeavesForARecording() async throws {
+        let conversation = try makeConversation()
+        defer { try? FileManager.default.removeItem(at: conversation.folder) }
+        let provider = WarmLocalProvider()
+        let gate = ModelLoadGate()
+        let service = AIService(gate: gate)
+        let ask = { (question: String) async throws -> [AIService.Update] in
+            var updates: [AIService.Update] = []
+            for try await update in service.ask(
+                question: question, conversation: conversation, transcript: self.transcript(turns: 3), summary: nil,
+                history: ChatLog.read(from: conversation.folder).messages, historyLimit: 10, provider: provider,
+                providerID: "local", model: "local", language: "en") {
+                updates.append(update)
+            }
+            return updates
+        }
+
+        let waited = [AIService.Update.status(AIService.waitingStatus), .status(AIService.loadingStatus)]
+        #expect(try await ask("What was decided?") == waited + [.text("Ship on Friday.")])
+        // The next question of the same conversation goes straight to the loaded model.
+        #expect(try await ask("When?") == [.text("Ship on Friday.")])
+        #expect(provider.loads.withLock { $0 } == 1)
+        #expect(provider.loaded.withLock { $0 })
+
+        // A recording transcriber gets the gate once the warm model is unloaded.
+        try await gate.withExclusiveModel(owner: .liveTranscript) {
+            #expect(!provider.loaded.withLock { $0 })
+        }
+        // That holder has ended: the next question loads the model again.
+        #expect(try await ask("Who ships?") == waited + [.text("Ship on Friday.")])
+        #expect(provider.loads.withLock { $0 } == 2)
+        #expect(ChatLog.read(from: conversation.folder).messages.count == 6)
+
+        // A summary job (owner `.llm` too) makes the warm model leave as well, then loads its own.
+        for try await _ in service.summarize(
+            conversation: conversation, transcript: transcript(turns: 3), provider: provider, providerID: "local",
+            model: "local", language: "en") {}
+        #expect(provider.loads.withLock { $0 } == 3)
+        #expect(!provider.loaded.withLock { $0 })
+        #expect(Conversation.readSummary(from: conversation.folder) == "Ship on Friday.")
+        service.releaseWarmModel()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func questionCancelledWhileARecordingHoldsTheGateLoadsNothing() async throws {
+        let conversation = try makeConversation()
+        defer { try? FileManager.default.removeItem(at: conversation.folder) }
+        let provider = WarmLocalProvider()
+        let gate = ModelLoadGate()
+        let service = AIService(gate: gate)
+        let (held, holding) = AsyncStream<Void>.makeStream()
+        let (release, releasing) = AsyncStream<Void>.makeStream()
+        let recording = Task {
+            try await gate.withExclusiveModel(owner: .liveTranscript) {
+                holding.yield()
+                for await _ in release {}
+            }
+        }
+        for await _ in held { break }
+
+        var updates: [AIService.Update] = []
+        for try await update in service.ask(
+            question: "What was decided?", conversation: conversation, transcript: transcript(turns: 3), summary: nil,
+            history: [], historyLimit: 10, provider: provider, providerID: "local", model: "local", language: "en") {
+            updates.append(update)
+            // The stream's end cancels the question once its holder waits for the gate.
+            while await !gate.isContended { await Task.yield() }
+            break
+        }
+        #expect(updates == [.status(AIService.waitingStatus)])
+        // The cancelled holder leaves the queue: nothing gets the gate after the recording.
+        while await gate.isContended { await Task.yield() }
+
+        releasing.finish()
+        try await recording.value
+        // Served once the cancelled holder has left the gate (or never took it).
+        try await gate.withExclusiveModel(owner: .transcriptionJob) {
+            #expect(provider.loads.withLock { $0 } == 0)
+        }
+        #expect(provider.loads.withLock { $0 } == 0)
+        #expect(await !gate.isContended)
     }
 
     @Test

@@ -30298,30 +30298,30 @@
         }
       }
     },
-    "While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends." : {
+    "While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si una grabación sigue en pausa este tiempo, se libera el modelo que la transcribe; se vuelve a cargar al reanudar. Los demás modelos se liberan en cuanto termina su tarea."
+            "value" : "Si una grabación sigue en pausa este tiempo, se libera el modelo que la transcribe; se vuelve a cargar al reanudar. Un modelo de chat local permanece cargado este tiempo entre las preguntas de una conversación, salvo que otra tarea lo necesite. Los demás modelos se liberan en cuanto termina su tarea."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Quand un enregistrement reste en pause aussi longtemps, le modèle qui le transcrit est libéré ; il se recharge quand vous reprenez. Les autres modèles sont libérés dès que leur tâche se termine."
+            "value" : "Quand un enregistrement reste en pause aussi longtemps, le modèle qui le transcrit est libéré ; il se recharge quand vous reprenez. Un modèle de discussion local reste chargé aussi longtemps entre les questions d’une conversation, sauf si une autre tâche en a besoin. Les autres modèles sont libérés dès que leur tâche se termine."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Khi bản ghi âm tạm dừng lâu như vậy, mô hình đang chép lời bản ghi âm đó sẽ được giải phóng; mô hình sẽ tải lại khi bạn tiếp tục. Các mô hình khác được giải phóng ngay khi xong việc."
+            "value" : "Khi bản ghi âm tạm dừng lâu như vậy, mô hình đang chép lời bản ghi âm đó sẽ được giải phóng; mô hình sẽ tải lại khi bạn tiếp tục. Mô hình trò chuyện cục bộ vẫn được tải trong khoảng thời gian này giữa các câu hỏi của một cuộc hội thoại, trừ khi một tác vụ khác cần đến nó. Các mô hình khác được giải phóng ngay khi xong việc."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "录音暂停达到此时长时，将释放用于转写它的模型；继续录音时会重新载入。其他模型会在任务结束后立即释放。"
+            "value" : "录音暂停达到此时长时，将释放用于转写它的模型；继续录音时会重新载入。本地聊天模型在同一对话的两次提问之间会保持载入此时长，除非其他任务需要它。其他模型会在任务结束后立即释放。"
           }
         }
       }

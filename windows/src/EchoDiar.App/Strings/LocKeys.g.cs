@@ -1174,6 +1174,7 @@ public static partial class Loc
         "When a meeting starts",
         "When the microphone disconnects",
         "While EchoDiar is in the background, a notification asks too, with Stop now and Keep recording.",
+        "While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.",
         "While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.",
         "While recording",
         "Whisper transcription",
@@ -1352,6 +1353,8 @@ public static partial class Loc
         ["Update available…"] = "UpdateAvailable_2",
         ["Version"] = "Version",
         ["Version %@"] = "Version_2",
+        ["While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends."] = "WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI",
+        ["While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends."] = "WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI_2",
         ["the app"] = "TheApp_2",
         ["•"] = "S__4",
     };

@@ -44,8 +44,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             CaptureProbe.run()
             return
         }
-        // The `--measure` and `--measure-screen` harnesses never write the real library and never check for updates.
-        let measuring = ProcessInfo.processInfo.arguments.contains { $0 == "--measure" || $0 == "--measure-screen" }
+        // The `--measure`, `--measure-screen` and `--measure-chat` harnesses never write the real library and never
+        // check for updates.
+        let measuring = ProcessInfo.processInfo.arguments.contains {
+            $0 == "--measure" || $0 == "--measure-screen" || $0 == "--measure-chat"
+        }
         #else
         let measuring = false
         #endif
