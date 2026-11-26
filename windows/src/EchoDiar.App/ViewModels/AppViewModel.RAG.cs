@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using EchoDiar.AI;
 using EchoDiar.App.Services;
+using EchoDiar.Core;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -546,7 +547,11 @@ public sealed partial class AppViewModel
                 .ToList(), token);
             var limit = settings.ChatContextMessages;
             var hits = await _services.Index.SearchAsync(question, vector, LibrarySearchLimit, token);
-            var budget = TranscriptChunker.Budget(context, LibraryChat.PromptTokens(question, history, limit));
+            // Besides the sources: the instructions, history and question, and the spelling line AIService.AskLibrary adds.
+            var budget = TranscriptChunker.Budget(
+                context,
+                LibraryChat.PromptTokens(question, history, limit)
+                    + PromptBuilder.SpellingLineTokens(new Vocabulary(settings.Vocabulary ?? [])));
             var (sources, references) = LibraryChat.Sources(hits, Conversations, budget);
             if (token.IsCancellationRequested || _closing) return;
             if (job.Status is not null)

@@ -223,6 +223,8 @@ public sealed partial class AppViewModel : ObservableObject
             var old = _settings;
             // Before anything follows the change; the launch load sets it before the updater starts.
             ApplyOfflineMode(value.OfflineMode, turnedOn: value.OfflineMode && !old.OfflineMode);
+            // The launch load included: AI jobs started afterwards spell the terms (macOS setSpellingTerms).
+            _services.AI.SetSpellingTerms(value.Vocabulary);
             if (!SetProperty(ref _settings, value)) return;
             OnPropertyChanged(nameof(RecordingLanguage));
             // "No system audio" counts only with "Record the screen too" on (macOS updateSettings).
@@ -1297,6 +1299,8 @@ public sealed partial class AppViewModel : ObservableObject
             DiarizerID = Settings.DefaultDiarizerModelID,
             Diarize = Settings.Diarization,
             Prior = prior,
+            // A copy: the job keeps the terms it was queued with.
+            Vocabulary = [.. Settings.Vocabulary ?? []],
         };
         TranscriptionErrors = Without(TranscriptionErrors, id);
         // Set now so the screens show the job before the pipeline's first event arrives.

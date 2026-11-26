@@ -254,7 +254,7 @@ public sealed partial class AppViewModel
         if (_services.Engines[entry.Runtime](entry, folder) is not ISessionTranscriptionEngine engine) return null;
         return new RecordingTranscriber(
             entry, engine, _services.Gate, TimeSpan.FromMinutes(settings.ModelIdleMinutes), () => _liveLanguage,
-            displayOnly);
+            displayOnly, [.. settings.Vocabulary ?? []]);
     }
 
     /// <summary>

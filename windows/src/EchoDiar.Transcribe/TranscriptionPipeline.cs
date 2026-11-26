@@ -213,7 +213,7 @@ public sealed class TranscriptionPipeline(
                 return ProcessAsync(
                     job, session, sources, entry.Id, ModelID(entry), engineFallback, localDiarizer, cloudDiarizer,
                     gateDiarization: false, prior: null,
-                    (extracted, _, _, progress, t) => engine.TranscribeAsync(extracted, ranges, progress, t), token);
+                    (extracted, _, _, progress, t) => engine.TranscribeAsync(extracted, ranges, job.Vocabulary, progress, t), token);
             }, cancellationToken).ConfigureAwait(false);
 
             Finished(job, session);
@@ -319,7 +319,7 @@ public sealed class TranscriptionPipeline(
             // Loaded on the first chunk of speech, used for both channels, disposed here only.
             ITranscriptionSession? model = null;
             async Task<ITranscriptionSession> Session(CancellationToken t) =>
-                model ??= await engine.OpenSessionAsync(t).ConfigureAwait(false);
+                model ??= await engine.OpenSessionAsync(job.Vocabulary, t).ConfigureAwait(false);
             try
             {
                 return await ProcessAsync(
@@ -797,9 +797,13 @@ public sealed class TranscriptionPipeline(
             {
                 notes.Add(Transcript.DiarizationMissingNote);
             }
+            var segments = TranscriptMerger.Merge(mic, system, turns, session.LanguageMarkers);
+            // Once here, so local, cloud and prior transcripts are all respelled; nothing changes with no terms.
+            var vocabulary = new Vocabulary(job.Vocabulary ?? []);
+            if (vocabulary.Terms.Count > 0) segments = [.. segments.Select(s => s with { Text = vocabulary.Respell(s.Text) })];
             var transcript = new Transcript
             {
-                Segments = TranscriptMerger.Merge(mic, system, turns, session.LanguageMarkers),
+                Segments = segments,
                 EngineID = engineID,
                 ModelID = modelID,
                 EngineFallback = engineFallback,

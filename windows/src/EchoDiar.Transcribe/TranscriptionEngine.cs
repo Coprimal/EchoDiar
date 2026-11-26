@@ -19,6 +19,16 @@ public interface ITranscriptionEngine
     Task<IReadOnlyList<RawSegment>> TranscribeAsync(
         string channelPath, IReadOnlyList<LanguageRange> languageRanges, Action<double> progress,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <see cref="TranscribeAsync(string, IReadOnlyList{LanguageRange}, Action{double}, CancellationToken)"/> with the
+    /// custom vocabulary's raw terms (<see cref="TranscriptionJob.Vocabulary"/>); null or empty = none. Engines that take
+    /// no vocabulary (Parakeet) ignore it.
+    /// </summary>
+    Task<IReadOnlyList<RawSegment>> TranscribeAsync(
+        string channelPath, IReadOnlyList<LanguageRange> languageRanges, IReadOnlyList<string>? vocabulary,
+        Action<double> progress, CancellationToken cancellationToken) =>
+        TranscribeAsync(channelPath, languageRanges, progress, cancellationToken);
 }
 
 /// <summary>
@@ -29,6 +39,14 @@ public interface ISessionTranscriptionEngine : ITranscriptionEngine
 {
     /// <summary>Loads the model; the caller disposes the session, which unloads it.</summary>
     Task<ITranscriptionSession> OpenSessionAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <see cref="OpenSessionAsync(CancellationToken)"/> with the custom vocabulary's raw terms
+    /// (<see cref="TranscriptionJob.Vocabulary"/>) set on the session for all its chunks; null or empty = none. Engines
+    /// that take no vocabulary (Parakeet) ignore it.
+    /// </summary>
+    Task<ITranscriptionSession> OpenSessionAsync(IReadOnlyList<string>? vocabulary, CancellationToken cancellationToken) =>
+        OpenSessionAsync(cancellationToken);
 }
 
 /// <summary>
@@ -124,6 +142,11 @@ public sealed record TranscriptionJob
     /// this run, the pipeline keeps its segments and transcribes only its gaps; null or not usable = the whole recording.
     /// </summary>
     [JsonPropertyName("prior")] public PriorTranscription? Prior { get; set; }
+    /// <summary>
+    /// The custom vocabulary's raw terms (<c>AppSettings.Vocabulary</c>), cleaned by <see cref="Core.Vocabulary"/>:
+    /// given to the local engines, and the written transcript is respelled with them. Empty = none.
+    /// </summary>
+    [JsonPropertyName("vocabulary")] public IReadOnlyList<string> Vocabulary { get; set; } = [];
 }
 
 /// <summary>A stretch of the audio file, in seconds from its start.</summary>

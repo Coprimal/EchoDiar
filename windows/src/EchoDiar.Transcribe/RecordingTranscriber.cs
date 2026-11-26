@@ -173,6 +173,8 @@ public sealed class RecordingTranscriber : IAsyncDisposable
     private float[] _systemScratch = [];
     private readonly TimeSpan? _idleRelease;
     private readonly Func<string?> _language;
+    /// <summary>The custom vocabulary's raw terms, set on each session the chunk path opens; empty for cloud realtime.</summary>
+    private readonly IReadOnlyList<string> _vocabulary = [];
     /// <summary><see cref="FinishAsync"/> returns null without draining.</summary>
     private readonly bool _displayOnly;
     /// <summary>Filled by <see cref="AppendInterleaved"/> on the writer's thread, emptied by the decode task; locked on itself.</summary>
@@ -208,10 +210,11 @@ public sealed class RecordingTranscriber : IAsyncDisposable
     /// <see cref="FinishAsync"/>. <paramref name="language"/> gives the current marker language ("auto", a BCP-47
     /// code, or null = detect); it is called for every block on the writer's thread, so it must be cheap and thread-safe.
     /// <paramref name="displayOnly"/> keeps nothing at Stop (<see cref="FinishAsync"/> returns null at once).
+    /// <paramref name="vocabulary"/> (the custom vocabulary's raw terms) is set on the model at each load.
     /// </summary>
     public RecordingTranscriber(
         ModelEntry entry, ISessionTranscriptionEngine engine, ModelLoadGate gate, TimeSpan? idleRelease,
-        Func<string?> language, bool displayOnly = false)
+        Func<string?> language, bool displayOnly = false, IReadOnlyList<string>? vocabulary = null)
     {
         _entry = entry;
         _engine = engine;
@@ -220,6 +223,7 @@ public sealed class RecordingTranscriber : IAsyncDisposable
         _idleRelease = idleRelease;
         _language = language;
         _displayOnly = displayOnly;
+        _vocabulary = vocabulary ?? [];
         _buffer = new Buffer(
             Math.Min(entry.WindowSeconds ?? TranscriptionPipeline.DefaultWindowSeconds, LiveMaxChunkSeconds),
             shortPauseMinSeconds: LiveShortPauseMinSeconds, shortPauseFrames: LiveShortPauseFrames);
@@ -480,9 +484,9 @@ public sealed class RecordingTranscriber : IAsyncDisposable
     private async Task RunAsync(CancellationToken token)
     {
         if (_engine is not { } engine) throw new TranscriptionException(TranscriptionErrorKind.UnknownEngine, _engineId);
-        var session = await engine.OpenSessionAsync(token).ConfigureAwait(false);
+        var session = await engine.OpenSessionAsync(_vocabulary, token).ConfigureAwait(false);
         await using var model = new IdleModel<ITranscriptionSession>(
-            session, _idleRelease, engine.OpenSessionAsync, s => s.DisposeAsync());
+            session, _idleRelease, t => engine.OpenSessionAsync(_vocabulary, t), s => s.DisposeAsync());
         lock (_buffer) _buffer.Loaded = true;
         PublishRunning();
         using var tickCancel = CancellationTokenSource.CreateLinkedTokenSource(token);

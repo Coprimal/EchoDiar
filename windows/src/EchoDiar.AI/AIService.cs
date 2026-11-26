@@ -4,6 +4,7 @@ using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
+using EchoDiar.Core;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -105,6 +106,25 @@ public sealed class AIService(ModelLoadGate gate)
     private readonly List<Job> _jobs = [];
     private readonly Lock _chatLock = new();
     private readonly Lock _catchUpLock = new();
+    private readonly Lock _vocabularyLock = new();
+    /// <summary>The custom vocabulary whose spelling line ends the system message of every summary, question and catch-up.</summary>
+    private Vocabulary _vocabulary = new([]);
+
+    /// <summary>
+    /// The custom vocabulary terms (the setting, cleaned by <see cref="Vocabulary"/>; null = none); jobs started afterwards
+    /// spell them (Swift <c>setSpellingTerms</c>).
+    /// </summary>
+    public void SetSpellingTerms(IEnumerable<string>? terms)
+    {
+        var vocabulary = new Vocabulary(terms ?? []);
+        lock (_vocabularyLock) _vocabulary = vocabulary;
+    }
+
+    /// <summary>The vocabulary a job starts with.</summary>
+    private Vocabulary SpellingVocabulary()
+    {
+        lock (_vocabularyLock) return _vocabulary;
+    }
 
     /// <summary>Ends every running job, saving what each has streamed; their enumerations then finish without an error.</summary>
     public void Stop()
@@ -152,15 +172,17 @@ public sealed class AIService(ModelLoadGate gate)
     public IAsyncEnumerable<AIUpdate> Summarize(
         Conversation conversation, Transcript transcript, ILLMProvider provider, string providerID, string model,
         string language, CancellationToken cancellationToken = default, Guid? jobId = null,
-        AnswerLength length = AnswerLength.Full) =>
-        RunAsync(jobId, provider, model, async (backend, yield, job) =>
+        AnswerLength length = AnswerLength.Full)
+    {
+        var vocabulary = SpellingVocabulary();
+        return RunAsync(jobId, provider, model, async (backend, yield, job) =>
         {
             string summary;
             var cut = false;
             try
             {
                 summary = await SummaryAsync(
-                    conversation, transcript, provider, backend, model, language, length, yield, job.Token);
+                    conversation, transcript, provider, backend, model, language, length, vocabulary, yield, job.Token);
             }
             catch (Interrupted interrupted) when (job.IsStopped && interrupted.Text.Length > 0)
             {
@@ -169,6 +191,7 @@ public sealed class AIService(ModelLoadGate gate)
             if (job.Token.IsCancellationRequested && !job.IsStopped) throw new OperationCanceledException(job.Token);
             conversation.WriteSummary(summary, providerID, model, cut);
         }, cancellationToken);
+    }
 
     /// <summary>
     /// Streams the answer to <paramref name="question"/>, sent with the transcript (or its BM25 excerpts on small
@@ -184,15 +207,17 @@ public sealed class AIService(ModelLoadGate gate)
         AnswerLength length = AnswerLength.Full)
     {
         var asked = DateTimeOffset.UtcNow;
+        var vocabulary = SpellingVocabulary();
         return RunAsync(jobId, provider, model, async (backend, yield, job) =>
         {
             var turns = Turns(history, historyLimit);
             var answerLanguage = OutputLanguage.Answer(language);
             var context = await provider.ContextWindowAsync(model, job.Token);
             var excerpts = TranscriptChunker.QuestionExcerpts(
-                conversation, transcript, question, summary, context, turns, answerLanguage, length);
-            var messages = PromptBuilder.QuestionMessages(
-                conversation, transcript, excerpts, summary, question, turns, answerLanguage, length);
+                conversation, transcript, question, summary, PlanningContext(context, vocabulary), turns, answerLanguage,
+                length);
+            var messages = PromptBuilder.WithSpellingLine(PromptBuilder.QuestionMessages(
+                conversation, transcript, excerpts, summary, question, turns, answerLanguage, length), vocabulary);
             var answer = await StoppableAnswerAsync(messages, backend, model, context, yield, job);
             AppendChat(conversation.Folder, [
                 new ChatLog.Message { Role = ChatRole.User, Text = question, Timestamp = asked },
@@ -220,10 +245,11 @@ public sealed class AIService(ModelLoadGate gate)
         AnswerLength length = AnswerLength.Full)
     {
         var asked = DateTimeOffset.UtcNow;
+        var vocabulary = SpellingVocabulary();
         return RunAsync(jobId, provider, model, async (backend, yield, job) =>
         {
-            var messages = PromptBuilder.LibraryQuestionMessages(
-                question, sources, Turns(history, historyLimit), OutputLanguage.Answer(language), length);
+            var messages = PromptBuilder.WithSpellingLine(PromptBuilder.LibraryQuestionMessages(
+                question, sources, Turns(history, historyLimit), OutputLanguage.Answer(language), length), vocabulary);
             var context = await provider.ContextWindowAsync(model, job.Token);
             var answer = await StoppableAnswerAsync(messages, backend, model, context, yield, job);
             // The global chat's folder does not exist before its first question.
@@ -254,6 +280,7 @@ public sealed class AIService(ModelLoadGate gate)
     {
         if (provider is ILocalLLMProvider) return Failing(LLMException.Provider("A catch-up needs a provider outside the app."));
         var asked = DateTimeOffset.UtcNow;
+        messages = PromptBuilder.WithSpellingLine(messages, SpellingVocabulary());
         return RunAsync(jobId, provider, model, async (backend, yield, job) =>
         {
             var context = await provider.ContextWindowAsync(model, job.Token);
@@ -290,6 +317,7 @@ public sealed class AIService(ModelLoadGate gate)
     {
         if (provider is ILocalLLMProvider) return Failing(LLMException.Provider("A catch-up needs a provider outside the app."));
         var asked = DateTimeOffset.UtcNow;
+        messages = PromptBuilder.WithSpellingLine(messages, SpellingVocabulary());
         return RunAsync(jobId, provider, model, async (backend, yield, job) =>
         {
             var context = await provider.ContextWindowAsync(model, job.Token);
@@ -464,46 +492,58 @@ public sealed class AIService(ModelLoadGate gate)
 
     private static async Task<string> SummaryAsync(
         Conversation conversation, Transcript transcript, ILLMProvider provider, Backend backend, string model,
-        string setting, AnswerLength length, Action<AIUpdate> yield, CancellationToken cancellationToken)
+        string setting, AnswerLength length, Vocabulary vocabulary, Action<AIUpdate> yield,
+        CancellationToken cancellationToken)
     {
         if (transcript.Segments.Count == 0) throw LLMException.Provider("The transcript is empty.");
         var language = OutputLanguage.Resolve(setting, transcript);
         var context = await provider.ContextWindowAsync(model, cancellationToken);
-        var plan = TranscriptChunker.PlanSummary(conversation, transcript, language, context, length);
+        var planning = PlanningContext(context, vocabulary);
+        var plan = TranscriptChunker.PlanSummary(conversation, transcript, language, planning, length);
         if (plan is not SummaryPlan.MapReduce { Chunks: var chunks })
         {
-            var messages = PromptBuilder.SummaryMessages(conversation, transcript, language, length);
+            var messages = PromptBuilder.WithSpellingLine(
+                PromptBuilder.SummaryMessages(conversation, transcript, language, length), vocabulary);
             return await AnswerAsync(messages, backend, model, context, yield, cancellationToken);
         }
         var notes = new List<string>();
         for (var index = 0; index < chunks.Count; index++)
         {
             yield(AIUpdate.Status($"Reading part {index + 1} of {chunks.Count}…"));
-            var messages = PromptBuilder.MapMessages(
+            var messages = PromptBuilder.WithSpellingLine(PromptBuilder.MapMessages(
                 conversation, transcript, chunks[index], index + 1, chunks.Count,
-                notes.Count > 0 ? SummaryLine(notes[^1]) : null, language);
+                notes.Count > 0 ? SummaryLine(notes[^1]) : null, language), vocabulary);
             notes.Add(await AnswerAsync(messages, backend, model, context, null, cancellationToken));
         }
         while (true)
         {
-            var groups = TranscriptChunker.ReduceGroups(notes, conversation, transcript, language, context, length);
+            var groups = TranscriptChunker.ReduceGroups(notes, conversation, transcript, language, planning, length);
             if (groups.Count <= 1)
             {
                 yield(AIUpdate.Status("Writing the summary…"));
-                var messages = PromptBuilder.ReduceMessages(
-                    conversation, transcript, groups.Count > 0 ? groups[0] : [], language, length);
+                var messages = PromptBuilder.WithSpellingLine(PromptBuilder.ReduceMessages(
+                    conversation, transcript, groups.Count > 0 ? groups[0] : [], language, length), vocabulary);
                 return await AnswerAsync(messages, backend, model, context, yield, cancellationToken);
             }
             var merged = new List<string>();
             for (var index = 0; index < groups.Count; index++)
             {
                 yield(AIUpdate.Status($"Merging notes {index + 1} of {groups.Count}…"));
-                var messages = PromptBuilder.ReduceMessages(conversation, transcript, groups[index], language);
+                var messages = PromptBuilder.WithSpellingLine(
+                    PromptBuilder.ReduceMessages(conversation, transcript, groups[index], language), vocabulary);
                 merged.Add(await AnswerAsync(messages, backend, model, context, null, cancellationToken));
             }
             notes = merged;
         }
     }
+
+    /// <summary>
+    /// The context window <see cref="TranscriptChunker"/> plans with: <paramref name="context"/> less the tokens of
+    /// <paramref name="vocabulary"/>'s spelling line, which <see cref="PromptBuilder.WithSpellingLine"/> adds to the
+    /// prompts it sizes.
+    /// </summary>
+    private static int PlanningContext(int context, Vocabulary vocabulary) =>
+        context - PromptBuilder.SpellingLineTokens(vocabulary);
 
     /// <summary>
     /// The map note's "Summary:" line (the next chunk's context), the text after it when the line has nothing else

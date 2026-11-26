@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using EchoDiar.AI;
 using EchoDiar.App.Views;
+using EchoDiar.Core;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 using EchoDiar.Transcribe;
@@ -252,6 +253,8 @@ public sealed partial class AppViewModel
             CatchUpLog log;
             CatchUpPlan? plan;
             List<LLMMessage>? messages;
+            // The spelling line AIService.CatchUpAsync adds to the system message.
+            var vocabulary = new Vocabulary(Settings.Vocabulary ?? []);
             try
             {
                 (log, plan, messages) = await Task.Run(async () =>
@@ -262,7 +265,8 @@ public sealed partial class AppViewModel
                     var saved = CatchUpLog.Load(folder);
                     var startedAt = RecordingSession.Read(folder).StartedAt;
                     var context = await client.ContextWindowAsync(model);
-                    var maxCharacters = CatchUpCharacters(context, finalized, title, startedAt, elapsed, language, length);
+                    var maxCharacters = CatchUpCharacters(
+                        context, finalized, title, startedAt, elapsed, language, length, vocabulary);
                     var planned = CatchUpPlan.Make(finalized, saved, fromStart, maxCharacters);
                     var sent = planned is null
                         ? null
@@ -324,18 +328,20 @@ public sealed partial class AppViewModel
     }
 
     /// <summary>
-    /// The characters of live lines that fit <paramref name="contextWindow"/> beside the catch-up's instructions and
-    /// header, as the summaries count them (<see cref="TranscriptChunker"/>: UTF-8 bytes / 4 per token, 20% kept for the
-    /// answer); characters (text elements, as <see cref="CatchUpPlan.Make"/> counts them) per byte of
-    /// <paramref name="lines"/>' text, so accented and CJK text count as many tokens as for a summary.
+    /// The characters of live lines that fit <paramref name="contextWindow"/> beside the catch-up's instructions, header
+    /// and <paramref name="vocabulary"/>'s spelling line (which <see cref="AIService.CatchUpAsync"/> adds), as the
+    /// summaries count them (<see cref="TranscriptChunker"/>: UTF-8 bytes / 4 per token, 20% kept for the answer);
+    /// characters (text elements, as <see cref="CatchUpPlan.Make"/> counts them) per byte of <paramref name="lines"/>'
+    /// text, so accented and CJK text count as many tokens as for a summary.
     /// </summary>
     private static int CatchUpCharacters(
         int contextWindow, IReadOnlyList<CatchUpLine> lines, string title, DateTimeOffset startedAt, double elapsed,
-        OutputLanguage? language, AnswerLength length)
+        OutputLanguage? language, AnswerLength length, Vocabulary vocabulary)
     {
         var empty = new CatchUpPlan(
             null, Context: [], Transcript: [], Omitted: true, FullPass: true, ThroughLineID: -1, ThroughTime: 0);
-        var instructions = PromptBuilder.CatchUpMessages(empty, title, startedAt, elapsed, language, length)
+        var instructions = PromptBuilder.WithSpellingLine(
+                PromptBuilder.CatchUpMessages(empty, title, startedAt, elapsed, language, length), vocabulary)
             .Sum(m => TranscriptChunker.EstimateTokens(m.Content));
         var bytes = TranscriptChunker.Budget(contextWindow, instructions) * 4;
         var textBytes = lines.Sum(l => Encoding.UTF8.GetByteCount(l.Text));
