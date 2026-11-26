@@ -563,6 +563,7 @@ extension ProviderHTTP {
     }
 
     private static func sendOnce(_ request: URLRequest, session: URLSession) async throws -> (Data, HTTPURLResponse) {
+        try checkPolicy(request.url)
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200..<300).contains(http.statusCode) else {

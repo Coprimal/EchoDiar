@@ -75,16 +75,11 @@ public struct AppleSpeechEngine: TranscriptionEngine {
 
     // MARK: - Assets
 
-    /// Reserves the locale for this app and installs its assets when missing; `progress` gets 0...1.
+    /// Reserves the locale for this app and installs its assets when missing (refused offline); `progress` gets 0...1.
     public static func installAssets(for locale: Locale, progress: @escaping @Sendable (Double) -> Void) async throws {
         try await reserve(locale)
         let transcriber = SpeechTranscriber(locale: locale, preset: .transcription)
-        guard let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) else {
-            return progress(1)
-        }
-        let observation = request.progress.observe(\.fractionCompleted) { value, _ in progress(value.fractionCompleted) }
-        defer { observation.invalidate() }
-        try await request.downloadAndInstall()
+        try await AppleSpeechAssets.installIfMissing(for: transcriber, progress: progress)
         progress(1)
     }
 
@@ -102,6 +97,8 @@ public struct AppleSpeechEngine: TranscriptionEngine {
     }
 
     /// At `maximumReservedLocales`, the least recently used reserved locale (unknown ones first) is released first.
+    /// Offline it throws `NetworkPolicyError.offline` instead, so an installed locale is never evicted for one that
+    /// cannot be downloaded.
     static func reserve(_ locale: Locale) async throws {
         let id = locale.identifier(.bcp47)
         let usage = UserDefaults.standard.stringArray(forKey: usageKey) ?? []
@@ -109,6 +106,7 @@ public struct AppleSpeechEngine: TranscriptionEngine {
         if !reserved.contains(where: { $0.identifier(.bcp47) == id }),
            reserved.count >= AssetInventory.maximumReservedLocales,
            let oldest = reserved.max(by: { rank($0, in: usage) < rank($1, in: usage) }) {
+            if NetworkPolicy.offline { throw NetworkPolicyError.offline(host: AppleSpeechAssets.offlineLabel) }
             await AssetInventory.release(reservedLocale: oldest)
         }
         try await AssetInventory.reserve(locale: locale)

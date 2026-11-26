@@ -370,6 +370,7 @@ public final class ModelStore: Sendable {
         var next = URL(string: urlString + "?recursive=1")
         var items: [TreeEntry] = []
         while let url = next {
+            try Self.checkPolicy(url)
             let (data, response) = try await session.data(from: url)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 throw ModelStoreError.listingFailed("HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0) for \(repo)")
@@ -378,6 +379,12 @@ public final class ModelStore: Sendable {
             next = Self.nextPage(http.value(forHTTPHeaderField: "Link"))
         }
         return items
+    }
+
+    /// Throws `NetworkPolicyError.offline` when Offline mode refuses `url`'s host; called before every request.
+    private static func checkPolicy(_ url: URL) throws {
+        guard !NetworkPolicy.allows(url, offline: NetworkPolicy.offline) else { return }
+        throw NetworkPolicyError.offline(host: url.host ?? url.absoluteString)
     }
 
     /// The `rel="next"` URL of an HF `Link` header (paginated tree listings).
@@ -408,6 +415,7 @@ public final class ModelStore: Sendable {
         guard let url = URL(string: "https://huggingface.co/\(file.repo)/resolve/\(file.revision)/\(encoded(file.path))") else {
             throw ModelStoreError.unsafePath(file.path)
         }
+        try Self.checkPolicy(url)
         try FileManager.default.createDirectory(
             at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         let current = OSAllocatedUnfairLock<URLSessionDownloadTask?>(initialState: nil)

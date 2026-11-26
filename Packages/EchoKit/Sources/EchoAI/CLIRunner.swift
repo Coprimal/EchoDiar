@@ -227,6 +227,8 @@ public struct CLIRunner: LLMProvider {
         preset: CLIPreset, command: (arguments: [String], input: String), override: String?, timeout: Duration,
         control: ProcessControl, yield: @Sendable (String) -> Void
     ) async throws {
+        // CLI providers are cloud models: Offline mode refuses them whole, before anything is spawned.
+        if NetworkPolicy.offline { throw NetworkPolicyError.offline(host: "\(preset.executableName) CLI") }
         let shell = ShellEnvironment.shared
         guard let executable = await shell.executable(named: preset.executableName, override: override) else {
             throw LLMError.provider("\(preset.executableName) was not found. Install it or set its path in Settings.")
