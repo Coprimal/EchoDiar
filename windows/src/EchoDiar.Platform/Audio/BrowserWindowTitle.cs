@@ -11,7 +11,8 @@ namespace EchoDiar.Platform.Audio;
 /// <c>BrowserWindowTitle</c>). The detected pid is usually the browser's audio utility process, which has no windows;
 /// the main window belongs to the group's root process (Chrome and Edge keep it in the root), so windows of
 /// <see cref="AudioProcessGroup.RootPid"/> win. Only when the root has none do windows of the group's other pids count.
-/// Window titles come from the system, so no browser-specific code is needed.
+/// Window titles come from the system, so no browser-specific code is needed. It is the browser's front window, not
+/// necessarily the tab or window using the microphone: a match is a heuristic.
 /// <para>
 /// Titles are untrusted: callers only match them (<c>MeetingTitle</c>) and never log them.
 /// </para>

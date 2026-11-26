@@ -13,6 +13,7 @@ public static partial class Loc
     private static readonly HashSet<string> KnownTexts = new(StringComparer.Ordinal)
     {
         "",
+        "\"Always record\" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.",
         "\"Tell speakers apart\" is on. Download a model to tell the other speakers apart.",
         "%@ (approx.)",
         "%@ (cloud)",
@@ -370,6 +371,7 @@ public static partial class Loc
         "EchoDiar needs Screen Recording access. Allow it in System Settings, then quit and reopen EchoDiar.",
         "EchoDiar needs Screen Recording permission to record the screen.",
         "EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.",
+        "EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.",
         "EchoDiar records the other people on the call from your Mac's audio. The test plays a short sound and listens for it. macOS asks for System Audio Recording permission the first time.",
         "EchoDiar records the other people on the call from your PC's audio. The test plays a short sound and listens for it.",
         "EchoDiar records your voice on its own channel, so the transcript knows what you said.",
@@ -1166,6 +1168,7 @@ public static partial class Loc
         "Waiting: energy saver is on",
         "Waiting…",
         "Watched calendars",
+        "Web meetings in a browser",
         "Weekdays (Mon–Fri)",
         "Weekly",
         "Welcome to EchoDiar",

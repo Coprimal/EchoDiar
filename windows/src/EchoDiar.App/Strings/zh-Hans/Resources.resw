@@ -226,6 +226,10 @@
     <value>始终录制</value>
     <comment>Always record</comment>
   </data>
+  <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
+    <value>“始终录制”仅在浏览器最前面窗口的标题显示该服务的会议时适用。EchoDiar 读取的是该窗口，而不是正在使用麦克风的标签页，因此其他情况下会询问。</value>
+    <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>正在生成回答。</value>
     <comment>An answer is being written.</comment>
@@ -1321,6 +1325,10 @@
   <data name="EchoDiarReactsToMeetingsOnlyWhileItRunsTurnOnLaunchAtLoginIn" xml:space="preserve">
     <value>EchoDiar 仅在运行时才会响应会议。请在“通用”中打开“登录时启动”。</value>
     <comment>EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.</comment>
+  </data>
+  <data name="EchoDiarReadsTheBrowserSWindowTitleToTellWhichMeetingService" xml:space="preserve">
+    <value>EchoDiar 会读取浏览器的窗口标题，以判断正在使用哪种会议服务。这需要“无障碍”访问权限。</value>
+    <comment>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</comment>
   </data>
   <data name="EchoDiarRecording" xml:space="preserve">
     <value>EchoDiar，正在录音</value>
@@ -4757,6 +4765,10 @@
   <data name="WatchedCalendars" xml:space="preserve">
     <value>关注的日历</value>
     <comment>Watched calendars</comment>
+  </data>
+  <data name="WebMeetingsInABrowser" xml:space="preserve">
+    <value>浏览器中的网页会议</value>
+    <comment>Web meetings in a browser</comment>
   </data>
   <data name="WeekdaysMonFri" xml:space="preserve">
     <value>工作日（周一至周五）</value>

@@ -226,6 +226,10 @@
     <value>Luôn ghi âm</value>
     <comment>Always record</comment>
   </data>
+  <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
+    <value>"Luôn ghi âm" chỉ áp dụng khi tiêu đề cửa sổ phía trước của trình duyệt hiển thị một cuộc họp của dịch vụ đó. EchoDiar đọc cửa sổ đó, không phải thẻ đang dùng micrô, nên trong các trường hợp khác sẽ hỏi.</value>
+    <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>Đang viết câu trả lời.</value>
     <comment>An answer is being written.</comment>
@@ -1321,6 +1325,10 @@
   <data name="EchoDiarReactsToMeetingsOnlyWhileItRunsTurnOnLaunchAtLoginIn" xml:space="preserve">
     <value>EchoDiar chỉ phản hồi các cuộc họp khi đang chạy. Hãy bật Mở khi đăng nhập trong Chung.</value>
     <comment>EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.</comment>
+  </data>
+  <data name="EchoDiarReadsTheBrowserSWindowTitleToTellWhichMeetingService" xml:space="preserve">
+    <value>EchoDiar đọc tiêu đề cửa sổ của trình duyệt để biết dịch vụ họp nào đang được dùng. Việc này cần quyền Trợ năng.</value>
+    <comment>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</comment>
   </data>
   <data name="EchoDiarRecording" xml:space="preserve">
     <value>EchoDiar, đang ghi âm</value>
@@ -4757,6 +4765,10 @@
   <data name="WatchedCalendars" xml:space="preserve">
     <value>Lịch được theo dõi</value>
     <comment>Watched calendars</comment>
+  </data>
+  <data name="WebMeetingsInABrowser" xml:space="preserve">
+    <value>Cuộc họp web trong trình duyệt</value>
+    <comment>Web meetings in a browser</comment>
   </data>
   <data name="WeekdaysMonFri" xml:space="preserve">
     <value>Ngày trong tuần (T2–T6)</value>

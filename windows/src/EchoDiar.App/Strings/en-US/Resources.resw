@@ -250,6 +250,10 @@
     <value>Always record</value>
     <comment>Always record</comment>
   </data>
+  <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
+    <value>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</value>
+    <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>An answer is being written.</value>
     <comment>An answer is being written.</comment>
@@ -1373,6 +1377,10 @@
   <data name="EchoDiarReactsToMeetingsOnlyWhileItRunsTurnOnLaunchAtLoginIn" xml:space="preserve">
     <value>EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.</value>
     <comment>EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.</comment>
+  </data>
+  <data name="EchoDiarReadsTheBrowserSWindowTitleToTellWhichMeetingService" xml:space="preserve">
+    <value>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</value>
+    <comment>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</comment>
   </data>
   <data name="EchoDiarRecording" xml:space="preserve">
     <value>EchoDiar, recording</value>
@@ -4937,6 +4945,10 @@
   <data name="WatchedCalendars" xml:space="preserve">
     <value>Watched calendars</value>
     <comment>Watched calendars</comment>
+  </data>
+  <data name="WebMeetingsInABrowser" xml:space="preserve">
+    <value>Web meetings in a browser</value>
+    <comment>Web meetings in a browser</comment>
   </data>
   <data name="WeekdaysMonFri" xml:space="preserve">
     <value>Weekdays (Mon–Fri)</value>

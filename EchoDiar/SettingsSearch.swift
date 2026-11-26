@@ -65,6 +65,10 @@ struct SettingsSearchItem: Identifiable {
               tab: .recording, subTab: "meetings"),
         .init(title: "Attach the indicator to the meeting window", keywords: ["pill", "anchor", "accessibility"],
               tab: .recording, subTab: "meetings"),
+        .init(title: "Web meetings in a browser",
+              keywords: ["meet", "teams", "zoom", "browser", "web", "accessibility"]
+              + WebMeetingService.allCases.map(\.displayName),
+              tab: .recording, subTab: "meetings"),
         .init(title: "Stop when the app is quiet for", keywords: ["auto-stop", "inactive", "idle"],
               tab: .recording, subTab: "autoStop"),
         .init(title: "Stop when the call seems over for", keywords: ["auto-stop", "call ended", "hang up"],

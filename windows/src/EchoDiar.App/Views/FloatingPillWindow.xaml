@@ -183,8 +183,8 @@
                         Style="{StaticResource CaptionTextBlockStyle}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <!--
-                            Detected: Record, Not now, Always for <App> (not for browsers). Calendar: Record, Join (with
-                            a meeting link), Not now.
+                            Detected: Record, Not now, Always for <App> (a browser: only on a strict web service
+                            match). Calendar: Record, Join (with a meeting link), Not now.
                         -->
                         <Button
                             x:Name="RecordPromptButton"

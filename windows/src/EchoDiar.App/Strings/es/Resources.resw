@@ -250,6 +250,10 @@
     <value>Grabar siempre</value>
     <comment>Always record</comment>
   </data>
+  <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
+    <value>"Grabar siempre" solo se aplica cuando el título de la ventana del navegador que está delante muestra una reunión de ese servicio. Se lee esa ventana, no la pestaña que usa el micrófono, así que en otros casos EchoDiar pregunta.</value>
+    <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>Se está escribiendo una respuesta.</value>
     <comment>An answer is being written.</comment>
@@ -1373,6 +1377,10 @@
   <data name="EchoDiarReactsToMeetingsOnlyWhileItRunsTurnOnLaunchAtLoginIn" xml:space="preserve">
     <value>EchoDiar solo reacciona a las reuniones mientras está abierto. Activa "Abrir al iniciar sesión" en General.</value>
     <comment>EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.</comment>
+  </data>
+  <data name="EchoDiarReadsTheBrowserSWindowTitleToTellWhichMeetingService" xml:space="preserve">
+    <value>EchoDiar lee el título de la ventana del navegador para saber qué servicio de reuniones se está usando. Esto requiere acceso de Accesibilidad.</value>
+    <comment>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</comment>
   </data>
   <data name="EchoDiarRecording" xml:space="preserve">
     <value>EchoDiar, grabando</value>
@@ -4925,6 +4933,10 @@
   <data name="WatchedCalendars" xml:space="preserve">
     <value>Calendarios seguidos</value>
     <comment>Watched calendars</comment>
+  </data>
+  <data name="WebMeetingsInABrowser" xml:space="preserve">
+    <value>Reuniones web en un navegador</value>
+    <comment>Web meetings in a browser</comment>
   </data>
   <data name="WeekdaysMonFri" xml:space="preserve">
     <value>Días laborables (lun.–vie.)</value>

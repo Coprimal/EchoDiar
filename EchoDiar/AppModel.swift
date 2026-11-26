@@ -152,6 +152,9 @@ final class AppModel {
     var pendingTranscriptTime: Double?
     /// The meeting app whose mic use was detected last (menu "Detected: Zoom"); nil once its mic is off.
     private(set) var detectedMeeting: DetectedMeeting?
+    /// The web service a detected browser meeting seems to be in, from the browser's front window title
+    /// (`AppModel+WebMeetings`); read with `webMeetingMatch(for:)`, which drops a match left from an earlier detection.
+    private(set) var webMatch: WebMeetingMatch?
     /// What the floating pill asks; nil = no question. The end prompt also posts an OS notification, removed with it.
     private(set) var pillPrompt: PillPrompt? {
         didSet { pillPromptChanged(from: oldValue) }
@@ -429,6 +432,8 @@ final class AppModel {
     @ObservationIgnored private var pill: FloatingPillController?
     @ObservationIgnored private var endWatch: EndWatch?
     @ObservationIgnored private var endWatchGeneration = 0
+    /// Bumped per detected meeting: a browser title read for an earlier one is dropped.
+    @ObservationIgnored private var detectionGeneration = 0
     /// Bundle IDs of the meeting apps whose mic is on, per the detector (every known app, ignored ones too).
     @ObservationIgnored private var meetingMics: Set<String> = []
     @ObservationIgnored private var autoStartNoticeTask: Task<Void, Never>?
@@ -3634,8 +3639,8 @@ extension AppModel {
     func recordDetectedMeeting(always: Bool = false) {
         guard case .meetingDetected(let meeting)? = pillPrompt else { return }
         pillPrompt = nil
-        // Never for browsers: any web page using the mic would start a recording.
-        if always, !meeting.app.isBrowser { updateSettings { $0.perAppBehavior[meeting.app.appBundleID] = .always } }
+        // A browser only for its web service, on a strict title match: any web page using the mic would record.
+        if always, let key = alwaysBehaviorKey(for: meeting) { updateSettings { $0.perAppBehavior[key] = .always } }
         startRecording(target: .app(meeting.group), bringForward: false)
     }
 
@@ -3917,6 +3922,9 @@ extension AppModel {
         guard behavior != .ignore else { return }
         if behavior == .always, meeting.app.isBrowser { behavior = .ask }
         detectedMeeting = meeting
+        webMatch = nil
+        detectionGeneration += 1
+        if meeting.app.isBrowser { readBrowserTitle(meeting) }
         guard !isRecording, !isStarting else { return }
         let waiting = calendarWaitEvent.flatMap { Date() < $0.end ? $0 : nil }
         if behavior == .always || waiting != nil {
@@ -3927,6 +3935,37 @@ extension AppModel {
             return
         } else {
             pillPrompt = .meetingDetected(meeting)
+        }
+    }
+
+    /// Upgrades a detected browser meeting once the browser's front window title is read, never blocking the
+    /// detection: a match names the web service on the pill; a strict one with the service set to "Always" also
+    /// starts recording, as `meetingDetected` does for an app. The title is the front window's, not necessarily the
+    /// tab using the mic (a heuristic), so it never suppresses a detection: a stored "Ignore" counts as "Ask".
+    /// Dropped when another detection, its end, a recording or the user's answer on the pill came first.
+    private func readBrowserTitle(_ meeting: DetectedMeeting) {
+        let generation = detectionGeneration
+        // A calendar prompt already up stays and still counts as asking, as for an app's "Always".
+        let calendarPrompt = pillPrompt
+        Task { [weak self] in
+            guard let match = await Self.readWebMeetingMatch(for: meeting), let self,
+                  generation == detectionGeneration, detectedMeeting == meeting else { return }
+            webMatch = match
+            guard match.strict else { return }
+            let prompt = pillPrompt
+            let asking: Bool
+            switch prompt {
+            case .meetingDetected(let shown)?: asking = shown == meeting
+            case .calendarEvent?: asking = prompt == calendarPrompt
+            default: asking = false
+            }
+            guard settings.perAppBehavior[match.service.settingsKey] == .always, asking, !isRecording, !isStarting
+            else { return }
+            NSLog("EchoDiar: web meeting auto-start: \(match.service)")
+            if case .meetingDetected? = prompt { pillPrompt = nil }
+            calendarWaitEvent = nil
+            autoStartedAppName = match.service.displayName
+            startRecording(target: .app(meeting.group), bringForward: false)
         }
     }
 

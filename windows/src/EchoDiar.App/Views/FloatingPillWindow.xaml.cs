@@ -172,6 +172,7 @@ public sealed partial class FloatingPillWindow : Window
             case nameof(AppViewModel.PillPrompt):
             case nameof(AppViewModel.ScreenOn):
             case nameof(AppViewModel.CanStartDuringRecording):
+            case nameof(AppViewModel.WebMatch):
                 Update();
                 break;
         }
@@ -305,13 +306,14 @@ public sealed partial class FloatingPillWindow : Window
         switch (prompt)
         {
             case PillPrompt.MeetingDetected detected:
-                var name = detected.Meeting.Name;
+                // A browser shows its web service's name once the browser's front window title matched.
+                var name = _model.DetectedMeetingDisplayName(detected.Meeting);
                 RecordingCard.SetText(PromptText, Loc.Format("%@ call detected — Record?", name));
                 CountdownText.Visibility = Visibility.Collapsed;
                 RecordPromptButton.Visibility = NotNowButton.Visibility = Visibility.Visible;
                 JoinButton.Visibility = Visibility.Collapsed;
-                // Not for browsers: any web page using the mic would start a recording.
-                AlwaysButton.Visibility = detected.Meeting.App.IsBrowser ? Visibility.Collapsed : Visibility.Visible;
+                // A browser only on a strict web service match: any web page using the mic would record.
+                AlwaysButton.Visibility = _model.AlwaysBehaviorKey(detected.Meeting) is null ? Visibility.Collapsed : Visibility.Visible;
                 AlwaysButton.Content = Loc.Format("Always for %@", name);
                 KeepRecordingButton.Visibility = StopNowButton.Visibility = Visibility.Collapsed;
                 _countdownTimer.Stop();

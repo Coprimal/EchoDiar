@@ -5,7 +5,8 @@ import ApplicationServices
 /// meeting is. The detected pids are the browser's audio helpers, which have no windows, so the title is read
 /// from the browser's main app process (the bundle ID of `DetectedMeeting.bundleID`, e.g. `com.google.Chrome`,
 /// `com.apple.Safari`, `org.mozilla.firefox`). Window titles come from the system's window attributes, so
-/// Chromium browsers, Safari and Firefox need no browser-specific code.
+/// Chromium browsers, Safari and Firefox need no browser-specific code. It is the browser's front window, not
+/// necessarily the tab or window using the microphone: a match is a heuristic.
 ///
 /// Only when EchoDiar is already trusted for Accessibility: it never prompts. Titles are untrusted; callers only
 /// match them (`MeetingTitle`) and never log them.

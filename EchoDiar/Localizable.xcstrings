@@ -4,6 +4,34 @@
     "" : {
 
     },
+    "\"Always record\" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Grabar siempre\" solo se aplica cuando el título de la ventana del navegador que está delante muestra una reunión de ese servicio. Se lee esa ventana, no la pestaña que usa el micrófono, así que en otros casos EchoDiar pregunta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Toujours enregistrer\" ne s’applique que si le titre de la fenêtre du navigateur au premier plan montre une réunion de ce service. EchoDiar lit cette fenêtre, pas l’onglet qui utilise le micro : dans les autres cas, il demande."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Luôn ghi âm\" chỉ áp dụng khi tiêu đề cửa sổ phía trước của trình duyệt hiển thị một cuộc họp của dịch vụ đó. EchoDiar đọc cửa sổ đó, không phải thẻ đang dùng micrô, nên trong các trường hợp khác sẽ hỏi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“始终录制”仅在浏览器最前面窗口的标题显示该服务的会议时适用。EchoDiar 读取的是该窗口，而不是正在使用麦克风的标签页，因此其他情况下会询问。"
+          }
+        }
+      }
+    },
     "%@ (approx.)" : {
       "localizations" : {
         "es" : {
@@ -9979,6 +10007,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EchoDiar 仅在运行时才会响应会议。请在“通用”中打开“登录时启动”。"
+          }
+        }
+      }
+    },
+    "EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar lee el título de la ventana del navegador para saber qué servicio de reuniones se está usando. Esto requiere acceso de Accesibilidad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar lit le titre de la fenêtre du navigateur pour savoir quel service de réunion est utilisé. Cela nécessite l’accès Accessibilité."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar đọc tiêu đề cửa sổ của trình duyệt để biết dịch vụ họp nào đang được dùng. Việc này cần quyền Trợ năng."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar 会读取浏览器的窗口标题，以判断正在使用哪种会议服务。这需要“无障碍”访问权限。"
           }
         }
       }
@@ -30070,6 +30126,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关注的日历"
+          }
+        }
+      }
+    },
+    "Web meetings in a browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reuniones web en un navegador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunions web dans un navigateur"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuộc họp web trong trình duyệt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浏览器中的网页会议"
           }
         }
       }
