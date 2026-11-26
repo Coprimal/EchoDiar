@@ -8,6 +8,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
+using EchoDiar.Core;
 using EchoDiar.Core.Settings;
 
 namespace EchoDiar.AI;
@@ -241,7 +242,10 @@ internal static class ProviderHttp
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
     };
 
-    /// <summary>The client every API client uses by default: no cookies, no automatic redirects (see <see cref="RedirectGuard"/>).</summary>
+    /// <summary>
+    /// The client every API client uses by default: no cookies, no automatic redirects, Offline mode checked before every
+    /// request and redirect (see <see cref="RedirectGuard"/>).
+    /// </summary>
     private static readonly Lazy<HttpClient> Shared = new(() =>
         Wrap(new SocketsHttpHandler
         {
@@ -265,6 +269,16 @@ internal static class ProviderHttp
         return string.Equals(original.Scheme, target.Scheme, StringComparison.OrdinalIgnoreCase)
                && string.Equals(original.Host, target.Host, StringComparison.OrdinalIgnoreCase)
                && original.Port == target.Port;
+    }
+
+    /// <summary>
+    /// Throws <see cref="NetworkPolicyException"/> when Offline mode refuses <paramref name="url"/>'s host; every request
+    /// point calls it before it sends. The exception names the host only, never the URL (its query may carry a key).
+    /// </summary>
+    public static void CheckPolicy(Uri url)
+    {
+        if (NetworkPolicy.Allows(url, NetworkPolicy.Offline)) return;
+        throw new NetworkPolicyException(url.IsAbsoluteUri && url.Host.Length > 0 ? url.Host : "an address without a host");
     }
 
     public static Uri BaseUrl(ProviderConfig config)
@@ -781,8 +795,9 @@ internal static class ProviderHttp
 }
 
 /// <summary>
-/// Follows a redirect only within the original request's origin (<see cref="ProviderHttp.AllowsRedirect"/>); any other
-/// redirect is returned as is, which the callers report as an HTTP error.
+/// Follows a redirect only within the original request's origin (<see cref="ProviderHttp.AllowsRedirect"/>) and only
+/// when Offline mode allows its target; any other redirect is returned as is, which the callers report as an HTTP error.
+/// A request Offline mode refuses throws <see cref="NetworkPolicyException"/> before it is sent.
 /// </summary>
 internal sealed class RedirectGuard(HttpMessageHandler transport) : DelegatingHandler(transport)
 {
@@ -791,6 +806,7 @@ internal sealed class RedirectGuard(HttpMessageHandler transport) : DelegatingHa
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var original = request.RequestUri!;
+        ProviderHttp.CheckPolicy(original);
         var current = request;
         for (var hop = 0; ; hop++)
         {
@@ -798,7 +814,8 @@ internal sealed class RedirectGuard(HttpMessageHandler transport) : DelegatingHa
             if (hop == MaxRedirects || !IsRedirect(response.StatusCode) || response.Headers.Location is not { } location)
                 return response;
             var target = location.IsAbsoluteUri ? location : new Uri(current.RequestUri!, location);
-            if (!ProviderHttp.AllowsRedirect(original, target)) return response;
+            if (!ProviderHttp.AllowsRedirect(original, target) || !NetworkPolicy.Allows(target, NetworkPolicy.Offline))
+                return response;
             current = Follow(current, target, response.StatusCode);
             response.Dispose();
         }

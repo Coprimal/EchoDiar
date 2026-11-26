@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;
+using EchoDiar.Core;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 
@@ -494,6 +495,7 @@ public sealed class ModelStore(string root, HttpClient http, Func<string, long>?
         {
             if (!visited.Add(next.AbsoluteUri)) throw ListingFailed($"The listing of {repo} loops back to {next}.");
             if (visited.Count > MaxPages) throw ListingFailed($"The listing of {repo} has more than {MaxPages} pages.");
+            CheckPolicy(next);
             using var response = await http.GetAsync(next, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode) throw ListingFailed($"HTTP {(int)response.StatusCode} listing {repo}.");
             try
@@ -509,6 +511,12 @@ public sealed class ModelStore(string root, HttpClient http, Func<string, long>?
             next = NextPage(response.Headers.TryGetValues("Link", out var links) ? string.Join(",", links) : null);
         }
         return items;
+    }
+
+    /// <summary>Throws <see cref="NetworkPolicyException"/> (the host only) when Offline mode refuses <paramref name="url"/>; called before every request.</summary>
+    private static void CheckPolicy(Uri url)
+    {
+        if (!NetworkPolicy.Allows(url, NetworkPolicy.Offline)) throw new NetworkPolicyException(url.Host);
     }
 
     /// <summary>One listing page in memory, failing once it exceeds <see cref="MaxPageBytes"/>.</summary>
@@ -551,6 +559,7 @@ public sealed class ModelStore(string root, HttpClient http, Func<string, long>?
     private async Task Fetch(RemoteFile file, string target, Action<long> onBytes, CancellationToken cancellationToken)
     {
         var url = new Uri($"https://{HubHost}/{file.Repo}/resolve/{file.Revision}/{Encode(file.Path.Split('/'))}");
+        CheckPolicy(url);
         using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
