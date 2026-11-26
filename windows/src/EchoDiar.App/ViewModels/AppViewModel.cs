@@ -374,6 +374,8 @@ public sealed partial class AppViewModel : ObservableObject
             {
                 StartupTrace.Write($"begin Conversations = {list.Count}");
                 Conversations = list;
+                // An imported file's placeholder gives way to its listed conversation in the same update.
+                AdoptImportedConversations();
                 StartupTrace.Write("end Conversations");
                 OnLibraryListed();
             });

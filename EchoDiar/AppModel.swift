@@ -59,6 +59,9 @@ final class AppModel {
     var mainWindowVisible = false
     /// The library, newest first, as last emitted by `library.changes()`.
     private(set) var conversations: [Conversation] = []
+    /// Audio files being imported, or whose import failed (`importAudio`), oldest first: cards above the library's, in
+    /// memory only (AppModel+Import.swift).
+    var audioImports: [AudioImport] = []
     /// The last snapshot published by the engine.
     private(set) var snapshot: RecordingEngine.Snapshot
     /// The size of the current recording's files on disk so far, read every 2 s while it runs or is paused
@@ -554,6 +557,7 @@ final class AppModel {
             Task {
                 for await conversations in changes {
                     self.conversations = conversations
+                    adoptImportedConversations()
                     libraryLoaded = true
                     syncLibraryIndex()
                     guard let pending = pendingOpenFolder else { continue }
@@ -2235,6 +2239,13 @@ final class AppModel {
         case .settings: route = returnRoute(settingsReturnRoute)
         case .calendar: route = returnRoute(calendarReturnRoute)
         }
+    }
+
+    /// An import placeholder's id saved as Settings' or the Calendar page's return route becomes its conversation's
+    /// (`adoptImportedConversations`), so Back still opens it.
+    func adoptReturnRoutes(from placeholderID: UUID, to conversationID: UUID) {
+        if settingsReturnRoute == .conversation(placeholderID) { settingsReturnRoute = .conversation(conversationID) }
+        if calendarReturnRoute == .conversation(placeholderID) { calendarReturnRoute = .conversation(conversationID) }
     }
 
     /// `saved`, or the list when it is a conversation that is gone or a recording that has ended.

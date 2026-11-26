@@ -586,6 +586,10 @@
     <value>Huỷ</value>
     <comment>Cancel</comment>
   </data>
+  <data name="CancelImport" xml:space="preserve">
+    <value>Huỷ nhập</value>
+    <comment>Cancel import</comment>
+  </data>
   <data name="CancelTheSelectionEsc" xml:space="preserve">
     <value>Huỷ lựa chọn (Esc)</value>
     <comment>Cancel the selection (Esc)</comment>
@@ -1645,6 +1649,18 @@
   <data name="Ignore" xml:space="preserve">
     <value>Bỏ qua</value>
     <comment>Ignore</comment>
+  </data>
+  <data name="ImportAudio" xml:space="preserve">
+    <value>Nhập âm thanh…</value>
+    <comment>Import Audio…</comment>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>Nhập không thành công</value>
+    <comment>Import failed</comment>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>Đang nhập…</value>
+    <comment>Importing…</comment>
   </data>
   <data name="InAppModelsAreNotOfferedTheLiveTranscriptHoldsTheModelDuring" xml:space="preserve">
     <value>Không dùng các mô hình trong ứng dụng: chép lời trực tiếp chiếm giữ mô hình trong suốt lúc ghi âm.</value>
@@ -3934,6 +3950,10 @@
     <value>Âm thanh và video của các cuộc hội thoại đã chép lời cũ hơn {0} ngày sẽ được chuyển vào Thùng rác mỗi ngày một lần. Hiện không có gì khớp.</value>
     <comment>The audio and video of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now.</comment>
   </data>
+  <data name="TheAudioCouldNotBeImported" xml:space="preserve">
+    <value>Không thể nhập âm thanh.</value>
+    <comment>The audio could not be imported.</comment>
+  </data>
   <data name="TheAudioDeviceChangedWhileRecordingWasStartingTryAgain" xml:space="preserve">
     <value>Thiết bị âm thanh đã thay đổi khi đang bắt đầu ghi âm. Hãy thử lại.</value>
     <comment>The audio device changed while recording was starting. Try again.</comment>
@@ -4269,6 +4289,14 @@
   <data name="ThisEventOnly" xml:space="preserve">
     <value>Chỉ sự kiện này</value>
     <comment>This Event Only</comment>
+  </data>
+  <data name="ThisFileContainsNoAudio" xml:space="preserve">
+    <value>Tệp này không chứa âm thanh.</value>
+    <comment>This file contains no audio.</comment>
+  </data>
+  <data name="ThisFileCouldNotBeReadAsAudio" xml:space="preserve">
+    <value>Không thể đọc tệp này dưới dạng âm thanh.</value>
+    <comment>This file could not be read as audio.</comment>
   </data>
   <data name="ThisLink" xml:space="preserve">
     <value>liên kết này</value>

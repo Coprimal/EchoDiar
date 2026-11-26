@@ -610,6 +610,10 @@
     <value>Cancel</value>
     <comment>Cancel</comment>
   </data>
+  <data name="CancelImport" xml:space="preserve">
+    <value>Cancel import</value>
+    <comment>Cancel import</comment>
+  </data>
   <data name="CancelTheSelectionEsc" xml:space="preserve">
     <value>Cancel the selection (Esc)</value>
     <comment>Cancel the selection (Esc)</comment>
@@ -1697,6 +1701,18 @@
   <data name="Ignore" xml:space="preserve">
     <value>Ignore</value>
     <comment>Ignore</comment>
+  </data>
+  <data name="ImportAudio" xml:space="preserve">
+    <value>Import Audio…</value>
+    <comment>Import Audio…</comment>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>Import failed</value>
+    <comment>Import failed</comment>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>Importing…</value>
+    <comment>Importing…</comment>
   </data>
   <data name="InAppModelsAreNotOfferedTheLiveTranscriptHoldsTheModelDuring" xml:space="preserve">
     <value>In-app models are not offered: the live transcript holds the model during a recording.</value>
@@ -4074,6 +4090,10 @@
     <value>The audio and video of transcribed conversations older than {0} day will be moved to the Recycle Bin once a day. Nothing matches now.</value>
     <comment>The audio and video of transcribed conversations older than %lld days will be moved to the Recycle Bin once a day. Nothing matches now.</comment>
   </data>
+  <data name="TheAudioCouldNotBeImported" xml:space="preserve">
+    <value>The audio could not be imported.</value>
+    <comment>The audio could not be imported.</comment>
+  </data>
   <data name="TheAudioDeviceChangedWhileRecordingWasStartingTryAgain" xml:space="preserve">
     <value>The audio device changed while recording was starting. Try again.</value>
     <comment>The audio device changed while recording was starting. Try again.</comment>
@@ -4445,6 +4465,14 @@
   <data name="ThisEventOnly" xml:space="preserve">
     <value>This Event Only</value>
     <comment>This Event Only</comment>
+  </data>
+  <data name="ThisFileContainsNoAudio" xml:space="preserve">
+    <value>This file contains no audio.</value>
+    <comment>This file contains no audio.</comment>
+  </data>
+  <data name="ThisFileCouldNotBeReadAsAudio" xml:space="preserve">
+    <value>This file could not be read as audio.</value>
+    <comment>This file could not be read as audio.</comment>
   </data>
   <data name="ThisLink" xml:space="preserve">
     <value>this link</value>

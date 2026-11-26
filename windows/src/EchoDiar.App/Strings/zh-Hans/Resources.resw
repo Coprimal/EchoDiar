@@ -586,6 +586,10 @@
     <value>取消</value>
     <comment>Cancel</comment>
   </data>
+  <data name="CancelImport" xml:space="preserve">
+    <value>取消导入</value>
+    <comment>Cancel import</comment>
+  </data>
   <data name="CancelTheSelectionEsc" xml:space="preserve">
     <value>取消选择（Esc）</value>
     <comment>Cancel the selection (Esc)</comment>
@@ -1645,6 +1649,18 @@
   <data name="Ignore" xml:space="preserve">
     <value>忽略</value>
     <comment>Ignore</comment>
+  </data>
+  <data name="ImportAudio" xml:space="preserve">
+    <value>导入音频…</value>
+    <comment>Import Audio…</comment>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>导入失败</value>
+    <comment>Import failed</comment>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>正在导入…</value>
+    <comment>Importing…</comment>
   </data>
   <data name="InAppModelsAreNotOfferedTheLiveTranscriptHoldsTheModelDuring" xml:space="preserve">
     <value>不提供应用内模型：录音期间实时转写会占用模型。</value>
@@ -3934,6 +3950,10 @@
     <value>超过 {0} 天的已转写对话的音频和视频将每天移到废纸篓一次。目前没有匹配项。</value>
     <comment>The audio and video of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now.</comment>
   </data>
+  <data name="TheAudioCouldNotBeImported" xml:space="preserve">
+    <value>无法导入音频。</value>
+    <comment>The audio could not be imported.</comment>
+  </data>
   <data name="TheAudioDeviceChangedWhileRecordingWasStartingTryAgain" xml:space="preserve">
     <value>开始录音时音频设备发生了变化。请再试一次。</value>
     <comment>The audio device changed while recording was starting. Try again.</comment>
@@ -4269,6 +4289,14 @@
   <data name="ThisEventOnly" xml:space="preserve">
     <value>仅此日程</value>
     <comment>This Event Only</comment>
+  </data>
+  <data name="ThisFileContainsNoAudio" xml:space="preserve">
+    <value>此文件不包含音频。</value>
+    <comment>This file contains no audio.</comment>
+  </data>
+  <data name="ThisFileCouldNotBeReadAsAudio" xml:space="preserve">
+    <value>无法将此文件读取为音频。</value>
+    <comment>This file could not be read as audio.</comment>
   </data>
   <data name="ThisLink" xml:space="preserve">
     <value>此链接</value>

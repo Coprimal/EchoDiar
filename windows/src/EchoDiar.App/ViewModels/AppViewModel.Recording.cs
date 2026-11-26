@@ -463,7 +463,7 @@ public sealed partial class AppViewModel
 
     /// <summary>
     /// Folders of finished or recovered sessions whose audio is still the CAF, and folders left compressing. Hidden
-    /// entries and links are skipped (macOS <c>uncompressedFolders</c>). Each with its session id.
+    /// entries, dot-folders and links are skipped (macOS <c>uncompressedFolders</c>). Each with its session id.
     /// </summary>
     private static List<(string Folder, Guid Id)> UncompressedFolders(string root)
     {
@@ -484,6 +484,8 @@ public sealed partial class AppViewModel
         var leftovers = new List<(string Folder, Guid Id)>();
         foreach (var folder in folders)
         {
+            // An import's staging folder (.import-*) is not marked Hidden on Windows.
+            if (Path.GetFileName(folder).StartsWith('.')) continue;
             if (ReadSession(folder) is not { Probe: false, State: SessionState.Stopped or SessionState.Recovered } session) continue;
             if (ReadConversation(folder)?.Status == ConversationStatus.Compressing
                 || (session.AudioFileName == AudioCompressor.CafFileName

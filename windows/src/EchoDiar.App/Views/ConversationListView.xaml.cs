@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
@@ -16,6 +17,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using VirtualKey = Windows.System.VirtualKey;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
 using Windows.UI.Core;
 
 namespace EchoDiar.App.Views;
@@ -31,7 +34,9 @@ namespace EchoDiar.App.Views;
 /// list, which moves down, with Delete and Cancel (Esc, the window's: <see cref="MainWindow"/>). Delete deletes the selection (the
 /// window's key too), else the focused card, else the open conversation (the window's key); when the open conversation goes,
 /// the next card opens. The ListView itself never selects: the cards draw the open conversation and the selection. The
-/// window's ↑/↓ open the previous or next card (<see cref="Move"/>), before the ListView moves the focus itself.
+/// window's ↑/↓ open the previous or next card (<see cref="Move"/>), before the ListView moves the focus itself. Audio
+/// files being imported have their cards above the conversations', on every page; mp3, m4a and wav files dropped on the
+/// list are imported (<see cref="AppViewModel.ImportAudioAsync"/>).
 /// </summary>
 public sealed partial class ConversationListView : UserControl
 {
@@ -47,6 +52,7 @@ public sealed partial class ConversationListView : UserControl
     private readonly ObservableCollection<ListViewItem> _items = [];
     private readonly Dictionary<Guid, (ListViewItem Item, ConversationCard Card)> _cards = [];
     private readonly Dictionary<LibraryBucket, (ListViewItem Item, TextBlock Text)> _headers = [];
+    private readonly Dictionary<Guid, (ListViewItem Item, AudioImportCard Card)> _importCards = [];
 
     private readonly ListSelection _selection = new();
     private readonly RecordingCard _card;
@@ -80,6 +86,9 @@ public sealed partial class ConversationListView : UserControl
         SelectionCancelButton.Click += (_, _) => ClearSelection();
         PreviousPageButton.Click += (_, _) => StepPage(-1);
         NextPageButton.Click += (_, _) => StepPage(1);
+        DropArea.DragOver += OnDragOver;
+        DropArea.DragLeave += (_, _) => DropHighlight.Visibility = Visibility.Collapsed;
+        DropArea.Drop += OnDrop;
         // Also the keys a focused item or the list already handled (Space, Enter).
         AddHandler(KeyDownEvent, new KeyEventHandler(OnKeyDown), handledEventsToo: true);
         Loaded += (_, _) =>
@@ -107,6 +116,7 @@ public sealed partial class ConversationListView : UserControl
             case nameof(AppViewModel.LibraryPage):
             case nameof(AppViewModel.TranscriptionProgress):
             case nameof(AppViewModel.TranscriptionErrors):
+            case nameof(AppViewModel.AudioImports):
                 UpdateRows();
                 break;
             case nameof(AppViewModel.AIJobs):
@@ -143,6 +153,22 @@ public sealed partial class ConversationListView : UserControl
         _listedPage = page.Page;
 
         var wanted = new List<ListViewItem>();
+        // Audio being imported, newest first, below the recording: they list as the newest once imported.
+        foreach (var import in _model.AudioImports.Reverse())
+        {
+            if (!_importCards.TryGetValue(import.Id, out var row))
+            {
+                var card = new AudioImportCard(_model, import);
+                row = (new ListViewItem
+                {
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    MinHeight = 0,
+                    Content = card,
+                }, card);
+                _importCards[import.Id] = row;
+            }
+            wanted.Add(row.Item);
+        }
         var shown = new List<Conversation>();
         foreach (var section in sections)
         {
@@ -175,12 +201,14 @@ public sealed partial class ConversationListView : UserControl
         foreach (var id in _cards.Keys.Where(id => !ids.Contains(id)).ToList()) _cards.Remove(id);
         var buckets = sections.Select(s => s.Bucket).ToHashSet();
         foreach (var bucket in _headers.Keys.Where(bucket => !buckets.Contains(bucket)).ToList()) _headers.Remove(bucket);
+        var imports = _model.AudioImports.Select(i => i.Id).ToHashSet();
+        foreach (var id in _importCards.Keys.Where(id => !imports.Contains(id)).ToList()) _importCards.Remove(id);
 
         // Cards that left the list (search filter, deletion) are not selected; nor any on another page.
         if (pageChanged) _selection.Clear();
         else _selection.Prune(shown.Select(c => c.Id).ToList());
         UpdateCards();
-        UpdateEmptyState(sections.Count == 0, recording, _model.Conversations.Any(_model.Listed));
+        UpdateEmptyState(sections.Count == 0 && imports.Count == 0, recording, _model.Conversations.Any(_model.Listed));
         UpdatePageBar(page);
         StartupTrace.Write($"library rows updated ({shown.Count} rows)");
     }
@@ -311,6 +339,7 @@ public sealed partial class ConversationListView : UserControl
         _card.Selected = _model.Route.Kind == RouteKind.Recording;
         UpdateCards();
         if (selectedId is { } id && _cards.TryGetValue(id, out var row) && _items.Contains(row.Item)) ConversationList.ScrollIntoView(row.Item);
+        else if (selectedId is { } importId && _importCards.TryGetValue(importId, out var import)) ConversationList.ScrollIntoView(import.Item);
     }
 
     // Selection
@@ -327,6 +356,12 @@ public sealed partial class ConversationListView : UserControl
             if (!ReferenceEquals(row.Item.Content, row.Card)) row.Item.Content = row.Card;
             var selected = _selection.IsEmpty ? conversation.Id == _selectedId : _selection.Ids.Contains(conversation.Id);
             row.Card.Update(conversation, selected);
+        }
+        foreach (var import in _model.AudioImports)
+        {
+            if (!_importCards.TryGetValue(import.Id, out var row)) continue;
+            if (!ReferenceEquals(row.Item.Content, row.Card)) row.Item.Content = row.Card;
+            row.Card.Update(import, _selection.IsEmpty && import.Id == _selectedId);
         }
         UpdateSelectionBar();
     }
@@ -360,6 +395,13 @@ public sealed partial class ConversationListView : UserControl
     /// </summary>
     internal bool DeleteOpen()
     {
+        // An open import placeholder: cancelled, or its failed card removed (macOS).
+        if (_model.Route is { Kind: RouteKind.Conversation, ConversationId: { } openId } && _model.FindAudioImport(openId) is { } import)
+        {
+            if (import.State == AudioImportState.Imported) return false;
+            _model.RemoveAudioImport(openId);
+            return true;
+        }
         if (_model.Route is not { Kind: RouteKind.Conversation, ConversationId: { } id }
             || _model.Conversations.FirstOrDefault(c => c.Id == id) is not { } conversation
             || !_model.CanDelete(conversation))
@@ -500,6 +542,40 @@ public sealed partial class ConversationListView : UserControl
     internal Task<bool> DeleteAsync(IReadOnlyList<Conversation> conversations, bool audioOnly, Guid? replacement = null) =>
         Delete is { } delete && conversations.Count > 0 ? delete(conversations, audioOnly, replacement) : Task.FromResult(false);
 
+    // Drop
+
+    /// <summary>Files dragged over the list: copied (imported), with the drop highlight; anything else is refused.</summary>
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        var files = e.DataView.Contains(StandardDataFormats.StorageItems);
+        e.AcceptedOperation = files ? DataPackageOperation.Copy : DataPackageOperation.None;
+        DropHighlight.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The dropped mp3, m4a and wav files are imported; other files and folders are left out.</summary>
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        DropHighlight.Visibility = Visibility.Collapsed;
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var deferral = e.GetDeferral();
+        IReadOnlyList<IStorageItem> items;
+        try
+        {
+            items = await e.DataView.GetStorageItemsAsync();
+        }
+        catch (Exception error)
+        {
+            Debug.WriteLine($"EchoDiar: could not read the dropped files: {error.GetType().Name} 0x{error.HResult:X8}");
+            return;
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+        var paths = items.OfType<StorageFile>().Select(f => f.Path).Where(AppViewModel.AcceptsImport).ToList();
+        if (paths.Count > 0) _ = _model.ImportAudioAsync(paths);
+    }
+
     // Keys
 
     /// <summary>
@@ -513,6 +589,16 @@ public sealed partial class ConversationListView : UserControl
     private void OnKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.OriginalSource is TextBox) return;
+        // An import's card: Enter opens it, Delete cancels it or removes its failed card.
+        if (e.OriginalSource is ListViewItem { Content: AudioImportCard importCard })
+        {
+            if (e.Key == VirtualKey.Enter) _model.Open(importCard.Item.Id);
+            // A selection of cards is the window's Delete.
+            else if (e.Key == VirtualKey.Delete && !e.KeyStatus.WasKeyDown && _selection.IsEmpty) _model.RemoveAudioImport(importCard.Item.Id);
+            else return;
+            e.Handled = true;
+            return;
+        }
         switch (e.Key)
         {
             case VirtualKey.Enter:

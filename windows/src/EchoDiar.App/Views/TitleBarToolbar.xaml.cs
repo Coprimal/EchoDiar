@@ -11,6 +11,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Storage.Pickers;
 using Windows.UI.ViewManagement;
 
 namespace EchoDiar.App.Views;
@@ -21,7 +22,8 @@ namespace EchoDiar.App.Views;
 /// recording, else EchoDiar). The toolbar row: the sidebar button on the library pages (list, conversation, recording),
 /// which hides or shows the library sidebar; Back, always shown and enabled off the list only (the library chat is the
 /// sidebar's Chat tab, not a page to go back from); Record with its options, target and language (Stop, blinking, and
-/// Pause or Resume while recording); Reveal and Delete, always shown and enabled on a conversation; Settings (opens the
+/// Pause or Resume while recording); Import Audio… (a file picker of mp3, m4a and wav files, several at once); Reveal
+/// and Delete, always shown and enabled on a conversation; Settings (opens the
 /// Settings page, or goes back from it), Calendar (the same for the Calendar page); Stack Panes or Side by Side on a
 /// conversation and the live recording (<see cref="AppSettings.StackedPanes"/>); Update while an App Installer update
 /// is available and nothing runs that installing would cut off (macOS hides it while recording); Offline while Offline
@@ -114,6 +116,7 @@ public sealed partial class TitleBarToolbar : UserControl
             if (_model is not null) _model.SettingsModel.ScreenShowsClicks = ScreenClicksCheckBox.IsChecked == true;
         };
         PauseButton.Click += (_, _) => _ = _model?.TogglePauseAsync();
+        ImportButton.Click += (_, _) => _ = ImportAudioAsync();
         RevealButton.Click += (_, _) => Reveal();
         LayoutButton.Click += (_, _) => _model?.ToggleStackedPanes();
         UpdateButton.Click += (_, _) => _ = ConfirmUpdateAsync();
@@ -156,6 +159,33 @@ public sealed partial class TitleBarToolbar : UserControl
         _model = null;
         _blinkTimer?.Stop();
         _blinkTimer = null;
+    }
+
+    /// <summary>The window's handle, which owns Import Audio…'s file picker; set by <see cref="MainWindow"/>.</summary>
+    internal nint WindowHandle { get; set; }
+
+    /// <summary>
+    /// macOS File › Import Audio…: mp3, m4a or wav files, several at once, each imported as a new conversation
+    /// (<see cref="AppViewModel.ImportAudioAsync"/>, which selects the first at once).
+    /// </summary>
+    internal async Task ImportAudioAsync()
+    {
+        if (_model is null || WindowHandle == 0) return;
+        var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.MusicLibrary };
+        foreach (var extension in AppViewModel.ImportExtensions) picker.FileTypeFilter.Add(extension);
+        IReadOnlyList<global::Windows.Storage.StorageFile> files;
+        try
+        {
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WindowHandle);
+            files = await picker.PickMultipleFilesAsync();
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: could not show the audio file picker: {e.GetType().Name} 0x{e.HResult:X8}");
+            return;
+        }
+        if (_model is null || files.Count == 0) return;
+        _ = _model.ImportAudioAsync(files.Select(f => f.Path).Where(AppViewModel.AcceptsImport));
     }
 
     /// <summary>The title row, the window's title bar (<c>MainWindow.SetTitleBar</c>): all of it drags the window.</summary>

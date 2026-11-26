@@ -742,3 +742,107 @@ private struct ProgressRing: View {
         .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
     }
 }
+
+/// An audio file being imported (`AppModel.importAudio`), as a compact row like `ConversationCard`: a waveform, the
+/// file's name, then "Queued", a spinner with "Importing…", or the failure's reason in red with Remove. A click opens
+/// it (`AudioImportDetail`); its context menu cancels the import or removes the failed card.
+struct AudioImportCard: View {
+    let item: AudioImport
+    let model: AppModel
+    var selected = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AppIcon(bundleID: nil)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.callout.weight(.medium))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(item.title)
+                status
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background {
+            if selected { Self.shape.fill(Color.accentColor.opacity(0.18)) }
+        }
+        .modifier(GlassCard(cornerRadius: 12, raised: true, fill: Palette.raisedSurface))
+        .overlay {
+            if selected { Self.shape.strokeBorder(Color.accentColor, lineWidth: 1.5).allowsHitTesting(false) }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { model.open(item.id) }
+        .contextMenu {
+            if case .failed = item.state {
+                Button("Remove") { model.removeAudioImport(item.id) }
+            } else if !item.isImported {
+                Button("Cancel import") { model.removeAudioImport(item.id) }
+            }
+        }
+    }
+
+    private static let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+
+    @ViewBuilder private var status: some View {
+        switch item.state {
+        case .failed(let reason):
+            Text(reason)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(reason)
+            Button("Remove") { model.removeAudioImport(item.id) }
+                .buttonStyle(RowTextButtonStyle())
+                .fixedSize()
+                .foregroundStyle(.secondary)
+        case .queued:
+            Text("Queued")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        case .importing, .imported:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini)
+                Text("Importing…")
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The open import's detail: `DetailLoadingPane` until its conversation is listed (then `MainView` shows that
+/// conversation instead); after a failure, its reason and Remove, in a card like `WelcomeView`'s.
+struct AudioImportDetail: View {
+    let item: AudioImport
+    let model: AppModel
+
+    var body: some View {
+        Group {
+            if case .failed(let reason) = item.state {
+                VStack(spacing: 10) {
+                    Text("Import failed").font(.title2.weight(.semibold))
+                    Text(reason).foregroundStyle(.secondary)
+                    Button("Remove") { model.removeAudioImport(item.id) }
+                        .padding(.top, 6)
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 360)
+                .padding(20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .modifier(GlassCard(cornerRadius: 20))
+            } else {
+                DetailLoadingPane()
+            }
+        }
+        .padding(12)
+        #if DEBUG
+        .onAppear { DetailTiming.log("placeholder", item.id) }
+        #endif
+    }
+}

@@ -30,6 +30,8 @@ struct MainView: View {
     @State private var settingsQuery = ""
     /// The sidebar's page (0-based) of the sorted, searched list; shown clamped to the pages that exist.
     @State private var listPage = 0
+    /// Files are dragged over the library pane: its drop highlight shows.
+    @State private var dropTargeted = false
     /// The window's width, which the toolbar title's room is measured from.
     @State private var windowWidth: CGFloat = 0
     /// The route on screen; it follows `model.route`, with a slide when the page changes.
@@ -646,6 +648,9 @@ struct MainView: View {
            let conversation = model.conversations.first(where: { $0.id == id }) {
             TranscriptView(conversation: conversation, model: model)
                 .id(id)
+        } else if case .conversation(let id) = shownRoute, let item = model.audioImport(id) {
+            AudioImportDetail(item: item, model: model)
+                .id(id)
         } else if shownRoute == .recording && model.isRecording {
             RecordingDetailView(model: model)
         } else {
@@ -664,7 +669,7 @@ struct MainView: View {
         let sections = LibrarySections.sections(from: Array(list[range]), now: .now)
         return VStack(spacing: 0) {
             Group {
-                if sections.isEmpty && model.isRecording && searchTerm.isEmpty {
+                if sections.isEmpty && (model.isRecording || !model.audioImports.isEmpty) && searchTerm.isEmpty {
                     ConversationListView(model: model, sections: [], selectedID: selectedID)
                 } else if !model.conversations.contains(where: listed) {
                     emptyState("No conversations yet")
@@ -679,6 +684,23 @@ struct MainView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if LibraryPaging.pageCount(total: list.count, size: size) > 1 {
                 pageBar(page: page, range: range, total: list.count, size: size)
+            }
+        }
+        // Audio files dropped from the Finder are imported (`AppModel.importAudio`), other files left out; a drop with
+        // none is refused. On the whole pane, so an empty library or a search with no match takes the drop too.
+        .contentShape(Rectangle())
+        .dropDestination(for: URL.self) { urls, _ in
+            let audio = urls.filter { $0.isFileURL && AudioImport.accepts($0) }
+            guard !audio.isEmpty else { return false }
+            model.importAudio(audio)
+            return true
+        } isTargeted: { dropTargeted = $0 }
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(Color.accentColor, lineWidth: 2)
+                    .padding(4)
+                    .allowsHitTesting(false)
             }
         }
         // Conversations added or deleted: still on a page that exists.

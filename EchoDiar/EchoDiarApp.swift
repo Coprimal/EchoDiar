@@ -232,7 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         return credits
     }
 
-    // MARK: - Main menu actions (the menu owns ⌘R, ⇧⌘P, ⌘1, ⌘2, ⌘I, ⌘[, ⌘B and ⌘F, so they work from every window)
+    // MARK: - Main menu actions (the menu owns ⌘R, ⇧⌘P, ⇧⌘I, ⌘1, ⌘2, ⌘I, ⌘[, ⌘B and ⌘F, so they work from every window)
     // The route is set before the window is shown, so a new window opens on that page.
 
     @objc private func toggleRecording() { model.toggleRecording() }
@@ -254,6 +254,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc private func openChat() {
         model.requestChat()
         showMainWindow()
+    }
+
+    /// mp3, m4a, wav or aiff files to import, several at once; on the main window as a sheet when it shows. The
+    /// placeholders are selected before the window is shown, so a new window opens on the first.
+    @objc private func importAudio() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = AudioImport.fileTypes
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        let handler: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            guard response == .OK, let self else { return }
+            model.importAudio(panel.urls)
+            showMainWindow()
+        }
+        if let window, window.isVisible {
+            panel.beginSheetModal(for: window, completionHandler: handler)
+        } else {
+            panel.begin(completionHandler: handler)
+        }
     }
 
     @objc private func goBack() { model.goBack() }
@@ -372,7 +391,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         return true
     }
 
-    /// App menu (About, Check for Updates, Settings, Hide, Quit), File (recording), Edit, View (pages, back, search) and Window menus.
+    /// App menu (About, Check for Updates, Settings, Hide, Quit), File (recording, audio import), Edit, View (pages, back, search) and Window menus.
     private func makeMainMenu() -> NSMenu {
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: String(localized: "About EchoDiar"), action: #selector(showAbout), keyEquivalent: "")
@@ -392,6 +411,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                          keyEquivalent: "r").target = self
         fileMenu.addItem(withTitle: String(localized: "Pause Recording"), action: #selector(togglePause),
                          keyEquivalent: "P").target = self
+        fileMenu.addItem(.separator())
+        fileMenu.addItem(withTitle: String(localized: "Import Audio…"), action: #selector(importAudio),
+                         keyEquivalent: "I").target = self
         let editMenu = NSMenu(title: String(localized: "Edit", comment: "Main menu"))
         editMenu.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         editMenu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")

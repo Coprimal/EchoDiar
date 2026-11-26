@@ -30,6 +30,12 @@ struct ConversationListView: View {
                             .id(Self.recordingCardID)
                             .transition(cardTransition)
                     }
+                    // Audio being imported, below the recording: they list as the newest once imported.
+                    ForEach(model.audioImports.reversed()) { item in
+                        AudioImportCard(item: item, model: model, selected: selection.isEmpty && item.id == selectedID)
+                            .id(item.id)
+                            .transition(cardTransition)
+                    }
                     ForEach(sections) { section in
                         Section {
                             ForEach(section.conversations) { conversation in
@@ -56,6 +62,7 @@ struct ConversationListView: View {
                 .background(OverlayScrollers())
                 .animation(reduceMotion ? nil : Motion.standard, value: sections)
                 .animation(reduceMotion ? nil : Motion.standard, value: model.isRecording)
+                .animation(reduceMotion ? nil : Motion.standard, value: model.audioImports.map(\.id))
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 if !selection.isEmpty {
@@ -122,6 +129,8 @@ struct ConversationListView: View {
             let next = neighbour(of: openID, skipping: [openID])
             guard DeleteMenuItems.delete(.conversation, conversation, model) else { return }
             if let next, model.route == .list { model.open(next, tab: model.detailTab) }
+        } else if let openID, model.audioImport(openID) != nil {
+            model.removeAudioImport(openID)
         }
     }
 
