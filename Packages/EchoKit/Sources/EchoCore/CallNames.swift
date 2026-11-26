@@ -98,10 +98,10 @@ public struct CallNames: Codable, Equatable, Sendable {
         return try JSONDecoder().decode(CallNames.self, from: Data(contentsOf: url))
     }
 
-    /// Writes `call-names.json` atomically into `folder`.
+    /// Writes `call-names.json` atomically into `folder`, compact: the watcher rewrites it while recording.
     public func save(to folder: URL) throws {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.outputFormatting = .sortedKeys
         try encoder.encode(self).write(to: folder.appendingPathComponent(Self.fileName), options: .atomic)
     }
 

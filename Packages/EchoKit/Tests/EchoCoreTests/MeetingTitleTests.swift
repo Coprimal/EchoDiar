@@ -1,4 +1,5 @@
 import EchoCore
+import Foundation
 import Testing
 
 /// Guards browser-call detection from window titles: titles are untrusted, a loose match only labels the meeting,
@@ -68,5 +69,40 @@ struct MeetingTitleTests {
         #expect(MeetingTitle.service(forTitle: "Zoom Meeting " + padding) == .zoom)
         #expect(MeetingTitle.service(forTitle: padding + "Zoom Meeting") == nil)
         #expect(MeetingTitle.strictService(forTitle: padding + "Zoom Meeting") == nil)
+    }
+
+    /// A call page is read only on its service's own https hosts: whole hosts, or dot-boundary subdomains of zoom.us.
+    @Test(arguments: [
+        ("https://meet.google.com/abc-defg-hij", WebMeetingService.meet, true),
+        ("https://MEET.google.com/abc-defg-hij", .meet, true),
+        ("https://teams.microsoft.com/v2/", .teams, true),
+        ("https://teams.live.com/v2/", .teams, true),
+        ("https://teams.cloud.microsoft/", .teams, true),
+        ("https://zoom.us/wc/123/join", .zoom, true),
+        ("https://app.zoom.us/wc/123/join", .zoom, true),
+        ("https://us02web.zoom.us/wc/123/join", .zoom, true),
+        // Look-alike hosts: a suffix past the allowed host, or no dot boundary.
+        ("https://meet.google.com.evil.com/abc-defg-hij", .meet, false),
+        ("https://evilzoom.us/wc/123/join", .zoom, false),
+        ("https://evil.com/meet.google.com", .meet, false),
+        ("https://meet.google.com@evil.com/", .meet, false),
+        ("https://sub.meet.google.com/", .meet, false),
+        ("https://teams.microsoft.com.evil.com/", .teams, false),
+        // Another service's host.
+        ("https://zoom.us/wc/123/join", .meet, false),
+        // Plain http, or another scheme.
+        ("http://meet.google.com/abc-defg-hij", .meet, false),
+        ("http://app.zoom.us/wc/123/join", .zoom, false),
+        ("file:///meet.google.com", .meet, false),
+    ] as [(String, WebMeetingService, Bool)])
+    func callPage(url: String, service: WebMeetingService, allowed: Bool) {
+        #expect(service.isCallPage(URL(string: url)) == allowed)
+    }
+
+    /// A web area without a URL is never read.
+    @Test func callPageNeedsURL() {
+        for service in WebMeetingService.allCases {
+            #expect(!service.isCallPage(nil))
+        }
     }
 }

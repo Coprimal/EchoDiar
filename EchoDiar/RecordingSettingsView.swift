@@ -119,6 +119,15 @@ struct RecordingSettingsView: View {
             .disabled(!model.settings.meetingDetection)
         }
         webMeetingsSection
+        // No "Grant Accessibility…" row of its own: the web meetings section right above shows one while untrusted.
+        if CallAppMarkers.anyShipped {
+            Section {
+                Toggle(isOn: model.setting(\.callSpeakerNames)) {
+                    Text("Name speakers from Zoom, Teams and Meet")
+                    Text("While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.")
+                }
+            }
+        }
     }
 
     /// The web services a browser's window title names (`AppModel+WebMeetings`), beside the apps; brand names are not

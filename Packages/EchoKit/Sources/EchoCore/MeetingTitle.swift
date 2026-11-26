@@ -15,6 +15,17 @@ public enum WebMeetingService: String, Sendable, CaseIterable {
 
     /// Key in `AppSettings.perAppBehavior`, beside the apps' bundle IDs.
     public var settingsKey: String { "web:" + rawValue }
+
+    /// True when `url` is an https page of this service's web client: its host is one of the service's hosts, or (Zoom
+    /// only) a subdomain of zoom.us. Whole hosts or dot-boundary suffixes only, never a substring; nil is refused.
+    public func isCallPage(_ url: URL?) -> Bool {
+        guard let url, url.scheme?.lowercased() == "https", let host = url.host()?.lowercased() else { return false }
+        switch self {
+        case .meet: return host == "meet.google.com"
+        case .teams: return ["teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft"].contains(host)
+        case .zoom: return host == "zoom.us" || host.hasSuffix(".zoom.us")
+        }
+    }
 }
 
 /// Matches a browser's focused window title against web meeting services. Titles are untrusted: they are only matched,

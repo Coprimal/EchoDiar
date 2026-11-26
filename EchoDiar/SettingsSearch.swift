@@ -10,13 +10,15 @@ struct SettingsSearchItem: Identifiable {
     var subTab: String?
     /// The group of AI Providers › Local AI the row is in.
     var localAIGroup: LocalAIGroup?
+    /// False for a row its section hides for now: never matched.
+    var isShown = true
 
     var id: String { "\(tab)/\(subTab ?? "-")/\(title.key)" }
 
     /// True when `term` (trimmed, not empty) is in the title, a keyword, the section title or the inner tab title.
     func matches(_ term: String) -> Bool {
         let term = term.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return false }
+        guard isShown, !term.isEmpty else { return false }
         let texts = [String(localized: title), String(localized: tab.label.title), subTabTitle].compactMap { $0 } + keywords
         return texts.contains { $0.localizedStandardContains(term) }
     }
@@ -69,6 +71,9 @@ struct SettingsSearchItem: Identifiable {
               keywords: ["meet", "teams", "zoom", "browser", "web", "accessibility"]
               + WebMeetingService.allCases.map(\.displayName),
               tab: .recording, subTab: "meetings"),
+        .init(title: "Name speakers from Zoom, Teams and Meet",
+              keywords: ["speaker names", "participants", "call", "accessibility"],
+              tab: .recording, subTab: "meetings", isShown: CallAppMarkers.anyShipped),
         .init(title: "Stop when the app is quiet for", keywords: ["auto-stop", "inactive", "idle"],
               tab: .recording, subTab: "autoStop"),
         .init(title: "Stop when the call seems over for", keywords: ["auto-stop", "call ended", "hang up"],

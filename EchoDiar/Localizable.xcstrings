@@ -15066,6 +15066,34 @@
         }
       }
     },
+    "Name speakers from Zoom, Teams and Meet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombrar a los hablantes desde Zoom, Teams y Meet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nommer les intervenants depuis Zoom, Teams et Meet"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đặt tên người nói từ Zoom, Teams và Meet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 Zoom、Teams 和 Meet 获取说话人姓名"
+          }
+        }
+      }
+    },
     "Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine." : {
       "localizations" : {
         "es" : {
@@ -30434,6 +30462,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "录音时"
+          }
+        }
+      }
+    },
+    "While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante la grabación, EchoDiar lee en este Mac la lista de participantes de la app de llamadas, mediante Accesibilidad, para nombrar a los demás hablantes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendant l’enregistrement, EchoDiar lit sur ce Mac la liste des participants de l’app d’appel, via l’Accessibilité, pour nommer les autres intervenants."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi ghi âm, EchoDiar đọc danh sách người tham gia của ứng dụng gọi điện ngay trên máy Mac này, qua quyền Trợ năng, để đặt tên những người nói khác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制时，EchoDiar 会在这台 Mac 上通过“无障碍”功能读取通话应用的参与者列表，为其他说话人命名。"
           }
         }
       }

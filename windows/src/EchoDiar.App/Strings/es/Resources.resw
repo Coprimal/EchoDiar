@@ -2386,6 +2386,10 @@
     <value>Nombre o término</value>
     <comment>Name or term</comment>
   </data>
+  <data name="NameSpeakersFromZoomTeamsAndMeet" xml:space="preserve">
+    <value>Nombrar a los hablantes desde Zoom, Teams y Meet</value>
+    <comment>Name speakers from Zoom, Teams and Meet</comment>
+  </data>
   <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
     <value>Nombres y términos que la transcripción debe escribir bien. Los usan Whisper y Apple Speech, y sirven para corregir la ortografía en todos los motores.</value>
     <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
@@ -4981,6 +4985,10 @@
   <data name="WhileRecording" xml:space="preserve">
     <value>Durante la grabación</value>
     <comment>While recording</comment>
+  </data>
+  <data name="WhileRecordingEchoDiarReadsTheCallAppSParticipantListOnThisM" xml:space="preserve">
+    <value>Durante la grabación, EchoDiar lee en este Mac la lista de participantes de la app de llamadas, mediante Accesibilidad, para nombrar a los demás hablantes.</value>
+    <comment>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</comment>
   </data>
   <data name="WhisperTranscription" xml:space="preserve">
     <value>Transcripción con Whisper</value>

@@ -413,6 +413,8 @@ final class AppModel {
     @ObservationIgnored private var languageCache: [String: [String]] = [:]
     /// The current recording's transcriber, from its start until the `.idle` snapshot; one per recording.
     @ObservationIgnored private var recordingTranscriber: RecordingTranscriber?
+    /// The current recording's call-app watcher (`beginCallNamesWatch`), until the `.idle` snapshot.
+    @ObservationIgnored private var callNamesWatcher: CallNamesWatcher?
     /// Streamed AI text not in `aiJobText` yet, and its scheduled flush, per job key (see `applyAIUpdate`).
     @ObservationIgnored private var pendingAIText: [UUID?: String] = [:]
     @ObservationIgnored private var aiTextFlush: [UUID?: Task<Void, Never>] = [:]
@@ -715,6 +717,7 @@ final class AppModel {
                 }
                 recordingEvent = event
                 beginEndWatch(target: resolved)
+                beginCallNamesWatch(target: resolved, folder: folder)
                 loadLiveChat(folder)
             } catch {
                 let transcriber = recordingTranscriber
@@ -1031,6 +1034,8 @@ final class AppModel {
                 recordingError = Self.captureFailureMessage(failure, action: .resume)
             } else if state == .paused {
                 await screenRecording.resume()
+            } else {
+                callNamesWatcher?.pause()
             }
         }
     }
@@ -1177,7 +1182,11 @@ final class AppModel {
                     engine.liveSink = nil
                     let transcriber = recordingTranscriber
                     recordingTranscriber = nil
+                    let callNames = callNamesWatcher
+                    callNamesWatcher = nil
                     Task {
+                        // Its last save lands before the transcription reads `call-names.json`.
+                        await callNames?.stop()
                         let outcome = await video?.value
                         if let error = outcome?.finishError { NSLog("EchoDiar: could not finish the screen video: \(error)") }
                         #if DEBUG
@@ -2161,6 +2170,7 @@ final class AppModel {
         let notificationTurnedOn = updated.endPromptNotification && !settings.endPromptNotification
         let notificationTurnedOff = !updated.endPromptNotification && settings.endPromptNotification
         let offlineTurnedOn = updated.offlineMode && !settings.offlineMode
+        let callNamesTurnedOff = !updated.callSpeakerNames && settings.callSpeakerNames
         let ragChanged = updated.ragEnabled != settings.ragEnabled
             || updated.embeddingModelID != settings.embeddingModelID
             // An edit of the API embedder's `embeddingModel` changes `providers`.
@@ -2181,6 +2191,15 @@ final class AppModel {
         if hotKeyChanged { syncHotKey() }
         if notificationTurnedOn { requestNotificationAccess() }
         if notificationTurnedOff { endPromptNotifier.dismiss() }
+        // Off mid-recording: the watch ends (its last save, the attributes reset), then its file goes, so the pipeline
+        // applies no partial names. Turned on mid-recording, no watch starts: the next recording's does.
+        if callNamesTurnedOff, let watcher = callNamesWatcher {
+            callNamesWatcher = nil
+            Task {
+                await watcher.stop()
+                try? FileManager.default.removeItem(at: watcher.folder.appendingPathComponent(CallNames.fileName))
+            }
+        }
         // A pass still running would keep embedding with the old choice.
         if ragChanged { syncLibraryIndex(restart: true) }
     }
@@ -3977,6 +3996,27 @@ extension AppModel {
         guard detectedMeeting?.bundleID == meeting.bundleID else { return }
         detectedMeeting = nil
         if case .meetingDetected(let shown)? = pillPrompt, shown.bundleID == meeting.bundleID { pillPrompt = nil }
+    }
+
+    /// With "Name speakers from Zoom, Teams and Meet" on, Accessibility granted and the call app's markers not empty
+    /// (`CallNamesWatcher.Target`): watches the recorded app until the `.idle` snapshot. A browser in the detected
+    /// meeting's web service, else (no detection, the source picker, a title not read yet) in any service its call
+    /// window's title names. No AX call here.
+    private func beginCallNamesWatch(target: CaptureTarget, folder: URL) {
+        // The engine may already have stopped (disk full), its end snapshot handled.
+        guard settings.callSpeakerNames, case .app(let group) = target, engine.currentSnapshot().state != .idle,
+              let app = MeetingApps.app(forBundleID: group.bundleID) else { return }
+        // The resolved group may differ from the detection's: matched by bundle ID. Only a strict title match pins the
+        // service; a loose one (any title naming a service) leaves every service with markers open.
+        let service = detectedMeeting.flatMap { meeting in
+            meeting.bundleID == group.bundleID
+                ? webMeetingMatch(for: meeting).flatMap { $0.strict ? $0.service : nil } : nil
+        }
+        guard let watched = CallNamesWatcher.Target(app: app, bundleID: group.bundleID, service: service),
+              AXIsProcessTrusted() else { return }
+        callNamesWatcher = CallNamesWatcher(target: watched, folder: folder) { [engine] in
+            engine.fileTime(atHostTime: mach_absolute_time())
+        }
     }
 
     /// Feeds the end monitor's call-ended trigger whether the recorded meeting app's mic is on (any known app's for a

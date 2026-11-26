@@ -2286,6 +2286,10 @@
     <value>Tên hoặc thuật ngữ</value>
     <comment>Name or term</comment>
   </data>
+  <data name="NameSpeakersFromZoomTeamsAndMeet" xml:space="preserve">
+    <value>Đặt tên người nói từ Zoom, Teams và Meet</value>
+    <comment>Name speakers from Zoom, Teams and Meet</comment>
+  </data>
   <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
     <value>Các tên và thuật ngữ cần viết đúng trong bản chép lời. Whisper và Apple Speech dùng danh sách này, và nó cũng giúp sửa chính tả với mọi công cụ.</value>
     <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
@@ -4813,6 +4817,10 @@
   <data name="WhileRecording" xml:space="preserve">
     <value>Trong khi ghi âm</value>
     <comment>While recording</comment>
+  </data>
+  <data name="WhileRecordingEchoDiarReadsTheCallAppSParticipantListOnThisM" xml:space="preserve">
+    <value>Khi ghi âm, EchoDiar đọc danh sách người tham gia của ứng dụng gọi điện ngay trên máy Mac này, qua quyền Trợ năng, để đặt tên những người nói khác.</value>
+    <comment>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</comment>
   </data>
   <data name="WhisperTranscription" xml:space="preserve">
     <value>Chép lời Whisper</value>

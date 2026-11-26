@@ -2286,6 +2286,10 @@
     <value>名称或术语</value>
     <comment>Name or term</comment>
   </data>
+  <data name="NameSpeakersFromZoomTeamsAndMeet" xml:space="preserve">
+    <value>从 Zoom、Teams 和 Meet 获取说话人姓名</value>
+    <comment>Name speakers from Zoom, Teams and Meet</comment>
+  </data>
   <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
     <value>转写文本中需要正确拼写的名称和术语。供 Whisper 和 Apple Speech 使用，并用于在所有引擎上纠正拼写。</value>
     <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
@@ -4813,6 +4817,10 @@
   <data name="WhileRecording" xml:space="preserve">
     <value>录音时</value>
     <comment>While recording</comment>
+  </data>
+  <data name="WhileRecordingEchoDiarReadsTheCallAppSParticipantListOnThisM" xml:space="preserve">
+    <value>录制时，EchoDiar 会在这台 Mac 上通过“无障碍”功能读取通话应用的参与者列表，为其他说话人命名。</value>
+    <comment>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</comment>
   </data>
   <data name="WhisperTranscription" xml:space="preserve">
     <value>Whisper 转写</value>

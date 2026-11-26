@@ -53,6 +53,9 @@ public struct CallAppMarkers: Equatable, Sendable {
     public static let zoom = CallAppMarkers()
     public static let meet = CallAppMarkers()
     public static let teams = CallAppMarkers()
+
+    /// True once any call app's markers are encoded: until then the speaker-names setting is hidden, as it does nothing.
+    public static var anyShipped: Bool { [zoom, meet, teams].contains { $0 != CallAppMarkers() } }
 }
 
 /// One reading of a call app's tree: who is marked as talking, who is in the call, and the user.
