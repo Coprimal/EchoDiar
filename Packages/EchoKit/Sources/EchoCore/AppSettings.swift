@@ -175,6 +175,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var menuBarRecordingInfo: MenuBarRecordingInfo
     /// Offline mode: nothing leaves the machine, only loopback hosts are reached (`NetworkPolicy`).
     public var offlineMode: Bool
+    /// Custom vocabulary: names and terms used as a transcription prompt, to respell transcripts and as a spelling
+    /// line in AI prompts (`Vocabulary`).
+    public var vocabulary: [String]
 
     public static let defaultEmbeddingModelID = "mlx-qwen3-embedding-0.6b"
 
@@ -260,7 +263,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         screenRecordingEnabled: Bool = false,
         screenCameraBlur: Bool = true,
         menuBarRecordingInfo: MenuBarRecordingInfo = .fileSize,
-        offlineMode: Bool = false
+        offlineMode: Bool = false,
+        vocabulary: [String] = []
     ) {
         self.launchAtLogin = launchAtLogin
         self.defaultLanguage = defaultLanguage
@@ -344,6 +348,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.screenCameraBlur = screenCameraBlur
         self.menuBarRecordingInfo = menuBarRecordingInfo
         self.offlineMode = offlineMode
+        self.vocabulary = vocabulary
     }
 
     public static let autoDeleteDaysRange = 1...3650
@@ -378,7 +383,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case screenFPS, screenQuality, screenShowsCursor, screenShowsClicks, screenTranscribes, screenSource
         case transcriptVideoLayout
         case screenCamera, screenKeyStrokes, screenAllKeys, screenRecordingEnabled
-        case screenCameraBlur, offlineMode
+        case screenCameraBlur, offlineMode, vocabulary
         // Stored under a new name: development builds wrote "menuBarRecordingInfo": "iconOnly" before the default
         // became the file size, and that stale value must not stick.
         case menuBarRecordingInfo = "menuBarRecordingDetail"
@@ -487,6 +492,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         menuBarRecordingInfo =
             try container.decodeIfPresent(MenuBarRecordingInfo.self, forKey: .menuBarRecordingInfo) ?? .fileSize
         offlineMode = try container.decodeIfPresent(Bool.self, forKey: .offlineMode) ?? false
+        vocabulary = try container.decodeIfPresent([String].self, forKey: .vocabulary) ?? []
     }
 
     /// One-time move to "key saved = available" for cloud providers (settings only, no Keychain read). Every cloud

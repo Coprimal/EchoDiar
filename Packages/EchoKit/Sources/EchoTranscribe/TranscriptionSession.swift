@@ -13,9 +13,13 @@ protocol TranscriptionSession: AnyObject {
 
 enum TranscriptionSessions {
     /// Loads a session for a WhisperKit or Parakeet entry; nil for other runtimes, which only transcribe files.
-    static func load(entry: ModelEntry, folder: URL) async throws -> (any TranscriptionSession)? {
+    /// `vocabulary` is set on the session for all its chunks (Parakeet ignores it).
+    static func load(
+        entry: ModelEntry, folder: URL, vocabulary: Vocabulary
+    ) async throws -> (any TranscriptionSession)? {
         switch entry.runtime {
-        case .whisperKit: return try await WhisperKitEngine(entry: entry, folder: folder).session()
+        case .whisperKit:
+            return try await WhisperKitEngine(entry: entry, folder: folder, vocabulary: vocabulary).session()
         case .fluidAudio: return try await ParakeetEngine(entry: entry, folder: folder).session()
         default: return nil
         }

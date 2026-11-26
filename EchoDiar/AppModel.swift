@@ -490,6 +490,7 @@ final class AppModel {
     /// `--measure`, `--transcribe`, `--download-model` and `--delete-model`.
     func start() {
         settings = store.load()
+        aiService.setSpellingTerms(settings.vocabulary)
         // Before anything here or the updater (started after this) reaches the network.
         applyOfflineMode(turnedOn: false)
         // Before any launch-time automatic path (library indexing, retried transcriptions) reads the providers.
@@ -797,7 +798,8 @@ final class AppModel {
         else { return nil }
         let transcriber = RecordingTranscriber(
             entry: entry, folder: folder, gate: modelGate, idleRelease: .seconds(settings.modelIdleMinutes * 60),
-            deferWhenConstrained: settings.deferTranscriptionWhenConstrained, displayOnly: displayOnly
+            deferWhenConstrained: settings.deferTranscriptionWhenConstrained, displayOnly: displayOnly,
+            vocabulary: Vocabulary(settings.vocabulary)
         ) { [engine] in engine.currentLanguage() ?? language }
         Task { await transcriber.start() }
         let appleSpeech = entry.runtime == .appleSpeech
@@ -1558,7 +1560,8 @@ final class AppModel {
             // Per job rather than a re-created pipeline: the pipeline and its progress stream live as long as the app.
             processNow: processNow || !settings.deferTranscriptionWhenConstrained,
             speakerCountHint: settings.speakerCountHint,
-            diarizerID: settings.defaultDiarizerModelID, diarize: settings.diarization, prior: prior)
+            diarizerID: settings.defaultDiarizerModelID, diarize: settings.diarization, prior: prior,
+            vocabulary: settings.vocabulary)
         transcriptionErrors[session.id] = nil
         // Set now so the card leaves its button before the pipeline's first event arrives.
         transcriptionProgress[session.id] = JobProgress(conversationID: session.id, step: .queued, fraction: 0)
@@ -2148,6 +2151,7 @@ final class AppModel {
             // An edit of the API embedder's `embeddingModel` changes `providers`.
             || (updated.embeddingModelID.hasPrefix(Self.apiEmbedderPrefix) && updated.providers != settings.providers)
         settings = updated
+        aiService.setSpellingTerms(updated.vocabulary)
         applyOfflineMode(turnedOn: offlineTurnedOn)
         if !updated.screenRecordingEnabled { systemAudioOff = false }
         do {
@@ -2753,7 +2757,7 @@ extension AppModel {
             }
             let maxCharacters = Self.catchUpCharacters(
                 contextWindow: context, lines: lines, title: title, startedAt: startedAt, elapsed: elapsed,
-                language: language, length: length)
+                language: language, length: length, vocabulary: Vocabulary(settings.vocabulary))
             guard let plan = CatchUpPlan.make(
                 lines: lines, log: log, fromStart: fromStart, maxCharacters: maxCharacters) else {
                 recordingCatchUps = log.catchUps
@@ -2781,19 +2785,20 @@ extension AppModel {
         aiService.stop(run.jobID)
     }
 
-    /// The characters of live lines that fit `contextWindow` beside the catch-up's instructions and header, as the
-    /// summaries count them (`TranscriptChunker`: UTF-8 bytes / 4 per token, 20% kept for the answer); characters
-    /// per byte of `lines`' text, so accented and CJK text count as many tokens as for a summary.
+    /// The characters of live lines that fit `contextWindow` beside the catch-up's instructions, header and
+    /// `vocabulary`'s spelling line (which `AIService.catchUp` adds), as the summaries count them
+    /// (`TranscriptChunker`: UTF-8 bytes / 4 per token, 20% kept for the answer); characters per byte of `lines`'
+    /// text, so accented and CJK text count as many tokens as for a summary.
     private static func catchUpCharacters(
         contextWindow: Int, lines: [CatchUpLine], title: String, startedAt: Date, elapsed: Double,
-        language: OutputLanguage?, length: AnswerLength
+        language: OutputLanguage?, length: AnswerLength, vocabulary: Vocabulary
     ) -> Int {
         let empty = CatchUpPlan(
             previous: nil, context: [], transcript: [], omitted: true, fullPass: true, throughLineID: -1,
             throughTime: 0)
-        let instructions = PromptBuilder.catchUpMessages(
+        let instructions = PromptBuilder.withSpellingLine(PromptBuilder.catchUpMessages(
             plan: empty, title: title, startedAt: startedAt, elapsed: elapsed, language: language, length: length
-        ).reduce(0) { $0 + TranscriptChunker.estimateTokens($1.content) }
+        ), vocabulary).reduce(0) { $0 + TranscriptChunker.estimateTokens($1.content) }
         let bytes = TranscriptChunker.budget(contextWindow: contextWindow, instructionTokens: instructions) * 4
         let textBytes = lines.reduce(0) { $0 + $1.text.utf8.count }
         guard textBytes > 0 else { return bytes }
@@ -2917,7 +2922,8 @@ extension AppModel {
             }
             let maxCharacters = LiveChatPlan.characterBudget(
                 contextWindow: context, lines: lines, title: title, startedAt: startedAt, elapsed: elapsed,
-                question: question, history: history, language: language, length: length)
+                question: question, history: history, language: language, length: length,
+                vocabulary: Vocabulary(settings.vocabulary))
             let plan = LiveChatPlan.make(lines: lines, catchUps: log.catchUps, maxCharacters: maxCharacters)
             let messages = PromptBuilder.liveQuestionMessages(
                 plan: plan, title: title, startedAt: startedAt, elapsed: elapsed, question: question,
@@ -3064,14 +3070,16 @@ extension AppModel {
     /// never the saved setting) sets "Transcribe while recording": `on` starts the transcriber that
     /// `startRecordingTranscriber` gives (WhisperKit, Parakeet, or Apple Speech on macOS 26+), feeds it the fixture in
     /// 100 ms blocks at `--pace` (absolute deadlines, `duration / pace` in all), then at Stop awaits its `finish()` and
-    /// passes the prior to `finishRecording` (`result.json` gains `transcriber`). Other flags are ignored.
+    /// passes the prior to `finishRecording` (`result.json` gains `transcriber`). `--vocabulary "A;B"` (none, never the
+    /// saved setting): semicolon-separated custom vocabulary terms, for both the recording transcriber and the job.
+    /// Other flags are ignored.
     private func runMeasureHarness() -> Bool {
         guard ProcessInfo.processInfo.arguments.contains("--measure") else { return false }
         guard let fixturePath = Self.harnessValue(after: "--measure"), let outPath = Self.harnessValue(after: "--out")
         else {
             Self.fail("usage: --measure <2-channel 16 kHz CAF> --out <dir> [--engine <catalog id>] "
                 + "[--diarizer <catalog id>] [--language <code>] [--pace <x>] [--diarization on|off] "
-                + "[--incremental on|off] [--tag <git sha>]")
+                + "[--incremental on|off] [--vocabulary \"A;B\"] [--tag <git sha>]")
         }
         let out = URL(fileURLWithPath: outPath, isDirectory: true)
         do {
@@ -3092,10 +3100,11 @@ extension AppModel {
         let pace = Self.harnessValue(after: "--pace").map { Double($0) ?? 0 } ?? 1
         let diarization = Self.harnessValue(after: "--diarization") ?? "on"
         let incremental = Self.harnessValue(after: "--incremental") ?? "off"
+        let vocabulary = Self.harnessValue(after: "--vocabulary")?.components(separatedBy: ";") ?? []
         run.fields["tag"] = Self.harnessValue(after: "--tag") ?? NSNull()
         run.fields["options"] = [
             "fixture": fixture.path, "engine": engineID, "diarizer": diarizerFlag ?? NSNull(), "language": language,
-            "pace": pace, "diarization": diarization, "incremental": incremental,
+            "pace": pace, "diarization": diarization, "incremental": incremental, "vocabulary": vocabulary,
         ] as [String: Any]
         run.fields["otherInstances"] = MeasureRun.otherInstances()
         run.fields["appNap"] = "suppressed"
@@ -3132,6 +3141,7 @@ extension AppModel {
         measured.deleteAudioAfterTranscription = false
         measured.keepUncompressedAudio = false
         measured.deferTranscriptionWhenConstrained = false
+        measured.vocabulary = vocabulary
         settings = measured
 
         // What the job resolves to (as `submitTranscription` does): local engines only, installed, no stand-in.

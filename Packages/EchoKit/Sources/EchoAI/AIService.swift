@@ -41,9 +41,17 @@ public actor AIService {
 
     private let gate: ModelLoadGate
     private nonisolated let jobs = Jobs()
+    /// The custom vocabulary whose spelling line ends the system message of every summary, question and catch-up.
+    private nonisolated let vocabulary = Mutex(Vocabulary([]))
 
     public init(gate: ModelLoadGate) {
         self.gate = gate
+    }
+
+    /// The custom vocabulary terms (the setting, cleaned by `Vocabulary`); jobs started afterwards spell them.
+    public nonisolated func setSpellingTerms(_ terms: [String]) {
+        let vocabulary = Vocabulary(terms)
+        self.vocabulary.withLock { $0 = vocabulary }
     }
 
     /// Ends every running job, saving what each has streamed; their streams then finish without an error.
@@ -84,13 +92,14 @@ public actor AIService {
         conversation: Conversation, transcript: Transcript, provider: any LLMProvider, providerID: String,
         model: String, language: String, length: AnswerLength = .full, jobID: UUID = UUID()
     ) -> AsyncThrowingStream<Update, Error> {
-        job(id: jobID, provider: provider, model: model) { backend, yield, isStopped in
+        let vocabulary = vocabulary.withLock { $0 }
+        return job(id: jobID, provider: provider, model: model) { backend, yield, isStopped in
             let summary: String
             var cut = false
             do {
                 summary = try await Self.summary(
                     conversation: conversation, transcript: transcript, provider: provider, backend: backend,
-                    model: model, language: language, length: length, yield: yield)
+                    model: model, language: language, length: length, vocabulary: vocabulary, yield: yield)
             } catch let interrupted as Interrupted where isStopped() && !interrupted.text.isEmpty {
                 (summary, cut) = (interrupted.text, true)
             }
@@ -109,16 +118,18 @@ public actor AIService {
         language: String, length: AnswerLength = .full, jobID: UUID = UUID()
     ) -> AsyncThrowingStream<Update, Error> {
         let asked = Date()
+        let vocabulary = vocabulary.withLock { $0 }
         return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
             let turns = Self.turns(history, limit: historyLimit)
             let language = Self.answerLanguage(setting: language, provider: provider)
             let context = await provider.contextWindow(model: model)
             let excerpts = TranscriptChunker.questionExcerpts(
                 conversation: conversation, transcript: transcript, question: question, summary: summary,
-                contextWindow: context, history: turns, language: language, length: length)
-            let messages = PromptBuilder.questionMessages(
+                contextWindow: Self.planningContext(context, vocabulary), history: turns, language: language,
+                length: length)
+            let messages = PromptBuilder.withSpellingLine(PromptBuilder.questionMessages(
                 conversation: conversation, transcript: transcript, excerpts: excerpts, summary: summary,
-                question: question, history: turns, language: language, length: length)
+                question: question, history: turns, language: language, length: length), vocabulary)
             let answer: String
             do {
                 answer = try await Self.answer(messages, backend: backend, model: model, context: context, yield: yield)
@@ -142,10 +153,11 @@ public actor AIService {
         language: String, length: AnswerLength = .full, folder: URL, jobID: UUID = UUID()
     ) -> AsyncThrowingStream<Update, Error> {
         let asked = Date()
+        let vocabulary = vocabulary.withLock { $0 }
         return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
-            let messages = PromptBuilder.libraryQuestionMessages(
+            let messages = PromptBuilder.withSpellingLine(PromptBuilder.libraryQuestionMessages(
                 question: question, sources: sources, history: Self.turns(history, limit: historyLimit),
-                language: Self.answerLanguage(setting: language, provider: provider), length: length)
+                language: Self.answerLanguage(setting: language, provider: provider), length: length), vocabulary)
             let context = await provider.contextWindow(model: model)
             let answer: String
             do {
@@ -179,6 +191,7 @@ public actor AIService {
             }
         }
         let asked = Date()
+        let messages = PromptBuilder.withSpellingLine(messages, vocabulary.withLock { $0 })
         return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
             let context = await provider.contextWindow(model: model)
             let text: String
@@ -210,6 +223,7 @@ public actor AIService {
             }
         }
         let asked = Date()
+        let messages = PromptBuilder.withSpellingLine(messages, vocabulary.withLock { $0 })
         return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
             let context = await provider.contextWindow(model: model)
             let answer: String
@@ -326,7 +340,8 @@ public actor AIService {
 
     private static func summary(
         conversation: Conversation, transcript: Transcript, provider: any LLMProvider, backend: Backend, model: String,
-        language setting: String, length: AnswerLength, yield: @escaping @Sendable (Update) -> Void
+        language setting: String, length: AnswerLength, vocabulary: Vocabulary,
+        yield: @escaping @Sendable (Update) -> Void
     ) async throws -> String {
         guard !transcript.segments.isEmpty else { throw LLMError.provider("The transcript is empty.") }
         var language = OutputLanguage.resolve(setting: setting, transcript: transcript)
@@ -335,42 +350,50 @@ public actor AIService {
             language = language.englishFallback()
         }
         let context = await provider.contextWindow(model: model)
+        let planning = planningContext(context, vocabulary)
         let plan = TranscriptChunker.summaryPlan(
             conversation: conversation, transcript: transcript, language: language, length: length,
-            contextWindow: context)
+            contextWindow: planning)
         guard case .mapReduce(let chunks) = plan else {
-            let messages = PromptBuilder.summaryMessages(
-                conversation: conversation, transcript: transcript, language: language, length: length)
+            let messages = PromptBuilder.withSpellingLine(PromptBuilder.summaryMessages(
+                conversation: conversation, transcript: transcript, language: language, length: length), vocabulary)
             return try await answer(messages, backend: backend, model: model, context: context, yield: yield)
         }
         var notes: [String] = []
         for (index, chunk) in chunks.enumerated() {
             yield(.status("Reading part \(index + 1) of \(chunks.count)…"))
-            let messages = PromptBuilder.mapMessages(
+            let messages = PromptBuilder.withSpellingLine(PromptBuilder.mapMessages(
                 conversation: conversation, transcript: transcript, chunk: chunk, part: index + 1, count: chunks.count,
-                previousSummary: notes.last.map(summaryLine), language: language)
+                previousSummary: notes.last.map(summaryLine), language: language), vocabulary)
             notes.append(try await answer(messages, backend: backend, model: model, context: context))
         }
         while true {
             let groups = TranscriptChunker.reduceGroups(
                 notes: notes, conversation: conversation, transcript: transcript, language: language, length: length,
-                contextWindow: context)
+                contextWindow: planning)
             if groups.count <= 1 {
                 yield(.status("Writing the summary…"))
-                let messages = PromptBuilder.reduceMessages(
+                let messages = PromptBuilder.withSpellingLine(PromptBuilder.reduceMessages(
                     conversation: conversation, transcript: transcript, notes: groups.first ?? [], language: language,
-                    length: length)
+                    length: length), vocabulary)
                 return try await answer(messages, backend: backend, model: model, context: context, yield: yield)
             }
             var merged: [String] = []
             for (index, group) in groups.enumerated() {
                 yield(.status("Merging notes \(index + 1) of \(groups.count)…"))
-                let messages = PromptBuilder.reduceMessages(
-                    conversation: conversation, transcript: transcript, notes: group, language: language)
+                let messages = PromptBuilder.withSpellingLine(PromptBuilder.reduceMessages(
+                    conversation: conversation, transcript: transcript, notes: group, language: language), vocabulary)
                 merged.append(try await answer(messages, backend: backend, model: model, context: context))
             }
             notes = merged
         }
+    }
+
+    /// The context window `TranscriptChunker` plans with: `context` less the tokens of `vocabulary`'s spelling line,
+    /// which `PromptBuilder.withSpellingLine` adds to the prompts it sizes.
+    private static func planningContext(_ context: Int, _ vocabulary: Vocabulary) -> Int {
+        let line = vocabulary.spellingLine
+        return line.isEmpty ? context : context - TranscriptChunker.estimateTokens("\n" + line)
     }
 
     /// The map note's "Summary:" line (the next chunk's context), the text after it when the line has nothing else

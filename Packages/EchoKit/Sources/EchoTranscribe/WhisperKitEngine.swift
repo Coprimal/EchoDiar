@@ -48,10 +48,13 @@ public struct WhisperKitEngine: TranscriptionEngine {
 
     public let entry: ModelEntry
     public let folder: URL
+    /// The custom vocabulary, also given to each `Session`.
+    public let vocabulary: Vocabulary
 
-    public init(entry: ModelEntry, folder: URL) {
+    public init(entry: ModelEntry, folder: URL, vocabulary: Vocabulary = Vocabulary([])) {
         self.entry = entry
         self.folder = folder
+        self.vocabulary = vocabulary
     }
 
     public func transcribe(
@@ -99,9 +102,10 @@ public struct WhisperKitEngine: TranscriptionEngine {
         let total = max(1, duration)
         let windowSamples = (entry.windowSeconds ?? Self.defaultWindowSeconds) * WhisperKit.sampleRate
         var segments: [RawSegment] = []
+        let prompt = Self.whisperPrompt(vocabulary, tokenizer: whisper.tokenizer)
         for range in ranges {
             let language = range.language.map(Self.whisperLanguage)
-            let options = Self.decodingOptions(language: language)
+            let options = Self.decodingOptions(language: language, promptTokens: prompt?.tokens)
             let rangeEnd = min(range.end ?? duration, duration)
             var slabStart = range.start
             while slabStart < rangeEnd {
@@ -126,7 +130,7 @@ public struct WhisperKitEngine: TranscriptionEngine {
                             audioArray: chunk.audioSamples, decodeOptions: options)
                         segments += Self.speechSegments(
                             results, in: chunk.audioSamples, offset: offset, detectLanguage: language == nil,
-                            voicing: voicing)
+                            voicing: voicing, prompt: prompt?.text)
                     }
                     let done = offset + Double(chunk.audioSamples.count) / sampleRate
                     progress(min(1, done / total))
@@ -138,28 +142,64 @@ public struct WhisperKitEngine: TranscriptionEngine {
         return segments
     }
 
-    /// Whisper's options for a window: `language` is a Whisper code, nil detects it per window.
-    static func decodingOptions(language: String?) -> DecodingOptions {
+    /// Whisper's options for a window: `language` is a Whisper code, nil detects it per window; `promptTokens`
+    /// condition the decoder (nil: no prompt).
+    static func decodingOptions(language: String?, promptTokens: [Int]? = nil) -> DecodingOptions {
         DecodingOptions(
             language: language,
             detectLanguage: language == nil,
             skipSpecialTokens: true,
-            wordTimestamps: false
+            wordTimestamps: false,
+            promptTokens: promptTokens
         )
+    }
+
+    /// The most tokens a Whisper prompt may have. WhisperKit's decoder holds 224 tokens and keeps only a prompt's
+    /// last 111, so a longer prompt crowds out the window's text and loses its lead-in and first terms.
+    static let maxPromptTokens = 60
+
+    /// The vocabulary's Whisper prompt and its tokens (special tokens dropped), cut by `fittingPrompt`; nil without
+    /// terms or a tokenizer. The echo filters must get this `text`: it is what the decoder was given.
+    static func whisperPrompt(
+        _ vocabulary: Vocabulary, tokenizer: WhisperTokenizer?
+    ) -> (text: String, tokens: [Int])? {
+        guard let tokenizer else { return nil }
+        let special = tokenizer.specialTokens.specialTokenBegin
+        return fittingPrompt(vocabulary) { tokenizer.encode(text: " " + $0).filter { $0 < special } }
+    }
+
+    /// The Whisper prompt of the most leading terms (`Vocabulary.whisperPrompt(maxTerms:)`) whose `encode`d tokens
+    /// are 1 to `maxPromptTokens`, with those tokens; nil without terms or when the first term alone is over the cap.
+    static func fittingPrompt(
+        _ vocabulary: Vocabulary, encode: (String) -> [Int]
+    ) -> (text: String, tokens: [Int])? {
+        var fitted: (text: String, tokens: [Int])?
+        var previous: String?
+        var count = 1
+        // Stops once more terms no longer change the prompt (all terms, or its `maxPromptLength` cap).
+        while let text = vocabulary.whisperPrompt(maxTerms: count), text != previous {
+            let tokens = encode(text)
+            guard tokens.count <= maxPromptTokens else { break }
+            if !tokens.isEmpty { fitted = (text, tokens) }
+            previous = text
+            count += 1
+        }
+        return fitted
     }
 
     /// The speech segments of one window's results, `offset` seconds into the audio: segments whose `speechText` is
     /// empty or a subtitle credit, whose audio `isSilent`, or where the window's Silero `voicing` (nil without a
-    /// detector) has no speech, are dropped. `detectLanguage` keeps each result's detected language.
+    /// detector) has no speech, are dropped. `detectLanguage` keeps each result's detected language. `prompt` is the
+    /// Whisper prompt the window was decoded with (nil: none), passed to `speechText`.
     static func speechSegments(
         _ results: [TranscriptionResult], in samples: [Float], offset: Double, detectLanguage: Bool,
-        voicing: [Float]?
+        voicing: [Float]?, prompt: String? = nil
     ) -> [RawSegment] {
         var segments: [RawSegment] = []
         for result in results {
             let detected = detectLanguage ? result.language : nil
             for segment in result.segments {
-                let text = speechText(segment.text)
+                let text = speechText(segment.text, prompt: prompt)
                 guard !text.isEmpty, !isSubtitleCredit(text), !isSilent(samples, from: segment.start, to: segment.end),
                       voicing.map({ hasSpeech($0, from: segment.start, to: segment.end) }) ?? true
                 else { continue }
@@ -178,7 +218,10 @@ public struct WhisperKitEngine: TranscriptionEngine {
     /// - At the start or end of speech, only annotations naming a known non-speech sound are removed, so speech
     ///   that merely contains brackets is kept.
     /// - Text left with no letter or digit, e.g. `...` on a silent mic, is removed.
-    static func speechText(_ raw: String) -> String {
+    /// - With a `prompt` (the Whisper prompt the text was decoded with), a read-back of it is removed: the whole text
+    ///   when it is `Vocabulary.isPromptEcho`, else a leading read-back (`Vocabulary.withoutPromptLabel`). Without
+    ///   one, nothing else changes.
+    static func speechText(_ raw: String, prompt: String? = nil) -> String {
         let annotation = #/\[[^\[\]]*\]|\([^()]*\)|\*[^*]+\*/#
         let trailingAnnotation = #/(?:\[[^\[\]]*\]|\([^()]*\)|\*[^*]+\*)\s*$/#
         let nonSpeech = #/(?i)blank[ _]?audio|silence|music|noise|applause|laugh|inaudible|no[ _]speech|static/#
@@ -190,6 +233,10 @@ public struct WhisperKitEngine: TranscriptionEngine {
         while let match = text.firstMatch(of: trailingAnnotation), match.output.contains(nonSpeech) {
             text = text[..<match.range.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        guard text.contains(where: { $0.isLetter || $0.isNumber }) else { return "" }
+        guard let prompt else { return text }
+        if Vocabulary.isPromptEcho(text: text, prompt: prompt) { return "" }
+        text = Vocabulary.withoutPromptLabel(text: text, prompt: prompt)
         return text.contains { $0.isLetter || $0.isNumber } ? text : ""
     }
 
@@ -276,7 +323,8 @@ extension WhisperKitEngine {
     func session() async throws -> Session {
         Session(whisper: try await Self.load(entry: entry, folder: folder),
                 detector: await Self.loadVoiceDetector(),
-                windowSamples: (entry.windowSeconds ?? Self.defaultWindowSeconds) * WhisperKit.sampleRate)
+                windowSamples: (entry.windowSeconds ?? Self.defaultWindowSeconds) * WhisperKit.sampleRate,
+                vocabulary: vocabulary)
     }
 
     /// One loaded model for many chunks, decoded like the batch windows: a chunk longer than `windowSamples` is
@@ -285,11 +333,13 @@ extension WhisperKitEngine {
         private let whisper: WhisperKit
         private let detector: VadManager?
         private let windowSamples: Int
+        private let vocabulary: Vocabulary
 
-        init(whisper: WhisperKit, detector: VadManager?, windowSamples: Int) {
+        init(whisper: WhisperKit, detector: VadManager?, windowSamples: Int, vocabulary: Vocabulary) {
             self.whisper = whisper
             self.detector = detector
             self.windowSamples = windowSamples
+            self.vocabulary = vocabulary
         }
 
         /// `language` is a BCP-47 code; nil, empty or `auto` detects it per window, as in `LanguageRange`.
@@ -297,7 +347,8 @@ extension WhisperKitEngine {
             let trimmed = language?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let code = trimmed.isEmpty || trimmed.lowercased() == "auto"
                 ? nil : WhisperKitEngine.whisperLanguage(trimmed)
-            let options = WhisperKitEngine.decodingOptions(language: code)
+            let prompt = WhisperKitEngine.whisperPrompt(vocabulary, tokenizer: whisper.tokenizer)
+            let options = WhisperKitEngine.decodingOptions(language: code, promptTokens: prompt?.tokens)
             let sampleRate = Double(WhisperKit.sampleRate)
             var segments: [RawSegment] = []
             for chunk in try await VADAudioChunker().chunkAll(
@@ -308,7 +359,7 @@ extension WhisperKitEngine {
                 let results = try await whisper.transcribe(audioArray: chunk.audioSamples, decodeOptions: options)
                 segments += WhisperKitEngine.speechSegments(
                     results, in: chunk.audioSamples, offset: Double(chunk.seekOffsetIndex) / sampleRate,
-                    detectLanguage: code == nil, voicing: voicing)
+                    detectLanguage: code == nil, voicing: voicing, prompt: prompt?.text)
             }
             return segments
         }

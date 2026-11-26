@@ -77,11 +77,14 @@ public struct TranscriptionJob: Codable, Equatable, Sendable {
     /// What the recording transcriber transcribed while recording: when `isUsable` for this run, the pipeline keeps
     /// its segments and transcribes only its gaps; nil or not usable = the whole recording.
     public var prior: PriorTranscription?
+    /// The custom vocabulary's raw terms (`AppSettings.vocabulary`), cleaned by `Vocabulary`: given to the local
+    /// engines, and the written transcript is respelled with them. Empty = none.
+    public var vocabulary: [String]
 
     public init(
         conversationID: UUID, folder: URL, systemFileName: String? = nil, engineID: String? = nil,
         language: String? = nil, processNow: Bool = false, speakerCountHint: Int? = nil, diarizerID: String? = nil,
-        diarize: Bool = true, prior: PriorTranscription? = nil
+        diarize: Bool = true, prior: PriorTranscription? = nil, vocabulary: [String] = []
     ) {
         self.conversationID = conversationID
         self.folder = folder
@@ -93,6 +96,7 @@ public struct TranscriptionJob: Codable, Equatable, Sendable {
         self.diarizerID = diarizerID
         self.diarize = diarize
         self.prior = prior
+        self.vocabulary = vocabulary
     }
 }
 

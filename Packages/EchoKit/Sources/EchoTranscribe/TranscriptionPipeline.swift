@@ -14,19 +14,20 @@ import os
 /// `prior` keeps its segments and transcribes only its gaps, taking the gate only for gap fill or diarization. Never
 /// touches EchoAudio: `AppModel` runs compression first.
 public actor TranscriptionPipeline {
-    public typealias EngineFactory = @Sendable (_ entry: ModelEntry, _ folder: URL) -> any TranscriptionEngine
+    public typealias EngineFactory = @Sendable (_ entry: ModelEntry, _ folder: URL, _ vocabulary: Vocabulary)
+        -> any TranscriptionEngine
 
     /// Batch engines by catalog runtime. Apple Speech only on macOS 26+ without `--force-fallbacks`; system
-    /// engines get the Models root as `folder` and ignore it.
+    /// engines get the Models root as `folder` and ignore it. Only WhisperKit and Apple Speech take the vocabulary.
     public static let engines: [ModelEntry.Runtime: EngineFactory] = {
         var engines: [ModelEntry.Runtime: EngineFactory] = [
-            .whisperKit: { WhisperKitEngine(entry: $0, folder: $1) },
+            .whisperKit: { WhisperKitEngine(entry: $0, folder: $1, vocabulary: $2) },
             // Parakeet v3 / Ultra; the diarizer is not an ASR entry, so it never resolves here.
-            .fluidAudio: { ParakeetEngine(entry: $0, folder: $1) },
-            .speechSwift: { Qwen3ASREngine(entry: $0, folder: $1) },
+            .fluidAudio: { entry, folder, _ in ParakeetEngine(entry: entry, folder: folder) },
+            .speechSwift: { entry, folder, _ in Qwen3ASREngine(entry: entry, folder: folder) },
         ]
         if #available(macOS 26, *), PlatformFeatures.speechAnalyzer {
-            engines[.appleSpeech] = { entry, _ in AppleSpeechEngine(entry: entry) }
+            engines[.appleSpeech] = { entry, _, vocabulary in AppleSpeechEngine(entry: entry, vocabulary: vocabulary) }
         }
         return engines
     }()
@@ -263,7 +264,7 @@ public actor TranscriptionPipeline {
                 }
 
                 started = true
-                let engine = factory(entry, modelFolder)
+                let engine = factory(entry, modelFolder, Vocabulary(job.vocabulary))
                 url = try await gate.withExclusiveModel(owner: .transcriptionJob) { [self, session] in
                     Self.updateConversation(in: job.folder, session: session) { $0.status = .transcribing }
                     return try await process(
@@ -387,9 +388,15 @@ public actor TranscriptionPipeline {
         if job.diarize && diarizer == nil && turns.isEmpty && !system.isEmpty && !providerSpeakers {
             notes.append(Transcript.diarizationMissingNote)
         }
+        var segments = TranscriptMerger.merge(
+            mic: mic, system: system, turns: turns, languageMarkers: session.languageMarkers)
+        // Once here, so local, cloud and prior transcripts are all respelled; nothing changes with no terms.
+        let vocabulary = Vocabulary(job.vocabulary)
+        if !vocabulary.terms.isEmpty {
+            for index in segments.indices { segments[index].text = vocabulary.respell(segments[index].text) }
+        }
         let transcript = Transcript(
-            segments: TranscriptMerger.merge(
-                mic: mic, system: system, turns: turns, languageMarkers: session.languageMarkers),
+            segments: segments,
             engineID: engineID,
             modelID: modelID,
             engineFallback: engineFallback,
@@ -431,7 +438,8 @@ public actor TranscriptionPipeline {
                 ) { extracted, _, channel, progress in
                     try await Self.fillGaps(
                         channel == .mic ? prior.micGaps : prior.systemGaps, of: extracted, entry: entry,
-                        folder: modelFolder, ranges: ranges, session: &model, progress: progress)
+                        folder: modelFolder, ranges: ranges, vocabulary: Vocabulary(job.vocabulary), session: &model,
+                        progress: progress)
                 }
                 await model?.unload()
                 return url
@@ -674,10 +682,12 @@ public actor TranscriptionPipeline {
 
     /// The gaps of one channel's 16 kHz extract, in file time: each read in slabs of at most `slabSeconds` and cut
     /// into speech chunks (`SpeechChunker`), so silence is not decoded; a chunk below `silencePeak` is skipped, and
-    /// each chunk gets the language of `ranges` at its start. `session` is loaded on the first chunk to decode.
+    /// each chunk gets the language of `ranges` at its start. `session` is loaded with `vocabulary` on the first chunk
+    /// to decode.
     static func fillGaps(
         _ gaps: [Span], of extract: URL, entry: ModelEntry, folder: URL, ranges: [LanguageRange],
-        session: inout (any TranscriptionSession)?, progress: @Sendable (Double) -> Void
+        vocabulary: Vocabulary = Vocabulary([]), session: inout (any TranscriptionSession)?,
+        progress: @Sendable (Double) -> Void
     ) async throws -> [RawSegment] {
         let duration = try MonoAudio.duration(of: extract)
         let total = max(1, gaps.reduce(0) { $0 + max(0, min($1.end, duration) - $1.start) })
@@ -695,7 +705,8 @@ public actor TranscriptionPipeline {
                 for chunk in chunks where peak(chunk.samples) >= silencePeak {
                     let start = slabStart + Double(chunk.startSample) / MonoAudio.sampleRate
                     if session == nil {
-                        guard let loaded = try await TranscriptionSessions.load(entry: entry, folder: folder) else {
+                        guard let loaded = try await TranscriptionSessions.load(
+                            entry: entry, folder: folder, vocabulary: vocabulary) else {
                             throw TranscriptionError.unknownEngine(entry.id)
                         }
                         session = loaded

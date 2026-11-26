@@ -17,9 +17,12 @@ public struct AppleSpeechEngine: TranscriptionEngine {
     private static let languages = OSAllocatedUnfairLock<[String]>(initialState: [])
 
     public let entry: ModelEntry
+    /// The custom vocabulary.
+    public let vocabulary: Vocabulary
 
-    public init(entry: ModelEntry) {
+    public init(entry: ModelEntry, vocabulary: Vocabulary = Vocabulary([])) {
         self.entry = entry
+        self.vocabulary = vocabulary
     }
 
     public static var isAvailable: Bool { PlatformFeatures.speechAnalyzer && SpeechTranscriber.isAvailable }
@@ -65,7 +68,8 @@ public struct AppleSpeechEngine: TranscriptionEngine {
             let whole = range.start <= 0 && end >= duration
             let url = whole ? channelURL : try Self.excerpt(of: channelURL, from: range.start, to: end, index: index)
             defer { if !whole { try? FileManager.default.removeItem(at: url) } }
-            segments += try await Self.analyze(url, locale: locale, offset: whole ? 0 : range.start)
+            segments += try await Self.analyze(
+                url, locale: locale, offset: whole ? 0 : range.start, terms: vocabulary.terms)
             progress(Self.installShare + (1 - Self.installShare) * min(1, end / total))
         }
         await SpeechModels.endRetention()
@@ -119,12 +123,21 @@ public struct AppleSpeechEngine: TranscriptionEngine {
 
     // MARK: - Analysis
 
-    /// Final results only, one segment each, with times shifted by `offset`.
-    private static func analyze(_ url: URL, locale: Locale, offset: Double) async throws -> [RawSegment] {
+    /// Final results only, one segment each, with times shifted by `offset`. Non-empty `terms` (the custom
+    /// vocabulary) are given to the analyzer as general contextual strings, a best-effort hint.
+    private static func analyze(
+        _ url: URL, locale: Locale, offset: Double, terms: [String]
+    ) async throws -> [RawSegment] {
         let transcriber = SpeechTranscriber(
             locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [.audioTimeRange])
         let analyzer = SpeechAnalyzer(
             modules: [transcriber], options: .init(priority: .utility, modelRetention: .whileInUse))
+        if !terms.isEmpty {
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = terms
+            // Set before the results are collected; a refused hint does not fail the transcription.
+            try? await analyzer.setContext(context)
+        }
         let file = try AVAudioFile(forReading: url)
         let results = transcriber.results
         async let collected = Self.segments(from: results, offset: offset)
