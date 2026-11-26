@@ -2258,6 +2258,18 @@
     <value>Tên cho {0}</value>
     <comment>Name for %@</comment>
   </data>
+  <data name="NameOrTerm" xml:space="preserve">
+    <value>Tên hoặc thuật ngữ</value>
+    <comment>Name or term</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
+    <value>Các tên và thuật ngữ cần viết đúng trong bản chép lời. Whisper và Apple Speech dùng danh sách này, và nó cũng giúp sửa chính tả với mọi công cụ.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndTo" xml:space="preserve">
+    <value>Các tên và thuật ngữ cần viết đúng trong bản chép lời. Whisper dùng danh sách này, và nó cũng giúp sửa chính tả với mọi công cụ.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</comment>
+  </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} cần thiết lập thanh toán hoặc có tín dụng trong tài khoản của bạn.</value>
     <comment>%@ needs billing or credits on your account.</comment>
@@ -2309,6 +2321,10 @@
   <data name="NewEvent_2" xml:space="preserve">
     <value>Sự kiện mới…</value>
     <comment>New Event…</comment>
+  </data>
+  <data name="NewTerm" xml:space="preserve">
+    <value>Thuật ngữ mới</value>
+    <comment>New term</comment>
   </data>
   <data name="NextPage" xml:space="preserve">
     <value>Trang sau</value>
@@ -4518,6 +4534,10 @@
     <value>Không có tiêu đề</value>
     <comment>Untitled</comment>
   </data>
+  <data name="UpToLldTermsOfLldCharacters" xml:space="preserve">
+    <value>Tối đa {0} thuật ngữ, mỗi thuật ngữ tối đa {1} ký tự.</value>
+    <comment>Up to %lld terms of %lld characters.</comment>
+  </data>
   <data name="Upcoming" xml:space="preserve">
     <value>Sắp tới</value>
     <comment>Upcoming</comment>
@@ -4669,6 +4689,10 @@
   <data name="View" xml:space="preserve">
     <value>Hiển thị</value>
     <comment>View</comment>
+  </data>
+  <data name="Vocabulary" xml:space="preserve">
+    <value>Từ vựng</value>
+    <comment>Vocabulary</comment>
   </data>
   <data name="WaitForTheCall" xml:space="preserve">
     <value>Chờ cuộc gọi</value>

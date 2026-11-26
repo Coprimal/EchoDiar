@@ -5,18 +5,21 @@ using CommunityToolkit.WinUI.Controls;
 using EchoDiar.AI.Cloud;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
+using EchoDiar.Core;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using VirtualKey = Windows.System.VirtualKey;
 
 namespace EchoDiar.App.Views;
 
 /// <summary>
 /// Settings › Transcription (macOS ModelsSettingsView.swift), one page without inner tabs: General, Transcription model
-/// (the default engine's <see cref="DefaultEnginePicker"/> and, for a cloud engine, its "While recording" group) and
-/// Speakers (with the default diarizer's picker). Every setting shows <see cref="SettingsViewModel"/> and changes it;
+/// (the default engine's <see cref="DefaultEnginePicker"/> and, for a cloud engine, its "While recording" group),
+/// Vocabulary and Speakers (with the default diarizer's picker). Every setting shows <see cref="SettingsViewModel"/> and changes it;
 /// the change is saved after its delay. The local models are downloaded in AI Providers › Local AI and the cloud engines
 /// set up in AI Providers › Cloud (macOS: the same).
 /// </summary>
@@ -49,6 +52,7 @@ public sealed partial class TranscriptionSettingsPage : UserControl
         new("Realtime model", ["realtime", "streaming", "live model", "while recording", .. RealtimeNames]),
         new("Use the realtime result as the transcript",
             ["use as final", "realtime", "streaming", "live transcript", "gap fill", "no upload", .. RealtimeNames]),
+        new("Vocabulary", ["vocabulary", "terms", "names", "spelling", "glossary", "custom words"]),
         new("Tell speakers apart", ["diarization", "speakers", "who spoke"]),
         new("Number of other speakers", ["speaker count", "diarization", "people"]),
         new("Default diarization model", ["diarization", "speakers", "speaker model", "pyannote", "cloud"]),
@@ -67,6 +71,10 @@ public sealed partial class TranscriptionSettingsPage : UserControl
         "Shows the transcript during the recording. Whisper and Parakeet models keep it, so it is ready within seconds of "
         + "Stop. Uses more CPU and memory while recording. A cloud engine can show it with a local model or its realtime "
         + "stream: see Transcription model below.";
+
+    /// <summary>macOS's text without Apple Speech (a Windows-only key).</summary>
+    private const string VocabularyDescriptionText =
+        "Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.";
 
     private readonly AppViewModel _model;
     private readonly SettingsViewModel _settings;
@@ -89,6 +97,9 @@ public sealed partial class TranscriptionSettingsPage : UserControl
     /// <summary>The idle menu's minutes, in item order.</summary>
     private IReadOnlyList<int> _idleMinutes = [];
 
+    /// <summary>The terms the vocabulary rows show, in order; the rows are rebuilt only when the terms change.</summary>
+    private List<string> _shownTerms = [];
+
     /// <summary>Shows the realtime consent in the toolbar's dialog queue; false when another dialog is open.</summary>
     internal Func<ContentDialog, Task<bool>>? ShowDialog { get; set; }
 
@@ -106,6 +117,8 @@ public sealed partial class TranscriptionSettingsPage : UserControl
         RememberLanguageCard.Description = Loc.T(
             "Uses the language picked in the Record menu for the next recordings instead of the default language. Languages changed during a recording don't count.");
         LiveCard.Description = Loc.T(LiveDescription);
+        VocabularyDescription.Text = Loc.T(VocabularyDescriptionText);
+        VocabularyLimitNote.Text = Loc.Format("Up to %lld terms of %lld characters.", Vocabulary.MaxTerms, Vocabulary.MaxTermLength);
         SpeakerCountCombo.Items.Add(Loc.T("Auto"));
         var (min, max) = AppSettings.SpeakerCountHintRange;
         for (var count = min; count <= max; count++) SpeakerCountCombo.Items.Add(count.ToString(CultureInfo.CurrentCulture));
@@ -124,6 +137,9 @@ public sealed partial class TranscriptionSettingsPage : UserControl
             if (!_syncing && index >= 0 && index < _idleMinutes.Count) _settings.ModelIdleMinutes = _idleMinutes[index];
         };
         DeleteAfterToggle.Toggled += (_, _) => Set(() => _settings.DeleteAudioAfterTranscription = DeleteAfterToggle.IsOn);
+        NewTermBox.TextChanged += (_, _) => RefreshAddTerm();
+        NewTermBox.KeyDown += OnNewTermKeyDown;
+        AddTermButton.Click += (_, _) => AddTerm();
         DiarizationToggle.Toggled += (_, _) => Set(() => _settings.Diarization = DiarizationToggle.IsOn);
         SpeakerCountCombo.SelectionChanged += (_, _) =>
         {
@@ -185,6 +201,7 @@ public sealed partial class TranscriptionSettingsPage : UserControl
             LiveToggle.IsOn = _settings.TranscribeWhileRecording;
             RefreshIdleMinutes();
             DeleteAfterToggle.IsOn = _settings.DeleteAudioAfterTranscription;
+            RefreshVocabulary();
             DiarizationToggle.IsOn = _settings.Diarization;
             // macOS shows the number only while speakers are told apart.
             SpeakerCountCard.Visibility = _settings.Diarization ? Visibility.Visible : Visibility.Collapsed;
@@ -231,6 +248,82 @@ public sealed partial class TranscriptionSettingsPage : UserControl
             foreach (var minutes in options) IdleCombo.Items.Add(Loc.Format("%lld min", minutes));
         }
         IdleCombo.SelectedIndex = _idleMinutes.ToList().IndexOf(current);
+    }
+
+    /// <summary>The typed term, trimmed: what Add stores (macOS <c>VocabularySection</c>).</summary>
+    private string NewTerm => NewTermBox.Text.Trim();
+
+    private bool VocabularyFull => _settings.Settings.Vocabulary.Count >= Vocabulary.MaxTerms;
+
+    /// <summary>A term <see cref="Vocabulary"/> would drop for its length (UTF-16 code units, as macOS).</summary>
+    private bool NewTermTooLong => NewTerm.Length > Vocabulary.MaxTermLength;
+
+    /// <summary>The terms as rows (rebuilt only when they change), and whether Add takes the typed term.</summary>
+    private void RefreshVocabulary()
+    {
+        var terms = _settings.Settings.Vocabulary;
+        if (!terms.SequenceEqual(_shownTerms))
+        {
+            _shownTerms = [.. terms];
+            VocabularyList.Children.Clear();
+            for (var index = 0; index < _shownTerms.Count; index++) VocabularyList.Children.Add(TermRow(_shownTerms[index], index));
+        }
+        RefreshAddTerm();
+    }
+
+    /// <summary>Add is refused for an empty or too long term and a full list; the limits show only while it is refused.</summary>
+    private void RefreshAddTerm()
+    {
+        AddTermButton.IsEnabled = NewTerm.Length > 0 && !NewTermTooLong && !VocabularyFull;
+        VocabularyLimitNote.Visibility = Show(VocabularyFull || NewTermTooLong);
+    }
+
+    private void OnNewTermKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter) return;
+        e.Handled = true;
+        AddTerm();
+    }
+
+    /// <summary>Adds the trimmed term; a case-insensitive duplicate of a listed term only clears the field.</summary>
+    private void AddTerm()
+    {
+        var term = NewTerm;
+        if (term.Length == 0 || NewTermTooLong || VocabularyFull) return;
+        // NFC, as Vocabulary compares terms: a decomposed spelling is the same term (Swift compares canonically).
+        var key = term.ToLowerInvariant().Normalize();
+        // A new list: the settings record compares lists by reference.
+        if (!_settings.Settings.Vocabulary.Any(t => t.Trim().ToLowerInvariant().Normalize() == key))
+            _settings.Update(s => s with { Vocabulary = [.. s.Vocabulary, term] });
+        NewTermBox.Text = "";
+        RefreshVocabulary();
+    }
+
+    /// <summary>By index: a hand-edited settings file may hold the same term twice.</summary>
+    private void RemoveTerm(int index)
+    {
+        _settings.Update(s => index >= 0 && index < s.Vocabulary.Count
+            ? s with { Vocabulary = [.. s.Vocabulary.Where((_, i) => i != index)] }
+            : s);
+        RefreshVocabulary();
+    }
+
+    /// <summary>A term's row: the term on one line, then a Remove button.</summary>
+    private SettingsCard TermRow(string term, int index)
+    {
+        var remove = new Button
+        {
+            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Content = new FontIcon { FontSize = 16, Glyph = "\uE74D" },
+        };
+        AutomationProperties.SetName(remove, $"{Loc.T("Remove")}, {term}");
+        ToolTipService.SetToolTip(remove, Loc.T("Remove"));
+        remove.Click += (_, _) => RemoveTerm(index);
+        return new SettingsCard
+        {
+            Header = new TextBlock { Text = term, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap },
+            Content = remove,
+        };
     }
 
     private TextBlock Note(string text, string style) =>

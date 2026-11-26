@@ -158,6 +158,9 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Use the realtime result as the transcript",
               keywords: ["use as final", "realtime", "streaming", "live transcript", "gap fill", "no upload"]
               + realtimeNames, tab: .transcription),
+        .init(title: "Vocabulary",
+              keywords: ["vocabulary", "terms", "names", "spelling", "glossary", "custom words"],
+              tab: .transcription),
         .init(title: "Tell speakers apart", keywords: ["diarization", "speakers", "who spoke"], tab: .transcription),
         .init(title: "Number of other speakers", keywords: ["speaker count", "diarization", "people"],
               tab: .transcription),

@@ -2358,6 +2358,18 @@
     <value>Name for {0}</value>
     <comment>Name for %@</comment>
   </data>
+  <data name="NameOrTerm" xml:space="preserve">
+    <value>Name or term</value>
+    <comment>Name or term</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
+    <value>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndTo" xml:space="preserve">
+    <value>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</comment>
+  </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} needs billing or credits on your account.</value>
     <comment>%@ needs billing or credits on your account.</comment>
@@ -2409,6 +2421,10 @@
   <data name="NewEvent_2" xml:space="preserve">
     <value>New Event…</value>
     <comment>New Event…</comment>
+  </data>
+  <data name="NewTerm" xml:space="preserve">
+    <value>New term</value>
+    <comment>New term</comment>
   </data>
   <data name="NextPage" xml:space="preserve">
     <value>Next page</value>
@@ -4698,6 +4714,10 @@
     <value>Untitled</value>
     <comment>Untitled</comment>
   </data>
+  <data name="UpToLldTermsOfLldCharacters" xml:space="preserve">
+    <value>Up to {0} terms of {1} characters.</value>
+    <comment>Up to %lld terms of %lld characters.</comment>
+  </data>
   <data name="Upcoming" xml:space="preserve">
     <value>Upcoming</value>
     <comment>Upcoming</comment>
@@ -4849,6 +4869,10 @@
   <data name="View" xml:space="preserve">
     <value>View</value>
     <comment>View</comment>
+  </data>
+  <data name="Vocabulary" xml:space="preserve">
+    <value>Vocabulary</value>
+    <comment>Vocabulary</comment>
   </data>
   <data name="WaitForTheCall" xml:space="preserve">
     <value>Wait for the call</value>

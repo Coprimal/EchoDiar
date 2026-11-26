@@ -2437,6 +2437,36 @@
         }
       }
     },
+    "Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine." : {
+      "comment" : "Windows only: Views/Settings/TranscriptionSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres y términos que la transcripción debe escribir bien. Los usa Whisper, y sirven para corregir la ortografía en todos los motores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms et termes que la transcription doit bien orthographier. Utilisés par Whisper, et pour corriger l’orthographe avec tous les moteurs."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các tên và thuật ngữ cần viết đúng trong bản chép lời. Whisper dùng danh sách này, và nó cũng giúp sửa chính tả với mọi công cụ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转写文本中需要正确拼写的名称和术语。供 Whisper 使用，并用于在所有引擎上纠正拼写。"
+          }
+        }
+      }
+    },
     "Needs more than half of this PC's memory." : {
       "comment" : "Windows only: Views/Settings/ProvidersSettingsPage.xaml.cs, Views/Settings/RAGSettingsPage.xaml.cs.",
       "extractionState" : "manual",

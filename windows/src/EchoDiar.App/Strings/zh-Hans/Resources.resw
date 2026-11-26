@@ -2258,6 +2258,18 @@
     <value>“{0}”的名称</value>
     <comment>Name for %@</comment>
   </data>
+  <data name="NameOrTerm" xml:space="preserve">
+    <value>名称或术语</value>
+    <comment>Name or term</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
+    <value>转写文本中需要正确拼写的名称和术语。供 Whisper 和 Apple Speech 使用，并用于在所有引擎上纠正拼写。</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndTo" xml:space="preserve">
+    <value>转写文本中需要正确拼写的名称和术语。供 Whisper 使用，并用于在所有引擎上纠正拼写。</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</comment>
+  </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} 需要你的账户开通付费或有可用额度。</value>
     <comment>%@ needs billing or credits on your account.</comment>
@@ -2309,6 +2321,10 @@
   <data name="NewEvent_2" xml:space="preserve">
     <value>新建日程…</value>
     <comment>New Event…</comment>
+  </data>
+  <data name="NewTerm" xml:space="preserve">
+    <value>新术语</value>
+    <comment>New term</comment>
   </data>
   <data name="NextPage" xml:space="preserve">
     <value>下一页</value>
@@ -4518,6 +4534,10 @@
     <value>未命名</value>
     <comment>Untitled</comment>
   </data>
+  <data name="UpToLldTermsOfLldCharacters" xml:space="preserve">
+    <value>最多 {0} 个术语，每个最多 {1} 个字符。</value>
+    <comment>Up to %lld terms of %lld characters.</comment>
+  </data>
   <data name="Upcoming" xml:space="preserve">
     <value>即将到来</value>
     <comment>Upcoming</comment>
@@ -4669,6 +4689,10 @@
   <data name="View" xml:space="preserve">
     <value>显示</value>
     <comment>View</comment>
+  </data>
+  <data name="Vocabulary" xml:space="preserve">
+    <value>词汇表</value>
+    <comment>Vocabulary</comment>
   </data>
   <data name="WaitForTheCall" xml:space="preserve">
     <value>等待通话</value>

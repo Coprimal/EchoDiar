@@ -2358,6 +2358,18 @@
     <value>Nom pour {0}</value>
     <comment>Name for %@</comment>
   </data>
+  <data name="NameOrTerm" xml:space="preserve">
+    <value>Nom ou terme</value>
+    <comment>Name or term</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
+    <value>Noms et termes que la transcription doit bien orthographier. Utilisés par Whisper et Apple Speech, et pour corriger l’orthographe avec tous les moteurs.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndTo" xml:space="preserve">
+    <value>Noms et termes que la transcription doit bien orthographier. Utilisés par Whisper, et pour corriger l’orthographe avec tous les moteurs.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</comment>
+  </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} exige un moyen de paiement ou des crédits sur votre compte.</value>
     <comment>%@ needs billing or credits on your account.</comment>
@@ -2409,6 +2421,10 @@
   <data name="NewEvent_2" xml:space="preserve">
     <value>Nouvel événement…</value>
     <comment>New Event…</comment>
+  </data>
+  <data name="NewTerm" xml:space="preserve">
+    <value>Nouveau terme</value>
+    <comment>New term</comment>
   </data>
   <data name="NextPage" xml:space="preserve">
     <value>Page suivante</value>
@@ -4686,6 +4702,10 @@
     <value>Sans titre</value>
     <comment>Untitled</comment>
   </data>
+  <data name="UpToLldTermsOfLldCharacters" xml:space="preserve">
+    <value>Jusqu’à {0} termes de {1} caractères au plus.</value>
+    <comment>Up to %lld terms of %lld characters.</comment>
+  </data>
   <data name="Upcoming" xml:space="preserve">
     <value>À venir</value>
     <comment>Upcoming</comment>
@@ -4837,6 +4857,10 @@
   <data name="View" xml:space="preserve">
     <value>Présentation</value>
     <comment>View</comment>
+  </data>
+  <data name="Vocabulary" xml:space="preserve">
+    <value>Vocabulaire</value>
+    <comment>Vocabulary</comment>
   </data>
   <data name="WaitForTheCall" xml:space="preserve">
     <value>Attendre l’appel</value>
