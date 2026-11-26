@@ -5,14 +5,15 @@ import EchoCore
 
 extension AppModel {
     /// Applies the Offline mode setting process-wide (`NetworkPolicy.offline`); called at launch before the updater
-    /// starts and on every settings change. `turnedOn` (off → on): running model downloads are cancelled and
+    /// starts and on every settings change. `turnedOn` (off → on): running model downloads pause
+    /// (`ModelStore.interrupt`: their partial files stay, so downloading again resumes, unlike a user Cancel) and
     /// Sparkle's update dialog is closed (`Updater.stopForOffline`). An open cloud realtime stream stops itself at its
     /// next send step (`RealtimeLiveStream`): its channels end as "offline" and the live text falls back as after any
     /// stopped stream, while the recording goes on.
     func applyOfflineMode(turnedOn: Bool) {
         NetworkPolicy.offline = settings.offlineMode
         guard turnedOn else { return }
-        for id in downloads.keys { cancelDownload(id) }
+        for id in downloads.keys { modelStore.interrupt(id) }
         (NSApp.delegate as? AppDelegate)?.updater.stopForOffline()
     }
 

@@ -1,4 +1,7 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using EchoDiar.Core;
@@ -17,6 +20,10 @@ public enum ModelStoreError
     SizeMismatch,
     ChecksumMismatch,
     InsufficientSpace,
+    /// <summary>A file kept stalling or failing on the network for all its tries; the partial download is kept.</summary>
+    Stalled,
+    /// <summary><see cref="ModelStore.Interrupt"/> stopped the download (e.g. Offline mode turned on); the partial download is kept.</summary>
+    Interrupted,
 }
 
 public sealed class ModelStoreException(ModelStoreError kind, string message) : Exception(message)
@@ -48,7 +55,8 @@ public readonly record struct ModelDownloadProgress(long CompletedBytes, long To
 /// Layout: repo files with <see cref="ModelEntry.Subfolder"/> stripped, and <see cref="ModelEntry.ExtraFiles"/>
 /// at their repo paths, all in <c>Models/&lt;id&gt;/</c> (the ggml file and the sherpa-onnx files sit at its root).
 /// The injected <see cref="HttpClient"/> should have <c>Timeout = InfiniteTimeSpan</c>: large models take longer
-/// than the 100 s default, and the cancellation token stops a download. Downloads of the same entry through one
+/// than the 100 s default, and the cancellation token stops a download. It should not follow redirects itself
+/// (<c>AllowAutoRedirect = false</c>): the store follows them, each target through <see cref="CheckPolicy"/>. Downloads of the same entry through one
 /// store run one after the other (a second call waits for the first); separate store instances are not serialized.
 /// </remarks>
 public sealed class ModelStore(string root, HttpClient http, Func<string, long>? freeBytes = null)
@@ -70,6 +78,8 @@ public sealed class ModelStore(string root, HttpClient http, Func<string, long>?
     private readonly Func<string, long> _freeBytes = freeBytes ?? DefaultFreeBytes;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _downloads = new();
     private readonly ConcurrentDictionary<string, object> _migrations = new();
+    /// <summary>The interrupt source of each running download, by catalog id (<see cref="Interrupt"/>).</summary>
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _interrupts = new();
 
     /// <summary>
     /// An install failed its check in <see cref="VerifiedFolder"/> and was deleted. Raised on the thread that called
@@ -83,7 +93,20 @@ public sealed class ModelStore(string root, HttpClient http, Func<string, long>?
 
     public string Folder(ModelEntry entry) => Path.Combine(Root, SafeId(entry));
 
+    /// <summary>
+    /// The partial download, kept across network failures, <see cref="Interrupt"/> and an app quit so the next download
+    /// resumes it: <see cref="RevisionName"/> (the pinned revisions it was fetched at) and the staging folder
+    /// <c>&lt;id&gt;/</c>, which moves to <c>Models/&lt;id&gt;/</c> once every file is verified.
+    /// </summary>
     public string PartialFolder(ModelEntry entry) => Path.Combine(Root, ".partial-" + SafeId(entry));
+
+    private string StagingFolder(ModelEntry entry) => Path.Combine(PartialFolder(entry), SafeId(entry));
+
+    /// <summary>The file in <see cref="PartialFolder"/> naming the revisions its files are of; another pin starts afresh.</summary>
+    private const string RevisionName = ".revision";
+
+    /// <summary>The suffix of a file being downloaded, next to where it goes once verified.</summary>
+    private const string PartSuffix = ".part";
 
     /// <summary>Where an install is moved before it is deleted or replaced, so <c>Models/&lt;id&gt;/</c> is never half there.</summary>
     private string OldFolder(ModelEntry entry) => Path.Combine(Root, ".old-" + SafeId(entry));
@@ -329,11 +352,13 @@ public sealed class ModelStore(string root, HttpClient http, Func<string, long>?
     private sealed record RemoteFile(string Repo, string Revision, string Path, string[] Destination, long Size, string Sha256);
 
     /// <summary>
-    /// Downloads the entry into <c>.partial-&lt;id&gt;</c>, verifies every file, then moves it to
-    /// <c>Models/&lt;id&gt;/</c> (replacing an older copy). On any failure or cancellation the partial folder is
-    /// removed and the error rethrown; an existing install is left as it was (it is set aside in
-    /// <c>.old-&lt;id&gt;</c> during the final move and put back if that move fails).
-    /// A concurrent download of the same entry through this store waits until this one ends.
+    /// Downloads the entry into <see cref="PartialFolder"/>, verifies every file, then moves it to <c>Models/&lt;id&gt;/</c>
+    /// (replacing an older copy, which is set aside in <c>.old-&lt;id&gt;</c> during the final move and put back if that
+    /// move fails). The partial download survives a network failure, an <see cref="Interrupt"/> (which throws
+    /// <see cref="ModelStoreError.Interrupted"/>) and an app quit, so the next download resumes it, unless it was fetched
+    /// at other pinned revisions. Cancelling <paramref name="cancellationToken"/> (a user Cancel) removes it and throws
+    /// <see cref="OperationCanceledException"/>; a file that fails its size or SHA-256 check again after its one full
+    /// re-download removes it too. A concurrent download of the same entry through this store waits until this one ends.
     /// </summary>
     public async Task DownloadAsync(
         ModelEntry entry, IProgress<ModelDownloadProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -342,51 +367,87 @@ public sealed class ModelStore(string root, HttpClient http, Func<string, long>?
         {
             throw new ModelStoreException(ModelStoreError.NotDownloadable, $"{entry.Id} is not downloadable.");
         }
-        var gate = _downloads.GetOrAdd(SafeId(entry), _ => new SemaphoreSlim(1, 1));
+        var id = SafeId(entry);
+        var gate = _downloads.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellationToken);
+        using var interrupt = new CancellationTokenSource();
+        _interrupts[id] = interrupt;
         try
         {
-            await Install(entry, progress, cancellationToken);
+            await Install(entry, progress, cancellationToken, interrupt.Token);
         }
         finally
         {
+            _interrupts.TryRemove(new KeyValuePair<string, CancellationTokenSource>(id, interrupt));
             gate.Release();
         }
     }
 
-    private async Task Install(ModelEntry entry, IProgress<ModelDownloadProgress>? progress, CancellationToken cancellationToken)
+    /// <summary>
+    /// Stops a running download of <paramref name="id"/> for a network-type reason (e.g. Offline mode turned on): it
+    /// throws <see cref="ModelStoreError.Interrupted"/> and keeps its partial download, so the next download resumes. A
+    /// user Cancel cancels the download's token instead, which removes the partial. Does nothing when <paramref name="id"/>
+    /// is not downloading.
+    /// </summary>
+    public void Interrupt(string id)
     {
-        var staging = PartialFolder(entry);
-        Directory.CreateDirectory(Root);
-        if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+        if (!_interrupts.TryGetValue(id, out var interrupt)) return;
         try
         {
-            var files = await RemoteFiles(entry, cancellationToken);
+            interrupt.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The download ended meanwhile.
+        }
+    }
+
+    private async Task Install(
+        ModelEntry entry, IProgress<ModelDownloadProgress>? progress, CancellationToken cancellationToken, CancellationToken interrupt)
+    {
+        var partial = PartialFolder(entry);
+        var staging = StagingFolder(entry);
+        Directory.CreateDirectory(Root);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, interrupt);
+        try
+        {
+            var files = await RemoteFiles(entry, stop.Token);
+            var targets = files.Select(f => SafePath(staging, f.Destination)
+                ?? throw Unsafe(f.Path)).ToArray();
+            // Both checks run on the resolved paths, as Windows will open them.
+            var marker = SafePath(staging, [MarkerName]);
+            if (targets.Any(t => string.Equals(t, marker, StringComparison.OrdinalIgnoreCase))) throw Unsafe(MarkerName);
+            // A listed file named like another one's download in progress would be resumed from it.
+            var named = Array.FindIndex(targets, t => Path.GetFileName(t).EndsWith(PartSuffix, StringComparison.OrdinalIgnoreCase));
+            if (named >= 0) throw Unsafe(files[named].Path);
+
+            // Files of other pinned revisions are never resumed.
+            var pin = entry.Revision + "\n" + (entry.ExtraFiles?.Revision ?? "");
+            if (ReadPin(partial) != pin && Directory.Exists(partial)) Directory.Delete(partial, recursive: true);
             var total = files.Sum(f => f.Size);
-            var needed = total + total / 10;
+            // Bytes already downloaded need no new space.
+            var needed = Math.Max(0, total + total / 10 - SizeOf(partial));
             var available = _freeBytes(Root);
             if (available < needed)
             {
                 throw new ModelStoreException(ModelStoreError.InsufficientSpace,
                     $"Not enough disk space: {needed / 1_048_576} MiB needed, {available / 1_048_576} MiB available.");
             }
-            var targets = files.Select(f => SafePath(staging, f.Destination)
-                ?? throw Unsafe(f.Path)).ToArray();
-            if (files.Any(f => string.Equals(string.Join('/', f.Destination), MarkerName, StringComparison.OrdinalIgnoreCase))) throw Unsafe(MarkerName);
 
             Directory.CreateDirectory(staging);
+            File.WriteAllText(Path.Combine(partial, RevisionName), pin);
             long done = 0;
             for (var i = 0; i < files.Count; i++)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                stop.Token.ThrowIfCancellationRequested();
                 var (file, before) = (files[i], done);
                 progress?.Report(new(done, total, file.Path));
-                await Fetch(file, targets[i], bytes => progress?.Report(new(before + bytes, total, file.Path)), cancellationToken);
+                await Fetch(file, targets[i], bytes => progress?.Report(new(before + bytes, total, file.Path)), stop.Token);
                 done += file.Size;
             }
             progress?.Report(new(done, total, ""));
 
-            cancellationToken.ThrowIfCancellationRequested();
+            stop.Token.ThrowIfCancellationRequested();
             // Only now that every file matched: the record VerifiedFolder checks before each load.
             WriteMarker(Path.Combine(staging, MarkerName), new(entry.Id, [.. files.Select((f, i) =>
             {
@@ -394,11 +455,37 @@ public sealed class ModelStore(string root, HttpClient http, Func<string, long>?
                 return new MarkerFile(string.Join('/', f.Destination), f.Sha256, info.Length, info.LastWriteTimeUtc.Ticks);
             })]));
             Replace(entry, staging);
+            TryDelete(partial);
         }
-        catch
+        catch (Exception error)
         {
-            TryDelete(staging);
+            // Only a user Cancel, or a file that failed its checks after its re-download, discards the partial download;
+            // any other failure or stop keeps it for the next download.
+            if (cancellationToken.IsCancellationRequested)
+            {
+                TryDelete(partial);
+                if (error is OperationCanceledException) throw;
+                throw new OperationCanceledException(cancellationToken);
+            }
+            if (interrupt.IsCancellationRequested)
+            {
+                throw new ModelStoreException(ModelStoreError.Interrupted, "Download paused. Download again to continue where it stopped.");
+            }
+            if (error is ModelStoreException { Kind: ModelStoreError.SizeMismatch or ModelStoreError.ChecksumMismatch }) TryDelete(partial);
             throw;
+        }
+    }
+
+    /// <summary>The pinned revisions <paramref name="partial"/> was fetched at; null when it has none (or cannot be read).</summary>
+    private static string? ReadPin(string partial)
+    {
+        try
+        {
+            return File.ReadAllText(Path.Combine(partial, RevisionName));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 
@@ -496,7 +583,7 @@ public sealed class ModelStore(string root, HttpClient http, Func<string, long>?
             if (!visited.Add(next.AbsoluteUri)) throw ListingFailed($"The listing of {repo} loops back to {next}.");
             if (visited.Count > MaxPages) throw ListingFailed($"The listing of {repo} has more than {MaxPages} pages.");
             CheckPolicy(next);
-            using var response = await http.GetAsync(next, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var response = await Send(next, 0, cancellationToken);
             if (!response.IsSuccessStatusCode) throw ListingFailed($"HTTP {(int)response.StatusCode} listing {repo}.");
             try
             {
@@ -555,38 +642,257 @@ public sealed class ModelStore(string root, HttpClient http, Func<string, long>?
         return null;
     }
 
-    /// <summary>One file, streamed to disk while hashing; stops as soon as it exceeds the listed size.</summary>
-    private async Task Fetch(RemoteFile file, string target, Action<long> onBytes, CancellationToken cancellationToken)
+    // Resumable fetch
+
+    /// <summary>A try with no new byte for this long (the response headers included) is restarted.</summary>
+    private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(45);
+
+    /// <summary>
+    /// Requests per file before it fails (stalls, network errors and 5xx/408/429 count; a full re-download after a bad
+    /// size or SHA-256 starts the count again).
+    /// </summary>
+    private const int MaxTries = 5;
+
+    private const int MaxRedirects = 10;
+
+    /// <summary>What a response to a ranged request means for a file whose <c>.part</c> holds some of its bytes.</summary>
+    internal enum ResumeAction
     {
-        var url = new Uri($"https://{HubHost}/{file.Repo}/resolve/{file.Revision}/{Encode(file.Path.Split('/'))}");
-        CheckPolicy(url);
-        using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        /// <summary>206: the body continues the <c>.part</c>.</summary>
+        Append,
+        /// <summary>200: the body is the whole file; the <c>.part</c> starts again from zero.</summary>
+        Restart,
+        /// <summary>416 on a <c>.part</c> of the expected size: nothing is left to fetch, the file goes to verification.</summary>
+        Complete,
+        /// <summary>Anything else: no byte of the body is written.</summary>
+        Fail,
+    }
+
+    /// <summary>
+    /// Pure resume decision for a response with <paramref name="status"/> to a request for a file of
+    /// <paramref name="expected"/> bytes whose <c>.part</c> holds <paramref name="partialBytes"/>, taken before any byte of
+    /// the body is written.
+    /// </summary>
+    internal static ResumeAction ResumeStep(int status, long partialBytes, long expected) => status switch
+    {
+        206 when partialBytes < expected => ResumeAction.Append,
+        200 => ResumeAction.Restart,
+        416 when partialBytes == expected => ResumeAction.Complete,
+        _ => ResumeAction.Fail,
+    };
+
+    /// <summary>
+    /// A stop of one try that the next try can recover from: a stall, a short or misplaced body, or a network error or
+    /// a 5xx/408/429 (its <see cref="Exception.InnerException"/>, thrown once the tries run out).
+    /// </summary>
+    private sealed class RetryableStop(Exception? cause = null) : Exception(cause?.Message, cause);
+
+    /// <summary>
+    /// One file into <c>&lt;name&gt;.part</c> next to <paramref name="target"/>, resumed with <c>Range: bytes=&lt;n&gt;-</c>
+    /// (n = the <c>.part</c> size), verified, then renamed to <paramref name="target"/>; a file already under its final
+    /// name is skipped once it passes its size and SHA-256 check again. Every try starts from the canonical <c>resolve/&lt;revision&gt;</c> URL (HF redirects
+    /// to signed CDN URLs that expire) and goes through <see cref="CheckPolicy"/>. A try with no new byte for
+    /// <see cref="StallTimeout"/> is restarted and a network error or a 5xx/408/429 retried, at most
+    /// <see cref="MaxTries"/> tries; a size or SHA-256 mismatch deletes the <c>.part</c> and allows one full re-download.
+    /// </summary>
+    private async Task Fetch(RemoteFile file, string target, Action<long> onBytes, CancellationToken stop)
+    {
+        if (FileSize(target) == file.Size)
         {
-            throw new ModelStoreException(ModelStoreError.HttpStatus, $"HTTP {(int)response.StatusCode} while downloading {file.Path}.");
-        }
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        long written = 0;
-        await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
-        await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferSize, useAsync: true))
-        {
-            var buffer = new byte[BufferSize];
-            int read;
-            while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+            // The staging folder outlives a run, so a file under its final name is hashed again before the marker
+            // vouches for it; a mismatch deletes it and the file is downloaded again.
+            try
             {
-                written += read;
-                if (written > file.Size) throw Mismatch(ModelStoreError.SizeMismatch, "Size", file.Path);
-                hash.AppendData(buffer, 0, read);
-                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-                onBytes(written);
+                Verify(file, target);
+                return;
+            }
+            catch (ModelStoreException e) when (e.Kind is ModelStoreError.SizeMismatch or ModelStoreError.ChecksumMismatch)
+            {
             }
         }
-        if (written != file.Size) throw Mismatch(ModelStoreError.SizeMismatch, "Size", file.Path);
-        if (!string.Equals(Convert.ToHexString(hash.GetHashAndReset()), file.Sha256, StringComparison.OrdinalIgnoreCase))
+        if (File.Exists(target)) File.Delete(target);
+        var url = new Uri($"https://{HubHost}/{file.Repo}/resolve/{file.Revision}/{Encode(file.Path.Split('/'))}");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var part = target + PartSuffix;
+        var failures = 0;
+        var mayRedownload = true;
+        while (true)
         {
+            stop.ThrowIfCancellationRequested();
+            CheckPolicy(url);
+            var present = FileSize(part) ?? 0;
+            if (present > file.Size)
+            {
+                File.Delete(part);
+                present = 0;
+            }
+            try
+            {
+                try
+                {
+                    await Transfer(url, part, present, file, onBytes, stop);
+                    if ((FileSize(part) ?? 0) < file.Size) throw new RetryableStop();
+                }
+                catch (RetryableStop retry)
+                {
+                    if (++failures >= MaxTries)
+                    {
+                        if (retry.InnerException is { } cause) ExceptionDispatchInfo.Throw(cause);
+                        throw new ModelStoreException(ModelStoreError.Stalled,
+                            $"The download of {file.Path} kept stopping. Download again to continue where it stopped.");
+                    }
+                    await Task.Delay(TimeSpan.FromSeconds(2 * failures), stop);
+                    continue;
+                }
+                Verify(file, part);
+            }
+            catch (ModelStoreException e) when (mayRedownload && e.Kind is ModelStoreError.SizeMismatch or ModelStoreError.ChecksumMismatch)
+            {
+                mayRedownload = false;
+                failures = 0;
+                continue;
+            }
+            File.Move(part, target);
+            return;
+        }
+    }
+
+    /// <summary>
+    /// One request into <paramref name="part"/> from <paramref name="offset"/>, written chunk by chunk as it arrives;
+    /// <see cref="ResumeStep"/> decides from the response, before any byte is written, whether the body appends, restarts
+    /// the file or is dropped. The request stops after <see cref="StallTimeout"/> without a new byte. A body that goes past
+    /// the listed size deletes the <c>.part</c> (a size mismatch).
+    /// </summary>
+    private async Task Transfer(Uri url, string part, long offset, RemoteFile file, Action<long> onBytes, CancellationToken stop)
+    {
+        using var stall = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        stall.CancelAfter(StallTimeout);
+        try
+        {
+            using var response = await Send(url, offset, stall.Token);
+            stall.CancelAfter(StallTimeout);
+            var status = (int)response.StatusCode;
+            var step = ResumeStep(status, offset, file.Size);
+            if (step == ResumeAction.Append && response.Content.Headers.ContentRange?.From != offset)
+            {
+                // The body would land at the wrong offset: drop it, and the next try starts from zero.
+                File.Delete(part);
+                throw new RetryableStop();
+            }
+            if (step == ResumeAction.Complete) return;
+            if (step == ResumeAction.Fail)
+            {
+                // A 416 on a .part of another size: the next download starts the file again.
+                if (status == 416) File.Delete(part);
+                var error = new ModelStoreException(ModelStoreError.HttpStatus, $"HTTP {status} while downloading {file.Path}.");
+                if (status is >= 500 or 408 or 429) throw new RetryableStop(error);
+                throw error;
+            }
+            var written = step == ResumeAction.Restart ? 0 : offset;
+            onBytes(written);
+            await using var input = await response.Content.ReadAsStreamAsync(stall.Token);
+            await using var output = new FileStream(part, step == ResumeAction.Restart ? FileMode.Create : FileMode.Append,
+                FileAccess.Write, FileShare.None, BufferSize, useAsync: true);
+            var buffer = new byte[BufferSize];
+            while (await Read(input, buffer, stall, stop) is var read && read > 0)
+            {
+                written += read;
+                if (written > file.Size)
+                {
+                    await output.DisposeAsync();
+                    File.Delete(part);
+                    throw Mismatch(ModelStoreError.SizeMismatch, "Size", file.Path);
+                }
+                await output.WriteAsync(buffer.AsMemory(0, read), stop);
+                onBytes(written);
+                stall.CancelAfter(StallTimeout);
+            }
+        }
+        catch (OperationCanceledException) when (stall.IsCancellationRequested && !stop.IsCancellationRequested)
+        {
+            throw new RetryableStop();
+        }
+        catch (HttpRequestException e) when (!stop.IsCancellationRequested)
+        {
+            throw new RetryableStop(e);
+        }
+    }
+
+    /// <summary>One read of the body; a cut connection is a <see cref="RetryableStop"/> (a stall when the stall timer fired).</summary>
+    private static async Task<int> Read(Stream input, byte[] buffer, CancellationTokenSource stall, CancellationToken stop)
+    {
+        try
+        {
+            return await input.ReadAsync(buffer, stall.Token);
+        }
+        catch (Exception e) when ((e is IOException or HttpRequestException) && !stop.IsCancellationRequested)
+        {
+            throw new RetryableStop(stall.IsCancellationRequested ? null : e);
+        }
+    }
+
+    /// <summary>
+    /// A GET of <paramref name="url"/> that follows up to <see cref="MaxRedirects"/> redirects itself, each target through
+    /// <see cref="CheckPolicy"/> (so Offline mode refuses a redirect to a host it refuses) and only to https; any other
+    /// redirect is returned as is. From <paramref name="offset"/> above 0 it asks for the rest of the file; the body is
+    /// never compressed, so offsets count bytes of the file itself.
+    /// </summary>
+    private async Task<HttpResponseMessage> Send(Uri url, long offset, CancellationToken cancellationToken)
+    {
+        for (var hop = 0; ; hop++)
+        {
+            CheckPolicy(url);
+            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
+            if (offset > 0) request.Headers.Range = new RangeHeaderValue(offset, null);
+            var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            Uri target;
+            try
+            {
+                if (hop == MaxRedirects || !IsRedirect(response.StatusCode) || response.Headers.Location is not { } location) return response;
+                target = location.IsAbsoluteUri ? location : new Uri(url, location);
+                if (target.Scheme != Uri.UriSchemeHttps) return response;
+            }
+            catch
+            {
+                response.Dispose();
+                throw;
+            }
+            response.Dispose();
+            url = target;
+        }
+    }
+
+    private static bool IsRedirect(HttpStatusCode status) => status is HttpStatusCode.MovedPermanently or HttpStatusCode.Found
+        or HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect;
+
+    /// <summary>Size and SHA-256 of a downloaded file; a mismatching file is deleted.</summary>
+    private static void Verify(RemoteFile file, string part)
+    {
+        long size;
+        string? hash = null;
+        using (var stream = new FileStream(part, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize))
+        {
+            size = stream.Length;
+            if (size == file.Size) hash = Convert.ToHexString(SHA256.HashData(stream));
+        }
+        if (size != file.Size)
+        {
+            File.Delete(part);
+            throw Mismatch(ModelStoreError.SizeMismatch, "Size", file.Path);
+        }
+        if (!string.Equals(hash, file.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(part);
             throw Mismatch(ModelStoreError.ChecksumMismatch, "SHA-256", file.Path);
         }
+    }
+
+    /// <summary>Size on disk, read fresh; null when there is no file.</summary>
+    private static long? FileSize(string path)
+    {
+        var info = new FileInfo(path);
+        return info.Exists ? info.Length : null;
     }
 
     // Paths

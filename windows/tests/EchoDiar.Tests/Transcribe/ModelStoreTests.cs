@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using EchoDiar.Core.Models;
@@ -29,6 +30,10 @@ public sealed class ModelStoreTests : IDisposable
     [InlineData("/pwned.bin")]
     [InlineData("NUL")]
     [InlineData("ggml-base.bin/CON.bin")]
+    // Windows strips a trailing dot or space: these would land on ggml-base.bin.part, the in-progress file of another.
+    [InlineData("ggml-base.bin.part.")]
+    [InlineData("ggml-base.bin.part ")]
+    [InlineData("dir./x")]
     public async Task ATraversalPathInTheTreeIsRejectedAndNothingIsWritten(string hostile)
     {
         var entry = ModelCatalog.Entry("whisper-base")! with { DiskBytes = 4 };
@@ -294,6 +299,177 @@ public sealed class ModelStoreTests : IDisposable
         Assert.Equal(folder, store.MarkedFolder(entry));
     }
 
+    // A body cut mid-file is resumed with Range: bytes=<n>- (one 2 s retry wait); the 206 tail appends to the .part
+    // and the whole file passes its SHA-256, so the model is installed.
+    [Fact]
+    public async Task ADownloadCutMidFileResumesFromWhereItStopped()
+    {
+        var model = new byte[1000];
+        new Random(2).NextBytes(model);
+        var entry = Base(model);
+        _hub.Tree(entry.Repo!, entry.Revision!, [Remote("ggml-base.bin", model)]);
+        _hub.Cut("ggml-base.bin", after: 400);
+        var store = Store();
+
+        await store.DownloadAsync(entry, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal([(null, 200), ("bytes=400-", 206)], _hub.Resolves("ggml-base.bin"));
+        Assert.True(store.IsInstalled(entry));
+        Assert.Equal(model, System.IO.File.ReadAllBytes(Path.Combine(Models, entry.Id, "ggml-base.bin")));
+        Assert.False(Directory.Exists(store.PartialFolder(entry)));
+    }
+
+    // A .part that already holds the whole file gets a 416 to its Range request: no byte is downloaded again, and
+    // the file goes straight to verification and is installed.
+    [Fact]
+    public async Task A416OnACompletePartInstallsWithoutDownloadingAgain()
+    {
+        byte[] model = [1, 2, 3, 4, 5, 6];
+        var entry = Base(model);
+        _hub.Tree(entry.Repo!, entry.Revision!, [Remote("ggml-base.bin", model)]);
+        var store = Store();
+        var staging = Path.Combine(store.PartialFolder(entry), entry.Id);
+        Directory.CreateDirectory(staging);
+        System.IO.File.WriteAllText(Path.Combine(store.PartialFolder(entry), ".revision"),
+            entry.Revision + "\n" + (entry.ExtraFiles?.Revision ?? ""));
+        System.IO.File.WriteAllBytes(Path.Combine(staging, "ggml-base.bin.part"), model);
+
+        await store.DownloadAsync(entry, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal([("bytes=6-", 416)], _hub.Resolves("ggml-base.bin"));
+        Assert.True(store.IsInstalled(entry));
+        Assert.Equal(model, System.IO.File.ReadAllBytes(Path.Combine(Models, entry.Id, "ggml-base.bin")));
+        Assert.False(Directory.Exists(store.PartialFolder(entry)));
+    }
+
+    // A stop from Interrupt (Offline mode turned on) keeps the partial download (its .revision pin and the .part) for
+    // the next download to resume; a user Cancel (the token) deletes it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnInterruptKeepsThePartialAndACancelDeletesIt(bool userCancel)
+    {
+        var model = new byte[1000];
+        new Random(3).NextBytes(model);
+        var entry = Base(model);
+        _hub.Tree(entry.Repo!, entry.Revision!, [Remote("ggml-base.bin", model)]);
+        var blocked = _hub.Block("ggml-base.bin", after: 400);
+        var store = Store();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        var download = store.DownloadAsync(entry, cancellationToken: cancel.Token);
+        await blocked.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        var partial = store.PartialFolder(entry);
+        if (userCancel)
+        {
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download);
+
+            Assert.False(Directory.Exists(partial));
+        }
+        else
+        {
+            store.Interrupt(entry.Id);
+            var error = await Assert.ThrowsAsync<ModelStoreException>(() => download);
+
+            Assert.Equal(ModelStoreError.Interrupted, error.Kind);
+            Assert.True(System.IO.File.Exists(Path.Combine(partial, ".revision")));
+            Assert.Equal(400, new FileInfo(Path.Combine(partial, entry.Id, "ggml-base.bin.part")).Length);
+        }
+        Assert.False(store.IsInstalled(entry));
+        Assert.False(Directory.Exists(Path.Combine(Models, entry.Id)));
+    }
+
+    // HF answers a resolve request with a 302 to its CDN (another https host) or, for a non-LFS file, to a relative
+    // /api/resolve-cache/ path. Each try starts again from the resolve URL and follows the hop, and a resume's
+    // Range: bytes=n- reaches the target.
+    [Theory]
+    [InlineData("https://cdn-lfs.hf.example/repos/ab/cd/ggml-base.bin")]
+    [InlineData("/api/resolve-cache/models/ggerganov/whisper.cpp/rev/ggml-base.bin")]
+    public async Task AResolveRedirectIsFollowedWithTheRange(string location)
+    {
+        var model = new byte[1000];
+        new Random(4).NextBytes(model);
+        var entry = Base(model);
+        _hub.Tree(entry.Repo!, entry.Revision!, [Remote("ggml-base.bin", model)]);
+        var resolve = $"https://huggingface.co/{entry.Repo}/resolve/{entry.Revision}/ggml-base.bin";
+        var target = new Uri(new Uri(resolve), location).AbsoluteUri;
+        _hub.Redirect(resolve, location);
+        _hub.Cut("ggml-base.bin", after: 400);
+        var store = Store();
+
+        await store.DownloadAsync(entry, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal([(resolve, null, 302), (target, null, 200), (resolve, "bytes=400-", 302), (target, "bytes=400-", 206)],
+            _hub.Served.Select(s => (s.Uri.AbsoluteUri, s.Range, s.Status)));
+        Assert.True(store.IsInstalled(entry));
+        Assert.Equal(model, System.IO.File.ReadAllBytes(Path.Combine(Models, entry.Id, "ggml-base.bin")));
+    }
+
+    // A redirect to http:// is never followed: the download fails with the redirect's status and nothing is installed.
+    [Fact]
+    public async Task AnHttpRedirectIsNotFollowed()
+    {
+        byte[] model = [1, 2, 3, 4];
+        var entry = Base(model);
+        _hub.Tree(entry.Repo!, entry.Revision!, [Remote("ggml-base.bin", model)]);
+        _hub.Redirect($"https://huggingface.co/{entry.Repo}/resolve/{entry.Revision}/ggml-base.bin",
+            "http://cdn-lfs.hf.example/repos/ab/cd/ggml-base.bin");
+        var store = Store();
+
+        var error = await Assert.ThrowsAsync<ModelStoreException>(() => store.DownloadAsync(entry, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal(ModelStoreError.HttpStatus, error.Kind);
+        Assert.DoesNotContain(_hub.Requests, uri => uri.Scheme == Uri.UriSchemeHttp);
+        Assert.False(store.IsInstalled(entry));
+    }
+
+    // A file already under its final name in a kept partial download is hashed again: a same-size file with other
+    // bytes is deleted and downloaded again, so the marker only vouches for verified bytes.
+    [Fact]
+    public async Task AStagedFileOfTheRightSizeIsHashedBeforeItIsKept()
+    {
+        byte[] model = [1, 2, 3, 4];
+        var entry = Base(model);
+        _hub.Tree(entry.Repo!, entry.Revision!, [Remote("ggml-base.bin", model)]);
+        var store = Store();
+        var staging = Path.Combine(store.PartialFolder(entry), entry.Id);
+        Directory.CreateDirectory(staging);
+        System.IO.File.WriteAllText(Path.Combine(store.PartialFolder(entry), ".revision"),
+            entry.Revision + "\n" + (entry.ExtraFiles?.Revision ?? ""));
+        System.IO.File.WriteAllBytes(Path.Combine(staging, "ggml-base.bin"), [6, 6, 6, 6]);
+
+        await store.DownloadAsync(entry, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal([(null, 200)], _hub.Resolves("ggml-base.bin"));
+        Assert.Equal(model, System.IO.File.ReadAllBytes(Path.Combine(Models, entry.Id, "ggml-base.bin")));
+        Assert.Equal(Path.Combine(Models, entry.Id), store.MarkedFolder(entry));
+    }
+
+    // The resume decision, taken from the response before any byte of the body is written (Swift ModelStoreResumeTests).
+    [Theory]
+    [InlineData(206, 1L, "Append")]
+    [InlineData(206, 500L, "Append")]
+    [InlineData(206, 999L, "Append")]
+    [InlineData(206, 0L, "Append")]
+    [InlineData(206, 1_000L, "Fail")]
+    [InlineData(206, 1_500L, "Fail")]
+    [InlineData(200, 0L, "Restart")]
+    [InlineData(200, 500L, "Restart")]
+    [InlineData(200, 1_000L, "Restart")]
+    [InlineData(416, 1_000L, "Complete")]
+    [InlineData(416, 0L, "Fail")]
+    [InlineData(416, 999L, "Fail")]
+    [InlineData(416, 1_001L, "Fail")]
+    [InlineData(204, 500L, "Fail")]
+    [InlineData(302, 500L, "Fail")]
+    [InlineData(404, 0L, "Fail")]
+    [InlineData(404, 500L, "Fail")]
+    [InlineData(500, 500L, "Fail")]
+    [InlineData(503, 0L, "Fail")]
+    public void TheResumeStepFollowsTheStatusAndThePartSize(int status, long partialBytes, string step) =>
+        Assert.Equal(step, ModelStore.ResumeStep(status, partialBytes, expected: 1_000).ToString());
+
     /// <summary>whisper-base with one fake file whose catalog hash is that of <paramref name="model"/>.</summary>
     private static ModelEntry Base(byte[] model) => ModelCatalog.Entry("whisper-base")! with
     {
@@ -311,12 +487,41 @@ public sealed class ModelStoreTests : IDisposable
         public void Report(ModelDownloadProgress value) => report(value);
     }
 
-    /// <summary>Serves HF tree pages and resolve downloads from memory and records every request.</summary>
+    /// <summary>
+    /// Serves HF tree pages and file downloads from memory and records every request. A file request honours
+    /// <c>Range: bytes=n-</c> (206 with the tail, 416 when n is past the end); the first body of a file can be cut
+    /// (<see cref="Cut"/>) or held (<see cref="Block"/>) after some bytes, and a URL can answer with a 302
+    /// (<see cref="Redirect"/>).
+    /// </summary>
     private sealed class FakeHub : HttpMessageHandler
     {
         private readonly Dictionary<string, (byte[] Body, string? Link)> _responses = [];
+        private readonly Dictionary<string, byte[]> _files = [];
+        private readonly Dictionary<string, string> _redirects = [];
+        private readonly Dictionary<string, (int After, TaskCompletionSource? Reached)> _breaks = [];
 
         public List<Uri> Requests { get; } = [];
+
+        /// <summary>Every file request (a redirect included): its URL, its Range header and the status served.</summary>
+        public List<(Uri Uri, string? Range, int Status)> Served { get; } = [];
+
+        /// <summary>The Range header and status of each resolve request for <paramref name="file"/>, in order.</summary>
+        public List<(string? Range, int Status)> Resolves(string file) =>
+            [.. Served.Where(s => s.Uri.AbsolutePath.EndsWith("/" + file)).Select(s => (s.Range, s.Status))];
+
+        /// <summary>The first body of <paramref name="file"/> fails with a network error after <paramref name="after"/> bytes.</summary>
+        public void Cut(string file, int after) => _breaks[file] = (after, null);
+
+        /// <summary>
+        /// The first body of <paramref name="file"/> stops after <paramref name="after"/> bytes until its read is cancelled;
+        /// the task completes once it waits there.
+        /// </summary>
+        public Task Block(string file, int after)
+        {
+            var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _breaks[file] = (after, reached);
+            return reached.Task;
+        }
 
         public void Tree(
             string repo, string revision, (string Path, byte[] Data, string? Sha)[] files,
@@ -336,15 +541,34 @@ public sealed class ModelStoreTests : IDisposable
             _responses[cursor is null ? tree : $"{tree}&cursor={cursor}"] = (JsonSerializer.SerializeToUtf8Bytes(items), link);
             foreach (var file in files)
             {
-                _responses[$"https://huggingface.co/{repo}/resolve/{revision}/{file.Path}"] = (file.Data, null);
+                _files[$"https://huggingface.co/{repo}/resolve/{revision}/{file.Path}"] = file.Data;
             }
+        }
+
+        /// <summary>
+        /// <paramref name="url"/> answers with a 302 to <paramref name="location"/> (absolute or relative), which serves
+        /// the bytes <paramref name="url"/> served.
+        /// </summary>
+        public void Redirect(string url, string location)
+        {
+            _redirects[url] = location;
+            _files[new Uri(new Uri(url), location).AbsoluteUri] = _files[url];
         }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             Requests.Add(request.RequestUri!);
-            if (!_responses.TryGetValue(request.RequestUri!.OriginalString, out var response))
+            var url = request.RequestUri!.OriginalString;
+            if (_redirects.TryGetValue(url, out var location))
+            {
+                Served.Add((request.RequestUri, request.Headers.Range?.ToString(), 302));
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found) { Content = new ByteArrayContent([]) };
+                redirect.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
+                return Task.FromResult(redirect);
+            }
+            if (_files.TryGetValue(url, out var body)) return Task.FromResult(Resolve(request, body));
+            if (!_responses.TryGetValue(url, out var response))
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("") });
             }
@@ -352,5 +576,68 @@ public sealed class ModelStoreTests : IDisposable
             if (response.Link is not null) message.Headers.TryAddWithoutValidation("Link", response.Link);
             return Task.FromResult(message);
         }
+
+        private HttpResponseMessage Resolve(HttpRequestMessage request, byte[] body)
+        {
+            var range = request.Headers.Range;
+            var from = range?.Ranges.Single().From ?? 0;
+            var status = range is null ? HttpStatusCode.OK : from >= body.Length ? HttpStatusCode.RequestedRangeNotSatisfiable : HttpStatusCode.PartialContent;
+            Served.Add((request.RequestUri!, range?.ToString(), (int)status));
+            if (status == HttpStatusCode.RequestedRangeNotSatisfiable)
+            {
+                var refused = new HttpResponseMessage(status) { Content = new ByteArrayContent([]) };
+                refused.Content.Headers.ContentRange = new ContentRangeHeaderValue(body.Length);
+                return refused;
+            }
+            var tail = body[(int)from..];
+            var file = request.RequestUri!.AbsolutePath[(request.RequestUri.AbsolutePath.LastIndexOf('/') + 1)..];
+            HttpContent content = new ByteArrayContent(tail);
+            if (_breaks.Remove(file, out var cut)) content = new StreamContent(new BrokenStream(tail, cut.After, cut.Reached));
+            var message = new HttpResponseMessage(status) { Content = content };
+            if (status == HttpStatusCode.PartialContent)
+            {
+                message.Content.Headers.ContentRange = new ContentRangeHeaderValue(from, body.Length - 1, body.Length);
+            }
+            return message;
+        }
+    }
+
+    /// <summary>
+    /// A body that yields its first <c>after</c> bytes, then fails like a dropped connection, or, with
+    /// <c>reached</c>, signals it and waits until its read is cancelled.
+    /// </summary>
+    private sealed class BrokenStream(byte[] data, int after, TaskCompletionSource? reached) : Stream
+    {
+        private int _position;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_position < after)
+            {
+                var count = Math.Min(buffer.Length, after - _position);
+                data.AsMemory(_position, count).CopyTo(buffer);
+                _position += count;
+                return count;
+            }
+            if (reached is null) throw new IOException("The connection was reset.");
+            reached.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer, offset, count).GetAwaiter().GetResult();
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

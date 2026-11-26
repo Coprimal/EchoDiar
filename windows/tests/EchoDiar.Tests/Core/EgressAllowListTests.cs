@@ -69,7 +69,8 @@ public sealed class EgressAllowListTests
     {
         [AI + "LLMProvider.cs"] = "ProviderHttp.Shared / Wrap: new(new RedirectGuard(...)) over a no-redirect SocketsHttpHandler",
         [Cloud + "CloudRealtime.cs"] = "ClientWebSocket and SharedInvoker in RealtimeConnection.ConnectAsync, after ProviderHttp.CheckPolicy",
-        [Src + "EchoDiar.App/Services/AppServices.cs"] = "ModelStore's HttpClient; ModelStore.CheckPolicy before list and fetch",
+        [Src + "EchoDiar.App/Services/AppServices.cs"] =
+            "ModelStore's HttpClient over a no-redirect SocketsHttpHandler; ModelStore.CheckPolicy before every request and redirect",
     };
 
     private static readonly string[] NetworkTypes =

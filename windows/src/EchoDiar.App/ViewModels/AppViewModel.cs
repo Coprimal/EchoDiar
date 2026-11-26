@@ -480,7 +480,8 @@ public sealed partial class AppViewModel : ObservableObject
         var titleWrite = _titleWrite;
         // A run under way asks before each deletion, and is told every conversation is busy now.
         _retention?.Stop();
-        foreach (var token in _downloadTokens.Values) token.Cancel();
+        // Downloads pause, keeping their partial files: the next download resumes them (a Cancel would delete them).
+        foreach (var id in _downloadTokens.Keys) _services.Models.Interrupt(id);
         // Queued compressions never start; one under way is cut off by the exit and redone at the next launch.
         _compressionCancel.Cancel();
         // A settings change still waiting for its debounce is written now, and waited for with the stop.

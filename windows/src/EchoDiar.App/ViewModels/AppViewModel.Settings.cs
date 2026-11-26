@@ -172,7 +172,8 @@ public sealed partial class AppViewModel
     /// <summary>
     /// Applies Offline mode process-wide (<see cref="NetworkPolicy.Offline"/>; macOS <c>applyOfflineMode</c>), at every
     /// settings change, the launch load included (before the updater starts). <paramref name="turnedOn"/> (off → on):
-    /// running model downloads are cancelled, and so is an update install (<see cref="Services.Updater.StopForOffline"/>).
+    /// running model downloads pause (<c>ModelStore.Interrupt</c>: their partial files stay, so downloading again
+    /// resumes, unlike a user Cancel), and an update install is cancelled (<see cref="Services.Updater.StopForOffline"/>).
     /// An open cloud realtime stream stops itself at its next send step (<c>RealtimeLiveStream</c>): its channels end as
     /// "offline" while the recording goes on.
     /// </summary>
@@ -180,7 +181,7 @@ public sealed partial class AppViewModel
     {
         NetworkPolicy.Offline = offline;
         if (!turnedOn) return;
-        foreach (var id in _downloadTokens.Keys.ToList()) CancelDownload(id);
+        foreach (var id in _downloadTokens.Keys.ToList()) _services.Models.Interrupt(id);
         Updater.StopForOffline();
     }
 
