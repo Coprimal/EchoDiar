@@ -395,8 +395,11 @@ public actor TranscriptionPipeline {
         if !vocabulary.terms.isEmpty {
             for index in segments.indices { segments[index].text = vocabulary.respell(segments[index].text) }
         }
+        // Call-app names only for real speaker labels: a lumped "Speaker 1" (speakers off, or no diarizer) is everyone.
+        let labelled = job.diarize && (!turns.isEmpty || providerSpeakers)
         let transcript = Transcript(
             segments: segments,
+            speakerNames: labelled ? Self.callSpeakerNames(for: segments, in: job.folder) : [:],
             engineID: engineID,
             modelID: modelID,
             engineFallback: engineFallback,
@@ -408,6 +411,19 @@ public actor TranscriptionPipeline {
         // A re-transcription keeps the transcript it replaces as a numbered version.
         try transcript.write(to: job.folder, keepingPrevious: true)
         return job.folder.appendingPathComponent(Transcript.fileName)
+    }
+
+    /// Names for the system channel's speakers from `call-names.json` in `folder` (`CallNames.clusterNames`). Not gated
+    /// on the `callSpeakerNames` setting here: only the call-names watcher writes the file, and only with it on. A
+    /// missing, corrupt or unreadable file names nobody.
+    private static func callSpeakerNames(for segments: [Transcript.Segment], in folder: URL) -> [String: String] {
+        do {
+            return try CallNames.load(from: folder).clusterNames(segments: segments, speakerNames: [:])
+        } catch {
+            // Error kind only: a decoding error can quote the file, and the file holds names.
+            NSLog("EchoDiar: %@ unreadable: %@", CallNames.fileName, String(reflecting: type(of: error)))
+            return [:]
+        }
     }
 
     /// `prior`'s segments plus its gaps, transcribed with one session of `entry` loaded on the first chunk of speech

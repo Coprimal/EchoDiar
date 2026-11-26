@@ -48,6 +48,7 @@ struct SettingsStoreTests {
             #expect(store.load().menuBarRecordingInfo == .fileSize)
             #expect(!store.load().offlineMode)
             #expect(store.load().vocabulary.isEmpty)
+            #expect(!store.load().callSpeakerNames)
             #expect(FileManager.default.fileExists(atPath: store.fileURL.path))
         }
     }
