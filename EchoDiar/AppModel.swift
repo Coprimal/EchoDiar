@@ -2465,9 +2465,10 @@ extension AppModel {
         chatFocusRequests += 1
     }
 
-    /// Starts a summary or a question with `provider` and `model` (saved as the summary or chat default), beside the
-    /// jobs of the other conversations; does nothing while the conversation has a job or is being deleted. `summary`
-    /// and `history` are the conversation's saved summary and chat, sent with a question.
+    /// Starts a summary or a question with `provider` and `model` (the model saved when `provider` is the summary or
+    /// chat default; a fallback, e.g. while Offline mode is on, is not saved), beside the jobs of the other
+    /// conversations; does nothing while the conversation has a job or is being deleted. `summary` and `history` are the
+    /// conversation's saved summary and chat, sent with a question.
     func startAIJob(
         _ kind: AIJob.Kind, conversation: Conversation, transcript: Transcript, summary: String?,
         history: [ChatLog.Message], provider: AIProvider, model: String
@@ -2478,7 +2479,10 @@ extension AppModel {
             return
         }
         let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        setAIModel(model, of: provider, purpose: kind == .summary ? .summary : .chat)
+        let purpose: AIPurpose = kind == .summary ? .summary : .chat
+        if settings[keyPath: Self.aiDefault(purpose).provider] == provider.id {
+            setAIModel(model, of: provider, purpose: purpose)
+        }
         aiError = nil
         let client: (any LLMProvider)?
         do {

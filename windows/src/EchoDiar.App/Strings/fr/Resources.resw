@@ -2678,6 +2678,10 @@
     <value>Le mode hors ligne est activé. La recherche de mises à jour est désactivée jusqu’à ce que vous le désactiviez dans Réglages › Général.</value>
     <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
   </data>
+  <data name="OfflineModeIsOnWindowsAISModelIsNotInstalledYet" xml:space="preserve">
+    <value>Le mode hors ligne est activé : le modèle de Windows AI n’est pas encore installé.</value>
+    <comment>Offline mode is on: Windows AI's model is not installed yet.</comment>
+  </data>
   <data name="Older" xml:space="preserve">
     <value>Plus anciennes</value>
     <comment>Older</comment>
@@ -3841,6 +3845,10 @@
   <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
     <value>Arrête le téléchargement des modèles, la recherche de mises à jour et les fournisseurs cloud et CLI. Les modèles sur l’appareil et les serveurs locaux de ce Mac continuent de fonctionner.</value>
     <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi_2" xml:space="preserve">
+    <value>Arrête le téléchargement des modèles, la recherche de mises à jour et les fournisseurs cloud et CLI. Les modèles sur l’appareil et les serveurs locaux de ce PC continuent de fonctionner.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
   </data>
   <data name="Storage" xml:space="preserve">
     <value>Stockage</value>

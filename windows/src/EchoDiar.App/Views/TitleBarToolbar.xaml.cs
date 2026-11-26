@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
+using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
@@ -23,7 +24,8 @@ namespace EchoDiar.App.Views;
 /// Pause or Resume while recording); Reveal and Delete, always shown and enabled on a conversation; Settings (opens the
 /// Settings page, or goes back from it), Calendar (the same for the Calendar page); Stack Panes or Side by Side on a
 /// conversation and the live recording (<see cref="AppSettings.StackedPanes"/>); Update while an App Installer update
-/// is available and nothing runs that installing would cut off (macOS hides it while recording). At the right edge: a
+/// is available and nothing runs that installing would cut off (macOS hides it while recording); Offline while Offline
+/// mode is on (opens Settings › General). At the right edge: a
 /// Settings section's inner tabs (a conversation's tabs are in its AI panel). It also
 /// hosts the window's dialogs (it lives as long as the window): the delete confirmations (of this conversation, and of
 /// the library's cards and selection), "Recording problem", the cloud confirmations (audio for transcription,
@@ -115,6 +117,7 @@ public sealed partial class TitleBarToolbar : UserControl
         RevealButton.Click += (_, _) => Reveal();
         LayoutButton.Click += (_, _) => _model?.ToggleStackedPanes();
         UpdateButton.Click += (_, _) => _ = ConfirmUpdateAsync();
+        OfflineButton.Click += (_, _) => _model?.OpenSettings(SettingsSearch.General);
         DeleteMenu.Opening += (_, _) => UpdateDeleteMenu();
         DeleteAudioItem.Click += async (_, _) => await DeleteShownAsync(audioOnly: true);
         DeleteConversationItem.Click += async (_, _) => await DeleteShownAsync(audioOnly: false);
@@ -138,6 +141,7 @@ public sealed partial class TitleBarToolbar : UserControl
         _blinkTimer.Tick += (_, _) => Blink();
         UpdateSidebarButton();
         UpdateLayoutButton();
+        UpdateOfflineButton();
         Update();
     }
 
@@ -218,6 +222,7 @@ public sealed partial class TitleBarToolbar : UserControl
                 UpdateLayoutButton();
                 UpdateCameraButton();
                 SyncScreenOptions();
+                UpdateOfflineButton();
                 break;
             case nameof(AppViewModel.RecordTargets):
                 // Apps that started playing since the options opened show up in them.
@@ -358,6 +363,13 @@ public sealed partial class TitleBarToolbar : UserControl
             Loc.T(stacked ? "Show the transcript beside the panel" : "Show the transcript above the panel"));
     }
 
+    /// <summary>macOS <c>offlineItem</c>: shown while Offline mode is on.</summary>
+    private void UpdateOfflineButton()
+    {
+        if (_model is null) return;
+        OfflineButton.Visibility = Shown(_model.Settings.OfflineMode);
+    }
+
     // Update
 
     private void OnUpdaterChanged(object? sender, PropertyChangedEventArgs e)
@@ -388,10 +400,16 @@ public sealed partial class TitleBarToolbar : UserControl
     /// <summary>
     /// Update: asks first, then installs (Windows closes EchoDiar and opens the new version). A Store update asks in the
     /// Store's own dialog, so it installs without this one. Work that started meanwhile is not cut off: it is said instead.
+    /// Offline mode refuses at once: the updater's refusal (its <see cref="Updater.Report"/>) shows why, without asking first.
     /// </summary>
     private async Task ConfirmUpdateAsync()
     {
         if (_model is not { } model || _dialog is not null || XamlRoot is null || model.Updater.IsInstalling) return;
+        if (NetworkPolicy.Offline)
+        {
+            await model.Updater.InstallAsync();
+            return;
+        }
         if (model.UpdateBlocked)
         {
             await ShowUpdateBlockedAsync();

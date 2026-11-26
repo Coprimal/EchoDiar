@@ -16,7 +16,7 @@ import Testing
 /// adds its file to `offlineSetting` with a comment.
 ///
 /// A source scan cannot see egress that does not appear as these tokens:
-/// - Sparkle, the updater (its own sessions inside the framework; gated in Phase 3).
+/// - Sparkle, the updater (its own sessions inside the framework; gated in `Updater.swift` (`NetworkPolicy.offline`)).
 /// - CLI processes (they reach the network themselves; gated in `CLIRunner.run`).
 /// - Apple AssetInventory and NaturalLanguage assets (`downloadAndInstall()`, `requestAssets()`; gated in
 ///   `AppleSpeechAssets` and `AppleTextEmbedder`, which rule D keeps as the only callers).

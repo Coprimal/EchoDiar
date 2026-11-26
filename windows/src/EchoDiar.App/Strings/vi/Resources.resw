@@ -2574,6 +2574,10 @@
     <value>Chế độ ngoại tuyến đang bật. Việc kiểm tra bản cập nhật sẽ tắt cho đến khi bạn tắt chế độ này trong Cài đặt › Chung.</value>
     <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
   </data>
+  <data name="OfflineModeIsOnWindowsAISModelIsNotInstalledYet" xml:space="preserve">
+    <value>Chế độ ngoại tuyến đang bật: mô hình của Windows AI chưa được cài đặt.</value>
+    <comment>Offline mode is on: Windows AI's model is not installed yet.</comment>
+  </data>
   <data name="Older" xml:space="preserve">
     <value>Cũ hơn</value>
     <comment>Older</comment>
@@ -3737,6 +3741,10 @@
   <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
     <value>Dừng tải mô hình, kiểm tra bản cập nhật, cùng các nhà cung cấp đám mây và CLI. Các mô hình chạy trên máy và máy chủ cục bộ trên máy Mac này vẫn hoạt động.</value>
     <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi_2" xml:space="preserve">
+    <value>Dừng tải mô hình, kiểm tra bản cập nhật, cùng các nhà cung cấp đám mây và CLI. Các mô hình chạy trên máy và máy chủ cục bộ trên máy tính này vẫn hoạt động.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
   </data>
   <data name="Storage" xml:space="preserve">
     <value>Dung lượng</value>

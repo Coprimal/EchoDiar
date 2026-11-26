@@ -2678,6 +2678,10 @@
     <value>El modo sin conexión está activado. La búsqueda de actualizaciones está desactivada hasta que lo desactives en Ajustes › General.</value>
     <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
   </data>
+  <data name="OfflineModeIsOnWindowsAISModelIsNotInstalledYet" xml:space="preserve">
+    <value>El modo sin conexión está activado: el modelo de Windows AI aún no está instalado.</value>
+    <comment>Offline mode is on: Windows AI's model is not installed yet.</comment>
+  </data>
   <data name="Older" xml:space="preserve">
     <value>Más antiguas</value>
     <comment>Older</comment>
@@ -3841,6 +3845,10 @@
   <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
     <value>Detiene las descargas de modelos, la búsqueda de actualizaciones y los proveedores en la nube y CLI. Los modelos en el dispositivo y los servidores locales de este Mac siguen funcionando.</value>
     <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi_2" xml:space="preserve">
+    <value>Detiene las descargas de modelos, la búsqueda de actualizaciones y los proveedores en la nube y CLI. Los modelos en el dispositivo y los servidores locales de este PC siguen funcionando.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
   </data>
   <data name="Storage" xml:space="preserve">
     <value>Almacenamiento</value>

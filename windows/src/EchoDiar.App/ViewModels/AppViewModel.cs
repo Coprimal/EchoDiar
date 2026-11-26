@@ -221,6 +221,8 @@ public sealed partial class AppViewModel : ObservableObject
             // Turning "wait" off releases a job waiting for energy saver.
             _services.Deferral.Enabled = value.DeferTranscriptionWhenConstrained;
             var old = _settings;
+            // Before anything follows the change; the launch load sets it before the updater starts.
+            ApplyOfflineMode(value.OfflineMode, turnedOn: value.OfflineMode && !old.OfflineMode);
             if (!SetProperty(ref _settings, value)) return;
             OnPropertyChanged(nameof(RecordingLanguage));
             // "No system audio" counts only with "Record the screen too" on (macOS updateSettings).

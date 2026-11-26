@@ -2647,6 +2647,36 @@
         }
       }
     },
+    "Offline mode is on: Windows AI's model is not installed yet." : {
+      "comment" : "Windows only: Views/Settings/ProvidersSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo sin conexión está activado: el modelo de Windows AI aún no está instalado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode hors ligne est activé : le modèle de Windows AI n’est pas encore installé."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ ngoại tuyến đang bật: mô hình của Windows AI chưa được cài đặt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式已打开：Windows AI 的模型尚未安装。"
+          }
+        }
+      }
+    },
     "On this PC" : {
       "comment" : "Windows only: Views/AIMenus.cs, Views/Settings/RAGSettingsPage.xaml.",
       "extractionState" : "manual",
@@ -3423,6 +3453,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始录音"
+          }
+        }
+      }
+    },
+    "Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working." : {
+      "comment" : "Windows only: Views/Settings/GeneralSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detiene las descargas de modelos, la búsqueda de actualizaciones y los proveedores en la nube y CLI. Los modelos en el dispositivo y los servidores locales de este PC siguen funcionando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrête le téléchargement des modèles, la recherche de mises à jour et les fournisseurs cloud et CLI. Les modèles sur l’appareil et les serveurs locaux de ce PC continuent de fonctionner."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dừng tải mô hình, kiểm tra bản cập nhật, cùng các nhà cung cấp đám mây và CLI. Các mô hình chạy trên máy và máy chủ cục bộ trên máy tính này vẫn hoạt động."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止下载模型、检查更新以及云端和 CLI 提供商。这台电脑上的设备端模型和本地服务器仍可正常使用。"
           }
         }
       }

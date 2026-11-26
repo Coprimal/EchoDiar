@@ -169,6 +169,30 @@ public sealed partial class AppViewModel
         return updated with { AutoExcludedProviderIDs = excluded };
     }
 
+    /// <summary>
+    /// Applies Offline mode process-wide (<see cref="NetworkPolicy.Offline"/>; macOS <c>applyOfflineMode</c>), at every
+    /// settings change, the launch load included (before the updater starts). <paramref name="turnedOn"/> (off → on):
+    /// running model downloads are cancelled, and so is an update install (<see cref="Services.Updater.StopForOffline"/>).
+    /// An open cloud realtime stream stops itself at its next send step (<c>RealtimeLiveStream</c>): its channels end as
+    /// "offline" while the recording goes on.
+    /// </summary>
+    private void ApplyOfflineMode(bool offline, bool turnedOn)
+    {
+        NetworkPolicy.Offline = offline;
+        if (!turnedOn) return;
+        foreach (var id in _downloadTokens.Keys.ToList()) CancelDownload(id);
+        Updater.StopForOffline();
+    }
+
+    /// <summary>
+    /// <see cref="ProviderConfig.IsAvailable"/>, and while Offline mode is on only for a provider on this PC
+    /// (<see cref="ProviderConfig.WorksOffline"/>; macOS <c>isProviderUsable</c>): cloud and CLI providers then drop out
+    /// as with a missing key, so the defaults fall back the same way and come back once it is off. Reads the setting, so
+    /// the pickers follow a change.
+    /// </summary>
+    internal bool IsProviderUsable(ProviderConfig config) =>
+        config.IsAvailable(ProvidersModel.HasApiKey(config.Id)) && (!Settings.OfflineMode || config.WorksOffline);
+
     /// <summary>Writes a change still waiting for its delay now (the window closes).</summary>
     private void FlushSettings()
     {

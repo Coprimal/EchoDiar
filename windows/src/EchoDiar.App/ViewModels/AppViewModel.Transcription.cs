@@ -379,7 +379,7 @@ public sealed partial class AppViewModel
     public IReadOnlyList<ProviderConfig> CloudEngineConfigs =>
     [
         .. ProvidersModel.ProviderConfigs.Where(c =>
-            c.IsAvailable(ProvidersModel.HasApiKey(c.Id)) && CloudTranscription.IsComplete(c) && HasKeyIfNeeded(c)),
+            IsProviderUsable(c) && CloudTranscription.IsComplete(c) && HasKeyIfNeeded(c)),
     ];
 
     /// <summary>
@@ -390,7 +390,7 @@ public sealed partial class AppViewModel
     public IReadOnlyList<ProviderConfig> CloudDiarizerConfigs =>
     [
         .. ProvidersModel.ProviderConfigs.Where(c =>
-            c.IsAvailable(ProvidersModel.HasApiKey(c.Id)) && CloudTranscription.DiarizationPresets.Contains(c.Preset ?? "")
+            IsProviderUsable(c) && CloudTranscription.DiarizationPresets.Contains(c.Preset ?? "")
             && CloudTranscription.Supports(c)
             && CloudTranscription.Destination(c) is not null && HasKeyIfNeeded(c)),
     ];

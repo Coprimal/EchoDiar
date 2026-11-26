@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EchoDiar.App.ViewModels;
+using EchoDiar.Core;
 using Microsoft.UI.Dispatching;
 using Windows.ApplicationModel;
 using Windows.Management.Deployment;
@@ -32,6 +33,12 @@ internal sealed record UpdateReport(UpdateReportKind Kind, string? Reason = null
 /// RegisterApplicationRestart just before. The last finished check is kept in LocalSettings (macOS: Sparkle's
 /// defaults), not in the shared settings.json. State changes on the UI thread only; <see cref="Dispose"/> cancels a
 /// check under way (an install goes on: Windows ends the app for it).
+/// <para>
+/// Offline mode (<see cref="NetworkPolicy.Offline"/>; macOS <c>mayPerform</c>) skips the scheduled checks, and a check or
+/// an install the user asks for ends in a <see cref="Report"/> with the reason instead. Both installs download, so none
+/// is allowed offline; <see cref="StopForOffline"/> cancels one under way, and a check under way, whose answer is
+/// dropped. Windows' own App Installer checks at launch (the .appinstaller's OnLaunch) are not the app's and still run.
+/// </para>
 /// </summary>
 internal sealed partial class Updater : ObservableObject, IDisposable
 {
@@ -45,8 +52,18 @@ internal sealed partial class Updater : ObservableObject, IDisposable
     private readonly DispatcherQueue _dispatcher;
     private readonly CancellationTokenSource _stop = new();
 
+    /// <summary>Cancels the install under way when Offline mode turns on (<see cref="StopForOffline"/>); UI thread only.</summary>
+    private CancellationTokenSource? _install;
+
     /// <summary>One check at a time: the schedule's and the user's.</summary>
     private readonly SemaphoreSlim _checkGate = new(1, 1);
+
+    /// <summary>
+    /// The check under way (linked to <see cref="_stop"/>), cancelled by <see cref="StopForOffline"/>; set and cleared
+    /// off the UI thread, so only under <see cref="_checkLock"/>.
+    /// </summary>
+    private CancellationTokenSource? _check;
+    private readonly object _checkLock = new();
 
     /// <summary>The .appinstaller the app was installed from; null on the Store backend and when the updater is off.</summary>
     private readonly Uri? _appInstaller;
@@ -161,18 +178,38 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         _stop.Cancel();
     }
 
+    /// <summary>
+    /// Offline mode turned on (UI thread): an install under way is cancelled (Windows may already be past the point where
+    /// it can stop), so is a check under way (its answer is dropped), and an update offered but not shown yet is not
+    /// offered any more. The Update button stays.
+    /// </summary>
+    public void StopForOffline()
+    {
+        _install?.Cancel();
+        lock (_checkLock) _check?.Cancel();
+        if (Report?.Kind == UpdateReportKind.Available) Report = null;
+    }
+
     /// <summary>The user's check (the tray, Settings › About): its answer becomes <see cref="Report"/>.</summary>
     public async Task CheckNowAsync()
     {
         if (!IsActive || IsInstalling) return;
+        if (NetworkPolicy.Offline)
+        {
+            Report = OfflineReport(UpdateReportKind.CheckFailed);
+            return;
+        }
         var token = _stop.Token;
         try
         {
             var report = await Task.Run(() => CheckAsync(token));
-            if (!token.IsCancellationRequested) Report = report;
+            // Offline mode turned on while it ran: its answer would offer an install.
+            if (!token.IsCancellationRequested) Report = NetworkPolicy.Offline ? OfflineReport(UpdateReportKind.CheckFailed) : report;
         }
         catch (OperationCanceledException)
         {
+            // Offline mode turned on while it ran or waited: the reason, as before it ran.
+            if (!token.IsCancellationRequested && NetworkPolicy.Offline) Report = OfflineReport(UpdateReportKind.CheckFailed);
         }
     }
 
@@ -181,7 +218,9 @@ internal sealed partial class Updater : ObservableObject, IDisposable
     /// </summary>
     public void OfferUpdate()
     {
-        if (UpdateAvailable && !IsInstalling) Report = new UpdateReport(UpdateReportKind.Available);
+        if (!UpdateAvailable || IsInstalling) return;
+        // Offline: the reason at once, not an install dialog whose button is refused.
+        Report = NetworkPolicy.Offline ? OfflineReport(UpdateReportKind.InstallFailed) : new UpdateReport(UpdateReportKind.Available);
     }
 
     /// <summary>The toolbar has shown <see cref="Report"/>.</summary>
@@ -195,6 +234,12 @@ internal sealed partial class Updater : ObservableObject, IDisposable
     public async Task InstallAsync()
     {
         if (IsInstalling) return;
+        // Both installs download: refused offline, from the toolbar, the tray and the Store's path alike.
+        if (NetworkPolicy.Offline)
+        {
+            Report = OfflineReport(UpdateReportKind.InstallFailed);
+            return;
+        }
         if (Source == UpdateSource.Store)
         {
             await InstallFromStoreAsync();
@@ -210,6 +255,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         InstallPercent = 0;
         // Not cancelled by Dispose: Windows closing the app for the update ends in Shutdown, which must not stop it.
         var stopped = _stop.Token;
+        using var install = _install = new CancellationTokenSource();
         string? failure = null;
         try
         {
@@ -226,10 +272,14 @@ internal sealed partial class Updater : ObservableObject, IDisposable
                 var manager = new PackageManager();
                 await manager.AddPackageByAppInstallerFileAsync(
                     uri, AddPackageByAppInstallerOptions.ForceTargetAppShutdown, manager.GetDefaultPackageVolume())
-                    .AsTask(CancellationToken.None, progress);
+                    .AsTask(install.Token, progress);
             });
             // Still running: Windows did not need to close it (the update waits for the next launch).
             if (!stopped.IsCancellationRequested) UpdateAvailable = false;
+        }
+        catch (Exception) when (install.IsCancellationRequested)
+        {
+            failure = OfflineReason;
         }
         catch (Exception e)
         {
@@ -238,6 +288,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         }
         finally
         {
+            _install = null;
             if (!stopped.IsCancellationRequested) IsInstalling = false;
         }
         if (failure is not null && !stopped.IsCancellationRequested) Report = new UpdateReport(UpdateReportKind.InstallFailed, failure);
@@ -250,8 +301,16 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         {
             do
             {
-                // Silent: a found update shows the button, a failure only the log.
-                await CheckAsync(token);
+                // Silent: a found update shows the button, a failure only the log. Offline: skipped, the timer goes on.
+                if (NetworkPolicy.Offline) continue;
+                try
+                {
+                    await CheckAsync(token);
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                {
+                    // Offline mode turned on during the check: its answer is dropped, the timer goes on.
+                }
             }
             while (await timer.WaitForNextTickAsync(token));
         }
@@ -260,23 +319,34 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>One check, off the UI thread; its state goes to the UI thread.</summary>
+    /// <summary>
+    /// One check, off the UI thread; its state goes to the UI thread. Cancelled (<see cref="OperationCanceledException"/>)
+    /// by <see cref="StopForOffline"/>, and refused when Offline mode turned on while it waited for the other check.
+    /// </summary>
     private async Task<UpdateReport> CheckAsync(CancellationToken token)
     {
         await _checkGate.WaitAsync(token);
+        CancellationTokenSource? check = null;
         Post(() => IsChecking = true);
         try
         {
+            lock (_checkLock)
+            {
+                // StopForOffline ran while it waited: there was nothing of it to cancel yet.
+                if (NetworkPolicy.Offline) throw new OperationCanceledException();
+                check = _check = CancellationTokenSource.CreateLinkedTokenSource(token);
+            }
+            token = check.Token;
             if (Source == UpdateSource.Store) return await CheckStoreAsync(token);
             var result = await Package.Current.CheckUpdateAvailabilityAsync().AsTask(token);
             switch (result.Availability)
             {
                 case PackageUpdateAvailability.Available:
                 case PackageUpdateAvailability.Required:
-                    Post(() => Checked(available: true));
+                    Post(() => Checked(available: true, token));
                     return new UpdateReport(UpdateReportKind.Available);
                 case PackageUpdateAvailability.NoUpdates:
-                    Post(() => Checked(available: false));
+                    Post(() => Checked(available: false, token));
                     return new UpdateReport(UpdateReportKind.UpToDate);
                 default:
                     Debug.WriteLine($"EchoDiar: update check: {result.Availability} 0x{result.ExtendedError?.HResult ?? 0:X8}");
@@ -294,14 +364,20 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         }
         finally
         {
+            lock (_checkLock) _check = null;
+            check?.Dispose();
             Post(() => IsChecking = false);
             _checkGate.Release();
         }
     }
 
-    /// <summary>A check answered: the button follows, and the time is kept.</summary>
-    private void Checked(bool available)
+    /// <summary>
+    /// A check answered: the button follows, and the time is kept. Dropped when Offline mode turned on since (the check
+    /// was cancelled, or it is on now): a found update would show the button after the switch.
+    /// </summary>
+    private void Checked(bool available, CancellationToken check)
     {
+        if (check.IsCancellationRequested || NetworkPolicy.Offline) return;
         if (!IsInstalling) UpdateAvailable = available;
         var now = DateTimeOffset.Now;
         LastCheck = now;
@@ -354,7 +430,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
                 Debug.WriteLine("EchoDiar: Store update check: no window yet.");
                 return new UpdateReport(UpdateReportKind.CheckFailed);
             }
-            Post(() => Checked(available: found));
+            Post(() => Checked(available: found, token));
             return new UpdateReport(found ? UpdateReportKind.Available : UpdateReportKind.UpToDate);
         }
         catch (OperationCanceledException)
@@ -379,7 +455,9 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         InstallPercent = 0;
         // Not cancelled by Dispose: the Store closing the app for the update ends in Shutdown, which must not stop it.
         var stopped = _stop.Token;
+        using var install = _install = new CancellationTokenSource();
         var failed = false;
+        string? reason = null;
         try
         {
             // Before the update starts: Windows relaunches an app it closed for an update only when it was registered.
@@ -395,7 +473,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
             var progress = new Progress<StorePackageUpdateStatus>(status =>
                 Post(() => InstallPercent = (int)Math.Clamp(Math.Round(status.PackageDownloadProgress * 100), 0, 100)));
             var result = await context.RequestDownloadAndInstallStorePackageUpdatesAsync(updates)
-                .AsTask(CancellationToken.None, progress);
+                .AsTask(install.Token, progress);
             switch (result.OverallState)
             {
                 case StorePackageUpdateState.Completed:
@@ -411,6 +489,11 @@ internal sealed partial class Updater : ObservableObject, IDisposable
                     break;
             }
         }
+        catch (Exception) when (install.IsCancellationRequested)
+        {
+            failed = true;
+            reason = OfflineReason;
+        }
         catch (Exception e)
         {
             Debug.WriteLine($"EchoDiar: Store update failed: {e.GetType().Name} 0x{e.HResult:X8}");
@@ -418,8 +501,9 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         }
         finally
         {
+            _install = null;
             if (!stopped.IsCancellationRequested) IsInstalling = false;
-            if (failed && !stopped.IsCancellationRequested) Report = new UpdateReport(UpdateReportKind.InstallFailed);
+            if (failed && !stopped.IsCancellationRequested) Report = new UpdateReport(UpdateReportKind.InstallFailed, reason);
         }
     }
 
@@ -504,6 +588,12 @@ internal sealed partial class Updater : ObservableObject, IDisposable
             return null;
         }
     }
+
+    /// <summary>Why Offline mode refuses a check or an install (UI thread: <see cref="Loc"/>).</summary>
+    private static string OfflineReason =>
+        Loc.T("Offline mode is on. Update checks are off until you turn it off in Settings › General.");
+
+    private static UpdateReport OfflineReport(UpdateReportKind kind) => new(kind, OfflineReason);
 
     /// <summary>The first line of the error, cut short, else its code: never a stack or an inner exception.</summary>
     private static string Reason(Exception error)

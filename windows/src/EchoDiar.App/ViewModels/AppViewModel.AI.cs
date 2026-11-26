@@ -159,8 +159,9 @@ public sealed partial class AppViewModel
 
     /// <summary>
     /// Starts a summary or the question <paramref name="question"/> about <paramref name="conversation"/> with
-    /// <paramref name="provider"/> and <paramref name="model"/>, saved as the summary or chat default (macOS <c>startAIJob</c>),
-    /// beside the jobs of the other conversations; does nothing while the conversation has a job or is being deleted
+    /// <paramref name="provider"/> and <paramref name="model"/> (the model saved when the provider is the summary or chat
+    /// default; a fallback, e.g. while Offline mode is on, is not saved), beside the jobs of the other conversations
+    /// (macOS <c>startAIJob</c>); does nothing while the conversation has a job or is being deleted
     /// (its answer would recreate the folder going to the Recycle Bin).
     /// <paramref name="summary"/> and <paramref name="history"/> are the saved summary and chat, sent with a question.
     /// The client is made off the UI thread; the job's updates come back on it.
@@ -179,7 +180,12 @@ public sealed partial class AppViewModel
             return;
         }
         model = model.Trim();
-        ProvidersModel.SetAIModel(model, provider, kind == AIJobKind.Summary ? AIPurpose.Summary : AIPurpose.Chat);
+        // Saved only for the default provider: a fallback (Offline mode, a missing key) is not, so the default comes back.
+        var defaultID = kind == AIJobKind.Summary ? Settings.SummaryAIProviderID : Settings.ChatAIProviderID;
+        if (provider.Id == defaultID)
+        {
+            ProvidersModel.SetAIModel(model, provider, kind == AIJobKind.Summary ? AIPurpose.Summary : AIPurpose.Chat);
+        }
         AIError = null;
         var job = new AIJob(kind, question);
         // In the table before the job's task starts: its first steps look it up there.

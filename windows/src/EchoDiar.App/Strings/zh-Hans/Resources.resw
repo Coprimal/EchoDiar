@@ -2574,6 +2574,10 @@
     <value>离线模式已打开。在“设置 › 通用”中将其关闭之前，不会检查更新。</value>
     <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
   </data>
+  <data name="OfflineModeIsOnWindowsAISModelIsNotInstalledYet" xml:space="preserve">
+    <value>离线模式已打开：Windows AI 的模型尚未安装。</value>
+    <comment>Offline mode is on: Windows AI's model is not installed yet.</comment>
+  </data>
   <data name="Older" xml:space="preserve">
     <value>更早</value>
     <comment>Older</comment>
@@ -3737,6 +3741,10 @@
   <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
     <value>停止下载模型、检查更新以及云端和 CLI 提供商。这台 Mac 上的设备端模型和本地服务器仍可正常使用。</value>
     <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi_2" xml:space="preserve">
+    <value>停止下载模型、检查更新以及云端和 CLI 提供商。这台电脑上的设备端模型和本地服务器仍可正常使用。</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
   </data>
   <data name="Storage" xml:space="preserve">
     <value>存储空间</value>

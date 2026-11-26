@@ -2678,6 +2678,10 @@
     <value>Offline mode is on. Update checks are off until you turn it off in Settings › General.</value>
     <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
   </data>
+  <data name="OfflineModeIsOnWindowsAISModelIsNotInstalledYet" xml:space="preserve">
+    <value>Offline mode is on: Windows AI's model is not installed yet.</value>
+    <comment>Offline mode is on: Windows AI's model is not installed yet.</comment>
+  </data>
   <data name="Older" xml:space="preserve">
     <value>Older</value>
     <comment>Older</comment>
@@ -3853,6 +3857,10 @@
   <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
     <value>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</value>
     <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi_2" xml:space="preserve">
+    <value>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
   </data>
   <data name="Storage" xml:space="preserve">
     <value>Storage</value>
