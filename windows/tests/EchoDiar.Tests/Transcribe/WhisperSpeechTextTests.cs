@@ -70,6 +70,21 @@ public sealed class WhisperSpeechTextTests
             ("Can we enable subtitles by default?", false),
             ("On doit prévoir le sous-titrage de la vidéo.", false),
             ("字幕由谁提供？", false),
+            ("Untertitel im Auftrag des ZDF, 2021", true),
+            ("Редактор субтитров А.Синецкая", true),
+            ("Субтитры сделал DimaTorzok", true),
+            ("Captions by the Example Captioning Team", true),
+            ("– Корректор А. Егорова", true),
+            ("Les sous-titres sont activés", false),
+            ("Untertitel der Präsentation müssen wir noch prüfen, bevor wir das Video morgen veröffentlichen.", false),
+            ("We still need captions by Friday for the launch video.", false),
+            ("Субтитры создаются автоматически.", false),
+            ("Untertitelung des NDR", true),
+            ("Captioned by Example Media", true),
+            ("Sottotitoli a cura di QTSS", true),
+            ("Legendas pela comunidade", true),
+            ("Napisy wykonane przez zespół", true),
+            ("Ondertiteling door de NOS", true),
         })
         {
             Assert.True(WhisperEngine.IsSubtitleCredit(text) == credit, text);

@@ -53,6 +53,33 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
         "amara.org",
     ];
 
+    /// <summary>
+    /// Subtitle credits matched as regular expressions without case (diacritics count, unlike the lists above): a
+    /// segment is dropped only when the pattern starts it, after leading whitespace and punctuation as for
+    /// <see cref="SubtitleCredits"/>, and its whole text is at most <see cref="MaxCreditLineLength"/> characters, so a
+    /// long sentence that starts with the same words stays. <see cref="SubtitleCredits"/> keep their rule with no
+    /// length limit.
+    /// </summary>
+    private static readonly Regex[] SubtitleCreditLines = Array.ConvertAll(
+    [
+        // Russian: "Редактор субтитров А.Синецкая", "Субтитры сделал DimaTorzok", "Корректор А. Егорова".
+        @"редактор\s+субтитров\b",
+        @"субтитры\s+(сделал[аи]?|сделаны|создал[аи]?|созданы|создавала?|подготовил[аи]?|подготовлены)\b",
+        @"корректор\s+\p{L}\.\s*\p{L}",
+        // German: "Untertitel im Auftrag des ZDF, 2021", "Untertitelung des NDR".
+        @"untertitel(ung)?\s+(im\s+auftrag|der|des|von)\b",
+        // Italian, Portuguese, Polish, Dutch and English credits.
+        @"sottotitoli\s+(creati|a\s+cura|di)\b",
+        @"legendas\s+(pela|por|feitas)\b",
+        @"napisy\s+(wykonane|stworzone|przygotowane)\b",
+        @"ondertiteling\s+(door|van)\b",
+        @"caption(s|ed|ing)\s+by\b",
+    ], (string pattern) => new Regex(
+        $"^(?:{pattern})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+
+    /// <summary>The longest segment text, in characters, that a <see cref="SubtitleCreditLines"/> pattern drops.</summary>
+    internal const int MaxCreditLineLength = 80;
+
     private const CompareOptions CreditCompare = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
 
     private const int SampleRate = (int)MonoAudio.SampleRate;
@@ -348,7 +375,9 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
 
     /// <summary>
     /// True when <paramref name="text"/> starts with one of the <see cref="SubtitleCredits"/>, after leading whitespace
-    /// and punctuation, or contains one of the <see cref="SubtitleCreditsAnywhere"/>.
+    /// and punctuation, or contains one of the <see cref="SubtitleCreditsAnywhere"/>, or is at most
+    /// <see cref="MaxCreditLineLength"/> characters and starts with one of the <see cref="SubtitleCreditLines"/>, after
+    /// the same leading whitespace and punctuation.
     /// </summary>
     internal static bool IsSubtitleCredit(string text)
     {
@@ -365,7 +394,9 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
             if (compare.IsPrefix(start, parts[0], CreditCompare)
                 && parts.Skip(1).All(part => compare.IndexOf(start, part, CreditCompare) >= 0)) return true;
         }
-        return false;
+        // Characters as Swift counts them (grapheme clusters), not UTF-16 code units.
+        return new StringInfo(text).LengthInTextElements <= MaxCreditLineLength
+            && SubtitleCreditLines.Any(line => line.IsMatch(start));
     }
 
     private static float Rms(ReadOnlySpan<float> samples)

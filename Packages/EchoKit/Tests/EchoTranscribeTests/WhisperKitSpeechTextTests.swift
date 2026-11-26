@@ -48,6 +48,12 @@ struct WhisperKitSpeechTextTests {
             "Thanks for watching!", "Hãy đăng ký kênh để ủng hộ kênh nhé!", "- Sous-titrage ST' 501",
             "Subtítulos por la comunidad de Amara.org", "字幕由志愿者社区提供", "Bonjour, on commence la réunion.",
             "Can we enable subtitles by default?", "On doit prévoir le sous-titrage de la vidéo.", "字幕由谁提供？",
+            "Untertitel im Auftrag des ZDF, 2021", "Редактор субтитров А.Синецкая", "Субтитры сделал DimaTorzok",
+            "Captions by the Example Captioning Team", "– Корректор А. Егорова", "Les sous-titres sont activés",
+            "Untertitel der Präsentation müssen wir noch prüfen, bevor wir das Video morgen veröffentlichen.",
+            "We still need captions by Friday for the launch video.", "Субтитры создаются автоматически.",
+            "Untertitelung des NDR", "Captioned by Example Media", "Sottotitoli a cura di QTSS",
+            "Legendas pela comunidade", "Napisy wykonane przez zespół", "Ondertiteling door de NOS",
         ]
         let speech = (0..<(2 * texts.count * rate)).map {
             Float(0.1 * sin(2 * Double.pi * 220 * Double($0) / Double(rate)))
@@ -63,7 +69,9 @@ struct WhisperKitSpeechTextTests {
                 results, in: speech, offset: 0, detectLanguage: false, voicing: voicing)
             #expect(kept.map(\.text) == [
                 "Bonjour, on commence la réunion.", "Can we enable subtitles by default?",
-                "On doit prévoir le sous-titrage de la vidéo.", "字幕由谁提供？",
+                "On doit prévoir le sous-titrage de la vidéo.", "字幕由谁提供？", "Les sous-titres sont activés",
+                "Untertitel der Präsentation müssen wir noch prüfen, bevor wir das Video morgen veröffentlichen.",
+                "We still need captions by Friday for the launch video.", "Субтитры создаются автоматически.",
             ])
         }
     }

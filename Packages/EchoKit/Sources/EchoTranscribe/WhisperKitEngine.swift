@@ -45,6 +45,26 @@ public struct WhisperKitEngine: TranscriptionEngine {
         // The community subtitles credit, in any language ("Subtítulos por la comunidad de Amara.org").
         "amara.org",
     ]
+    /// Subtitle credits matched as regular expressions without case (diacritics count, unlike the lists above): a
+    /// segment is dropped only when the pattern starts it, after leading whitespace and punctuation as for
+    /// `subtitleCredits`, and its whole text is at most `maxCreditLineLength` characters, so a long sentence that
+    /// starts with the same words stays. `subtitleCredits` keep their rule with no length limit.
+    static let subtitleCreditLines: [String] = [
+        // Russian: "Редактор субтитров А.Синецкая", "Субтитры сделал DimaTorzok", "Корректор А. Егорова".
+        #"редактор\s+субтитров\b"#,
+        #"субтитры\s+(сделал[аи]?|сделаны|создал[аи]?|созданы|создавала?|подготовил[аи]?|подготовлены)\b"#,
+        #"корректор\s+\p{L}\.\s*\p{L}"#,
+        // German: "Untertitel im Auftrag des ZDF, 2021", "Untertitelung des NDR".
+        #"untertitel(ung)?\s+(im\s+auftrag|der|des|von)\b"#,
+        // Italian, Portuguese, Polish, Dutch and English credits.
+        #"sottotitoli\s+(creati|a\s+cura|di)\b"#,
+        #"legendas\s+(pela|por|feitas)\b"#,
+        #"napisy\s+(wykonane|stworzone|przygotowane)\b"#,
+        #"ondertiteling\s+(door|van)\b"#,
+        #"caption(s|ed|ing)\s+by\b"#,
+    ]
+    /// The longest segment text, in characters, that a `subtitleCreditLines` pattern drops.
+    static let maxCreditLineLength = 80
 
     public let entry: ModelEntry
     public let folder: URL
@@ -261,7 +281,8 @@ public struct WhisperKitEngine: TranscriptionEngine {
     }
 
     /// True when `text` starts with one of the `subtitleCredits`, after leading whitespace and punctuation, or
-    /// contains one of the `subtitleCreditsAnywhere`.
+    /// contains one of the `subtitleCreditsAnywhere`, or is at most `maxCreditLineLength` characters and starts with
+    /// one of the `subtitleCreditLines`, after the same leading whitespace and punctuation.
     static func isSubtitleCredit(_ text: String) -> Bool {
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
         let start = text.drop { $0.isWhitespace || $0.isPunctuation }
@@ -269,6 +290,9 @@ public struct WhisperKitEngine: TranscriptionEngine {
             || subtitleCredits.contains { parts in
                 start.range(of: parts[0], options: options.union(.anchored)) != nil
                     && parts.dropFirst().allSatisfy { start.range(of: $0, options: options) != nil }
+            }
+            || text.count <= maxCreditLineLength && subtitleCreditLines.contains {
+                start.range(of: $0, options: [.regularExpression, .caseInsensitive, .anchored]) != nil
             }
     }
 
