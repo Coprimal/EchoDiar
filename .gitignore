@@ -60,3 +60,4 @@ windows/**/bin/
 windows/**/obj/
 windows/**/AppPackages/
 *.pfx
+/docs
