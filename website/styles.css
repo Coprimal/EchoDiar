@@ -429,7 +429,7 @@ kbd {
 .brew-line {
   margin: var(--space-sm) 0 0;
   color: var(--color-muted);
-  font-size: var(--text-sm);
+  font-size: 1rem;
 }
 
 .start__card .brew-line code {
