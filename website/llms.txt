@@ -14,5 +14,6 @@ EchoDiar is a native app on both systems: a Swift app in the Mac menu bar and a 
 
 - [Source code](https://github.com/Coprimal/EchoDiar)
 - [Releases](https://github.com/Coprimal/EchoDiar/releases)
+- [Homebrew tap](https://github.com/Coprimal/homebrew-tap): `brew install --cask coprimal/tap/echodiar` (macOS)
 - [Changelog](https://github.com/Coprimal/EchoDiar/blob/main/CHANGELOG.md)
 

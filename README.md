@@ -30,7 +30,7 @@ More in the [docs](https://echodiar.coprimal.dev/docs.html).
 
 ## Install
 
-- **macOS 15+ (Apple Silicon):** download the `.dmg` from [Releases](https://github.com/Coprimal/EchoDiar/releases/latest) and drag EchoDiar to `/Applications`.
+- **macOS 15+ (Apple Silicon):** download the `.dmg` from [Releases](https://github.com/Coprimal/EchoDiar/releases/latest) and drag EchoDiar to `/Applications`, or run `brew install --cask coprimal/tap/echodiar` ([Homebrew](https://brew.sh)).
 - **Windows 11 (x64, Arm64):** get it from the [Microsoft Store](https://apps.microsoft.com/detail/9N5X564S1F2D?mode=direct). Installed it earlier with `EchoDiar.cer`? [Move to the Store](https://echodiar.coprimal.dev/docs.html#windows-warnings): your recordings and keys stay.
 
 ## Privacy

@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
 #
 # ship.sh - End-to-end local release: build -> sign -> notarize -> GitHub Release -> appcast
-#           -> Windows app attached to the same release -> Microsoft Store step.
+#           -> Homebrew cask -> Windows app attached to the same release -> Microsoft Store step.
 #
 # Run this AFTER the version-bump commit (project.yml + CHANGELOG.md) is pushed to main.
-# It chains the release scripts in five steps with no interactive prompts.
+# It chains the release scripts in six steps with no interactive prompts.
 # Before building it requires: branch main, HEAD == origin/main (only pushed commits ship),
 # a clean tree of tracked files, gh authenticated, a `## [X.Y.Z]` CHANGELOG.md section,
-# no existing tag vX.Y.Z and the Windows release channel set up (release.sh --preflight).
+# no existing tag vX.Y.Z, push rights on the Homebrew tap (TAP_REPO) and the Windows release
+# channel set up (release.sh --preflight).
 #
 # Steps:
 #   1. scripts/build-and-notarize.sh - macOS zip + DMG
 #   2. scripts/publish-release.sh --yes - tag vX.Y.Z + GitHub Release (macOS assets)
 #   3. scripts/publish-appcast.sh - appcast on main; macOS is fully shipped here
-#   4. windows/scripts/release.sh --attach vX.Y.Z --yes - the tag pushed in step 2 started
+#   4. scripts/publish-cask.sh - the Homebrew cask in the tap Coprimal/homebrew-tap; a failure here
+#      is reported at the end but does not stop the Windows steps
+#   5. windows/scripts/release.sh --attach vX.Y.Z --yes - the tag pushed in step 2 started
 #      windows-release.yml: approve that run, attach its files to the release, commit the feed
-#   5. windows/scripts/release.sh --store vX.Y.Z --yes - the same run's Microsoft Store bundle: approve its
+#   6. windows/scripts/release.sh --store vX.Y.Z --yes - the same run's Microsoft Store bundle: approve its
 #      store-publish job when CI publishes, check the bundle, else print the Partner Center upload steps
 #      ("manual Store upload pending"; "Store not set up yet" without the WINDOWS_STORE_* variables;
 #      "no Store bundle for this tag" when the run predates them)
-# Step 4 can take ~30-60 min (CI build + approval): callers should run ship.sh in the background.
-# When step 4 fails, re-run it (or /cf-ship Resume) to finish Windows; when step 5 fails, re-run step 5.
+# Step 5 can take ~30-60 min (CI build + approval): callers should run ship.sh in the background.
+# When step 4 fails, re-run scripts/publish-cask.sh X.Y.Z; when step 5 fails, re-run it (or /cf-ship
+# Resume) to finish Windows; when step 6 fails, re-run step 6.
 #
 # Windows install:
 #   Docs : https://echodiar.coprimal.dev/docs.html#install-windows
@@ -61,6 +65,12 @@ fi
 
 gh auth status >/dev/null 2>&1 || { echo "error: gh is not authenticated - run 'gh auth login'." >&2; exit 1; }
 
+# Step 4 (publish-cask.sh) commits to the Homebrew tap: check push rights now, not after the release is public.
+TAP_REPO="${TAP_REPO:-Coprimal/homebrew-tap}"
+export TAP_REPO
+[[ "$(gh api "repos/$TAP_REPO" --jq .permissions.push 2>/dev/null)" == "true" ]] \
+  || { echo "error: gh has no push rights on the Homebrew tap $TAP_REPO (set TAP_REPO, or use an account that can push)." >&2; exit 1; }
+
 # Tracked files only: untracked files are ignored.
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   echo "error: commit or discard changes to tracked files before building a release" >&2
@@ -86,7 +96,7 @@ if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null \
   exit 1
 fi
 
-# Step 4 needs the Windows release channel: check it now, not after macOS shipped (read-only).
+# Step 5 needs the Windows release channel: check it now, not after macOS shipped (read-only).
 windows/scripts/release.sh --preflight
 
 ZIP="release/export/EchoDiar-$VERSION.zip"
@@ -97,7 +107,7 @@ echo "========================================"
 echo
 
 # Step 1 - Build, sign, notarize, DMG (Keychain prompt -> Always Allow)
-echo "==> Step 1/5: build + notarize"
+echo "==> Step 1/6: build + notarize"
 scripts/build-and-notarize.sh
 
 if [[ "$(git rev-parse HEAD)" != "$release_sha" || -n "$(git status --porcelain --untracked-files=no)" ]]; then
@@ -106,30 +116,40 @@ if [[ "$(git rev-parse HEAD)" != "$release_sha" || -n "$(git status --porcelain 
 fi
 
 # Step 2 - Tag + GitHub Release (zip + DMG uploaded); the tag push starts windows-release.yml
-echo "==> Step 2/5: tag + GitHub Release"
+echo "==> Step 2/6: tag + GitHub Release"
 scripts/publish-release.sh --yes "$ZIP"
 
 # Step 3 - Generate + commit + push the appcast
-echo "==> Step 3/5: appcast"
+echo "==> Step 3/6: appcast"
 scripts/publish-appcast.sh "$ZIP"
 
-# Step 4 - Approve the tag's Windows run, attach its files to the release, commit the feed
-echo "==> Step 4/5: Windows (CI build + approval, ~30-60 min)"
+# Step 4 - Homebrew cask in the tap. macOS is shipped: a failure is reported at the end, Windows still runs.
+echo "==> Step 4/6: Homebrew cask"
+cask_failed=0
+if ! GH_REPO=Coprimal/EchoDiar scripts/publish-cask.sh "$VERSION"; then
+  cask_failed=1
+  echo "warning: the Homebrew cask was not updated; the Windows steps still run." >&2
+fi
+
+# Step 5 - Approve the tag's Windows run, attach its files to the release, commit the feed
+echo "==> Step 5/6: Windows (CI build + approval, ~30-60 min)"
 if ! windows/scripts/release.sh --attach "$TAG" --yes; then
   echo >&2
   echo "error: the Windows step failed. macOS v$VERSION is fully shipped (release + appcast)." >&2
   echo "       finish Windows by re-running: windows/scripts/release.sh --attach $TAG --yes" >&2
   echo "       (or /cf-ship Resume); troubleshooting: docs/RELEASING.md §3.2" >&2
+  [[ "$cask_failed" == 1 ]] && echo "       also update the Homebrew cask: GH_REPO=Coprimal/EchoDiar scripts/publish-cask.sh $VERSION" >&2
   exit 1
 fi
 
-# Step 5 - The Microsoft Store: approve the run's store-publish job, check the Store bundle, or print the manual upload
-echo "==> Step 5/5: Microsoft Store"
+# Step 6 - The Microsoft Store: approve the run's store-publish job, check the Store bundle, or print the manual upload
+echo "==> Step 6/6: Microsoft Store"
 if ! windows/scripts/release.sh --store "$TAG" --yes; then
   echo >&2
   echo "error: the Microsoft Store step failed. macOS v$VERSION and the self-signed Windows release are shipped." >&2
   echo "       finish the Store step by re-running: windows/scripts/release.sh --store $TAG --yes" >&2
   echo "       (or /cf-ship Resume); troubleshooting: docs/RELEASING.md §3.3" >&2
+  [[ "$cask_failed" == 1 ]] && echo "       also update the Homebrew cask: GH_REPO=Coprimal/EchoDiar scripts/publish-cask.sh $VERSION" >&2
   exit 1
 fi
 
@@ -140,5 +160,11 @@ echo "  GitHub : https://github.com/Coprimal/EchoDiar/releases/tag/v$VERSION"
 echo "  Appcast: https://echodiar.coprimal.dev/appcast.xml (live in ~1 min)"
 echo "  Docs   : https://echodiar.coprimal.dev/docs.html#install-windows"
 echo "  Feed   : https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller (live in a few min)"
-echo "  Store  : see step 5 (submitted by CI, manual Store upload pending, Store not set up yet, or no Store bundle for this tag)"
+echo "  Store  : see step 6 (submitted by CI, manual Store upload pending, Store not set up yet, or no Store bundle for this tag)"
+if [[ "$cask_failed" == 1 ]]; then echo "  Brew   : not updated (see the error below)"; else echo "  Brew   : brew install --cask coprimal/tap/echodiar"; fi
 echo "========================================"
+if [[ "$cask_failed" == 1 ]]; then
+  echo "error: the Homebrew cask was not updated (step 4). Fix the cause, then run:" >&2
+  echo "         GH_REPO=Coprimal/EchoDiar scripts/publish-cask.sh $VERSION" >&2
+  exit 1
+fi

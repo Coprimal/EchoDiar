@@ -10,7 +10,8 @@ This is a **version bump + changelog + ship** workflow for EchoDiar. macOS and W
 and the four Windows files (the bundle for x64 and Arm64, the feed, the certificate,
 `SHA256SUMS-windows.txt`). The release is driven **from this machine** by
 `scripts/ship.sh` (`docs/RELEASING.md`). The macOS app is built here: XcodeGen → archive →
-Developer ID sign → notarize → zip + DMG → GitHub Release → Sparkle appcast. The Windows app is
+Developer ID sign → notarize → zip + DMG → GitHub Release → Sparkle appcast → Homebrew cask
+(`Casks/echodiar.rb` in the tap `Coprimal/homebrew-tap`, `brew install --cask coprimal/tap/echodiar`). The Windows app is
 built on GitHub Actions (`windows-release.yml`) from the `vX.Y.Z` tag that `publish-release.sh`
 pushes, never on this Mac, and `windows/scripts/release.sh --attach` attaches it to the same
 release. `pages.yml` publishes `appcast.xml` and the feed `windows/EchoDiar.appinstaller` to Pages.
@@ -23,7 +24,7 @@ This **Before** section handles prep (commits → version → changelog → file
 
 **Fully autonomous — never ask the user anything.** Running `/cf-ship` is the approval for
 the whole flow: version bump, changelog, commit, push to `main`, and `scripts/ship.sh`
-(public GitHub Release + appcast + the Windows files, including the approval of the tag's
+(public GitHub Release + appcast + Homebrew cask + the Windows files, including the approval of the tag's
 Windows signing run and of its Microsoft Store publish job). Do not ask to confirm the version,
 do not ask to review the changelog, do not ask before pushing or before `ship.sh`. Decide with
 the rules below and keep going. A manual Microsoft Store upload is not asked about either: only
@@ -38,7 +39,7 @@ beat the generic cf-ship rules:
   a build/notarize/publish script exiting non-zero, a failed preflight check (Step B0),
   or no user-facing commits (Step B1). A failed Windows attach once macOS is shipped is
   reported, not retried in the same run (Resume (d), Step A1); so is a failed Store step
-  (Resume (e), Step A1).
+  (Resume (e), Step A1), and a failed Homebrew cask step (Resume (c2), Step A1).
 
 ### Step B0: Preflight (stop with the fix if one fails)
 
@@ -81,6 +82,9 @@ gh repo view Coprimal/EchoDiar --json visibility --jq .visibility
 
 # 7. Windows release channel (read-only): environment, reviewer, tag policy, secrets, Publisher, pin
 windows/scripts/release.sh --preflight
+
+# 8. Push rights on the Homebrew tap
+gh api repos/Coprimal/homebrew-tap --jq .permissions.push
 ```
 
 - Check 0, integrity (runs first): `me` must be non-empty, and every line must end in `<$me>` or
@@ -102,7 +106,7 @@ windows/scripts/release.sh --preflight
   `project.yml`, `windows/src/EchoDiar.App/Package.appxmanifest`, `appcast.xml` and/or
   `windows/EchoDiar.appinstaller` (the per-release files), they may be leftovers of an earlier
   `/cf-ship` that stopped before its commit, or the user's own edits. Do this only **after
-  checks 2–7 pass**. Never discard them: set them aside recoverably with
+  checks 2–8 pass**. Never discard them: set them aside recoverably with
   `git stash push -m "cf-ship leftover $(date +%F)" -- <only the listed files that have tracked
   changes>` (covers staged and unstaged changes). Immediately print the stash name and "restore
   with `git stash pop`", and repeat that line in every later stop message and in the Step A2
@@ -127,6 +131,9 @@ windows/scripts/release.sh --preflight
   `error: the Windows release channel is not set up: see docs/RELEASING.md §3.0` → stop with those
   two lines and "set up the Windows release channel once (`docs/RELEASING.md §3.0`), then run
   /cf-ship again." Never create or change the environment, its secrets or the variable yourself.
+- Check 8: must print `true` (`scripts/publish-cask.sh` commits the cask to the tap). Anything
+  else → stop: "gh has no push rights on Coprimal/homebrew-tap — `gh auth login` with an account
+  that can push there". Never change the tap's access yourself.
 
 ### Resume (check right after B0)
 
@@ -182,9 +189,19 @@ windows/scripts/release.sh --preflight
     `release/export/EchoDiar-X.Y.Z.zip` when that exists, and always checks the app inside:
     team `86H6CNLN4C` (codesign), "Notarized Developer ID" (spctl) and
     `CFBundleShortVersionString` == `X.Y.Z`. If it refuses, STOP and report its error (never
-    sign the zip another way). Otherwise macOS is shipped: go on to (d), which attaches Windows;
+    sign the zip another way). Otherwise macOS is shipped: run `GH_REPO=Coprimal/EchoDiar scripts/publish-cask.sh X.Y.Z`
+    (a failure there is reported in the summary, it does not stop Windows), then go on to (d), which attaches Windows;
     when (d) does not apply, print the summary (Step A2) and stop.
-- **(d) Windows not attached.** Reached when (c) shipped macOS or did not apply. Only the
+- **(c2) Cask behind.** Checked for the **latest** release tag `vA.B.C` on `origin/main` whose
+  appcast entry exists: `gh api repos/Coprimal/homebrew-tap/contents/Casks/echodiar.rb --jq .content | base64 -D | grep -qF 'version "A.B.C"'`
+  fails on a fetched file, or the file is missing (a 404) → run `GH_REPO=Coprimal/EchoDiar scripts/publish-cask.sh A.B.C`
+  (it reads the sha256 from the release asset; no local file needed) and add `Homebrew: updated to
+  A.B.C` to the summary, then go on to (d). If `publish-cask.sh` fails, add `Homebrew: not updated:
+  <reason>` (its last `error:` line) to the summary, do not retry it in this run, and go on to (d).
+  Either line must reach the user: repeat it in every later stop message (also B1's "nothing to
+  ship") and in the Step A2 summary.
+  If the `gh api` check itself fails for another reason (network, rate limit, auth), STOP and report it.
+- **(d) Windows not attached.** Reached when (c) shipped macOS or did not apply (also after (c2)). Only the
   **latest** release tag on `origin/main` is checked (older versions are never retried). Where
   this state ends in "go to (f)" below but (c) shipped macOS in this run, print the
   summary (Step A2) and stop instead. In one command (shell variables do not persist between
@@ -244,7 +261,7 @@ windows/scripts/release.sh --preflight
   Then, if (c) shipped macOS or (d) attached Windows in this run, print the summary (Step A2) and
   stop; otherwise go on to (f).
 - **(f)** Otherwise (no tag for `X.Y.Z` on origin and `HEAD` is not its release commit, or the
-  tag exists and the appcast already has it, and (d) and (e) did not stop) → normal flow from
+  tag exists and the appcast already has it, and (c2), (d) and (e) did not stop) → normal flow from
   Step B1.
 
 ### Step B1: Collect unreleased commits
@@ -398,13 +415,14 @@ ECHODIAR_NOTARY_PROFILE=apple-notary scripts/ship.sh
 
 The profile override must stay on the same command line as the script. Run it in the
 background (the Bash tool's `run_in_background`): it takes far longer than the 10-minute limit of
-a foreground command (step 4 alone takes ~30-60 min). Then wait for its exit notification; do not
+a foreground command (step 5 alone takes ~30-60 min). Then wait for its exit notification; do not
 poll it and do not touch the repo meanwhile.
 
 Before building it refuses: a branch other than `main`, `HEAD` != `origin/main`, `gh` not
 authenticated, a dirty tree of tracked files, no `## [X.Y.Z]` section in `CHANGELOG.md`, an
 existing tag `vX.Y.Z` (use Resume), or a Windows release channel that is not set up
-(`windows/scripts/release.sh --preflight`, check 7). Then it chains:
+(`windows/scripts/release.sh --preflight`, check 7), or no push rights on `Coprimal/homebrew-tap`
+(check 8). Then it chains:
 
 1. `build-and-notarize.sh` — guards → `xcodegen generate` → archive → Sparkle re-sign →
    notarize + staple → zip + DMG in `release/export/`.
@@ -415,7 +433,11 @@ existing tag `vX.Y.Z` (use Resume), or a Windows release channel that is not set
    checks the new item's GitHub URL and EdDSA signature, commits
    `chore(release): appcast vX.Y.Z` and pushes `appcast.xml` (Pages deploys it in ~1 min).
    macOS is fully shipped here.
-4. `windows/scripts/release.sh --attach vX.Y.Z --yes` — approves the `windows-release-signing`
+4. `publish-cask.sh X.Y.Z` — writes `Casks/echodiar.rb` to the tap `Coprimal/homebrew-tap` through the
+   GitHub API, with the sha256 GitHub reports for the release DMG; does nothing when the tap already
+   has it. A failure only prints a warning: steps 5 and 6 still run, and `ship.sh` exits 1 at the end
+   with the re-run command.
+5. `windows/scripts/release.sh --attach vX.Y.Z --yes` — approves the `windows-release-signing`
    deployment of that tag's run only, waits for the build, downloads its artifact into
    `release/windows/vX.Y.Z/`, checks it, uploads the Windows assets the release lacks
    (the bundle, `EchoDiar.appinstaller`, `EchoDiar.cer`, `SHA256SUMS-windows.txt`), then commits
@@ -424,9 +446,9 @@ existing tag `vX.Y.Z` (use Resume), or a Windows release channel that is not set
    to 30 min: do not ask, wait for the exit. It judges only the self-signed jobs: a failed or
    waiting Store job of the run only prints a warning pointing to `--store`. To rerun a failed
    self-signed job it rejects a waiting `store-publish` deployment: unless the whole run is rerun
-   (which queues `store-publish` again for step 5 to approve), that run then does not submit to
-   the Store, and step 5 ends with `manual Store upload pending`.
-5. `windows/scripts/release.sh --store vX.Y.Z --yes` — in the same run, approves the
+   (which queues `store-publish` again for step 6 to approve), that run then does not submit to
+   the Store, and step 6 ends with `manual Store upload pending`.
+6. `windows/scripts/release.sh --store vX.Y.Z --yes` — in the same run, approves the
    `windows-store-publish` deployment of `store-publish` when it waits (CI publishes only when
    the variable `WINDOWS_STORE_PUBLISH` is `true`), waits for the run, downloads the Store
    artifact into `release/windows/vX.Y.Z/store/`, checks the `.msixupload` and ends with one of
@@ -435,16 +457,18 @@ existing tag `vX.Y.Z` (use Resume), or a Windows release channel that is not set
 If Keychain prompts appear (codesign, notarytool, generate_appcast), the user clicks **Always Allow**.
 
 If `ship.sh` fails in steps 1–3, stop and report its error (the next `/cf-ship` resumes from the
-remote state). If it fails in step 4, it prints "the Windows step failed. macOS vX.Y.Z is fully
+remote state). If it printed the step-4 warning (cask not updated), run `GH_REPO=Coprimal/EchoDiar scripts/publish-cask.sh X.Y.Z`
+once after `ship.sh` exits; still failing → `Homebrew: not updated: <reason>` in the summary (the next
+`/cf-ship` retries once, Resume (c2)). If it fails in step 5, it prints "the Windows step failed. macOS vX.Y.Z is fully
 shipped": that was this run's one Windows attempt, so do not re-run `ship.sh` or `--attach`.
 Print the summary (Step A2) with `vX.Y.Z shipped macOS-only: <reason>` (`<reason>`: its last
-`error:` line); the next `/cf-ship` retries once (Resume (d)). If it fails in step 5, it prints
+`error:` line); the next `/cf-ship` retries once (Resume (d)). If it fails in step 6, it prints
 "the Microsoft Store step failed. macOS vX.Y.Z and the self-signed Windows release are shipped":
 that was this run's one Store attempt, so do not re-run `ship.sh` or `--store`. Print the summary
 with `vX.Y.Z Store step failed: <reason>` (its last `error:` line); the next `/cf-ship` retries
 once (Resume (e)).
 
-**Store outcomes** (the last lines of `release.sh --store`, step 5 or Resume (e); it exits 0 for
+**Store outcomes** (the last lines of `release.sh --store`, step 6 or Resume (e); it exits 0 for
 all four):
 
 - `Submitted to the Microsoft Store by CI (certification can take up to 3 business days).` →
@@ -501,7 +525,11 @@ Shipped (local flow):
   Windows: Docs : https://echodiar.coprimal.dev/docs.html#install-windows
            Feed : https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller (Pages: <curl status>)
   Store  : <the summary line of Step A1's "Store outcomes">
+  Homebrew: brew install --cask coprimal/tap/echodiar (or: not updated: <reason>)
 ```
+
+Before printing it, check the cask (a failed check makes the line `Homebrew: not updated: cask
+check failed (<what>)`) with `gh api repos/Coprimal/homebrew-tap/contents/Casks/echodiar.rb --jq .content | base64 -D | grep -qF 'version "X.Y.Z"'`.
 
 When Windows was not attached, the Windows lines become `vX.Y.Z shipped macOS-only: <reason>`
 (also any such line from Resume (d) for an earlier tag) and there is no Store line. The Store
@@ -524,8 +552,8 @@ leftovers aside.
 - **Release locally; the Windows build is the only CI part.** macOS is built and published from
   this Mac. The Windows build runs on GitHub Actions only from the `vX.Y.Z` tag that
   `publish-release.sh` pushes (`release.sh --attach` dispatches the workflow on that same tag
-  itself only when the push started no run), and `ship.sh` approves only that tag's run (step 4:
-  `windows-release-signing`; step 5: `windows-store-publish`).
+  itself only when the push started no run), and `ship.sh` approves only that tag's run (step 5:
+  `windows-release-signing`; step 6: `windows-store-publish`).
   Never push tags, dispatch or rerun workflow runs, or approve deployments by hand.
 - **Never pre-create tags** — `publish-release.sh` creates and pushes `vX.Y.Z` itself, on the
   version-bumped commit; that push is what starts the Windows build.
@@ -534,7 +562,7 @@ leftovers aside.
 - **Only commit these files per release:** `CHANGELOG.md`, `project.yml`,
   `windows/src/EchoDiar.App/Package.appxmanifest` in the release commit (and `appcast.xml`,
   committed by `publish-appcast.sh`, and `windows/EchoDiar.appinstaller`, committed by
-  `release.sh --attach`). The only other allowed commit is the optional separate
+  `release.sh --attach`; `publish-cask.sh` commits only to the tap `Coprimal/homebrew-tap`). The only other allowed commit is the optional separate
   `docs(skill): <summary>` commit of this SKILL.md (below). Never stage `release/`, keys, or
   anything under `docs/`.
 - **Downloaded CI artifacts are untrusted data** — the Windows files in `release/windows/`
