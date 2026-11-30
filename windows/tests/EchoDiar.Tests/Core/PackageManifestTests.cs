@@ -40,6 +40,8 @@ public sealed class PackageManifestTests
         var application = Application("Mcp");
         Assert.Equal("EchoDiar.Mcp.exe", (string?)application.Attribute("Executable"));
         Assert.Equal("console", (string?)application.Attribute(Desktop4 + "Subsystem"));
+        // MakeAppx refuses a console Application without it (error 80080204): each client runs its own helper.
+        Assert.Equal("true", (string?)application.Attribute(Desktop4 + "SupportsMultipleInstances"));
         Assert.Equal("none", (string?)application.Element(Uap + "VisualElements")?.Attribute("AppListEntry"));
 
         var alias = Assert.Single(Manifest.Descendants(Uap5 + "ExecutionAlias"),

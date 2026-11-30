@@ -115,7 +115,8 @@
     <Application Id="Mcp"
       Executable="EchoDiar.Mcp.exe"
       EntryPoint="Windows.FullTrustApplication"
-      desktop4:Subsystem="console">
+      desktop4:Subsystem="console"
+      desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements
         DisplayName="EchoDiar MCP"
         Description="EchoDiar MCP server"
