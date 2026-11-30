@@ -1185,11 +1185,12 @@ final class AppModel {
                     if route == .recording {
                         pendingOpenFolder = activeFolder
                         // The same tab: the recording's catch-ups in Catch-up (Summary when it has none, see
-                        // `AIPanelView`); a chat going on during the recording carries on in Chat.
+                        // `AIPanelView`); a chat going on during the recording carries on in Chat. Notes is no tab
+                        // in Panel mode: Summary.
                         pendingOpenTab = switch recordingTab {
                         case .catchUp: .catchUp
                         case .chat: .chat
-                        case .notes: .notes
+                        case .notes: settings.notesPosition == .panel ? .summary : .notes
                         }
                         route = .list
                     } else if route == .settings && settingsReturnRoute == .recording {
@@ -2249,6 +2250,32 @@ final class AppModel {
     func setSidebarHidden(_ hidden: Bool) {
         if hidden { globalChatOpen = false }
         sidebarHidden = hidden
+    }
+
+    /// "Notes position" in General. Panel: Notes leaves the tabs, so a page on its Notes tab goes to Summary (the
+    /// recording's to Catch-up) and the Notes card shows in its place, the notes still in view.
+    func setNotesPosition(_ position: NotesPosition) {
+        guard position != settings.notesPosition else { return }
+        if position == .panel {
+            if detailTab == .notes { detailTab = .summary }
+            if recordingTab == .notes { recordingTab = .catchUp }
+        }
+        updateSettings {
+            $0.notesPosition = position
+            if position == .panel { $0.notesPanelShown = true }
+        }
+    }
+
+    /// The AI panel header's Notes button (Panel mode): shows or hides the Notes card, the same on every page.
+    func setNotesPanelShown(_ shown: Bool) {
+        updateSettings { $0.notesPanelShown = shown }
+    }
+
+    /// Summary/Chat's share of its split with the Notes card, once a drag of the gap ends; kept in
+    /// `AppSettings.notesPanelFractionRange`.
+    func setNotesPanelFraction(_ fraction: Double) {
+        let range = AppSettings.notesPanelFractionRange
+        updateSettings { $0.notesPanelFraction = min(max(fraction, range.lowerBound), range.upperBound) }
     }
 
     /// The Calendar page of the main window; Back returns to the library page it was opened from (from Settings, to

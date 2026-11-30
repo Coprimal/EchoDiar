@@ -2774,6 +2774,10 @@
     <value>Notas</value>
     <comment>Notes</comment>
   </data>
+  <data name="NotesPosition" xml:space="preserve">
+    <value>Posición de las notas</value>
+    <comment>Notes position</comment>
+  </data>
   <data name="NothingIsSentToUntilYouConfirm" xml:space="preserve">
     <value>No se envía nada a {0} hasta que confirmes.</value>
     <comment>Nothing is sent to %@ until you confirm.</comment>
@@ -3001,6 +3005,14 @@
   <data name="PDF" xml:space="preserve">
     <value>PDF…</value>
     <comment>PDF…</comment>
+  </data>
+  <data name="Panel" xml:space="preserve">
+    <value>Panel</value>
+    <comment>Panel</comment>
+  </data>
+  <data name="PanelShowsNotesBesideSummaryAndChatWithAButtonTabShowsNotesA" xml:space="preserve">
+    <value>Panel muestra las notas junto a Resumen y Chat, con un botón; Pestaña muestra las notas como una pestaña.</value>
+    <comment>Panel shows Notes beside Summary and Chat, with a button; Tab shows Notes as a tab.</comment>
   </data>
   <data name="ParakeetTranscription" xml:space="preserve">
     <value>Transcripción con Parakeet</value>
@@ -4169,6 +4181,10 @@
   <data name="SystemModelLanguageAssetsInstalledOnDemandAutoUsesTheDefault" xml:space="preserve">
     <value>Modelo del sistema — recursos de idioma instalados cuando hacen falta. Automático usa el idioma predeterminado (sin detección de idioma).</value>
     <comment>System model — language assets installed on demand. Auto uses the default language (no language detection).</comment>
+  </data>
+  <data name="Tab" xml:space="preserve">
+    <value>Pestaña</value>
+    <comment>Tab</comment>
   </data>
   <data name="TellSpeakersApart" xml:space="preserve">
     <value>Distinguir hablantes</value>

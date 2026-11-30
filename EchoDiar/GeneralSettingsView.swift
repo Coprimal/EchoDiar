@@ -3,8 +3,8 @@ import EchoCore
 import ServiceManagement
 import SwiftUI
 
-/// The General tab: login item, app language, floating indicator, delete confirmation, the consent message and the
-/// onboarding again.
+/// The General tab: login item, app language, floating indicator, delete confirmation, page size, Notes position, the
+/// consent message and the onboarding again.
 struct GeneralSettingsView: View {
     let model: AppModel
     @State private var loginItemNote: String?
@@ -59,6 +59,13 @@ struct GeneralSettingsView: View {
                 }
                 Picker("Entries per page", selection: model.setting(\.libraryPageSize)) {
                     ForEach(LibraryPaging.sizeOptions, id: \.self) { Text(verbatim: String($0)).tag($0) }
+                }
+                Picker(selection: Binding(get: { model.settings.notesPosition }, set: { model.setNotesPosition($0) })) {
+                    Text("Panel").tag(NotesPosition.panel)
+                    Text("Tab").tag(NotesPosition.tab)
+                } label: {
+                    Text("Notes position")
+                    Text("Panel shows Notes beside Summary and Chat, with a button; Tab shows Notes as a tab.")
                 }
             }
             Section("Consent") {

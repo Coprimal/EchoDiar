@@ -2670,6 +2670,10 @@
     <value>笔记</value>
     <comment>Notes</comment>
   </data>
+  <data name="NotesPosition" xml:space="preserve">
+    <value>笔记位置</value>
+    <comment>Notes position</comment>
+  </data>
   <data name="NothingIsSentToUntilYouConfirm" xml:space="preserve">
     <value>在你确认之前，不会向 {0} 发送任何内容。</value>
     <comment>Nothing is sent to %@ until you confirm.</comment>
@@ -2897,6 +2901,14 @@
   <data name="PDF" xml:space="preserve">
     <value>PDF…</value>
     <comment>PDF…</comment>
+  </data>
+  <data name="Panel" xml:space="preserve">
+    <value>面板</value>
+    <comment>Panel</comment>
+  </data>
+  <data name="PanelShowsNotesBesideSummaryAndChatWithAButtonTabShowsNotesA" xml:space="preserve">
+    <value>面板：在摘要和聊天旁显示笔记，并提供一个按钮；标签页：将笔记显示为一个标签页。</value>
+    <comment>Panel shows Notes beside Summary and Chat, with a button; Tab shows Notes as a tab.</comment>
   </data>
   <data name="ParakeetTranscription" xml:space="preserve">
     <value>Parakeet 转写</value>
@@ -4065,6 +4077,10 @@
   <data name="SystemModelLanguageAssetsInstalledOnDemandAutoUsesTheDefault" xml:space="preserve">
     <value>系统模型 — 语言资源按需安装。“自动”使用默认语言（不检测语言）。</value>
     <comment>System model — language assets installed on demand. Auto uses the default language (no language detection).</comment>
+  </data>
+  <data name="Tab" xml:space="preserve">
+    <value>标签页</value>
+    <comment>Tab</comment>
   </data>
   <data name="TellSpeakersApart" xml:space="preserve">
     <value>区分说话人</value>

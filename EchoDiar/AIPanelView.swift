@@ -11,7 +11,9 @@ import SwiftUI
 /// for the earlier ones; its footer has "Copy as prompt" and Summarize / Re-summarize. Catch-up shows the recording's
 /// catch-ups, read-only, with no footer and the menus hidden. Chat shows questions with streamed answers; its footer is
 /// the question with "Copy as prompt" and Send. Notes is the user's own notes (`NotesView`), with no footer, menus or
-/// search. `[mm:ss]` citations scroll the transcript beside it to that time.
+/// search. `[mm:ss]` citations scroll the transcript beside it to that time. With Notes position Panel, Notes is no
+/// tab: a Notes button after the tabs shows the notes in their own card below the panel (right of it when stacked,
+/// `NotesSplit`).
 struct AIPanelView: View {
     let conversation: Conversation
     let model: AppModel
@@ -91,8 +93,17 @@ struct AIPanelView: View {
         // Collapsed, a rail stands in for the card; this view stays, so the chat, the question and the loads stay too.
         Group {
             if model.aiPanelCollapsed {
+                // Notes keeps its button in Panel mode too (`expand`).
                 CollapsedPanel(stacked: model.settings.stackedPanes, tabs: shownTabs, cornerRadius: 20,
                                icon: TranscriptView.tabIcon, title: TranscriptView.tabTitle, open: expand)
+            } else if notesInPanel {
+                NotesSplit(model: model, shown: model.settings.notesPanelShown, cornerRadius: 20) {
+                    card
+                } notes: {
+                    NotesView(conversation: conversation, model: model)
+                        .id(conversation.id)
+                        .padding(14)
+                }
             } else {
                 card
             }
@@ -133,7 +144,7 @@ struct AIPanelView: View {
         .onChange(of: showingHistory) { _, shown in
             if !shown { setHistorySearch(false) }
         }
-        .task(id: SearchInput(query: searching ? searchQuery : "", tab: tab, texts: searchSources)) { search() }
+        .task(id: SearchInput(query: searching ? searchQuery : "", tab: paneTab, texts: searchSources)) { search() }
     }
 
     /// The open panel: one card, the header (lined up with the sidebar's), a line, then the tab.
@@ -149,10 +160,11 @@ struct AIPanelView: View {
                     // The search field under the tab, sliding up from the footer while it shows.
                     VStack(spacing: 0) {
                         ZStack {
-                            switch tab {
+                            switch paneTab {
                             case .chat: chatPane.transition(transition)
                             case .catchUp: catchUpPane.transition(transition)
                             case .summary: summaryPane.transition(transition)
+                            // Tab mode only (`paneTab`).
                             case .notes:
                                 NotesView(conversation: conversation, model: model)
                                     .id(conversation.id)
@@ -175,7 +187,7 @@ struct AIPanelView: View {
                     errorText
                         .padding(.horizontal, 14)
                     // The catch-ups are read-only and the notes have nothing to run: no footer.
-                    if tab != .catchUp && tab != .notes { footer }
+                    if paneTab != .catchUp && paneTab != .notes { footer }
                 } else {
                     DetailLoadingPane(framed: false)
                 }
@@ -499,7 +511,7 @@ struct AIPanelView: View {
     }
 
     private var searchLabel: String {
-        switch tab {
+        switch paneTab {
         case .summary: String(localized: "Search summary")
         case .catchUp: String(localized: "Search catch-ups")
         case .chat: String(localized: "Search chat")
@@ -511,7 +523,7 @@ struct AIPanelView: View {
     /// What the shown tab's search looks in, as written: the shown summary (not one being written), the saved chat's
     /// messages, the catch-ups newest first; their order is the matches' order.
     private var searchSources: [String] {
-        switch tab {
+        switch paneTab {
         case .summary: summaryJob == nil ? shownSummary.map { [$0.text] } ?? [] : []
         case .catchUp: catchUps.reversed().map(\.text)
         case .chat: chat.map(\.text)
@@ -575,12 +587,12 @@ struct AIPanelView: View {
             return
         }
         let texts = searchSources.enumerated().map { index, text in
-            tab == .chat && chat[index].role == .user ? text : MarkdownText.plain(text)
+            paneTab == .chat && chat[index].role == .user ? text : MarkdownText.plain(text)
         }
         let matches = SearchText.find(query, in: texts).map {
             SearchMatch(text: $0.text, range: NSRange($0.range, in: texts[$0.text]))
         }
-        let key = "\(tab)\u{1}\(query)"
+        let key = "\(paneTab)\u{1}\(query)"
         if key != searchedKey { catchUpSearchOpenStates = [:] }
         searchIndex = key == searchedKey ? min(searchIndex, max(matches.count - 1, 0)) : 0
         searchMatches = matches
@@ -737,10 +749,11 @@ struct AIPanelView: View {
 
     // MARK: - Header and footer
 
-    /// On one row, as in the recording's side panel: the tabs, then the model and language menus, the "i" and, on
-    /// Chat, "Start a fresh chat" and History. Narrower, the language menu shows only its globe, then the model menu
-    /// only its chip, then the tabs only their icons, then the "i" goes and the two menus pad their sides less, then
-    /// the language menu and Chat's two buttons go into a "⋮" menu (the window's minimum width); the row never wraps.
+    /// On one row, as in the recording's side panel: the tabs (and in Panel mode the Notes button, which takes about
+    /// the room of the Notes tab it replaces), then the model and language menus, the "i" and, on Chat, "Start a fresh
+    /// chat" and History. Narrower, the language menu shows only its globe, then the model menu only its chip, then the
+    /// tabs only their icons, then the "i" goes and the two menus pad their sides less, then the language menu and
+    /// Chat's two buttons go into a "⋮" menu (the window's minimum width); the row never wraps.
     private var header: some View {
         ViewThatFits(in: .horizontal) {
             headerRow(modelLabel: true, languageLabel: true)
@@ -763,14 +776,15 @@ struct AIPanelView: View {
         return ReservedWidth(extra: model.detailTab == .chat || overflow ? 0 : 2 * (Self.menuHeight + spacing)) {
             HStack(spacing: spacing) {
                 tabs(iconOnly: iconTabs, tight: tight)
+                if notesInPanel { NotesPanelButton(model: model, height: Self.menuHeight) }
                 Spacer(minLength: spacing)
-                if model.detailTab == .catchUp || model.detailTab == .notes {
+                if headerTab == .catchUp || headerTab == .notes {
                     headerMenus(modelLabel: modelLabel, languageLabel: languageLabel, tight: tight, overflow: overflow)
                         .hidden()
                 } else {
                     headerMenus(modelLabel: modelLabel, languageLabel: languageLabel, tight: tight, overflow: overflow)
                 }
-                if model.detailTab == .notes {
+                if headerTab == .notes {
                     searchButton.hidden()
                 } else {
                     searchButton
@@ -792,8 +806,12 @@ struct AIPanelView: View {
     }
 
     /// A button of the collapsed panel: opens it on `tab`; Chat as the View menu's Chat, with the cursor in the question.
+    /// Notes in Panel mode opens it on the tab it had, with the Notes card shown.
     private func expand(_ tab: AppModel.DetailTab) {
-        if tab == .chat {
+        if tab == .notes && notesInPanel {
+            model.setNotesPanelShown(true)
+            model.aiPanelCollapsed = false
+        } else if tab == .chat {
             model.requestChat()
         } else {
             model.detailTab = tab
@@ -801,15 +819,20 @@ struct AIPanelView: View {
         }
     }
 
-    /// Summary, Catch-up when the conversation has catch-ups, Chat and Notes.
+    /// Summary, Catch-up when the conversation has catch-ups, Chat and Notes: the rail's buttons.
     private var shownTabs: [AppModel.DetailTab] {
         catchUps.isEmpty ? TranscriptView.tabs.filter { $0 != .catchUp } : TranscriptView.tabs
     }
 
+    /// The header's tabs: `shownTabs` without Notes in Panel mode.
+    private var headerTabs: [AppModel.DetailTab] {
+        notesInPanel ? shownTabs.filter { $0 != .notes } : shownTabs
+    }
+
     private func tabs(iconOnly: Bool, tight: Bool) -> some View {
         // A fill of its own: the panel is `Palette.surface` too, so the default track shows only its outline.
-        CapsuleTabs(selection: Binding(get: { model.detailTab }, set: { model.detailTab = $0 }),
-                    tabs: shownTabs,
+        CapsuleTabs(selection: Binding(get: { headerTab }, set: { model.detailTab = $0 }),
+                    tabs: headerTabs,
                     title: { iconOnly ? TranscriptView.tabIcon($0) : Text(TranscriptView.tabTitle($0)) },
                     drawsTrack: true, trackFill: Palette.inputSurface, itemPadding: tight ? 8 : 12,
                     itemHeight: MainView.headerControlHeight,
@@ -1084,6 +1107,17 @@ struct AIPanelView: View {
 
     // MARK: - State
 
+    /// Notes position Panel: Notes is no tab but a card of its own (`NotesSplit`).
+    private var notesInPanel: Bool { model.settings.notesPosition == .panel }
+
+    /// The pane shown: `tab`, but Summary for a Notes tab left over in Panel mode, which has none.
+    private var paneTab: AppModel.DetailTab { notesInPanel && tab == .notes ? .summary : tab }
+
+    /// The header's tab: `model.detailTab`, but Summary for a Notes tab left over in Panel mode, as `paneTab`.
+    private var headerTab: AppModel.DetailTab {
+        notesInPanel && model.detailTab == .notes ? .summary : model.detailTab
+    }
+
     /// The panel's tab: Chat's questions use the chat default, the Summary tab the summary default.
     private var purpose: AppModel.AIPurpose {
         model.detailTab == .chat ? .chat : .summary
@@ -1271,7 +1305,7 @@ struct AIPanelView: View {
     /// off the main thread; a failed write puts back the state it had before the click. Any other `echodiar-check:`
     /// link (not of the shown version, or while a summary is being written) is dropped.
     private func toggleCheck(_ url: URL) -> OpenURLAction.Result {
-        guard tab == .summary, summaryJob == nil, let shown = shownSummary, var checked = checks[shown.number],
+        guard paneTab == .summary, summaryJob == nil, let shown = shownSummary, var checked = checks[shown.number],
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let ordinal = Int(components.path),
               components.queryItems?.first(where: { $0.name == "version" })?.value == String(shown.number),

@@ -2670,6 +2670,10 @@
     <value>Ghi chú</value>
     <comment>Notes</comment>
   </data>
+  <data name="NotesPosition" xml:space="preserve">
+    <value>Vị trí ghi chú</value>
+    <comment>Notes position</comment>
+  </data>
   <data name="NothingIsSentToUntilYouConfirm" xml:space="preserve">
     <value>Không có gì được gửi đến {0} cho đến khi bạn xác nhận.</value>
     <comment>Nothing is sent to %@ until you confirm.</comment>
@@ -2897,6 +2901,14 @@
   <data name="PDF" xml:space="preserve">
     <value>PDF…</value>
     <comment>PDF…</comment>
+  </data>
+  <data name="Panel" xml:space="preserve">
+    <value>Bảng</value>
+    <comment>Panel</comment>
+  </data>
+  <data name="PanelShowsNotesBesideSummaryAndChatWithAButtonTabShowsNotesA" xml:space="preserve">
+    <value>Bảng hiện Ghi chú bên cạnh Bản tóm tắt và Trò chuyện, kèm một nút; Thẻ hiện Ghi chú thành một thẻ.</value>
+    <comment>Panel shows Notes beside Summary and Chat, with a button; Tab shows Notes as a tab.</comment>
   </data>
   <data name="ParakeetTranscription" xml:space="preserve">
     <value>Chép lời Parakeet</value>
@@ -4065,6 +4077,10 @@
   <data name="SystemModelLanguageAssetsInstalledOnDemandAutoUsesTheDefault" xml:space="preserve">
     <value>Mô hình hệ thống — tài nguyên ngôn ngữ được cài khi cần. Tự động dùng ngôn ngữ mặc định (không phát hiện ngôn ngữ).</value>
     <comment>System model — language assets installed on demand. Auto uses the default language (no language detection).</comment>
+  </data>
+  <data name="Tab" xml:space="preserve">
+    <value>Thẻ</value>
+    <comment>Tab</comment>
   </data>
   <data name="TellSpeakersApart" xml:space="preserve">
     <value>Phân biệt người nói</value>

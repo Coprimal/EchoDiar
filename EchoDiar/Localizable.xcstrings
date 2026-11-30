@@ -17613,6 +17613,34 @@
         }
       }
     },
+    "Notes position" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posición de las notas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position des notes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vị trí ghi chú"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笔记位置"
+          }
+        }
+      }
+    },
     "Nothing is sent to %@ until you confirm." : {
       "localizations" : {
         "es" : {
@@ -18947,6 +18975,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PDF…"
+          }
+        }
+      }
+    },
+    "Panel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panneau"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "面板"
+          }
+        }
+      }
+    },
+    "Panel shows Notes beside Summary and Chat, with a button; Tab shows Notes as a tab." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panel muestra las notas junto a Resumen y Chat, con un botón; Pestaña muestra las notas como una pestaña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panneau affiche les notes à côté du résumé et de la discussion, avec un bouton ; Onglet affiche les notes dans un onglet."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng hiện Ghi chú bên cạnh Bản tóm tắt và Trò chuyện, kèm một nút; Thẻ hiện Ghi chú thành một thẻ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "面板：在摘要和聊天旁显示笔记，并提供一个按钮；标签页：将笔记显示为一个标签页。"
           }
         }
       }
@@ -26536,6 +26620,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "系统模型 — 语言资源按需安装。“自动”使用默认语言（不检测语言）。"
+          }
+        }
+      }
+    },
+    "Tab" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pestaña"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onglet"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thẻ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签页"
           }
         }
       }

@@ -1072,7 +1072,10 @@ private struct SpeakerChipShape: ViewModifier {
 /// middle instead of the grip. `collapsedSecond`: the second pane is that long (a `CollapsedPanel`) and the first takes
 /// the rest; the split comes back as it was once it is nil again. With `setCollapsed`, dragging the gap on past the
 /// second pane's minimum, until it would be less than half of it, collapses it, and dragging the collapsed pane out as
-/// far expands it, the pointer then resizing it as usual.
+/// far expands it, the pointer then resizing it as usual. `hidesSecond`: the first pane takes the whole space, the gap
+/// and the second pane none, the first keeping its place in the view tree (its state stays). `initialFraction`: the
+/// first pane's share while no drag is in progress (a remembered split), in place of the half and half;
+/// `onResized` gets the share a drag ends with, kept in `fractionRange` when given.
 struct PaneSplit<First: View, Second: View>: View {
     let vertical: Bool
     let firstMinimum: CGFloat
@@ -1080,6 +1083,10 @@ struct PaneSplit<First: View, Second: View>: View {
     var lined = false
     var collapsedSecond: CGFloat?
     var setCollapsed: ((Bool) -> Void)?
+    var hidesSecond = false
+    var initialFraction: CGFloat? = nil
+    var onResized: ((CGFloat) -> Void)? = nil
+    var fractionRange: ClosedRange<CGFloat>? = nil
     @ViewBuilder let first: First
     @ViewBuilder let second: Second
     /// The first pane's share of the space without the gap.
@@ -1094,26 +1101,33 @@ struct PaneSplit<First: View, Second: View>: View {
     /// 9 pt for a line, so its 1 pt sits on the pixel grid.
     private var gap: CGFloat { lined ? 9 : 10 }
 
+    /// The first pane's share shown: `initialFraction` (when given) unless a drag is in progress.
+    private var shownFraction: CGFloat { dragStart == nil ? initialFraction ?? fraction : fraction }
+
     var body: some View {
         GeometryReader { geometry in
-            let total = max((vertical ? geometry.size.height : geometry.size.width) - gap, 0)
+            let extent = vertical ? geometry.size.height : geometry.size.width
+            let total = max(extent - gap, 0)
             // Whole points, so the gap and its grip lines sit on the pixel grid and both lines draw alike.
-            let length = collapsedSecond.map { max(total - $0, 0) }
-                ?? clamped(total * fraction, total: total).rounded()
+            let length = hidesSecond ? extent : collapsedSecond.map { max(total - $0, 0) }
+                ?? clamped(total * shownFraction, total: total).rounded()
             let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            // The same three panes hidden or not, so `first` is never built anew.
             layout {
                 first.frame(width: vertical ? nil : length, height: vertical ? length : nil)
                 // The same gap collapsed or not, so a drag that collapses or expands the second pane goes on.
                 resizeGap(length: length, total: total)
                 second.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(width: hidesSecond && !vertical ? 0 : nil, height: hidesSecond && vertical ? 0 : nil)
             }
         }
     }
 
     /// The gap that drags to resize the panes, with the resize pointer.
     private func resizeGap(length: CGFloat, total: CGFloat) -> some View {
-        Color.clear
-            .frame(width: vertical ? nil : gap, height: vertical ? gap : nil)
+        let thickness = hidesSecond ? 0 : gap
+        return Color.clear
+            .frame(width: vertical ? nil : thickness, height: vertical ? thickness : nil)
             .contentShape(Rectangle())
             // Draws only: the gap keeps the drag and the resize pointer.
             .overlay { Group { if lined { line } else { grip } }.allowsHitTesting(false) }
@@ -1124,7 +1138,7 @@ struct PaneSplit<First: View, Second: View>: View {
                     let start = dragStart ?? length
                     if dragStart == nil {
                         dragStart = start
-                        dragStartFraction = fraction
+                        dragStartFraction = shownFraction
                     }
                     let moved = vertical ? drag.translation.height : drag.translation.width
                     guard total > 0 else { return }
@@ -1137,8 +1151,17 @@ struct PaneSplit<First: View, Second: View>: View {
                         }
                     }
                     fraction = clamped(start + moved, total: total) / total
+                    if let fractionRange {
+                        fraction = min(max(fraction, fractionRange.lowerBound), fractionRange.upperBound)
+                    }
                 }
-                .onEnded { _ in dragStart = nil })
+                .onEnded { _ in
+                    if dragStart != nil { onResized?(fraction) }
+                    dragStart = nil
+                })
+            // The grip would draw past a zero-length gap.
+            .opacity(hidesSecond ? 0 : 1)
+            .allowsHitTesting(!hidesSecond)
     }
 
     /// Two parallel lines across the gap's middle, along the edges it moves: vertical between columns, horizontal

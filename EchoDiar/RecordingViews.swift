@@ -184,7 +184,8 @@ struct RecordingCard: View {
 /// transcript beside a panel with its own Catch-up | Chat | Notes tabs (above it with `AppSettings.stackedPanes`), the
 /// gap between them dragging to resize them; the panel collapses to a rail of tab buttons, as it starts. The transcript is
 /// the live one, or the wave and why there is none (the conditions of `AppModel.startRecordingTranscriber`, read from
-/// the settings), with the Settings page that changes it.
+/// the settings), with the Settings page that changes it. With Notes position Panel, Notes is no tab: a Notes button
+/// after the tabs shows the notes in their own card below the panel (right of it when stacked, `NotesSplit`).
 struct RecordingDetailView: View {
     let model: AppModel
     /// The Catch-up tab's search field is shown (the header's magnifying glass); closing it clears the query.
@@ -195,7 +196,7 @@ struct RecordingDetailView: View {
     @State private var jump: LiveCaptionsJump?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The right panel's tabs, in order.
+    /// The right panel's tabs, in order: the rail's buttons.
     private static let panelTabs: [AppModel.RecordingTab] = [.catchUp, .chat, .notes]
     /// The panel header's menus: as tall as the conversation's AI panel header.
     private static let menuHeight = MainView.headerHeight
@@ -229,10 +230,21 @@ struct RecordingDetailView: View {
                 transcript
             } second: {
                 if collapsed {
+                    // Notes in Panel mode opens the panel on the tab it had, with the Notes card shown.
                     CollapsedPanel(stacked: stacked, tabs: Self.panelTabs, cornerRadius: 14, icon: Self.tabIcon,
                                    title: Self.tabTitle) { tab in
-                        model.recordingTab = tab
+                        if tab == .notes && notesInPanel {
+                            model.setNotesPanelShown(true)
+                        } else {
+                            model.recordingTab = tab
+                        }
                         model.recordingPanelCollapsed = false
+                    }
+                } else if notesInPanel {
+                    NotesSplit(model: model, shown: model.settings.notesPanelShown, cornerRadius: 14) {
+                        sidePanel
+                    } notes: {
+                        notesEditor
                     }
                 } else {
                     sidePanel
@@ -263,18 +275,16 @@ struct RecordingDetailView: View {
             .padding(MainView.headerPadding)
             Divider()
             VStack(spacing: 0) {
-                if model.recordingTab == .catchUp && searchingCatchUps {
+                if shownTab == .catchUp && searchingCatchUps {
                     catchUpSearchField
                         .padding([.horizontal, .top], 10)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                switch model.recordingTab {
+                switch shownTab {
                 case .catchUp: CatchUpPanel(model: model, framed: false, query: searchingCatchUps ? catchUpQuery : "")
                 case .chat: LiveChatView(model: model, framed: false)
-                // Kept by the model, so what is typed outlives the page and waits for the recording's folder.
-                case .notes:
-                    NotesEditor(text: Binding(get: { model.recordingNotes }, set: { model.editRecordingNotes($0) }))
-                        .padding(12)
+                // Tab mode only (`shownTab`).
+                case .notes: notesEditor
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -285,20 +295,40 @@ struct RecordingDetailView: View {
         .modifier(GlassCard(cornerRadius: 14))
     }
 
+    /// Kept by the model, so what is typed outlives the page and waits for the recording's folder.
+    private var notesEditor: some View {
+        NotesEditor(text: Binding(get: { model.recordingNotes }, set: { model.editRecordingNotes($0) }))
+            .padding(12)
+    }
+
+    /// Notes position Panel: Notes is no tab but a card of its own (`NotesSplit`).
+    private var notesInPanel: Bool { model.settings.notesPosition == .panel }
+
+    /// The tab shown: `model.recordingTab`, but Catch-up for a Notes tab left over in Panel mode, which has none.
+    private var shownTab: AppModel.RecordingTab {
+        notesInPanel && model.recordingTab == .notes ? .catchUp : model.recordingTab
+    }
+
+    /// The header's tabs: `panelTabs` without Notes in Panel mode, whose Notes button takes about its room.
+    private var headerTabs: [AppModel.RecordingTab] {
+        notesInPanel ? Self.panelTabs.filter { $0 != .notes } : Self.panelTabs
+    }
+
     private func headerRow(iconTabs: Bool, modelLabel: Bool, languageLabel: Bool) -> some View {
         let selection = Binding<AppModel.RecordingTab>(
-            get: { model.recordingTab },
+            get: { shownTab },
             set: { model.recordingTab = $0 })
         // On Chat, measured with room for Catch-up's Search, so both tabs pick the same step.
         return ReservedWidth(extra: selection.wrappedValue == .catchUp ? 0 : Self.menuHeight + 8) {
             HStack(spacing: 8) {
                 // A fill of its own: the panel is `Palette.surface` too, so the default track shows only its outline.
-                CapsuleTabs(selection: selection, tabs: Self.panelTabs,
+                CapsuleTabs(selection: selection, tabs: headerTabs,
                             title: { iconTabs ? Self.tabIcon($0) : Text(Self.tabTitle($0)) },
                             drawsTrack: true, trackFill: Palette.inputSurface,
                             itemHeight: MainView.headerControlHeight,
                             help: iconTabs ? { Text(Self.tabTitle($0)) } : nil)
                     .fixedSize()
+                if notesInPanel { NotesPanelButton(model: model, height: Self.menuHeight) }
                 Spacer(minLength: 8)
                 let padding = iconTabs ? AIModelMenu.tightPadding : nil
                 AIModelMenu(model: model, purpose: .catchUp, height: Self.menuHeight, showsLabel: modelLabel,
