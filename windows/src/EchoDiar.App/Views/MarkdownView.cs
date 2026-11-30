@@ -55,6 +55,9 @@ public static class MarkdownView
 
     private static readonly FontFamily CodeFont = new("Cascadia Mono, Consolas");
 
+    /// <summary>The task glyphs' font: without it ☑ falls back to the color emoji font, wider than ☐.</summary>
+    private static readonly FontFamily GlyphFont = new("Segoe UI Symbol");
+
     /// <summary>The search marks' colors, as the transcript's (TranscriptView <c>MatchBrush</c>, <c>CurrentMatchBrush</c>).</summary>
     private static readonly global::Windows.UI.Color MatchColor = ColorHelper.FromArgb(0x66, 0xFF, 0xD6, 0x00);
     private static readonly global::Windows.UI.Color CurrentMatchColor = ColorHelper.FromArgb(0xCC, 0xFF, 0x9A, 0x00);
@@ -172,6 +175,7 @@ public static class MarkdownView
             var glyph = new Run
             {
                 Text = checklist.Checked.Contains(block.Ordinal) ? MarkdownParser.CheckedGlyph : MarkdownParser.UncheckedGlyph,
+                FontFamily = GlyphFont,
             };
             var hyperlink = new Hyperlink { UnderlineStyle = UnderlineStyle.None };
             hyperlink.Inlines.Add(glyph);
@@ -180,6 +184,13 @@ public static class MarkdownView
             hyperlink.Click += (sender, _) => sender.DispatcherQueue.TryEnqueue(() => toggle(version, ordinal));
             paragraph.Inlines.Add(hyperlink);
             paragraph.Inlines.Add(new Run { Text = prefix[glyph.Text.Length..] });
+        }
+        else if (block.Kind == MarkdownBlockKind.Task)
+        {
+            // A static glyph (chat answers, a summary being written), in the same font as the clickable one.
+            var glyph = block.Checked ? MarkdownParser.CheckedGlyph : MarkdownParser.UncheckedGlyph;
+            paragraph.Inlines.Add(new Run { Text = glyph, FontFamily = GlyphFont });
+            paragraph.Inlines.Add(new Run { Text = prefix[glyph.Length..] });
         }
         else if (prefix.Length > 0)
         {
