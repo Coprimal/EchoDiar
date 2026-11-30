@@ -36,6 +36,7 @@ public sealed class FileFormatTests : IDisposable
         AssertRoundTrips(FullChat());
         AssertRoundTrips(FullChatIndex());
         AssertRoundTrips(FullSummaryIndex());
+        AssertRoundTrips(FullChecklist());
         AssertRoundTrips(FullCatchUpLog());
 
         // Sparse: null optionals must be omitted, not written as null.
@@ -150,6 +151,42 @@ public sealed class FileFormatTests : IDisposable
         Assert.Equal("Old.", File.ReadAllText(Path.Combine(_dir, Conversation.SummariesFolderName, "v1.md")));
         Assert.Equal("New.", Conversation.ReadSummary(_dir));
         Assert.True(Conversation.Read(_dir).HasSummary);
+    }
+
+    // Checks belong to one summary version (SummaryVersionsTests.swift): a new version starts from its own Markdown, the
+    // old one keeps its ticks; a set writes the chosen state, so doing it twice changes nothing, and a set of a line
+    // that is no task changes nothing. The version keeps its template.
+    [Fact]
+    public void ChecksStayWithTheirSummaryVersion()
+    {
+        const string first = "- [ ] Send the deck\n  - [x] Book the room\nnot a task";
+        const string second = "- [ ] Send the deck\n- [ ] Call Lan";
+        var conversation = new Conversation
+        {
+            Id = ConversationId, Title = "Weekly sync", CreatedAt = At, Status = ConversationStatus.Transcribed, Folder = _dir,
+        };
+        conversation.WriteSummary(first, template: "standard");
+
+        Assert.Equal([0, 1], Checklist.Set(1, 0, true, first, _dir).Order());
+        Assert.Equal([0, 1], Checklist.Set(1, 0, true, first, _dir).Order());
+        Assert.Equal([0, 1], Checklist.Set(1, 2, true, first, _dir).Order());
+        conversation.WriteSummary(second);
+
+        Assert.Equal(["standard", null], Conversation.ReadSummaryVersions(_dir).Select(v => v.Template));
+        var checklist = Checklist.Read(_dir);
+        Assert.Equal([0, 1], checklist.Checked(1, first).Order());
+        Assert.Empty(checklist.Checked(2, second));
+        Assert.True(File.Exists(Path.Combine(_dir, Conversation.SummariesFolderName, Checklist.FileName)));
+        // Only summaries/ is ever created, never a missing conversation folder.
+        var missing = Path.Combine(_dir, "missing");
+        Assert.ThrowsAny<IOException>(() => Checklist.Set(1, 0, true, first, missing));
+        Assert.False(Directory.Exists(missing));
+        // An unreadable file throws and stays as it is, so other versions' checks are never lost.
+        var file = Path.Combine(_dir, Conversation.SummariesFolderName, Checklist.FileName);
+        byte[] corrupt = "not json"u8.ToArray();
+        File.WriteAllBytes(file, corrupt);
+        Assert.ThrowsAny<JsonException>(() => Checklist.Set(1, 0, false, first, _dir));
+        Assert.Equal(corrupt, File.ReadAllBytes(file));
     }
 
     // Swift: a null required key or array element fails the decode (the corrupt-file fallback); a null optional key
@@ -315,6 +352,7 @@ public sealed class FileFormatTests : IDisposable
                 ChatLog.FileName => ChatLog.Decode(bytes).Encoded(),
                 ChatArchive.IndexFileName => SwiftJson.Serialize(SwiftJson.Deserialize<ChatArchive.Index>(bytes)),
                 Conversation.SummaryIndexFileName => SwiftJson.Serialize(SwiftJson.Deserialize<SummaryIndex>(bytes)),
+                Checklist.FileName => Checklist.Decode(bytes).Encoded(),
                 CatchUpLog.FileName => CatchUpLog.Decode(bytes).Encoded(),
                 _ => throw new InvalidDataException($"Unexpected file kind {name}"),
             };
@@ -395,6 +433,8 @@ public sealed class FileFormatTests : IDisposable
         [ChatLog.FileName] = FullChat(),
         [ChatArchive.IndexFileName] = FullChatIndex(),
         [Conversation.SummaryIndexFileName] = FullSummaryIndex(),
+        // summaries/checklist.json in a conversation folder; keyed by its bare name here.
+        [Checklist.FileName] = FullChecklist(),
         [CatchUpLog.FileName] = FullCatchUpLog(),
     };
 
@@ -461,7 +501,19 @@ public sealed class FileFormatTests : IDisposable
 
     private static SummaryIndex FullSummaryIndex() => new()
     {
-        Summaries = [new SummaryVersion { Number = 1, CreatedAt = At, Provider = "anthropic", Model = "claude-sonnet-5-5", Stopped = true }],
+        Summaries =
+        [
+            new SummaryVersion
+            {
+                Number = 1, CreatedAt = At, Provider = "anthropic", Model = "claude-sonnet-5-5", Stopped = true, Template = "standard",
+            },
+        ],
+    };
+
+    // Written sorted: [3, 0] is stored as [0, 3]. An empty set overrides the Markdown's own [x].
+    private static Checklist FullChecklist() => new()
+    {
+        Items = [new Checklist.Entry { SummaryVersion = 1, Checked = [3, 0] }, new Checklist.Entry { SummaryVersion = 2, Checked = [] }],
     };
 
     private static CatchUpLog FullCatchUpLog() => new()

@@ -173,9 +173,11 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
 
     /// Keeps `summary` as the next version and as `summary.md`, then sets `hasSummary` in a freshly read
     /// `conversation.json` (`self` when the folder has none yet), so a status written meanwhile survives. `provider`
-    /// and `model` made it; `stopped` when it was stopped before its end. Files are written atomically.
+    /// and `model` made it; `stopped` when it was stopped before its end; `template` is the id of the summary template
+    /// it was made with. Files are written atomically.
     public func writeSummary(
-        _ summary: String, provider: String? = nil, model: String? = nil, stopped: Bool = false
+        _ summary: String, provider: String? = nil, model: String? = nil, stopped: Bool = false,
+        template: String? = nil
     ) throws {
         let summaries = folder.appendingPathComponent(Self.summariesFolderName, isDirectory: true)
         try FileManager.default.createDirectory(at: summaries, withIntermediateDirectories: true)
@@ -187,7 +189,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
         }
         let version = SummaryVersion(
             number: (versions.last?.number ?? 0) + 1, createdAt: Date(), provider: provider, model: model,
-            stopped: stopped, text: summary)
+            stopped: stopped, template: template, text: summary)
         try Data(summary.utf8).write(to: summaries.appendingPathComponent(version.fileName), options: .atomic)
         versions.append(version)
         try SummaryIndex(summaries: versions).encoded()
@@ -209,24 +211,27 @@ public struct SummaryVersion: Codable, Equatable, Sendable {
     public var model: String?
     /// Stopped before its end: the part streamed until then.
     public var stopped = false
+    /// The id of the summary template it was made with; nil (omitted from the file) when unknown.
+    public var template: String?
     public var text = ""
 
     public init(
         number: Int, createdAt: Date? = nil, provider: String? = nil, model: String? = nil, stopped: Bool = false,
-        text: String
+        template: String? = nil, text: String
     ) {
         self.number = number
         self.createdAt = createdAt
         self.provider = provider
         self.model = model
         self.stopped = stopped
+        self.template = template
         self.text = text
     }
 
     var fileName: String { "v\(number).md" }
 
     private enum CodingKeys: String, CodingKey {
-        case number, createdAt, provider, model, stopped
+        case number, createdAt, provider, model, stopped, template
     }
 
     public init(from decoder: Decoder) throws {
@@ -236,6 +241,7 @@ public struct SummaryVersion: Codable, Equatable, Sendable {
         provider = try c.decodeIfPresent(String.self, forKey: .provider)
         model = try c.decodeIfPresent(String.self, forKey: .model)
         stopped = try c.decodeIfPresent(Bool.self, forKey: .stopped) ?? false
+        template = try c.decodeIfPresent(String.self, forKey: .template)
     }
 }
 

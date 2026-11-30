@@ -152,9 +152,10 @@ public sealed record Conversation
     /// <summary>
     /// Keeps <paramref name="summary"/> as the next version and as <c>summary.md</c>, then sets <c>hasSummary</c> in a
     /// freshly read <c>conversation.json</c> (this one when the folder has none yet), so a status written meanwhile
-    /// survives. <paramref name="stopped"/> when it was stopped before its end. Files are written atomically.
+    /// survives. <paramref name="stopped"/> when it was stopped before its end; <paramref name="template"/> is the id of
+    /// the summary template it was made with. Files are written atomically.
     /// </summary>
-    public void WriteSummary(string summary, string? provider = null, string? model = null, bool stopped = false)
+    public void WriteSummary(string summary, string? provider = null, string? model = null, bool stopped = false, string? template = null)
     {
         var summaries = Path.Combine(Folder, SummariesFolderName);
         Directory.CreateDirectory(summaries);
@@ -172,6 +173,7 @@ public sealed record Conversation
             Provider = provider,
             Model = model,
             Stopped = stopped,
+            Template = template,
             Text = summary,
         };
         var bytes = Encoding.UTF8.GetBytes(summary);
@@ -218,6 +220,8 @@ public sealed record SummaryVersion
     [JsonPropertyName("model")] public string? Model { get; set; }
     /// <summary>Stopped before its end: the part streamed until then.</summary>
     [JsonPropertyName("stopped")] public bool Stopped { get; set; }
+    /// <summary>The id of the summary template it was made with; null (omitted from the file) when unknown.</summary>
+    [JsonPropertyName("template")] public string? Template { get; set; }
     [JsonIgnore] public string Text { get; set; } = "";
 
     [JsonIgnore] public string FileName => $"v{Number}.md";

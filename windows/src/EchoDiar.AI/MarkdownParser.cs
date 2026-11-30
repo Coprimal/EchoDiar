@@ -4,16 +4,19 @@ using EchoDiar.Core.Model;
 
 namespace EchoDiar.AI;
 
-public enum MarkdownBlockKind { Paragraph, Heading, Bullet, Numbered }
+public enum MarkdownBlockKind { Paragraph, Heading, Bullet, Numbered, Task }
 
 [Flags]
 public enum MarkdownStyle { None = 0, Bold = 1, Italic = 2, Code = 4 }
 
 /// <summary>
 /// A line of model Markdown: <see cref="Level"/> is 1-6 for a heading and the indent (leading spaces / 2) for a list
-/// item; <see cref="Marker"/> is a numbered item's own number with its <c>.</c> or <c>)</c>, empty otherwise.
+/// item or task; <see cref="Marker"/> is a numbered item's own number with its <c>.</c> or <c>)</c>, empty otherwise.
+/// A task line has its <see cref="Checklist"/> <see cref="Ordinal"/> (-1 otherwise) and whether its Markdown marks it
+/// <see cref="Checked"/>.
 /// </summary>
-public sealed record MarkdownBlock(MarkdownBlockKind Kind, int Level, string Marker, IReadOnlyList<MarkdownInline> Inlines);
+public sealed record MarkdownBlock(
+    MarkdownBlockKind Kind, int Level, string Marker, IReadOnlyList<MarkdownInline> Inlines, int Ordinal = -1, bool Checked = false);
 
 /// <summary>A run of text in one style; <see cref="Link"/> is set only for an allowed link.</summary>
 public sealed record MarkdownInline(string Text, MarkdownStyle Style, MarkdownLink? Link = null);
@@ -36,17 +39,22 @@ public abstract record MarkdownLink
 /// <summary>
 /// Model Markdown parsed into lines of styled text (macOS <c>MarkdownText</c>), for a view that builds its text from
 /// objects only: <c>#</c> headings, <c>-</c>/<c>*</c>/<c>+</c>/<c>•</c> bullets and <c>1.</c> items (indented by their
-/// leading spaces), paragraphs, <c>**bold**</c>, <c>*italic*</c>, <c>`code`</c>, links and citations. Model output is
-/// untrusted: there is no HTML (tags stay literal text), images show their alt text and are never fetched, and a link
-/// is kept only when it is an http(s) URL without user info, a <c>[mm:ss]</c> citation (<see cref="SeekScheme"/>,
-/// answers about one conversation) or an <c>echodiar-ref:</c> citation of one of the answer's references (library
-/// answers); every other link (javascript:, file:, data:, relative, unknown ids…) shows its text only. Linear in the
-/// input, so a streamed answer can be parsed again on every update.
+/// leading spaces), task lines (<see cref="Checklist"/>: a ☐ / ☑ glyph in place of the bullet), paragraphs,
+/// <c>**bold**</c>, <c>*italic*</c>, <c>`code`</c>, links and citations. Model output is untrusted: there is no HTML
+/// (tags stay literal text), images show their alt text and are never fetched, and a link is kept only when it is an
+/// http(s) URL without user info, a <c>[mm:ss]</c> citation (<see cref="SeekScheme"/>, answers about one conversation)
+/// or an <c>echodiar-ref:</c> citation of one of the answer's references (library answers); every other link
+/// (javascript:, file:, data:, relative, unknown ids, <c>echodiar-check:</c>…) shows its text only. Linear in the input,
+/// so a streamed answer can be parsed again on every update.
 /// </summary>
 public static class MarkdownParser
 {
     /// <summary>The scheme of transcript citation links (macOS <c>MarkdownText.citationScheme</c>).</summary>
     public const string SeekScheme = "echodiar-time";
+
+    /// <summary>A task line's glyph in place of its bullet (macOS <c>MarkdownText</c>): one character each.</summary>
+    public const string UncheckedGlyph = "\u2610";
+    public const string CheckedGlyph = "\u2611";
 
     /// <summary>The longest moment a citation may seek to, as macOS (24 h).</summary>
     public const int MaxSeconds = 86_400;
@@ -66,6 +74,8 @@ public static class MarkdownParser
     {
         var known = references?.Select(r => r.ConversationID).ToHashSet();
         var blocks = new List<MarkdownBlock>();
+        // Lines split as Checklist splits them, so its k-th task line is the k-th line it calls a task here.
+        var tasks = 0;
         foreach (var raw in markdown.Split(['\n', '\r', '\u2028', '\u2029', '\u0085']))
         {
             var line = raw.Trim();
@@ -73,7 +83,9 @@ public static class MarkdownParser
             var indent = raw.TakeWhile(c => c is ' ' or '\t').Count() / 2;
             var hashes = line.TakeWhile(c => c == '#').Count();
             MarkdownBlock block;
-            if (hashes is >= 1 and <= 6 && line.Length > hashes && line[hashes] == ' ')
+            if (Checklist.Tasks(raw) is [var task])
+                block = Block(MarkdownBlockKind.Task, indent, "", task.Text.Trim()) with { Ordinal = tasks++, Checked = task.Checked };
+            else if (hashes is >= 1 and <= 6 && line.Length > hashes && line[hashes] == ' ')
                 block = Block(MarkdownBlockKind.Heading, hashes, "", line[(hashes + 1)..]);
             else if (line.Length > 1 && "-*+•".Contains(line[0]) && line[1] == ' ')
                 block = Block(MarkdownBlockKind.Bullet, indent, "", line[2..]);
@@ -89,10 +101,14 @@ public static class MarkdownParser
             new(kind, level, marker, new InlineParser(text, references, known).Parse());
     }
 
-    /// <summary>What a block shows before its text (MarkdownView): a bullet, or a numbered item's marker.</summary>
+    /// <summary>
+    /// What a block shows before its text (MarkdownView): a bullet, a numbered item's marker, or a task's glyph as its
+    /// Markdown marks it (MarkdownView may show the other glyph, of the same length, from a saved checklist).
+    /// </summary>
     public static string Prefix(MarkdownBlock block) => block.Kind switch
     {
         MarkdownBlockKind.Bullet => "•  ",
+        MarkdownBlockKind.Task => (block.Checked ? CheckedGlyph : UncheckedGlyph) + "  ",
         MarkdownBlockKind.Numbered => block.Marker + "  ",
         _ => "",
     };

@@ -29,6 +29,9 @@ public sealed class AIPanelViewModel
     private AIJob? _job;
     private AIJob? _endedJob;
 
+    /// <summary>The last checklist write; the next waits for it, so two quick clicks never write over each other.</summary>
+    private Task _checkWrite = Task.CompletedTask;
+
     public AIPanelViewModel(AppViewModel model, Guid id)
     {
         _model = model;
@@ -47,6 +50,12 @@ public sealed class AIPanelViewModel
 
     /// <summary>The summary version shown; null = the newest.</summary>
     public int? ShownVersion { get; private set; }
+
+    /// <summary>
+    /// Each kept summary's checked task ordinals (<see cref="Checklist"/>), by version number; empty when
+    /// <c>checklist.json</c> is unreadable, and then the summary's glyphs are static. A set is replaced, never changed.
+    /// </summary>
+    public IReadOnlyDictionary<int, IReadOnlySet<int>> Checks { get; private set; } = new Dictionary<int, IReadOnlySet<int>>();
 
     public IReadOnlyList<ChatLog.Message> Chat { get; private set; } = [];
 
@@ -229,8 +238,9 @@ public sealed class AIPanelViewModel
     }
 
     /// <summary>
-    /// The transcript, the summaries, the chat and the catch-ups, off the UI thread (macOS <c>load</c>); shows the newest
-    /// summary. The catch-ups too, so the Summary tab shows them with the summary, not a moment after it.
+    /// The transcript, the summaries with their checks, the chat and the catch-ups, off the UI thread (macOS
+    /// <c>load</c>); shows the newest summary. The catch-ups too, so the Summary tab shows them with the summary, not a
+    /// moment after it; the checks too, so the summary shows its glyphs as they are saved.
     /// </summary>
     private async Task LoadAsync()
     {
@@ -243,7 +253,10 @@ public sealed class AIPanelViewModel
             return;
         }
         var folder = conversation.Folder;
-        var (transcript, versions, chat, catchUps) = await Task.Run(() =>
+        // A checklist write still running lands first, so its check is read back.
+        var write = _checkWrite;
+        await write;
+        var (transcript, versions, checks, chat, catchUps) = await Task.Run(() =>
         {
             Transcript? read = null;
             try
@@ -254,11 +267,21 @@ public sealed class AIPanelViewModel
             {
                 Debug.WriteLine($"EchoDiar: could not read the transcript of {folder}: {e.GetType().Name}");
             }
-            return (read, Conversation.ReadSummaryVersions(folder), ChatLog.Read(folder), ReadCatchUps(folder));
+            var versions = Conversation.ReadSummaryVersions(folder);
+            return (read, versions, ReadChecks(versions, folder), ChatLog.Read(folder), ReadCatchUps(folder));
         });
+        // A click during the read queued a write the read may have missed: read the checks again once it lands, so
+        // stale checks never replace the clicked ones.
+        while (write != _checkWrite && generation == _loadGeneration)
+        {
+            write = _checkWrite;
+            await write;
+            checks = await Task.Run(() => ReadChecks(versions, folder));
+        }
         if (generation != _loadGeneration || !_attached || _model.IsClosing) return;
         Transcript = transcript;
         Summaries = versions;
+        Checks = checks;
         Chat = chat.Messages;
         // Unless a newer read of the catch-ups alone returned first.
         if (catchUpGeneration == _catchUpGeneration) CatchUps = catchUps;
@@ -266,6 +289,23 @@ public sealed class AIPanelViewModel
         _endedJob = null;
         HasLoaded = true;
         Changed?.Invoke();
+    }
+
+    /// <summary>The checked ordinals of each version of <paramref name="folder"/>; none when its <c>checklist.json</c> is unreadable.</summary>
+    private static Dictionary<int, IReadOnlySet<int>> ReadChecks(IReadOnlyList<SummaryVersion> versions, string folder)
+    {
+        try
+        {
+            var checklist = Checklist.Read(folder);
+            Dictionary<int, IReadOnlySet<int>> checks = [];
+            foreach (var version in versions) checks[version.Number] = checklist.Checked(version.Number, version.Text);
+            return checks;
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: could not read the checklist of {folder}: {e.GetType().Name}");
+            return [];
+        }
     }
 
     /// <summary>The catch-ups again, off the UI thread (macOS <c>loadCatchUps</c>).</summary>
@@ -327,8 +367,58 @@ public sealed class AIPanelViewModel
         var purpose = kind == AIJobKind.Summary ? AIPurpose.Summary : AIPurpose.Chat;
         if (!CanRun(purpose) || Conversation is not { } conversation || Transcript is not { } transcript
             || Providers.CurrentAIProvider(purpose) is not { } provider) return;
-        _model.StartAIJob(kind, question, conversation, transcript, Summaries.LastOrDefault()?.Text, Chat, provider,
-            Providers.AIModelFor(provider, purpose));
+        // The chat sees the newest summary's ticks (its own [x] while they are unread).
+        var newest = Summaries.LastOrDefault();
+        var summary = newest is not null && Checks.TryGetValue(newest.Number, out var newestChecks)
+            ? Checklist.Marked(newest.Text, newestChecks)
+            : newest?.Text;
+        _model.StartAIJob(kind, question, conversation, transcript, summary, Chat, provider, Providers.AIModelFor(provider, purpose));
+    }
+
+    /// <summary>
+    /// A task glyph of the shown saved summary (macOS <c>toggleCheck</c>): flips at once, then the state shown is
+    /// written to <c>checklist.json</c> off the UI thread after the previous write; a failed write puts back the state
+    /// it had before the click. Ignored unless
+    /// <paramref name="version"/> is the shown summary's, its checks were read, no summary is being written and
+    /// <paramref name="ordinal"/> is one of its tasks.
+    /// </summary>
+    public void ToggleCheck(int version, int ordinal)
+    {
+        if (SummaryJob is not null || ShownSummary is not { } shown || shown.Number != version || !Checks.ContainsKey(version)
+            || Conversation is not { } conversation || ordinal < 0 || ordinal >= Checklist.Tasks(shown.Text).Count) return;
+        var (markdown, folder) = (shown.Text, conversation.Folder);
+        var isChecked = !Checks[version].Contains(ordinal);
+        Mark(version, ordinal, isChecked);
+        var previous = _checkWrite;
+        _checkWrite = Write();
+
+        async Task Write()
+        {
+            await previous;
+            try
+            {
+                await Task.Run(() => Checklist.Set(version, ordinal, isChecked, markdown, folder));
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine($"EchoDiar: could not save the checklist of {folder}: {e.GetType().Name}");
+                Mark(version, ordinal, !isChecked);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Checks <paramref name="ordinal"/> in <paramref name="version"/>'s checks when <paramref name="isChecked"/>, else
+    /// unchecks it, as a new set, when they were read.
+    /// </summary>
+    private void Mark(int version, int ordinal, bool isChecked)
+    {
+        if (!Checks.TryGetValue(version, out var current)) return;
+        var marked = new HashSet<int>(current);
+        if (isChecked) marked.Add(ordinal);
+        else marked.Remove(ordinal);
+        Checks = new Dictionary<int, IReadOnlySet<int>>(Checks) { [version] = marked };
+        Changed?.Invoke();
     }
 
     public void Stop() => _model.StopAIJob(ConversationId);

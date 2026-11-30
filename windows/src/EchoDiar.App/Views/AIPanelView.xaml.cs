@@ -61,8 +61,11 @@ public sealed partial class AIPanelView : UserControl
     private Action<double>? _seek;
     private DetailTab _tab = DetailTab.Summary;
 
-    /// <summary>What was rendered last, so an update that changes nothing renders nothing.</summary>
-    private string? _summaryRendered;
+    /// <summary>
+    /// What was rendered last, so an update that changes nothing renders nothing: the summary's text with the version
+    /// and checks its glyphs toggle (none for a summary being written, or with unreadable checks).
+    /// </summary>
+    private (string Text, int? Version, IReadOnlySet<int>? Checks)? _summaryRendered;
     private (IReadOnlyList<ChatLog.Message> Chat, bool HasJob, string? Question)? _chatRendered;
     private string? _streamRendered;
     private string? _historyKey;
@@ -447,10 +450,15 @@ public sealed partial class AIPanelView : UserControl
         SummaryStatusText.Text = _panel.JobStatus ?? Loc.T("Writing the summary…");
         var text = job is not null ? job.Text : shown?.Text ?? "";
         SummaryText.Visibility = Shown(!waiting && !none);
-        if (text != _summaryRendered)
+        // Only the saved summary's glyphs are links, for its version (macOS: the saved summary's MarkdownText).
+        var checklist = job is null && shown is not null && _panel.Checks.TryGetValue(shown.Number, out var checks)
+            ? new MarkdownChecklist(shown.Number, checks, (version, ordinal) => _panel?.ToggleCheck(version, ordinal))
+            : null;
+        var rendered = (text, checklist?.Version, checklist?.Checked);
+        if (rendered != _summaryRendered)
         {
-            _summaryRendered = text;
-            MarkdownView.Render(SummaryText, text, Links());
+            _summaryRendered = rendered;
+            MarkdownView.Render(SummaryText, text, Links(), checklist: checklist);
             MarkdownView.Mark(SummaryText, Marks(DetailTab.Summary, 0));
         }
     }

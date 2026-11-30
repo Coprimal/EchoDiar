@@ -54,7 +54,13 @@ struct CrossPlatformFixturesTests {
         ]).encoded()
         files[Conversation.summaryIndexFileName] = try SummaryIndex(summaries: [
             SummaryVersion(
-                number: 1, createdAt: Self.at, provider: "anthropic", model: "claude-sonnet-5-5", stopped: true, text: ""),
+                number: 1, createdAt: Self.at, provider: "anthropic", model: "claude-sonnet-5-5", stopped: true,
+                template: "standard", text: ""),
+        ]).encoded()
+        // `summaries/checklist.json` in a conversation folder; keyed by its bare name here.
+        files[Checklist.fileName] = try Checklist(items: [
+            Checklist.Entry(summaryVersion: 1, checked: [3, 0]),
+            Checklist.Entry(summaryVersion: 2, checked: []),
         ]).encoded()
         files[CatchUpLog.fileName] = try CatchUpLog(catchUps: [
             CatchUp(
@@ -175,7 +181,15 @@ struct CrossPlatformFixturesTests {
         let summaries = try SummaryIndex.decode(entry(Conversation.summaryIndexFileName)).summaries
         #expect(summaries.map(\.number) == [1])
         #expect(summaries.first?.stopped == true)
+        #expect(summaries.first?.template == "standard")
         Self.expectDate(try #require(summaries.first?.createdAt), Self.atSeconds)
+
+        // Written sorted on both apps; v2's empty set overrides its Markdown's own [x].
+        let checklist = try Checklist.decode(entry(Checklist.fileName))
+        #expect(checklist.items == [
+            Checklist.Entry(summaryVersion: 1, checked: [0, 3]), Checklist.Entry(summaryVersion: 2, checked: []),
+        ])
+        #expect(checklist.checked(version: 2, markdown: "- [x] Done").isEmpty)
 
         let catchUps = try CatchUpLog.decode(entry(CatchUpLog.fileName)).catchUps
         #expect(catchUps.map(\.id) == [Self.catchUpID])

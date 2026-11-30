@@ -24,6 +24,11 @@ struct AIPanelView: View {
     @State private var summaries: [SummaryVersion] = []
     /// The summary version shown; nil = the newest.
     @State private var shownVersion: Int?
+    /// Each kept summary's checked task ordinals (`Checklist`), by version number; empty when `checklist.json` is
+    /// unreadable, and then the summary's glyphs are static.
+    @State private var checks: [Int: Set<Int>] = [:]
+    /// The last checklist write; the next waits for it, so two quick clicks never write over each other.
+    @State private var checkWrite: Task<Void, Never>?
     @State private var chat: [ChatLog.Message] = []
     /// The open chat's title, when it was resumed from the history with one.
     @State private var chatTitle: String?
@@ -603,7 +608,10 @@ struct AIPanelView: View {
                                     }
                                 }
                             } else if let shown = shownSummary {
-                                MarkdownText(text: shown.text, marks: marks(0))
+                                MarkdownText(text: shown.text, marks: marks(0),
+                                             checklist: checks[shown.number].map {
+                                                 MarkdownText.Checks(version: shown.number, checked: $0)
+                                             })
                             } else {
                                 Text(emptyNote ?? "No summary yet.")
                                     .foregroundStyle(.secondary)
@@ -1045,17 +1053,43 @@ struct AIPanelView: View {
 
     private func load() async {
         let folder = conversation.folder
-        // The catch-ups too, so the summary tab shows them with the summary, not a moment after it.
-        let (loaded, versions, messages, catchUpLog) = await Task.detached(priority: .utility) {
-            (try? Transcript.read(from: folder), Conversation.readSummaryVersions(from: folder),
-             ChatLog.read(from: folder).messages, try? CatchUpLog.load(from: folder))
+        // A checklist write still running lands first, so its check is read back.
+        var write = checkWrite
+        await write?.value
+        // The catch-ups too, so the summary tab shows them with the summary, not a moment after it; the checks too, so
+        // the summary shows its glyphs as they are saved.
+        let (loaded, versions, messages, catchUpLog, firstChecks) = await Task.detached(priority: .utility) {
+            let versions = Conversation.readSummaryVersions(from: folder)
+            return (try? Transcript.read(from: folder), versions, ChatLog.read(from: folder).messages,
+                    try? CatchUpLog.load(from: folder), Self.readChecks(of: versions, in: folder))
         }.value
+        // A click during the read queued a write the read may have missed: read the checks again once it lands, so
+        // stale checks never replace the clicked ones.
+        var checks = firstChecks
+        while checkWrite != write, !Task.isCancelled {
+            write = checkWrite
+            await write?.value
+            checks = await Task.detached(priority: .utility) { Self.readChecks(of: versions, in: folder) }.value
+        }
         guard !Task.isCancelled else { return }
         (transcript, summaries, summary, chat) = (loaded, versions, versions.last?.text, messages)
+        self.checks = checks
         catchUps = catchUpLog?.catchUps ?? []
         leaveEmptyCatchUpTab()
         shownVersion = nil
         self.loaded = true
+    }
+
+    /// The checked ordinals of each version; none when `checklist.json` is unreadable.
+    nonisolated private static func readChecks(of versions: [SummaryVersion], in folder: URL) -> [Int: Set<Int>] {
+        do {
+            let checklist = try Checklist.read(from: folder)
+            return Dictionary(versions.map { ($0.number, checklist.checked(version: $0.number, markdown: $0.text)) },
+                              uniquingKeysWith: { $1 })
+        } catch {
+            NSLog("EchoDiar: could not read the checklist of \(folder.lastPathComponent): \(error)")
+            return [:]
+        }
     }
 
     private func loadChat() async {
@@ -1085,8 +1119,11 @@ struct AIPanelView: View {
     private func start(_ kind: AppModel.AIJob.Kind) {
         let purpose: AppModel.AIPurpose = kind == .summary ? .summary : .chat
         guard let transcript, let provider = model.currentAIProvider(for: purpose) else { return }
+        // The chat sees the newest summary's ticks (its own `[x]` while they are unread).
+        let newestChecks = summaries.last.flatMap { checks[$0.number] }
+        let markedSummary = summary.map { text in newestChecks.map { Checklist.marked(text, checked: $0) } ?? text }
         model.startAIJob(
-            kind, conversation: conversation, transcript: transcript, summary: summary, history: chat,
+            kind, conversation: conversation, transcript: transcript, summary: markedSummary, history: chat,
             provider: provider, model: model.aiModel(for: provider, purpose: purpose))
     }
 
@@ -1130,10 +1167,11 @@ struct AIPanelView: View {
         showToast("Copied")
     }
 
-    /// Citations open the transcript at their time (whole seconds, at most 24 h); web links open in the browser
-    /// once the alert showing their destination is confirmed (the link text is model output); anything else is
-    /// dropped.
+    /// Citations open the transcript at their time (whole seconds, at most 24 h); task glyphs of the shown saved
+    /// summary toggle their task; web links open in the browser once the alert showing their destination is confirmed
+    /// (the link text is model output); anything else is dropped.
     private func openLink(_ url: URL) -> OpenURLAction.Result {
+        if url.scheme?.lowercased() == MarkdownText.checkScheme { return toggleCheck(url) }
         if url.scheme == MarkdownText.citationScheme {
             let id = conversation.id
             guard let seconds = Int(url.absoluteString.dropFirst(MarkdownText.citationScheme.count + 1)),
@@ -1143,6 +1181,38 @@ struct AIPanelView: View {
         }
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return .discarded }
         pendingLink = url
+        return .handled
+    }
+
+    /// A task glyph of the shown saved summary: flips at once, then the state shown is written to `checklist.json`
+    /// off the main thread; a failed write puts back the state it had before the click. Any other `echodiar-check:`
+    /// link (not of the shown version, or while a summary is being written) is dropped.
+    private func toggleCheck(_ url: URL) -> OpenURLAction.Result {
+        guard tab == .summary, summaryJob == nil, let shown = shownSummary, var checked = checks[shown.number],
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let ordinal = Int(components.path),
+              components.queryItems?.first(where: { $0.name == "version" })?.value == String(shown.number),
+              Checklist.tasks(in: shown.text).indices.contains(ordinal) else { return .discarded }
+        let (version, markdown, folder) = (shown.number, shown.text, conversation.folder)
+        let isChecked = !checked.contains(ordinal)
+        if isChecked { checked.insert(ordinal) } else { checked.remove(ordinal) }
+        checks[version] = checked
+        let previous = checkWrite
+        checkWrite = Task {
+            await previous?.value
+            do {
+                _ = try await Task.detached(priority: .userInitiated) {
+                    try Checklist.set(version: version, ordinal: ordinal, checked: isChecked, markdown: markdown,
+                                      in: folder)
+                }.value
+            } catch {
+                NSLog("EchoDiar: could not save the checklist of \(folder.lastPathComponent): \(error)")
+                if var current = checks[version] {
+                    if isChecked { current.remove(ordinal) } else { current.insert(ordinal) }
+                    checks[version] = current
+                }
+            }
+        }
         return .handled
     }
 }
@@ -1597,7 +1667,9 @@ struct WidthCap: Layout {
 
 /// Model Markdown, line by line: `#` headings, `-`/`*` bullets (indented by their leading spaces) and paragraphs,
 /// each with inline Markdown; `[mm:ss]` citations become `echodiar-time:<seconds>` links, or with `references` (a
-/// library-chat answer) `[n mm:ss]` / `[n]` citations become `echodiar-ref:` links. No HTML, no web view; images
+/// library-chat answer) `[n mm:ss]` / `[n]` citations become `echodiar-ref:` links. Task lines (`Checklist`) show a
+/// ☐ / ☑ glyph in place of the bullet: with `checklist` (a saved summary) an `echodiar-check:` link, else static, so a
+/// task line in an answer or a summary being written never changes a checklist. No HTML, no web view; images
 /// (`![alt](url)`) show their alt text only, nothing is fetched. A streaming answer is parsed on every update, so it is
 /// formatted as it arrives. One read-only text, so a drag selects across its lines and ⌘C copies them as plain text;
 /// a link click goes to the environment's `openURL`, as a SwiftUI `Text` link does.
@@ -1611,28 +1683,53 @@ struct MarkdownText: View {
     /// The AI panel's search: its matches in the rendered text (`plain`), and the current one, stronger and
     /// scrolled into view.
     var marks = SearchMarks()
+    /// A saved summary's version and its checked task ordinals: its task glyphs are `echodiar-check:` links, checked
+    /// from this set; nil (answers, a summary being written): static glyphs, checked as the Markdown says.
+    var checklist: Checks? = nil
+
+    struct Checks: Equatable {
+        var version: Int
+        var checked: Set<Int>
+    }
 
     static let citationScheme = "echodiar-time"
+    /// `echodiar-check:<ordinal>?version=<summary version>`, made only for task glyphs; such links in the Markdown
+    /// itself (model output) are dropped.
+    static let checkScheme = "echodiar-check"
+    static let uncheckedGlyph = "\u{2610}"
+    static let checkedGlyph = "\u{2611}"
 
     var body: some View {
         MarkdownTextRepresentable(string: Self.attributed(text, references: references, highlight: highlight,
-                                                          marks: marks),
+                                                          marks: marks, checklist: checklist),
                                   current: marks.current.map { marks.ranges[$0] })
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The text as shown, where the AI panel's search looks.
+    /// The text as shown, where the AI panel's search looks. Both task glyphs are one character, so the search's
+    /// ranges match the view whether it has a checklist or not.
     static func plain(_ text: String, references: [ChatLog.Reference]? = nil) -> String {
         attributed(text, references: references, highlight: "").string
     }
 
-    enum Kind { case heading, bullet, paragraph }
+    /// A task line has its `Checklist` ordinal and whether its Markdown marks it checked.
+    enum Kind: Equatable { case heading, bullet, paragraph, task(ordinal: Int, checked: Bool) }
 
     static func lines(_ text: String) -> [(kind: Kind, indent: Int, text: String)] {
-        text.components(separatedBy: .newlines).compactMap { raw in
+        // Task lines and their ordinals come from `Checklist`: a line is a task when it is one of its task lines,
+        // matched in order (the next unused task with the same text).
+        let tasks = Checklist.tasks(in: text)
+        var nextTask = 0
+        return text.components(separatedBy: .newlines).compactMap { raw in
             let line = raw.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { return nil }
             let indent = raw.prefix { $0 == " " || $0 == "\t" }.count / 2
+            if nextTask < tasks.count, let task = Checklist.tasks(in: raw).first,
+               let match = tasks[nextTask...].first(where: { $0.text == task.text }) {
+                nextTask = match.ordinal + 1
+                return (.task(ordinal: match.ordinal, checked: task.checked), indent,
+                        task.text.trimmingCharacters(in: .whitespaces))
+            }
             let hashes = line.prefix { $0 == "#" }.count
             if (1...6).contains(hashes), line.dropFirst(hashes).first == " " {
                 return (.heading, 0, String(line.dropFirst(hashes + 1)))
@@ -1645,30 +1742,46 @@ struct MarkdownText: View {
     }
 
     /// The lines as one text, laid out as the old stack of lines: 4 pt between lines and 4 pt more above a heading
-    /// (headline font), each bullet "•" at 14 pt per level with its wrapped lines aligned past it, the body font
-    /// elsewhere. The highlight is found in the rendered characters, so Markdown marks never split a match.
+    /// (headline font), each bullet "•" (or task glyph) at 14 pt per level with its wrapped lines aligned past it, the
+    /// body font elsewhere. The highlight is found in the rendered characters, so Markdown marks never split a match.
     static func attributed(_ text: String, references: [ChatLog.Reference]?, highlight: String,
-                           marks: SearchMarks = SearchMarks()) -> NSAttributedString {
+                           marks: SearchMarks = SearchMarks(), checklist: Checks? = nil) -> NSAttributedString {
         let bodyFont = NSFont.preferredFont(forTextStyle: .body)
         let headlineFont = NSFont.preferredFont(forTextStyle: .headline)
         let bulletWidth = ("•" as NSString).size(withAttributes: [.font: bodyFont]).width
+        let glyphWidth = [uncheckedGlyph, checkedGlyph]
+            .map { ($0 as NSString).size(withAttributes: [.font: bodyFont]).width }.max() ?? bulletWidth
         let result = NSMutableAttributedString()
         for (index, line) in lines(text).enumerated() {
             let font = line.kind == .heading ? headlineFont : bodyFont
             let paragraph = NSMutableParagraphStyle()
             paragraph.paragraphSpacingBefore = (index == 0 ? 0 : 4) + (line.kind == .heading ? 4 : 0)
             let start = result.length
-            if line.kind == .bullet {
+            var marker: (text: String, width: CGFloat, link: URL?)?
+            switch line.kind {
+            case .bullet:
+                marker = ("•", bulletWidth, nil)
+            case let .task(ordinal, checkedInText):
+                let checked = checklist.map { $0.checked.contains(ordinal) } ?? checkedInText
+                marker = (checked ? checkedGlyph : uncheckedGlyph, glyphWidth,
+                          checklist.flatMap { URL(string: "\(checkScheme):\(ordinal)?version=\($0.version)") })
+            case .heading, .paragraph:
+                marker = nil
+            }
+            if let marker {
                 let lead = CGFloat(line.indent) * 14
                 paragraph.firstLineHeadIndent = lead
-                paragraph.headIndent = lead + bulletWidth + 6
+                paragraph.headIndent = lead + marker.width + 6
                 paragraph.tabStops = [NSTextTab(textAlignment: .left, location: paragraph.headIndent)]
-                result.append(NSAttributedString(string: "•\t", attributes: [.font: font]))
+                var attributes: [NSAttributedString.Key: Any] = [.font: font]
+                if let link = marker.link { attributes[.link] = link }
+                result.append(NSAttributedString(string: marker.text, attributes: attributes))
+                result.append(NSAttributedString(string: "\t", attributes: [.font: font]))
             }
             let inline = inline(line.text, references: references)
             for run in inline.runs {
                 var attributes: [NSAttributedString.Key: Any] = [.font: Self.font(font, run.inlinePresentationIntent)]
-                if let link = run.link { attributes[.link] = link }
+                if let link = run.link, link.scheme?.lowercased() != checkScheme { attributes[.link] = link }
                 if run.inlinePresentationIntent?.contains(.strikethrough) == true {
                     attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
                 }

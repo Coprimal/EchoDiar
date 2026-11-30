@@ -40,6 +40,59 @@ public sealed class MarkdownParserTests
     {
         Assert.Equal("Plan\n•  one two\n2.  second", MarkdownParser.Plain("## Plan\n\n- one *two*\n2. second\n"));
         Assert.Equal("a bold link", MarkdownParser.Plain("a **bold** [link](https://example.com)"));
+        // A task's glyph replaces its bullet, so the search's positions match MarkdownView's text.
+        Assert.Equal("\u2610  open\n\u2611  done", MarkdownParser.Plain("- [ ] open\n- [x] done"));
+    }
+
+    // The shared checklist sample (SummaryVersionsTests.swift, copied verbatim): both apps give the same task
+    // ordinals, and MarkdownParser takes its task lines from Checklist.
+    private const string ChecklistSample =
+        "## Action items\n"
+        + "- [ ] Send the deck\r\n"
+        + "  - [x] Book the room\n"
+        + "\t* [ ] Call Lan\r"
+        + "+ [X] Ship on Friday\n"
+        + "1. [ ] Numbered, not a task\n"
+        + "• [ ] Dot bullet, not a task\n"
+        + "-  [ ] Two spaces, not a task\n"
+        + "- [x] \n"
+        + "- [ ] Last one";
+
+    private static readonly string[] ChecklistSampleTexts = ["Send the deck", "Book the room", "Call Lan", "Ship on Friday", "Last one"];
+
+    private static readonly int[] ChecklistSampleChecked = [1, 3];
+
+    private const string ChecklistSampleMarked03 =
+        "## Action items\n"
+        + "- [x] Send the deck\r\n"
+        + "  - [ ] Book the room\n"
+        + "\t* [ ] Call Lan\r"
+        + "+ [x] Ship on Friday\n"
+        + "1. [ ] Numbered, not a task\n"
+        + "• [ ] Dot bullet, not a task\n"
+        + "-  [ ] Two spaces, not a task\n"
+        + "- [x] \n"
+        + "- [ ] Last one";
+
+    [Fact]
+    public void ChecklistSampleGivesTheSharedOrdinals()
+    {
+        var tasks = Checklist.Tasks(ChecklistSample);
+
+        Assert.Equal(Enumerable.Range(0, ChecklistSampleTexts.Length), tasks.Select(t => t.Ordinal));
+        Assert.Equal(ChecklistSampleTexts, tasks.Select(t => t.Text));
+        Assert.Equal(ChecklistSampleChecked, tasks.Where(t => t.Checked).Select(t => t.Ordinal));
+        Assert.Equal(ChecklistSampleChecked, new Checklist().Checked(1, ChecklistSample).Order());
+        Assert.Equal(ChecklistSampleMarked03, Checklist.Marked(ChecklistSample, new HashSet<int> { 0, 3 }));
+
+        var blocks = MarkdownParser.Parse(ChecklistSample);
+        var taskBlocks = blocks.Where(b => b.Kind == MarkdownBlockKind.Task).ToList();
+        Assert.Equal(tasks.Select(t => (t.Ordinal, t.Checked, t.Text)), taskBlocks.Select(b => (b.Ordinal, b.Checked, Text(b.Inlines))));
+        Assert.Equal([0, 1, 0, 0, 0], taskBlocks.Select(b => b.Level));
+        Assert.Equal(
+            [MarkdownBlockKind.Heading, MarkdownBlockKind.Task, MarkdownBlockKind.Task, MarkdownBlockKind.Task, MarkdownBlockKind.Task,
+             MarkdownBlockKind.Numbered, MarkdownBlockKind.Bullet, MarkdownBlockKind.Bullet, MarkdownBlockKind.Bullet, MarkdownBlockKind.Task],
+            blocks.Select(b => b.Kind));
     }
 
     [Fact]
@@ -83,6 +136,7 @@ public sealed class MarkdownParserTests
     [InlineData("https://user@example.com/")]
     [InlineData("http:example.com")]
     [InlineData("echodiar-time:7")]
+    [InlineData("echodiar-check:0?version=1")]
     [InlineData("https://example.com/a b")]
     [InlineData("https://example.com/a\u0001b")]
     [InlineData("https://example.com/a\tb")]

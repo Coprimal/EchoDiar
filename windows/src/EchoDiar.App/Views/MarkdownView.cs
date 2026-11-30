@@ -23,6 +23,14 @@ public sealed record MarkdownLinks(
     Action<Uri>? OpenUrl = null);
 
 /// <summary>
+/// A saved summary's checklist (macOS <c>MarkdownText.Checks</c>): its <see cref="Version"/> and checked task ordinals
+/// (<see cref="Checklist"/>). With it, task glyphs are links that call <see cref="Toggle"/> with the version and the
+/// task's ordinal; without it (answers, a summary being written) they are static, checked as the Markdown says, so a
+/// task line in an answer never changes a checklist.
+/// </summary>
+public sealed record MarkdownChecklist(int Version, IReadOnlySet<int> Checked, Action<int, int> Toggle);
+
+/// <summary>
 /// The AI panel's search marks in one text (macOS <c>MatchMarks</c>): the matches' ranges in its plain text
 /// (<see cref="MarkdownParser.Plain"/>, or a question as written), and the index of the current one.
 /// </summary>
@@ -53,15 +61,17 @@ public static class MarkdownView
 
     /// <summary>
     /// Renders <paramref name="markdown"/>, the matches of <paramref name="highlight"/> (the catch-up search's query,
-    /// <see cref="SearchText.MatchRanges"/>; none when empty) highlighted in each run of the rendered text.
+    /// <see cref="SearchText.MatchRanges"/>; none when empty) highlighted in each run of the rendered text; task glyphs
+    /// are clickable only with <paramref name="checklist"/>.
     /// </summary>
-    public static void Render(RichTextBlock target, string markdown, MarkdownLinks links, string highlight = "")
+    public static void Render(
+        RichTextBlock target, string markdown, MarkdownLinks links, string highlight = "", MarkdownChecklist? checklist = null)
     {
         target.IsTextSelectionEnabled = true;
         target.TextHighlighters.Clear();
         target.Blocks.Clear();
         foreach (var block in MarkdownParser.Parse(markdown, links.References))
-            target.Blocks.Add(ToParagraph(block, links));
+            target.Blocks.Add(ToParagraph(block, links, checklist));
         if (highlight.Length == 0) return;
         var highlighter = new TextHighlighter
         {
@@ -148,14 +158,33 @@ public static class MarkdownView
             _ => Enumerable.Empty<Run>(),
         });
 
-    private static Paragraph ToParagraph(MarkdownBlock block, MarkdownLinks links)
+    private static Paragraph ToParagraph(MarkdownBlock block, MarkdownLinks links, MarkdownChecklist? checklist)
     {
         var heading = block.Kind == MarkdownBlockKind.Heading;
-        var list = block.Kind is MarkdownBlockKind.Bullet or MarkdownBlockKind.Numbered;
+        var list = block.Kind is MarkdownBlockKind.Bullet or MarkdownBlockKind.Numbered or MarkdownBlockKind.Task;
         var paragraph = new Paragraph { Margin = new Thickness(list ? block.Level * Indent : 0, heading ? 4 : 0, 0, 4) };
         if (heading) paragraph.FontWeight = FontWeights.SemiBold;
         var prefix = MarkdownParser.Prefix(block);
-        if (prefix.Length > 0) paragraph.Inlines.Add(new Run { Text = prefix });
+        if (block.Kind == MarkdownBlockKind.Task && checklist is not null)
+        {
+            // The saved checklist's glyph as a link, then the rest of the prefix: as long as the prefix, so the search's
+            // positions in MarkdownParser.Plain still match.
+            var glyph = new Run
+            {
+                Text = checklist.Checked.Contains(block.Ordinal) ? MarkdownParser.CheckedGlyph : MarkdownParser.UncheckedGlyph,
+            };
+            var hyperlink = new Hyperlink { UnderlineStyle = UnderlineStyle.None };
+            hyperlink.Inlines.Add(glyph);
+            var (version, ordinal, toggle) = (checklist.Version, block.Ordinal, checklist.Toggle);
+            // After the click event: the toggle renders this text again, which removes the clicked hyperlink.
+            hyperlink.Click += (sender, _) => sender.DispatcherQueue.TryEnqueue(() => toggle(version, ordinal));
+            paragraph.Inlines.Add(hyperlink);
+            paragraph.Inlines.Add(new Run { Text = prefix[glyph.Text.Length..] });
+        }
+        else if (prefix.Length > 0)
+        {
+            paragraph.Inlines.Add(new Run { Text = prefix });
+        }
         foreach (var inline in block.Inlines) paragraph.Inlines.Add(ToInline(inline, links));
         return paragraph;
     }

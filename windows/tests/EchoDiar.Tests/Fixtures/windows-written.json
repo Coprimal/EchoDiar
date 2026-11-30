@@ -58,6 +58,22 @@
     ],
     "version": 1
   },
+  "checklist.json": {
+    "items": [
+      {
+        "checked": [
+          0,
+          3
+        ],
+        "summaryVersion": 1
+      },
+      {
+        "checked": [],
+        "summaryVersion": 2
+      }
+    ],
+    "version": 1
+  },
   "conversation.json": {
     "createdAt": 814267815.25,
     "customTitle": true,
@@ -135,7 +151,8 @@
         "model": "claude-sonnet-5-5",
         "number": 1,
         "provider": "anthropic",
-        "stopped": true
+        "stopped": true,
+        "template": "standard"
       }
     ],
     "version": 1
