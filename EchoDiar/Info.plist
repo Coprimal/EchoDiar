@@ -10,7 +10,7 @@
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>EchoDiar records the audio of your meeting apps. The audio is recorded and stored locally on this Mac.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>EchoDiar reads your calendars to offer recording when a meeting starts and to name the recording, and adds the events you create to an EchoDiar calendar. Your calendars are not uploaded, but the attendee names of a recorded meeting are used in its summaries and reach the AI provider you choose.</string>
+	<string>EchoDiar reads your calendars to offer recording when a meeting starts and to name the recording, and adds the events you create to an EchoDiar calendar. Your calendars are not uploaded, but the attendee names of a recorded meeting are used in its summaries and chat and reach the AI provider you choose.</string>
 	<!-- echodiar://open?id=<uuid> and echodiar://record/start|stop|toggle (AppURL, AppDelegate.application(_:open:)). -->
 	<key>CFBundleURLTypes</key>
 	<array>
