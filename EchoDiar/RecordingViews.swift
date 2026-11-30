@@ -263,13 +263,16 @@ struct RecordingDetailView: View {
     private var sidePanel: some View {
         VStack(spacing: 0) {
             // Narrower, the language menu shows only its globe, then the model menu only its chip, then the tabs only
-            // their icons and the menus pad their sides less; the row never wraps and no menu is squeezed below its
-            // content.
+            // their icons and the menus pad their sides less, then the tabs and the row's items are closer, then the
+            // language menu and Catch-up's Search go into a "⋮" menu (the panel's minimum width); the row never wraps
+            // and no menu is squeezed below its content.
             ViewThatFits(in: .horizontal) {
                 headerRow(iconTabs: false, modelLabel: true, languageLabel: true)
                 headerRow(iconTabs: false, modelLabel: true, languageLabel: false)
                 headerRow(iconTabs: false, modelLabel: false, languageLabel: false)
                 headerRow(iconTabs: true, modelLabel: false, languageLabel: false)
+                headerRow(iconTabs: true, modelLabel: false, languageLabel: false, tight: true)
+                headerRow(iconTabs: true, modelLabel: false, languageLabel: false, tight: true, overflow: true)
             }
             .frame(height: MainView.headerHeight)
             .padding(MainView.headerPadding)
@@ -314,38 +317,72 @@ struct RecordingDetailView: View {
         notesInPanel ? Self.panelTabs.filter { $0 != .notes } : Self.panelTabs
     }
 
-    private func headerRow(iconTabs: Bool, modelLabel: Bool, languageLabel: Bool) -> some View {
+    /// `tight`: the tabs and the row's items closer. `overflow`: the language menu and Catch-up's Search in `moreMenu`,
+    /// the same width on every tab.
+    private func headerRow(iconTabs: Bool, modelLabel: Bool, languageLabel: Bool, tight: Bool = false,
+                           overflow: Bool = false) -> some View {
         let selection = Binding<AppModel.RecordingTab>(
             get: { shownTab },
             set: { model.recordingTab = $0 })
+        let spacing: CGFloat = tight ? 6 : 8
         // On Chat, measured with room for Catch-up's Search, so both tabs pick the same step.
-        return ReservedWidth(extra: selection.wrappedValue == .catchUp ? 0 : Self.menuHeight + 8) {
-            HStack(spacing: 8) {
+        return ReservedWidth(extra: selection.wrappedValue == .catchUp || overflow ? 0 : Self.menuHeight + spacing) {
+            HStack(spacing: spacing) {
                 // A fill of its own: the panel is `Palette.surface` too, so the default track shows only its outline.
                 CapsuleTabs(selection: selection, tabs: headerTabs,
                             title: { iconTabs ? Self.tabIcon($0) : Text(Self.tabTitle($0)) },
-                            drawsTrack: true, trackFill: Palette.inputSurface,
+                            drawsTrack: true, trackFill: Palette.inputSurface, itemPadding: tight ? 8 : 12,
                             itemHeight: MainView.headerControlHeight,
                             help: iconTabs ? { Text(Self.tabTitle($0)) } : nil)
                     .fixedSize()
                 if notesInPanel { NotesPanelButton(model: model, height: Self.menuHeight) }
-                Spacer(minLength: 8)
+                Spacer(minLength: spacing)
                 let padding = iconTabs ? AIModelMenu.tightPadding : nil
                 AIModelMenu(model: model, purpose: .catchUp, height: Self.menuHeight, showsLabel: modelLabel,
                             horizontalPadding: padding)
-                AILanguageMenu(model: model, height: Self.menuHeight, showsLabel: languageLabel, horizontalPadding: padding)
-                if selection.wrappedValue == .catchUp {
-                    Button { setCatchUpSearch(!searchingCatchUps) } label: {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(searchingCatchUps ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary))
+                if overflow {
+                    moreMenu
+                } else {
+                    AILanguageMenu(model: model, height: Self.menuHeight, showsLabel: languageLabel,
+                                   horizontalPadding: padding)
+                    if selection.wrappedValue == .catchUp {
+                        Button { setCatchUpSearch(!searchingCatchUps) } label: {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(searchingCatchUps ? AnyShapeStyle(Color.accentColor)
+                                                     : AnyShapeStyle(.primary))
+                        }
+                        .buttonStyle(BottomBarButtonStyle(height: Self.menuHeight, horizontalPadding: 0))
+                        .help("Search catch-ups")
+                        .accessibilityLabel("Search catch-ups")
                     }
-                    .buttonStyle(BottomBarButtonStyle(height: Self.menuHeight, horizontalPadding: 0))
-                    .help("Search catch-ups")
-                    .accessibilityLabel("Search catch-ups")
                 }
                 PanelCollapseButton(stacked: model.settings.stackedPanes) { model.recordingPanelCollapsed = true }
             }
         }
+    }
+
+    /// The narrowest header's "⋮", as the conversation's AI panel's: the output language in a submenu and, on
+    /// Catch-up, Search.
+    private var moreMenu: some View {
+        Menu {
+            Picker(selection: AILanguageMenu.languageBinding(model)) {
+                AILanguageMenu.options(model.settings.summaryLanguage)
+            } label: {
+                Label("Language", systemImage: "globe")
+            }
+            .pickerStyle(.menu)
+            if shownTab == .catchUp {
+                Toggle(isOn: Binding(get: { searchingCatchUps }, set: { setCatchUpSearch($0) })) {
+                    Label("Search catch-ups", systemImage: "magnifyingglass")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .rotationEffect(.degrees(90))
+                .accessibilityLabel("More")
+        }
+        .modifier(CompactMenu(maxWidth: nil, height: Self.menuHeight, horizontalPadding: 0))
+        .help("More")
     }
 
     /// Filters the catch-ups as typed (as the sidebar's search field); Esc clears the query, then closes the field.
