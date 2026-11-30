@@ -204,6 +204,10 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     /// </summary>
     [JsonPropertyName("menuBarRecordingDetail"), JsonConverter(typeof(LenientMenuBarRecordingInfoConverter))]
     public MenuBarRecordingInfo MenuBarRecordingInfo { get; set; } = MenuBarRecordingInfo.FileSize;
+    /// <summary>The MCP helper may answer tool calls (it re-reads only this key from the file on every call; off by default).</summary>
+    [JsonPropertyName("mcpServerEnabled")] public bool McpServerEnabled { get; set; }
+    /// <summary><c>echodiar://record/start|stop|toggle</c> may start and stop recordings (<c>echodiar://open</c> always works).</summary>
+    [JsonPropertyName("urlRecordingCommandsEnabled")] public bool UrlRecordingCommandsEnabled { get; set; }
 
     /// <summary>Keys not modeled here, written back as read.</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; } = [];

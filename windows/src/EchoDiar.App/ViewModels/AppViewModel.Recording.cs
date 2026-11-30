@@ -265,8 +265,11 @@ public sealed partial class AppViewModel
     /// writer, after every notes read and write handed over before. A <c>bookmarks.json</c> that cannot be read is
     /// logged and never overwritten (<see cref="Conversation.AppendBookmark"/> throws before it writes).
     /// </summary>
-    private void WriteMoment(double time, string folder) =>
+    private void WriteMoment(double time, string folder)
+    {
         _notesQueue = _notesQueue.ContinueWith(_ => AppendMoment(time, folder), TaskScheduler.Default);
+        MomentsRevision++;
+    }
 
     private static void AppendMoment(double time, string folder)
     {
@@ -278,6 +281,79 @@ public sealed partial class AppViewModel
         {
             // Never a fault, which would stop the writer.
             Debug.WriteLine($"EchoDiar: could not mark a moment in {Path.GetFileName(folder)}: {e.GetType().Name}");
+        }
+    }
+
+    // Moments
+
+    private int _momentsRevision;
+
+    /// <summary>
+    /// Bumped each time a mark, rename or delete is handed to the notes writer (macOS <c>bookmarksRevision</c>): the
+    /// transcript's moments bar reads <c>bookmarks.json</c> again, a read queued after that write.
+    /// </summary>
+    public int MomentsRevision
+    {
+        get => _momentsRevision;
+        private set => SetProperty(ref _momentsRevision, value);
+    }
+
+    /// <summary>
+    /// The moments in <paramref name="folder"/>'s <c>bookmarks.json</c>, read off the UI thread after every notes read and
+    /// write handed over before (macOS <c>loadMoments</c>); none when there is no file or it cannot be read.
+    /// </summary>
+    internal async Task<List<Bookmark>> LoadMomentsAsync(string folder)
+    {
+        var read = _notesQueue.ContinueWith(_ => ReadMoments(folder), TaskScheduler.Default);
+        _notesQueue = read;
+        return await read;
+    }
+
+    /// <summary>
+    /// Sets the label of moment <paramref name="id"/> in <paramref name="folder"/> (a blank <paramref name="label"/>
+    /// removes it) through the notes writer (macOS <c>renameMoment</c>). Ignored once the window closed.
+    /// </summary>
+    internal void RenameMoment(Guid id, string label, string folder) =>
+        ChangeMoments(() => Conversation.RenameBookmark(id, label, folder), folder, "rename");
+
+    /// <summary>Removes moment <paramref name="id"/> from <paramref name="folder"/> through the notes writer (macOS <c>deleteMoment</c>).</summary>
+    internal void DeleteMoment(Guid id, string folder) =>
+        ChangeMoments(() => Conversation.DeleteBookmark(id, folder), folder, "delete");
+
+    /// <summary>
+    /// Runs <paramref name="change"/> on the notes writer. A <c>bookmarks.json</c> that cannot be read is logged and
+    /// never overwritten (<see cref="Conversation.RenameBookmark"/> and <see cref="Conversation.DeleteBookmark"/> throw
+    /// before they write).
+    /// </summary>
+    private void ChangeMoments(Action change, string folder, string what)
+    {
+        if (_closing) return;
+        _notesQueue = _notesQueue.ContinueWith(_ =>
+        {
+            try
+            {
+                change();
+            }
+            catch (Exception e)
+            {
+                // Never a fault, which would stop the writer.
+                Debug.WriteLine($"EchoDiar: could not {what} a moment in {Path.GetFileName(folder)}: {e.GetType().Name}");
+            }
+        }, TaskScheduler.Default);
+        MomentsRevision++;
+    }
+
+    private static List<Bookmark> ReadMoments(string folder)
+    {
+        try
+        {
+            return Conversation.ReadBookmarks(folder);
+        }
+        catch (Exception e)
+        {
+            // Never a fault, which would stop the writer.
+            Debug.WriteLine($"EchoDiar: could not read the moments of {Path.GetFileName(folder)}: {e.GetType().Name}");
+            return [];
         }
     }
 

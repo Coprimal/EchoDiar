@@ -469,16 +469,4 @@ public sealed class AIPanelViewModel
     {
         if (Conversation is { } conversation) _model.ClearChats(conversation);
     }
-
-    /// <summary>
-    /// The transcript as a prompt for any chat app (macOS <c>copyPrompt</c>): a summary prompt (the panel's Summary passes
-    /// no question) in the picked template's structure, or with <paramref name="question"/> a question prompt, in the
-    /// summary language setting; null without a transcript.
-    /// </summary>
-    public string? CopyPrompt(string? question) =>
-        Conversation is { } conversation && Transcript is { } transcript
-            ? PromptBuilder.CopyPrompt(
-                conversation, transcript, question, _model.Settings.SummaryLanguage, _model.Settings.SummaryLength,
-                _model.Settings.ChatLength, SummaryTemplate.Resolve(TemplateId, UserTemplates))
-            : null;
 }

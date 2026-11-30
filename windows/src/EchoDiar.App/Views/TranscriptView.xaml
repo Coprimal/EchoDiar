@@ -60,27 +60,70 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!--
-                From two kept transcripts: the shown one's number and engine; the others are view-only. 28 px, as the
-                summary's version menu, no padding above or below.
-            -->
-            <DropDownButton
-                x:Name="VersionButton"
-                Height="28"
-                MaxWidth="320"
-                Margin="14,16,14,0"
-                Padding="11,0"
-                HorizontalAlignment="Left"
-                ToolTipService.ToolTip="{local:T Text='Earlier transcripts of this conversation'}"
-                Visibility="Collapsed">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE81C;" />
-                    <TextBlock x:Name="VersionText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                </StackPanel>
-                <DropDownButton.Flyout>
-                    <MenuFlyout x:Name="VersionMenu" Placement="BottomEdgeAlignedLeft" />
-                </DropDownButton.Flyout>
-            </DropDownButton>
+            <!-- The version menu, then the marked moments, above the segments. -->
+            <StackPanel>
+                <!--
+                    From two kept transcripts: the shown one's number and engine; the others are view-only. 28 px, as the
+                    summary's version menu, no padding above or below.
+                -->
+                <DropDownButton
+                    x:Name="VersionButton"
+                    Height="28"
+                    MaxWidth="320"
+                    Margin="14,16,14,0"
+                    Padding="11,0"
+                    HorizontalAlignment="Left"
+                    ToolTipService.ToolTip="{local:T Text='Earlier transcripts of this conversation'}"
+                    Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE81C;" />
+                        <TextBlock x:Name="VersionText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout x:Name="VersionMenu" Placement="BottomEdgeAlignedLeft" />
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+
+                <!--
+                    The marked moments (macOS momentsBar), "mm:ss label" buttons made in code, by time; hidden without
+                    any. A click plays from the moment and scrolls the transcript there; the context menu renames or
+                    deletes it. A mouse wheel scrolls the row sideways. Its top margin is set in code: less under the
+                    version menu.
+                -->
+                <ScrollViewer
+                    x:Name="MomentsScroller"
+                    Margin="0,12,0,0"
+                    HorizontalScrollBarVisibility="Auto"
+                    HorizontalScrollMode="Auto"
+                    VerticalScrollBarVisibility="Disabled"
+                    VerticalScrollMode="Disabled"
+                    PointerWheelChanged="OnMomentsWheel"
+                    Visibility="Collapsed">
+                    <!-- Bottom padding: the overlay scroll bar shows under the buttons, not over them. -->
+                    <StackPanel x:Name="MomentsPanel" Orientation="Horizontal" Spacing="6" Padding="14,0,14,10">
+                        <FontIcon
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{local:T Text='Moments'}"
+                            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                            FontSize="14"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Glyph="&#xE8A4;" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- The label field of a moment: Enter saves (blank removes the label), Esc or a click elsewhere cancels. -->
+                <FlyoutBase.AttachedFlyout>
+                    <Flyout x:Name="MomentRenameFlyout" Placement="Bottom">
+                        <StackPanel Width="220" Spacing="8">
+                            <TextBlock
+                                x:Name="MomentRenameTitle"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBox x:Name="MomentRenameBox" PlaceholderText="{local:T Text='Label'}" />
+                        </StackPanel>
+                    </Flyout>
+                </FlyoutBase.AttachedFlyout>
+            </StackPanel>
 
             <!--
                 The segments as one selectable text (macOS TranscriptTextView), built in code: per segment the start

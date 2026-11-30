@@ -29,7 +29,7 @@ namespace EchoDiar.App.Views;
 /// The transcript of the conversation page, left of its AI panel (macOS TranscriptView.swift), for a
 /// <see cref="TranscriptViewModel"/> and the page's <see cref="PlaybackController"/>: the segments as one selectable
 /// text (macOS TranscriptTextView; a click on a start or a name plays from the segment; the one under the play head has
-/// a fill, and the text follows it while playing until the user scrolls), the version menu, the transcription's state, the speaker notes, playback, the
+/// a fill, and the text follows it while playing until the user scrolls), the version menu, the marked moments, the transcription's state, the speaker notes, playback, the
 /// speaker chips with their rename field, Show/Hide video, Copy, Search, Re-transcribe and Summarize.
 /// </summary>
 public sealed partial class TranscriptView : UserControl
@@ -49,6 +49,12 @@ public sealed partial class TranscriptView : UserControl
 
     /// <summary>Space kept above a segment the text scrolls to.</summary>
     private const double ScrollMargin = 8;
+
+    /// <summary>A moment's time is kept within 0 to this many seconds, so formatting or seeking it never fails.</summary>
+    private const double MaxMomentTime = 10_000_000;
+
+    /// <summary>A moment's label longer than this is cut on its chip (in full in its tooltip).</summary>
+    private const int MaxMomentLabelLength = 40;
 
     /// <summary>How far the play head's fill reaches past its paragraph's text (macOS <c>fillPadding</c>).</summary>
     private static readonly Size FillPadding = new(10, 6);
@@ -114,6 +120,18 @@ public sealed partial class TranscriptView : UserControl
 
     /// <summary>The speaker whose rename field is open.</summary>
     private SpeakerChip? _renaming;
+
+    /// <summary>
+    /// The marked moments (<c>bookmarks.json</c>) the bar shows, by time, each id once; the folder they were read from;
+    /// bumped at every read and at <see cref="Detach"/>, so an older read is dropped. Read when the page shows, when its
+    /// conversation's folder changes and after each mark, rename or delete (<see cref="AppViewModel.MomentsRevision"/>).
+    /// </summary>
+    private List<Bookmark> _moments = [];
+    private string? _momentsFolder;
+    private int _momentsGeneration;
+
+    /// <summary>The moment whose label field is open.</summary>
+    private Guid? _renamingMoment;
 
     /// <summary>What the chips were last built from: they are rebuilt only when it changes, not on every job update.</summary>
     private IReadOnlyList<SpeakerChip>? _chipSpeakers;
@@ -191,6 +209,13 @@ public sealed partial class TranscriptView : UserControl
             RenameBox.SelectAll();
         };
         RenameFlyout.Closed += (_, _) => _renaming = null;
+        MomentRenameBox.KeyDown += OnMomentRenameKeyDown;
+        MomentRenameFlyout.Opened += (_, _) =>
+        {
+            MomentRenameBox.Focus(FocusState.Programmatic);
+            MomentRenameBox.SelectAll();
+        };
+        MomentRenameFlyout.Closed += (_, _) => _renamingMoment = null;
     }
 
     /// <summary>Shows a dialog through the window's dialog queue (Export video…, Delete video…); false when another is open.</summary>
@@ -212,6 +237,7 @@ public sealed partial class TranscriptView : UserControl
         _chipSpeakers = null;
         UpdateChips();
         Update();
+        _ = LoadMomentsAsync();
     }
 
     /// <summary>
@@ -235,9 +261,14 @@ public sealed partial class TranscriptView : UserControl
         Player.Detach();
         RenameFlyout.Hide();
         MoreSpeakersFlyout.Hide();
+        MomentRenameFlyout.Hide();
         _textMenu.Hide();
         // A build still adding paragraphs stops; the next Attach builds the text again.
         _buildGeneration++;
+        // A read still running is dropped; the next conversation never shows this one's moments.
+        _momentsGeneration++;
+        _momentsFolder = null;
+        SetMoments([]);
         _model = null;
         _transcript = null;
         _playback = null;
@@ -259,6 +290,9 @@ public sealed partial class TranscriptView : UserControl
             case nameof(AppViewModel.Settings):
                 UpdateVideoToggle();
                 break;
+            case nameof(AppViewModel.MomentsRevision):
+                _ = LoadMomentsAsync();
+                break;
         }
     }
 
@@ -273,6 +307,13 @@ public sealed partial class TranscriptView : UserControl
             case nameof(TranscriptViewModel.CanRename):
                 UpdateChips();
                 FitControlRow();
+                break;
+            case nameof(TranscriptViewModel.Conversation):
+                Update();
+                if (!string.Equals(_transcript?.Conversation?.Folder, _momentsFolder, StringComparison.OrdinalIgnoreCase))
+                {
+                    _ = LoadMomentsAsync();
+                }
                 break;
             default:
                 Update();
@@ -946,6 +987,9 @@ public sealed partial class TranscriptView : UserControl
         if (_transcript is null) return;
         if (_document is { } document && _playable != Playable) Rebuild(document, _segments);
         VersionButton.Visibility = Shown(_transcript.ShowsVersionMenu);
+        // Closer under the version menu (macOS: 8 pt, else 12).
+        var momentsTop = _transcript.ShowsVersionMenu ? 8 : 12;
+        if (MomentsScroller.Margin.Top != momentsTop) MomentsScroller.Margin = new Thickness(0, momentsTop, 0, 0);
         VersionText.Text = _transcript.VersionLabel;
         AutomationProperties.SetName(VersionButton, _transcript.VersionLabel);
         // Older versions are view-only: a rename edits the newest.
@@ -1463,6 +1507,183 @@ public sealed partial class TranscriptView : UserControl
         var name = RenameBox.Text;
         RenameFlyout.Hide();
         _ = transcript.RenameSpeakerAsync(chip.Speaker, name);
+    }
+
+    // Moments
+
+    /// <summary>
+    /// Reads the moments of the shown conversation through the notes writer (<see cref="AppViewModel.LoadMomentsAsync"/>,
+    /// off the UI thread) and shows them, unless a newer read started or the page went meanwhile; none without a
+    /// conversation.
+    /// </summary>
+    private async Task LoadMomentsAsync()
+    {
+        var generation = ++_momentsGeneration;
+        if (_model is not { IsClosing: false } model) return;
+        if (_transcript?.Conversation is not { } conversation)
+        {
+            _momentsFolder = null;
+            SetMoments([]);
+            return;
+        }
+        var folder = conversation.Folder;
+        _momentsFolder = folder;
+        var loaded = await model.LoadMomentsAsync(folder);
+        if (generation != _momentsGeneration || _model is not { IsClosing: false }) return;
+        SetMoments(UniqueMoments(loaded));
+    }
+
+    /// <summary>
+    /// By time, each id once (the first kept): a hand-edited file may repeat one. A time that is not finite is dropped and
+    /// the others kept within 0 to <see cref="MaxMomentTime"/> seconds, so formatting or seeking never fails (macOS
+    /// <c>uniqueMoments</c>). A stable sort: moments at the same time keep the file's order.
+    /// </summary>
+    private static List<Bookmark> UniqueMoments(IEnumerable<Bookmark> moments)
+    {
+        var seen = new HashSet<Guid>();
+        return moments
+            .Where(moment => double.IsFinite(moment.Time) && seen.Add(moment.Id))
+            .Select(moment => moment with { Time = Math.Clamp(moment.Time, 0, MaxMomentTime) })
+            .OrderBy(moment => moment.Time)
+            .ToList();
+    }
+
+    /// <summary>The chips of <paramref name="moments"/> after the bar's icon, made again only when they change; the bar hides without any.</summary>
+    private void SetMoments(List<Bookmark> moments)
+    {
+        if (moments.SequenceEqual(_moments)) return;
+        _moments = moments;
+        var children = MomentsPanel.Children;
+        // The first child is the bar's icon.
+        while (children.Count > 1) children.RemoveAt(children.Count - 1);
+        foreach (var moment in moments) children.Add(MomentChip(moment));
+        MomentsScroller.Visibility = Shown(moments.Count > 0);
+        if (_renamingMoment is { } id && moments.TrueForAll(moment => moment.Id != id)) MomentRenameFlyout.Hide();
+    }
+
+    /// <summary>
+    /// A moment's button, "mm:ss label": a click plays from the moment and scrolls the transcript there; its context menu
+    /// renames or deletes it (macOS <c>momentChip</c>).
+    /// </summary>
+    private Button MomentChip(Bookmark moment)
+    {
+        var time = TranscriptViewModel.Timestamp(moment.Time);
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        var timeText = new TextBlock { Text = time, VerticalAlignment = VerticalAlignment.Center };
+        Typography.SetNumeralAlignment(timeText, FontNumeralAlignment.Tabular);
+        content.Children.Add(timeText);
+        if (moment.Label is { } label)
+        {
+            content.Children.Add(new TextBlock
+            {
+                Text = ChipLabel(label), MaxLines = 1, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
+        var chip = new Button { Content = content };
+        AutomationProperties.SetName(chip, moment.Label is { } name ? $"{time} {name}" : time);
+        ToolTipService.SetToolTip(chip, moment.Label ?? Loc.T("Play from this moment"));
+        chip.Click += (_, _) => ShowMoment(moment);
+        var rename = new MenuFlyoutItem { Text = Loc.T("Rename") };
+        // On a later turn: a flyout opened while the menu closes would be dismissed with it.
+        rename.Click += (_, _) => DispatcherQueue.TryEnqueue(() => OpenMomentRename(moment, chip));
+        var delete = new MenuFlyoutItem { Text = Loc.T("Delete") };
+        delete.Click += (_, _) => DeleteMoment(moment.Id);
+        var menu = new MenuFlyout();
+        menu.Items.Add(rename);
+        menu.Items.Add(delete);
+        chip.ContextFlyout = menu;
+        return chip;
+    }
+
+    /// <summary>A long label cut on the chip, in full in its tooltip; never inside a character made of several UTF-16 units.</summary>
+    private static string ChipLabel(string label)
+    {
+        var info = new StringInfo(label);
+        return info.LengthInTextElements > MaxMomentLabelLength
+            ? info.SubstringByTextElements(0, MaxMomentLabelLength - 1) + "…"
+            : label;
+    }
+
+    /// <summary>
+    /// Plays from the moment, its time kept within the media, like a click on a segment's start (and follows it), then
+    /// scrolls the shown version to the segment containing it (or the last one starting before it; the first when none
+    /// does) in the middle of the view, as a citation (macOS <c>showMoment</c>). Scrolls without audio too.
+    /// </summary>
+    private void ShowMoment(Bookmark moment)
+    {
+        if (_model is not { IsClosing: false }) return;
+        var time = moment.Time;
+        if (_playback is { Duration: > 0 } media) time = Math.Min(time, media.Duration);
+        if (Playable && _playback is { IsReady: true } playback)
+        {
+            _following = true;
+            playback.Seek(time);
+            if (!playback.IsPlaying) playback.Play();
+        }
+        if ((_segments.LastOrDefault(segment => segment.Start <= time) ?? _segments.FirstOrDefault()) is { } shown)
+        {
+            _pendingSegment = shown.Id;
+            ShowPendingSegment();
+        }
+    }
+
+    /// <summary>
+    /// A mouse wheel scrolls the moments sideways: a horizontal ScrollViewer ignores the vertical wheel, so chips past the
+    /// edge could not be reached with a mouse (as the AI panel's prompt chips). A horizontal wheel or tilt keeps the
+    /// ScrollViewer's own handling.
+    /// </summary>
+    private void OnMomentsWheel(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(MomentsScroller);
+        if (point.Properties.IsHorizontalMouseWheel || MomentsScroller.ScrollableWidth <= 0) return;
+        var offset = MomentsScroller.HorizontalOffset - point.Properties.MouseWheelDelta;
+        MomentsScroller.ChangeView(Math.Clamp(offset, 0, MomentsScroller.ScrollableWidth), null, null);
+        e.Handled = true;
+    }
+
+    /// <summary>The moment's label field ("Label for the moment at 01:23"), starting with its label; not once the chip or the moment is gone.</summary>
+    private void OpenMomentRename(Bookmark moment, Button target)
+    {
+        if (_model is not { IsClosing: false } || target.Parent is null || _moments.TrueForAll(m => m.Id != moment.Id)) return;
+        _renamingMoment = moment.Id;
+        var title = Loc.Format("Label for the moment at %@", TranscriptViewModel.Timestamp(moment.Time));
+        MomentRenameTitle.Text = title;
+        MomentRenameBox.Text = moment.Label ?? "";
+        AutomationProperties.SetName(MomentRenameBox, title);
+        MomentRenameFlyout.ShowAt(target);
+    }
+
+    /// <summary>Enter saves (a blank label removes it); Esc closes the flyout, which cancels.</summary>
+    private void OnMomentRenameKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter || _renamingMoment is not { } id) return;
+        e.Handled = true;
+        var label = MomentRenameBox.Text;
+        MomentRenameFlyout.Hide();
+        RenameMoment(id, label);
+    }
+
+    /// <summary>Shown at once, then written by the model's notes writer (macOS <c>renameMoment</c>); nothing when the label is the same.</summary>
+    private void RenameMoment(Guid id, string label)
+    {
+        var trimmed = label.Trim();
+        var newLabel = trimmed.Length == 0 ? null : trimmed;
+        var index = _moments.FindIndex(moment => moment.Id == id);
+        if (index < 0 || _moments[index].Label == newLabel
+            || _model is not { IsClosing: false } model || _momentsFolder is not { } folder) return;
+        var moments = _moments.ToList();
+        moments[index] = moments[index] with { Label = newLabel };
+        SetMoments(moments);
+        model.RenameMoment(id, trimmed, folder);
+    }
+
+    /// <summary>Gone at once, then removed by the model's notes writer (macOS <c>deleteMoment</c>).</summary>
+    private void DeleteMoment(Guid id)
+    {
+        if (_model is not { IsClosing: false } model || _momentsFolder is not { } folder
+            || _moments.TrueForAll(moment => moment.Id != id)) return;
+        SetMoments(_moments.Where(moment => moment.Id != id).ToList());
+        model.DeleteMoment(id, folder);
     }
 
     // Helpers

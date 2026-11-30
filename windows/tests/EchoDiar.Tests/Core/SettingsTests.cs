@@ -500,7 +500,8 @@ public sealed class SettingsTests : IDisposable
           "stackedPanes": false, "screenFPS": 15, "screenQuality": 0.75, "screenShowsCursor": true,
           "screenShowsClicks": false, "screenTranscribes": true, "transcriptVideoLayout": "stacked",
           "screenCamera": false, "screenKeyStrokes": false, "screenAllKeys": false, "screenRecordingEnabled": false,
-          "screenCameraBlur": true, "menuBarRecordingDetail": "fileSize"
+          "screenCameraBlur": true, "menuBarRecordingDetail": "fileSize", "mcpServerEnabled": false,
+          "urlRecordingCommandsEnabled": false
         }
         """;
 }

@@ -182,6 +182,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var screenCameraBlur: Bool
     /// What the menu bar item shows next to its icon while a recording runs.
     public var menuBarRecordingInfo: MenuBarRecordingInfo
+    /// The MCP helper may answer tool calls (it re-reads only this key from the file on every call; off by default).
+    public var mcpServerEnabled: Bool
+    /// `echodiar://record/start|stop|toggle` may start and stop recordings (`echodiar://open` always works).
+    public var urlRecordingCommandsEnabled: Bool
 
     public static let defaultEmbeddingModelID = "mlx-qwen3-embedding-0.6b"
 
@@ -271,7 +275,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         screenAllKeys: Bool = false,
         screenRecordingEnabled: Bool = false,
         screenCameraBlur: Bool = true,
-        menuBarRecordingInfo: MenuBarRecordingInfo = .fileSize
+        menuBarRecordingInfo: MenuBarRecordingInfo = .fileSize,
+        mcpServerEnabled: Bool = false,
+        urlRecordingCommandsEnabled: Bool = false
     ) {
         self.launchAtLogin = launchAtLogin
         self.defaultLanguage = defaultLanguage
@@ -359,6 +365,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.screenRecordingEnabled = screenRecordingEnabled
         self.screenCameraBlur = screenCameraBlur
         self.menuBarRecordingInfo = menuBarRecordingInfo
+        self.mcpServerEnabled = mcpServerEnabled
+        self.urlRecordingCommandsEnabled = urlRecordingCommandsEnabled
     }
 
     public static let autoDeleteDaysRange = 1...3650
@@ -396,6 +404,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case transcriptVideoLayout
         case screenCamera, screenKeyStrokes, screenAllKeys, screenRecordingEnabled
         case screenCameraBlur
+        case mcpServerEnabled, urlRecordingCommandsEnabled
         // Stored under a new name: development builds wrote "menuBarRecordingInfo": "iconOnly" before the default
         // became the file size, and that stale value must not stick.
         case menuBarRecordingInfo = "menuBarRecordingDetail"
@@ -510,6 +519,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         screenCameraBlur = try container.decodeIfPresent(Bool.self, forKey: .screenCameraBlur) ?? true
         menuBarRecordingInfo =
             try container.decodeIfPresent(MenuBarRecordingInfo.self, forKey: .menuBarRecordingInfo) ?? .fileSize
+        mcpServerEnabled = try container.decodeIfPresent(Bool.self, forKey: .mcpServerEnabled) ?? false
+        urlRecordingCommandsEnabled =
+            try container.decodeIfPresent(Bool.self, forKey: .urlRecordingCommandsEnabled) ?? false
     }
 
     /// One-time move to "key saved = available" for cloud providers (settings only, no Keychain read). Every cloud
