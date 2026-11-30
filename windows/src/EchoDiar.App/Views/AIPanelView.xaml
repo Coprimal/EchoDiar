@@ -612,8 +612,10 @@
                             HorizontalScrollBarVisibility="Auto"
                             HorizontalScrollMode="Auto"
                             VerticalScrollBarVisibility="Disabled"
-                            VerticalScrollMode="Disabled">
-                            <StackPanel x:Name="PromptChipsPanel" Orientation="Horizontal" Spacing="6" />
+                            VerticalScrollMode="Disabled"
+                            PointerWheelChanged="OnPromptChipsWheel">
+                            <!-- Bottom padding: the overlay scroll bar shows under the buttons, not over them. -->
+                            <StackPanel x:Name="PromptChipsPanel" Orientation="Horizontal" Spacing="6" Padding="0,0,0,10" />
                         </ScrollViewer>
 
                         <!-- Chat's question (Enter sends, Shift+Enter starts a new line) and Send or Stop. -->

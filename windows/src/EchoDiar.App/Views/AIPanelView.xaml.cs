@@ -721,6 +721,19 @@ public sealed partial class AIPanelView : UserControl
     ];
 
     /// <summary>
+    /// A mouse wheel scrolls the chip row sideways: a horizontal ScrollViewer ignores the vertical wheel, so chips past the
+    /// panel's edge could not be reached with a mouse. A horizontal wheel or tilt keeps the ScrollViewer's own handling.
+    /// </summary>
+    private void OnPromptChipsWheel(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(PromptChipsScroller);
+        if (point.Properties.IsHorizontalMouseWheel || PromptChipsScroller.ScrollableWidth <= 0) return;
+        var offset = PromptChipsScroller.HorizontalOffset - point.Properties.MouseWheelDelta;
+        PromptChipsScroller.ChangeView(Math.Clamp(offset, 0, PromptChipsScroller.ScrollableWidth), null, null);
+        e.Handled = true;
+    }
+
+    /// <summary>
     /// The saved prompt chips (macOS <c>promptChips</c>): the built-ins then the user's own, each sending its prompt as a
     /// question at once; off whenever Send would be (<paramref name="canRun"/>: an answer streams, no transcript or
     /// provider). The chips are made again only when the prompts change.
