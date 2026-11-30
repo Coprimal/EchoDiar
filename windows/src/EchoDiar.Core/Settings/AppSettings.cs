@@ -30,6 +30,7 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     /// <summary>Screen recording frame rates offered in Settings; a hand-edited other value reads as 15.</summary>
     public static readonly IReadOnlyList<int> ScreenFPSOptions = [15, 20, 30, 60];
     public static readonly (double Min, double Max) ScreenQualityRange = (0.4, 0.95);
+    public static readonly (double Min, double Max) NotesPanelFractionRange = (0.2, 0.8);
 
     [JsonPropertyName("version")] public int Version { get; set; } = 1;
     [JsonPropertyName("launchAtLogin")] public bool LaunchAtLogin { get; set; }
@@ -165,6 +166,15 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     [JsonPropertyName("libraryPageSize")] public int LibraryPageSize { get; set; } = 100;
     /// <summary>The conversation's and the recording's two panes are stacked (the transcript on top) instead of side by side.</summary>
     [JsonPropertyName("stackedPanes")] public bool StackedPanes { get; set; }
+    /// <summary>Where Notes shows in the conversation's and the recording's AI panel: its own card next to the panel, or a tab.</summary>
+    [JsonPropertyName("notesPosition"), JsonConverter(typeof(LenientNotesPositionConverter))]
+    public NotesPosition NotesPosition { get; set; } = NotesPosition.Panel;
+    /// <summary>The Notes card is shown (<see cref="NotesPosition.Panel"/> only).</summary>
+    [JsonPropertyName("notesPanelShown"), JsonConverter(typeof(LenientFalseConverter))]
+    public bool NotesPanelShown { get; set; }
+    /// <summary>Summary/Chat's share of the split it has with the Notes card, in <see cref="NotesPanelFractionRange"/>.</summary>
+    [JsonPropertyName("notesPanelFraction"), JsonConverter(typeof(NotesPanelFractionConverter))]
+    public double NotesPanelFraction { get; set; } = 0.6;
     /// <summary>Screen recording frame rate, one of <see cref="ScreenFPSOptions"/>; any other value reads as 15.</summary>
     [JsonPropertyName("screenFPS"), JsonConverter(typeof(ScreenFPSConverter))] public int ScreenFPS { get; set; } = 15;
     /// <summary>Screen recording encoder quality, in <see cref="ScreenQualityRange"/>.</summary>
@@ -296,6 +306,7 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
         if (SpeakerCountHint is { } hint) SpeakerCountHint = Clamp(hint, SpeakerCountHintRange);
         if (!ScreenFPSOptions.Contains(ScreenFPS)) ScreenFPS = 15;
         ScreenQuality = Math.Clamp(ScreenQuality, ScreenQualityRange.Min, ScreenQualityRange.Max);
+        NotesPanelFraction = Math.Clamp(NotesPanelFraction, NotesPanelFractionRange.Min, NotesPanelFractionRange.Max);
         // A shortcut the recorder refuses (a hand-edited or synced file) would take keys away from every app.
         if (!GlobalHotKeyWindows.IsAllowedGlobal) GlobalHotKeyWindows = WindowsHotKey.DefaultRecord;
         if (!GlobalPauseHotKeyWindows.IsAllowedGlobal) GlobalPauseHotKeyWindows = WindowsHotKey.DefaultPause;
@@ -501,6 +512,18 @@ public enum TranscriptVideoLayout
 
 public sealed class TranscriptVideoLayoutConverter() : TolerantEnumConverter<TranscriptVideoLayout>(TranscriptVideoLayout.Stacked);
 
+/// <summary>Where Notes shows in the AI panel. An unknown value reads as <see cref="Panel"/>.</summary>
+[JsonConverter(typeof(NotesPositionConverter))]
+public enum NotesPosition
+{
+    /// <summary>Its own card next to Summary/Chat, shown with a toggle.</summary>
+    Panel,
+    /// <summary>A tab beside Summary and Chat.</summary>
+    Tab,
+}
+
+public sealed class NotesPositionConverter() : TolerantEnumConverter<NotesPosition>(NotesPosition.Panel);
+
 /// <summary>What the tray item shows while a recording runs. An unknown value reads as <see cref="FileSize"/>.</summary>
 [JsonConverter(typeof(MenuBarRecordingInfoConverter))]
 public enum MenuBarRecordingInfo
@@ -567,6 +590,8 @@ public sealed class ScreenFPSConverter() : LenientConverter<int>(15);
 
 public sealed class ScreenQualityConverter() : LenientConverter<double>(0.75);
 
+public sealed class NotesPanelFractionConverter() : LenientConverter<double>(0.6);
+
 public sealed class ScreenSourceConverter() : LenientConverter<RememberedScreenSource?>(null);
 
 public sealed class LenientTranscriptVideoLayoutConverter()
@@ -574,6 +599,8 @@ public sealed class LenientTranscriptVideoLayoutConverter()
 
 public sealed class LenientMenuBarRecordingInfoConverter()
     : LenientConverter<MenuBarRecordingInfo>(MenuBarRecordingInfo.FileSize);
+
+public sealed class LenientNotesPositionConverter() : LenientConverter<NotesPosition>(NotesPosition.Panel);
 
 /// <summary>A synthesized Swift <c>String</c> enum: camelCase raw values; an unknown value or a number throws.</summary>
 public sealed class StrictCamelCaseEnumConverter<T>() : JsonStringEnumConverter<T>(JsonNamingPolicy.CamelCase, allowIntegerValues: false)

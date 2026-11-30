@@ -155,6 +155,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var libraryPageSize: Int
     /// The conversation's and the recording's two panes are stacked (the transcript on top) instead of side by side.
     public var stackedPanes: Bool
+    /// Where Notes shows in the conversation's and the recording's AI panel: its own card next to the panel, or a tab.
+    public var notesPosition: NotesPosition
+    /// The Notes card is shown (`notesPosition == .panel` only).
+    public var notesPanelShown: Bool
+    /// Summary/Chat's share of the split it has with the Notes card, in `notesPanelFractionRange`.
+    public var notesPanelFraction: Double
     /// Screen recording frame rate, one of `screenFPSOptions`; any other value reads as 15.
     public var screenFPS: Int
     /// Screen recording encoder quality, in `screenQualityRange`.
@@ -263,6 +269,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         realtimeAsFinal: Bool = false,
         libraryPageSize: Int = 100,
         stackedPanes: Bool = false,
+        notesPosition: NotesPosition = .panel,
+        notesPanelShown: Bool = false,
+        notesPanelFraction: Double = 0.6,
         screenFPS: Int = 15,
         screenQuality: Double = 0.75,
         screenShowsCursor: Bool = true,
@@ -352,6 +361,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.realtimeAsFinal = realtimeAsFinal
         self.libraryPageSize = libraryPageSize
         self.stackedPanes = stackedPanes
+        self.notesPosition = notesPosition
+        self.notesPanelShown = notesPanelShown
+        self.notesPanelFraction = Self.clamped(notesPanelFraction, to: Self.notesPanelFractionRange)
         self.screenFPS = screenFPS
         self.screenQuality = screenQuality
         self.screenShowsCursor = screenShowsCursor
@@ -379,6 +391,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Screen recording frame rates offered in Settings; a hand-edited other value reads as 15.
     public static let screenFPSOptions = [15, 20, 30, 60]
     public static let screenQualityRange = 0.4...0.95
+    public static let notesPanelFractionRange = 0.2...0.8
 
     private enum CodingKeys: String, CodingKey {
         case version, launchAtLogin, defaultLanguage, recentLanguages, compressionBitrateKbps, keepUncompressedAudio
@@ -400,6 +413,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case autoExcludedProviderIDs, providerAvailabilityMigrated, aiSettingsMigrated
         case cloudLiveSource, cloudLiveModelID, realtimeAsFinal
         case libraryPageSize, stackedPanes
+        case notesPosition, notesPanelShown, notesPanelFraction
         case screenFPS, screenQuality, screenShowsCursor, screenShowsClicks, screenTranscribes, screenSource
         case transcriptVideoLayout
         case screenCamera, screenKeyStrokes, screenAllKeys, screenRecordingEnabled
@@ -502,6 +516,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
         realtimeAsFinal = try container.decodeIfPresent(Bool.self, forKey: .realtimeAsFinal) ?? false
         libraryPageSize = try container.decodeIfPresent(Int.self, forKey: .libraryPageSize) ?? 100
         stackedPanes = try container.decodeIfPresent(Bool.self, forKey: .stackedPanes) ?? false
+        notesPosition = try container.decodeIfPresent(NotesPosition.self, forKey: .notesPosition) ?? .panel
+        notesPanelShown = try container.decodeIfPresent(Bool.self, forKey: .notesPanelShown) ?? false
+        notesPanelFraction = Self.clamped(
+            try container.decodeIfPresent(Double.self, forKey: .notesPanelFraction) ?? 0.6,
+            to: Self.notesPanelFractionRange)
         let fps = try container.decodeIfPresent(Int.self, forKey: .screenFPS) ?? 15
         screenFPS = Self.screenFPSOptions.contains(fps) ? fps : 15
         screenQuality = Self.clamped(
@@ -714,6 +733,19 @@ public enum TranscriptVideoLayout: String, Codable, Sendable, CaseIterable {
     /// `sideBySide` (the video left of the transcript), gone since the transcript shares the width with the AI panel.
     public init(from decoder: Decoder) throws {
         self = TranscriptVideoLayout(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .stacked
+    }
+}
+
+/// Where Notes shows in the AI panel.
+public enum NotesPosition: String, Codable, Sendable, CaseIterable {
+    /// Its own card next to Summary/Chat, shown with a toggle.
+    case panel
+    /// A tab beside Summary and Chat.
+    case tab
+
+    /// An unrecognized raw value (written by another build) falls back to `panel`, the default.
+    public init(from decoder: Decoder) throws {
+        self = NotesPosition(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .panel
     }
 }
 

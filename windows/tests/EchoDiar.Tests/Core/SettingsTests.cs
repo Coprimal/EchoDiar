@@ -111,6 +111,8 @@ public sealed class SettingsTests : IDisposable
     [InlineData("""{"catchUpLength":"tiny"}""", "catchUpLength", "\"concise\"")]
     [InlineData("""{"chatLength":"full"}""", "chatLength", "\"full\"")]
     [InlineData("""{"transcriptVideoLayout":"sideBySide"}""", "transcriptVideoLayout", "\"stacked\"")]
+    [InlineData("""{"notesPosition":"sidebar"}""", "notesPosition", "\"panel\"")]
+    [InlineData("""{"notesPanelFraction":5}""", "notesPanelFraction", "0.8")]
     [InlineData("""{"perAppBehavior":null}""", "perAppBehavior", "{}")]
     [InlineData("""{"globalHotKeyWindows":{"virtualKey":65,"modifiers":4}}""", "globalHotKeyWindows",
         """{"virtualKey":82,"modifiers":3}""")]
@@ -497,7 +499,8 @@ public sealed class SettingsTests : IDisposable
           "globalMarkHotKeyWindows": {"virtualKey": 75, "modifiers": 3}, "globalMarkHotKeyEnabled": true,
           "autoExcludedProviderIDs": [], "providerAvailabilityMigrated": false, "aiSettingsMigrated": false,
           "cloudLiveSource": "off", "realtimeAsFinal": false, "libraryPageSize": 100,
-          "stackedPanes": false, "screenFPS": 15, "screenQuality": 0.75, "screenShowsCursor": true,
+          "stackedPanes": false, "notesPosition": "panel", "notesPanelShown": false, "notesPanelFraction": 0.6,
+          "screenFPS": 15, "screenQuality": 0.75, "screenShowsCursor": true,
           "screenShowsClicks": false, "screenTranscribes": true, "transcriptVideoLayout": "stacked",
           "screenCamera": false, "screenKeyStrokes": false, "screenAllKeys": false, "screenRecordingEnabled": false,
           "screenCameraBlur": true, "menuBarRecordingDetail": "fileSize", "mcpServerEnabled": false,

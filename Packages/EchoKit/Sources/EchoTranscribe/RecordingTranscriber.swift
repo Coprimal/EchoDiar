@@ -777,6 +777,18 @@ public actor RecordingTranscriber {
         return Int(snapshot.pendingSeconds.rounded())
     }
 
+    /// The index of the line with the greatest `start` not after `time` (ties: the first in array order; `lines` need
+    /// not be sorted), 0 for a time before every line, nil without lines.
+    public static func lineIndex(at time: TimeInterval, in lines: [Line]) -> Int? {
+        guard !lines.isEmpty else { return nil }
+        var best: Int?
+        for (index, line) in lines.enumerated() where line.start <= time {
+            if let best, lines[best].start >= line.start { continue }
+            best = index
+        }
+        return best ?? 0
+    }
+
     /// A chunk's segments as one line: trimmed, blank ones skipped, joined with a space; nil when no text is left.
     static func lineText(_ segments: [RawSegment]) -> String? {
         let texts = segments.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }

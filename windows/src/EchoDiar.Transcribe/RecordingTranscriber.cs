@@ -897,6 +897,20 @@ public sealed class RecordingTranscriber : IAsyncDisposable
             : null;
 
     /// <summary>
+    /// The index of the line with the greatest <see cref="Line.Start"/> not after <paramref name="time"/> (Swift
+    /// <c>lineIndex(at:in:)</c>; ties: the first in list order; <paramref name="lines"/> need not be sorted), 0 for a
+    /// time before every line, null without lines.
+    /// </summary>
+    public static int? LineIndexAt(IReadOnlyList<Line> lines, double time)
+    {
+        if (lines.Count == 0) return null;
+        int? best = null;
+        for (var i = 0; i < lines.Count; i++)
+            if (lines[i].Start <= time && (best is not { } b || lines[i].Start > lines[b].Start)) best = i;
+        return best ?? 0;
+    }
+
+    /// <summary>
     /// A chunk's segments as one line (Swift <c>lineText</c>): trimmed, blank ones skipped, joined with a space; null
     /// when no text is left.
     /// </summary>
