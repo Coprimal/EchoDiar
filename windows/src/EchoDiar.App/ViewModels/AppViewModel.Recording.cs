@@ -299,6 +299,13 @@ public sealed partial class AppViewModel
     }
 
     /// <summary>
+    /// The folder of the recording running, where its moments are written (macOS <c>recordingMomentsFolder</c>); null
+    /// until its start has made it and after it stopped. Not observable: readers read it again when
+    /// <see cref="MomentsRevision"/> or <see cref="IsStarting"/> changes.
+    /// </summary>
+    internal string? RecordingMomentsFolder => _activeFolder;
+
+    /// <summary>
     /// The moments in <paramref name="folder"/>'s <c>bookmarks.json</c>, read off the UI thread after every notes read and
     /// write handed over before (macOS <c>loadMoments</c>); none when there is no file or it cannot be read.
     /// </summary>

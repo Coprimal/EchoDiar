@@ -345,13 +345,24 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- The live transcript, or the wave and why there is none. -->
+            <!--
+                The live transcript, or the moments (MomentsBar, moved in code: in the live transcript's card when it
+                shows) above the wave and why there is none.
+            -->
             <Grid x:Name="TranscriptPane">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
                 <!-- LiveTranscriptView, set in code; shown while the recording has a live transcriber. -->
-                <Border x:Name="LiveHost" Visibility="Collapsed" />
+                <Border x:Name="LiveHost" Grid.RowSpan="2" Visibility="Collapsed" />
+
+                <Border x:Name="NoLiveMomentsHost" />
 
                 <StackPanel
                     x:Name="NoLivePanel"
+                    Grid.Row="1"
                     MaxWidth="560"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"

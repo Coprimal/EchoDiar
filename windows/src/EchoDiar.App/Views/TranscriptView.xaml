@@ -85,44 +85,10 @@
                 </DropDownButton>
 
                 <!--
-                    The marked moments (macOS momentsBar), "mm:ss label" buttons made in code, by time; hidden without
-                    any. A click plays from the moment and scrolls the transcript there; the context menu renames or
-                    deletes it. A mouse wheel scrolls the row sideways. Its top margin is set in code: less under the
-                    version menu.
+                    The marked moments (MomentsBar, macOS momentsBar), collapsed without any. A click plays from the
+                    moment and scrolls the transcript there. Its top margin is set in code: less under the version menu.
                 -->
-                <ScrollViewer
-                    x:Name="MomentsScroller"
-                    Margin="0,12,0,0"
-                    HorizontalScrollBarVisibility="Auto"
-                    HorizontalScrollMode="Auto"
-                    VerticalScrollBarVisibility="Disabled"
-                    VerticalScrollMode="Disabled"
-                    PointerWheelChanged="OnMomentsWheel"
-                    Visibility="Collapsed">
-                    <!-- Bottom padding: the overlay scroll bar shows under the buttons, not over them. -->
-                    <StackPanel x:Name="MomentsPanel" Orientation="Horizontal" Spacing="6" Padding="14,0,14,10">
-                        <FontIcon
-                            VerticalAlignment="Center"
-                            AutomationProperties.Name="{local:T Text='Moments'}"
-                            FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                            FontSize="14"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Glyph="&#xE7C1;" />
-                    </StackPanel>
-                </ScrollViewer>
-
-                <!-- The label field of a moment: Enter saves (blank removes the label), Esc or a click elsewhere cancels. -->
-                <FlyoutBase.AttachedFlyout>
-                    <Flyout x:Name="MomentRenameFlyout" Placement="Bottom">
-                        <StackPanel Width="220" Spacing="8">
-                            <TextBlock
-                                x:Name="MomentRenameTitle"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBox x:Name="MomentRenameBox" PlaceholderText="{local:T Text='Label'}" />
-                        </StackPanel>
-                    </Flyout>
-                </FlyoutBase.AttachedFlyout>
+                <views:MomentsBar x:Name="Moments" Margin="0,12,0,0" />
             </StackPanel>
 
             <!--

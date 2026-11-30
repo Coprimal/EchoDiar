@@ -67,6 +67,13 @@ public sealed partial class RecordingView : UserControl
 
     private readonly AppViewModel _model;
     private readonly FrameTicker _ticker;
+    private readonly LiveTranscriptView _live;
+
+    /// <summary>
+    /// The recording's moments: in the live transcript's card under its state, else above the wave. A chip scrolls the
+    /// captions to its moment; without captions it does nothing, and its context menu still renames or deletes it.
+    /// </summary>
+    private readonly MomentsBar _moments = new();
     private readonly Rectangle[] _bars = new Rectangle[BarCount];
     private readonly double[] _history = new double[BarCount];
     private int _micPercent = -1;
@@ -123,7 +130,13 @@ public sealed partial class RecordingView : UserControl
             Wave.Children.Add(_bars[i]);
         }
         LanguageHost.Content = new LanguagePicker(model, shortLabel: false);
-        LiveHost.Child = new LiveTranscriptView(model);
+        _live = new LiveTranscriptView(model);
+        LiveHost.Child = _live;
+        _moments.Help = Loc.T("Go to this moment");
+        _moments.MomentSelected += moment =>
+        {
+            if (_model.RecordingCaptions is not null) _live.ShowMoment(moment.Time);
+        };
         GlobalTapWarning.Message = Loc.T("This app's audio cannot be isolated, so all system audio is being recorded.");
         var screenRecorded = Loc.T("The screen is recorded too");
         ToolTipService.SetToolTip(ScreenGlyph, screenRecorded);
@@ -196,6 +209,7 @@ public sealed partial class RecordingView : UserControl
             UpdateSuggestion();
             UpdateReason();
             UpdateLive();
+            UpdateMoments();
             UpdateCatchUps();
             UpdateCatchUpButton();
             UpdateMarkMomentButton();
@@ -239,6 +253,10 @@ public sealed partial class RecordingView : UserControl
                 break;
             case nameof(AppViewModel.MomentMarked):
                 UpdateMarkMomentButton();
+                break;
+            case nameof(AppViewModel.IsStarting):
+            case nameof(AppViewModel.MomentsRevision):
+                UpdateMoments();
                 break;
             case nameof(AppViewModel.RecordingLanguage):
             case nameof(AppViewModel.InstalledModelIds):
@@ -354,13 +372,28 @@ public sealed partial class RecordingView : UserControl
         UpdateWave(paused);
     }
 
-    /// <summary>The live transcript while the recording has a transcriber, else the wave and why.</summary>
+    /// <summary>
+    /// The live transcript while the recording has a transcriber, else the wave and why; the moments move with them: 8 px
+    /// under the transcript's state, as its rows, or at the top of the pane.
+    /// </summary>
     private void UpdateLive()
     {
         var live = _model.RecordingCaptions is not null;
         LiveHost.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
         NoLivePanel.Visibility = live ? Visibility.Collapsed : Visibility.Visible;
+        if (live ? _live.Accessory == _moments : NoLiveMomentsHost.Child == _moments) return;
+        _live.Accessory = null;
+        NoLiveMomentsHost.Child = null;
+        _moments.Margin = new Thickness(0, live ? 8 : 0, 0, 0);
+        if (live) _live.Accessory = _moments;
+        else NoLiveMomentsHost.Child = _moments;
     }
+
+    /// <summary>
+    /// The recording's folder for its moments, read again when it may have changed: the page shows, the start ends (the
+    /// folder exists then) or a moment was written.
+    /// </summary>
+    private void UpdateMoments() => _moments.Show(_model, _model.RecordingMomentsFolder);
 
     /// <summary>
     /// The right panel's tab (macOS <c>RecordingDetailView</c> <c>sidePanel</c>): the catch-ups, the chat or the notes.

@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Live captions on the recording page, under its header (macOS LiveTranscriptView.swift, setting "Transcribe while
-    recording"): the transcriber's state, then the newest lines and the open chunks' greyed tentative text as one
-    selectable text, scrolled to the bottom as they arrive unless the user scrolled up, filling the page, then a note
-    when the transcript is display only. The lines are built in code.
+    recording"): the transcriber's state, the recording page's moments, then the newest lines and the open chunks'
+    greyed tentative text as one selectable text, scrolled to the bottom as they arrive unless the user scrolled up (or
+    a moment's chip scrolled it), filling the page, then a note when the transcript is display only. The lines are
+    built in code.
 -->
 <UserControl
     x:Class="EchoDiar.App.Views.LiveTranscriptView"
@@ -54,6 +55,7 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
@@ -84,9 +86,12 @@
                     TextWrapping="Wrap" />
             </Grid>
 
+            <!-- What the recording page puts under the state (Accessory: its moments), edge to edge. -->
+            <Border x:Name="MomentsHost" Grid.Row="1" />
+
             <ScrollViewer
                 x:Name="Scroller"
-                Grid.Row="1"
+                Grid.Row="2"
                 Margin="0,8,0,0"
                 HorizontalScrollBarVisibility="Disabled"
                 HorizontalScrollMode="Disabled"
@@ -107,7 +112,7 @@
             <!-- A display-only transcript (DisplayOnly): the saved one is made after Stop. -->
             <TextBlock
                 x:Name="DisplayOnlyText"
-                Grid.Row="2"
+                Grid.Row="3"
                 Margin="16,8,16,0"
                 Style="{StaticResource LiveStatusText}"
                 TextWrapping="Wrap"
