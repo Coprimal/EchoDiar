@@ -414,6 +414,8 @@ final class AppModel {
     @ObservationIgnored private var pendingOpenFolder: URL?
     /// The tab `pendingOpenFolder` opens on: the recording page's tab at Stop.
     @ObservationIgnored private var pendingOpenTab: DetailTab = .summary
+    /// The conversation an `echodiar://open` URL asked for before the library was first listed; the last one wins.
+    @ObservationIgnored private var pendingURLOpenID: UUID?
     @ObservationIgnored private var terminateObserver: (any NSObjectProtocol)?
     /// `supportedLanguages(engineID:)` by catalog id, sorted by name once.
     @ObservationIgnored private var languageCache: [String: [String]] = [:]
@@ -584,6 +586,10 @@ final class AppModel {
                     self.conversations = conversations
                     libraryLoaded = true
                     syncLibraryIndex()
+                    if let id = pendingURLOpenID {
+                        pendingURLOpenID = nil
+                        openFromURL(id)
+                    }
                     guard let pending = pendingOpenFolder else { continue }
                     if route != .list {
                         pendingOpenFolder = nil
@@ -2262,6 +2268,38 @@ final class AppModel {
         #endif
         detailTab = tab
         route = .conversation(id)
+    }
+
+    /// An `echodiar://` URL (AppDelegate, after `start()`). `open` selects the conversation at once (its detail loads
+    /// as from a card), or once the library is first listed, and brings the main window forward; an id not in the
+    /// library selects and shows nothing (a launch by the URL shows the window anyway). The recording commands act only
+    /// while Settings allows them, as Record does (a start waits for launch recovery in `startRecording`, and opens the
+    /// screen chooser with "Record the screen too"); a start while a recording runs or starts, and a stop while idle,
+    /// do nothing.
+    func handle(_ url: AppURL) {
+        if case .open(let id) = url {
+            if libraryLoaded { openFromURL(id) } else { pendingURLOpenID = id }
+            return
+        }
+        guard settings.urlRecordingCommandsEnabled else {
+            NSLog("EchoDiar: URL recording commands are off, \(url) ignored")
+            return
+        }
+        switch url {
+        case .startRecording: if !isRecording { toggleRecording() }
+        case .stopRecording: stopRecording()
+        case .toggleRecording: toggleRecording()
+        case .open: break
+        }
+    }
+
+    private func openFromURL(_ id: UUID) {
+        guard conversations.contains(where: { $0.id == id }) else {
+            NSLog("EchoDiar: no conversation \(id) for the URL")
+            return
+        }
+        open(id)
+        (NSApp.delegate as? AppDelegate)?.showMainWindow()
     }
 
     /// Esc, ⌘[ and the toolbar's Back: a conversation or the recording goes to the list (the sidebar keeps its tab);

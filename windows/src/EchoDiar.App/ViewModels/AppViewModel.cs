@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EchoDiar.AI.Cloud;
 using EchoDiar.App.Services;
+using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Calendar;
 using EchoDiar.Core.Model;
@@ -372,6 +373,11 @@ public sealed partial class AppViewModel : ObservableObject
                 Conversations = list;
                 StartupTrace.Write("end Conversations");
                 OnLibraryListed();
+                if (_pendingUrlOpen is { } id)
+                {
+                    _pendingUrlOpen = null;
+                    OpenFromUrl(id);
+                }
             });
         };
         _services.Pipeline.Progress += progress => Post(() => ApplyProgress(progress));
@@ -589,6 +595,70 @@ public sealed partial class AppViewModel : ObservableObject
     {
         if (Route.Kind == RouteKind.List) DetailTab = DetailTab.Summary;
         Route = Route.ForConversation(id);
+    }
+
+    /// <summary>The conversation an <c>echodiar://open</c> URL asked for before the library was first listed; the last one wins.</summary>
+    private Guid? _pendingUrlOpen;
+
+    /// <summary>
+    /// An <c>echodiar://</c> URL (App, on the UI thread, once <see cref="StartAsync"/> has begun) (macOS AppModel
+    /// <c>handle</c>). <c>open</c> selects the conversation at once (its page loads as from a card), or once the library
+    /// is first listed, and brings the main window forward (from the tray too); an id not in the library selects and
+    /// shows nothing (a launch by the URL shows the window anyway). The recording commands act only while Settings
+    /// allows them, as Record does (<see cref="RequestRecording"/>); a start while a recording runs or starts, and a stop
+    /// while idle, do nothing.
+    /// </summary>
+    public void HandleUrl(AppUrl url)
+    {
+        if (_closing) return;
+        if (url is AppUrl.Open open)
+        {
+            if (_libraryLoaded) OpenFromUrl(open.Id);
+            else _pendingUrlOpen = open.Id;
+            return;
+        }
+        _ = RunUrlRecordingCommandAsync(url);
+    }
+
+    /// <summary>After the settings load and recovery, so the switch read is the saved one (a launch by the URL).</summary>
+    private async Task RunUrlRecordingCommandAsync(AppUrl url)
+    {
+        try
+        {
+            await _recovery;
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: launch failed, {url} ignored: {e.GetType().Name}");
+            return;
+        }
+        if (_closing) return;
+        if (!Settings.UrlRecordingCommandsEnabled)
+        {
+            Debug.WriteLine($"EchoDiar: URL recording commands are off, {url} ignored");
+            return;
+        }
+        switch (url)
+        {
+            case AppUrl.StartRecording when !IsRecording:
+            case AppUrl.ToggleRecording:
+                RequestRecording();
+                break;
+            case AppUrl.StopRecording when IsRecording:
+                _ = StopRecordingAsync();
+                break;
+        }
+    }
+
+    private void OpenFromUrl(Guid id)
+    {
+        if (Conversations.All(c => c.Id != id))
+        {
+            Debug.WriteLine($"EchoDiar: no conversation {id} for the URL");
+            return;
+        }
+        Open(id, DetailTab.Summary);
+        MainWindowRequested?.Invoke();
     }
 
     /// <summary>Ctrl+I: the open conversation's Chat tab, with the cursor in its question (macOS <c>requestChat</c>).</summary>

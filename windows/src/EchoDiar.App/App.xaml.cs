@@ -98,7 +98,8 @@ public partial class App : Application
 
         // Launch at login (Settings › General): only the tray icon, as macOS starts in the menu bar. A launch by a
         // notification click (ExtendedActivationKind.AppNotification, after the app quit) starts as a normal launch.
-        var atLogin = AppInstance.GetCurrent().GetActivatedEventArgs().Kind == ExtendedActivationKind.StartupTask;
+        var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
+        var atLogin = activation.Kind == ExtendedActivationKind.StartupTask;
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         _dispatcher = dispatcher;
         AppInstance.GetCurrent().Activated += (_, e) => dispatcher.TryEnqueue(() => OnRedirectedActivation(e));
@@ -186,7 +187,11 @@ public partial class App : Application
         }
         try
         {
-            await _model.StartAsync();
+            var start = _model.StartAsync();
+            // A launch by an echodiar:// URL: once StartAsync has begun the settings load (a recording command waits for
+            // it), so an open selects its conversation as soon as the library is listed.
+            HandleProtocolActivation(activation);
+            await start;
             StartupTrace.Write("StartAsync done");
         }
         catch (Exception e)
@@ -241,7 +246,8 @@ public partial class App : Application
 
     /// <summary>
     /// A second launch redirected here: a notification click acts as in <see cref="OnNotificationInvoked"/> (its own
-    /// response shows the window, or not); any other shows the window.
+    /// response shows the window, or not); an <c>echodiar://</c> URL goes to <see cref="HandleProtocolActivation"/>, which
+    /// shows the window only for a conversation it opens (never for a gated or unknown URL); any other shows the window.
     /// </summary>
     private void OnRedirectedActivation(AppActivationArguments args)
     {
@@ -251,7 +257,36 @@ public partial class App : Application
             _model?.HandleEndPromptResponse(EndPromptNotifier.ParseAction(notification.Arguments));
             return;
         }
+        // An echodiar:// URL acts as on macOS: an open of a listed conversation shows the window (AppViewModel.HandleUrl),
+        // a recording command does what Record does, and anything else shows nothing (any web page can open such a URL).
+        if (args.Kind == ExtendedActivationKind.Protocol)
+        {
+            HandleProtocolActivation(args);
+            return;
+        }
         ShowWindow();
+    }
+
+    /// <summary>
+    /// An <c>echodiar://</c> activation, on the UI thread, once the model exists: routed by <see cref="AppUrl.Parse"/>,
+    /// anything else ignored. The URL text is <c>Uri.OriginalString</c>: the projection builds the <see cref="Uri"/> from
+    /// the WinRT URI's <c>RawUri</c>, the text as it was opened, while its normalized forms lowercase the host.
+    /// </summary>
+    private void HandleProtocolActivation(AppActivationArguments args)
+    {
+        if (args.Kind != ExtendedActivationKind.Protocol || _model is null) return;
+        string? text = null;
+        try
+        {
+            text = (args.Data as Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs)?.Uri?.OriginalString;
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: could not read the activation URL: {e.GetType().Name}");
+        }
+        StartupTrace.Write("protocol activation");
+        if (text is not null && AppUrl.Parse(text) is { } url) _model.HandleUrl(url);
+        else Debug.WriteLine($"EchoDiar: ignored URL {text}");
     }
 
     /// <summary>A redirected launch, the tray icon and its menu: brings the window back (shown if hidden, restored if minimized).</summary>

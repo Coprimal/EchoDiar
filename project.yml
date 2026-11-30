@@ -45,6 +45,12 @@ targets:
       - package: EchoKit
         product: EchoScreen
       - package: Sparkle
+      # The MCP helper ships as a loose binary in Contents/Helpers (scripts/build-and-notarize.sh nested_code() signs it).
+      - target: echodiar-mcp
+        embed: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dinh.thi.EchoDiar
@@ -63,6 +69,28 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         # Debug is Developer ID-signed too, so mic and system-audio grants survive rebuilds.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Developer ID Application"
+  # Read-only MCP server for AI clients (EchoCore MCPServer over stdin/stdout), run from EchoDiar.app/Contents/Helpers.
+  echodiar-mcp:
+    type: tool
+    platform: macOS
+    sources:
+      - EchoDiarMCP
+    dependencies:
+      - package: EchoKit
+        product: EchoCore
+    settings:
+      base:
+        PRODUCT_NAME: echodiar-mcp
+        # Names the com.apple.application-identifier entitlement Xcode adds when it signs a tool.
+        PRODUCT_BUNDLE_IDENTIFIER: dinh.thi.EchoDiar.mcp
+        ENABLE_HARDENED_RUNTIME: YES
+        # Copied into the app only: an archive must not also install it under usr/local/bin.
+        SKIP_INSTALL: YES
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        # Signed like the app, Debug too.
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "Developer ID Application"
 schemes:

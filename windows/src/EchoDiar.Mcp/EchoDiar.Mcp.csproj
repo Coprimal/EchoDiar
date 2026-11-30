@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- echodiar-mcp.exe (Package.appxmanifest's Mcp application and alias): the read-only MCP server for AI clients.
+       The App references it, so its exe, dll, deps.json and runtimeconfig.json land next to EchoDiar.App.exe in the
+       package. Self-contained with the App's target framework and RIDs: it runs on the App's runtime files there, and
+       the SDK requires a self-contained exe to reference only self-contained exes. No Windows App SDK. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EchoDiar.Core\EchoDiar.Core.csproj" />
+  </ItemGroup>
+</Project>

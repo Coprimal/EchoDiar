@@ -1,5 +1,6 @@
 import AppKit
 import EchoAudio
+import EchoCore
 import SwiftUI
 
 /// AppKit entry point: no SwiftUI `App`, so SwiftUI is only loaded inside the windows.
@@ -30,6 +31,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var sigtermSource: DispatchSourceSignal?
     /// Crash recovery of interrupted sessions; capture must not start before it finishes.
     private(set) var recovery: Task<[RecoveredResult], Never>?
+    /// `model.start()` ran: `echodiar://` URLs go to the model at once.
+    private var modelStarted = false
+    /// `echodiar://` URLs that arrived before `model.start()` (a launch by a URL), handled in order after it. Dropped
+    /// when the app does not start the model (XCTest, a harness, another EchoDiar already running).
+    private var pendingURLs: [AppURL] = []
 
     private var isTesting: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
@@ -88,7 +94,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // Before `start`: the end prompt's notification buttons reach the model through it.
         model.endPromptNotifier.install(model: model)
         model.start()
+        modelStarted = true
+        for url in pendingURLs { model.handle(url) }
+        pendingURLs = []
         if !measuring { updater.start() }
+    }
+
+    /// The `echodiar://` scheme (Info.plist). Anything `AppURL` does not route is ignored; nothing is ever opened.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            guard let route = AppURL(url: url) else {
+                // The URL as an argument, never in the format string: it is any web page's text.
+                NSLog("EchoDiar: ignored URL %@", url.absoluteString)
+                continue
+            }
+            if modelStarted { model.handle(route) } else { pendingURLs.append(route) }
+        }
     }
 
     /// Another EchoDiar runs: opens it again, which shows its main window (`applicationShouldHandleReopen`) unless this
