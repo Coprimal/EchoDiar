@@ -529,7 +529,8 @@ public sealed partial class AppViewModel
 
     /// <summary>
     /// Links the suggested event to the recording, as the calendar prompt's Record does (its end prompts a stop with
-    /// "Stop when the event ends"), and names the recording after it (macOS <c>acceptCalendarSuggestion</c>).
+    /// "Stop when the event ends"), and names the recording after it and stores its invitees (macOS
+    /// <c>acceptCalendarSuggestion</c>).
     /// </summary>
     public void AcceptCalendarSuggestion()
     {
@@ -537,7 +538,24 @@ public sealed partial class AppViewModel
         _recordingEvent = @event;
         FeedEventEnd();
         SetRecordingTitle(@event.Title);
+        QueueAttendeesWrite(@event.AttendeeNames);
         CalendarSuggestion = null;
+    }
+
+    /// <summary>Writes <paramref name="attendees"/> to the engine off the UI thread, after the title writes queued before.</summary>
+    private void QueueAttendeesWrite(IReadOnlyList<string> attendees)
+    {
+        _titleWrite = _titleWrite.ContinueWith(_ =>
+        {
+            try
+            {
+                _services.Engine.SetAttendees(attendees);
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine($"EchoDiar: could not save the recording attendees: {e}");
+            }
+        }, TaskScheduler.Default);
     }
 
     /// <summary>

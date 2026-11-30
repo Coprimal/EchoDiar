@@ -3,14 +3,15 @@ import EchoCore
 import UniformTypeIdentifiers
 
 /// The card's Export and Share actions: Markdown, PDF and SRT files of one conversation, or its Markdown shared
-/// through the system picker. The save panel shows at once; the conversation's files are read, and Markdown and SRT
-/// built and written, off the main thread. The PDF's HTML is built off the main thread, then imported and printed to
-/// the file on the main thread (AppKit's HTML import and printing need it). Failures are logged and shown in an alert.
+/// through the system picker. Only the Markdown (export and Share) has the user's notes and moments; PDF and SRT do
+/// not. The save panel shows at once; the conversation's files are read, and Markdown and SRT built and written, off
+/// the main thread. The PDF's HTML is built off the main thread, then imported and printed to the file on the main
+/// thread (AppKit's HTML import and printing need it). Failures are logged and shown in an alert.
 @MainActor
 enum ConversationExporter {
     static func exportMarkdown(_ conversation: Conversation) {
         save(conversation, type: UTType(filenameExtension: "md") ?? .plainText, fileExtension: "md") { url in
-            let content = try Content.read(conversation)
+            let content = try Content.read(conversation, notesAndMoments: true)
             try Data(content.markdown(conversation).utf8).write(to: url, options: .atomic)
         }
     }
@@ -41,9 +42,10 @@ enum ConversationExporter {
         }
     }
 
-    /// Writes the Markdown to a temporary file, then shows the sharing picker at the pointer in `anchor`, else in the
-    /// key window's content view (a SwiftUI context menu gives no view to anchor to). The file is left to the
-    /// system's temporary folder cleanup: a sharing service may read it after the picker closes.
+    /// Writes the Markdown to a file in its own folder under `shareRoot`, then shows the sharing picker at the pointer
+    /// in `anchor`, else in the key window's content view (a SwiftUI context menu gives no view to anchor to). A
+    /// sharing service may read the file after the picker closes, so it stays until the next Share, which first
+    /// deletes every older share folder; it is deleted at once only when writing it failed.
     static func share(_ conversation: Conversation, from anchor: NSView? = nil) {
         // Where the pointer is now, at the click; it will have moved by the time the file is written.
         guard let view = anchor ?? NSApp.keyWindow?.contentView, let window = view.window else { return }
@@ -52,13 +54,18 @@ enum ConversationExporter {
         Task {
             do {
                 let url = try await Task.detached(priority: .userInitiated) {
-                    let folder = FileManager.default.temporaryDirectory
-                        .appendingPathComponent(UUID().uuidString, isDirectory: true)
-                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                    let url = folder.appendingPathComponent(name)
-                    let content = try Content.read(conversation)
-                    try Data(content.markdown(conversation).utf8).write(to: url, options: .atomic)
-                    return url
+                    deleteShares()
+                    let folder = shareRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                    do {
+                        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                        let url = folder.appendingPathComponent(name)
+                        let content = try Content.read(conversation, notesAndMoments: true)
+                        try Data(content.markdown(conversation).utf8).write(to: url, options: .atomic)
+                        return url
+                    } catch {
+                        try? FileManager.default.removeItem(at: folder)
+                        throw error
+                    }
                 }.value
                 NSSharingServicePicker(items: [url])
                     .show(relativeTo: NSRect(origin: point, size: NSSize(width: 1, height: 1)), of: view,
@@ -69,19 +76,48 @@ enum ConversationExporter {
         }
     }
 
+    /// The app's own folder in the temporary folder: one subfolder per Share.
+    private nonisolated static var shareRoot: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("EchoDiar-share", isDirectory: true)
+    }
+
+    /// Deletes every earlier Share's folder (best effort: a failure only logs).
+    private nonisolated static func deleteShares() {
+        let folders: [URL]
+        do {
+            folders = try FileManager.default.contentsOfDirectory(at: shareRoot, includingPropertiesForKeys: nil)
+        } catch CocoaError.fileReadNoSuchFile {
+            return
+        } catch {
+            NSLog("EchoDiar: could not list the share folders: %ld", (error as NSError).code)
+            return
+        }
+        for folder in folders {
+            do {
+                try FileManager.default.removeItem(at: folder)
+            } catch {
+                NSLog("EchoDiar: could not delete a share folder: %ld", (error as NSError).code)
+            }
+        }
+    }
+
     // MARK: - Content
 
-    /// What the exports are made of: the transcript's segments and display names, and the newest summary with its
-    /// checked task lines.
+    /// What the exports are made of: the transcript's segments and display names, the newest summary with its
+    /// checked task lines, and, for the Markdown only, the user's notes and moments.
     private struct Content: Sendable {
         var segments: [Transcript.Segment] = []
         var transcript: Transcript?
         var summary: String?
         var checked: Set<Int>?
+        var notes = ""
+        var bookmarks: [Bookmark] = []
 
-        /// Reads the conversation's files. Throws when it has a transcript that cannot be read, so an export never
-        /// silently leaves it out; an unreadable checklist only loses the checks.
-        nonisolated static func read(_ conversation: Conversation) throws -> Content {
+        /// Reads the conversation's files, its notes and moments too when `notesAndMoments` (private text: only the
+        /// Markdown export and Share have them). Throws when it has a transcript that cannot be read, so an export
+        /// never silently leaves it out; an unreadable checklist only loses the checks, unreadable notes or moments
+        /// leave their section out.
+        nonisolated static func read(_ conversation: Conversation, notesAndMoments: Bool = false) throws -> Content {
             var content = Content()
             if conversation.hasTranscript {
                 let transcript = try Transcript.read(from: conversation.folder)
@@ -92,6 +128,10 @@ enum ConversationExporter {
                 content.summary = newest.text
                 content.checked = (try? Checklist.read(from: conversation.folder))?
                     .checked(version: newest.number, markdown: newest.text)
+            }
+            if notesAndMoments {
+                content.notes = Conversation.readNotes(from: conversation.folder)
+                content.bookmarks = Conversation.readBookmarks(from: conversation.folder)
             }
             return content
         }
@@ -104,7 +144,7 @@ enum ConversationExporter {
         nonisolated func markdown(_ conversation: Conversation) -> String {
             ConversationExport.markdown(
                 title: conversation.title, createdAt: conversation.createdAt, segments: segments, name: name,
-                summary: summary, checked: checked)
+                summary: summary, checked: checked, notes: notes, bookmarks: bookmarks)
         }
     }
 

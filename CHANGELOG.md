@@ -15,10 +15,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Transcript tab plays the video beside the transcript in sync with the sound, with Show video and Hide video, "Export video…" (both, the microphone, the system audio or no sound) and "Delete video…". Videos are HEVC when the PC can record and play it, otherwise H.264 (Windows).
 - Cards show a video badge and a size tint, and a running recording shows its live size and a "screen recorded" mark; the recording says why when the video stops early (window closed, low disk space, write error) or when camera access is off or blur is not available (Windows).
 - The AI panel and the recording's Catch-up | Chat panel collapse beside the transcript (under it with Stack Panes) to a narrow rail, by their header's last button or by dragging the divider toward them; the rail's buttons open a tab, and Chat, Summarize and Catch up open the panel again (macOS and Windows).
+- Summary templates: General, One-on-one, Standup, Interview, Sales call and Lecture, plus your own (a name and instructions) in Settings > AI Settings > Summary, with a template picker next to Summarize. Each summary version records its template, and the version menu shows it ("Custom" when the template no longer exists).
+- Action items in new General summaries show as checkboxes. Ticking one is saved per summary version, and the conversation's own chat sees the ticked items (Global Chat does not).
+- An AI title: after the first summary, a conversation that still has its default title gets a title written by the AI, with the provider that wrote the summary (not with the built-in on-device models).
+- Saved prompts as chips above the chat box: Follow-up email, Recap for absentees and Next meeting agenda, plus your own in Settings > AI Settings > Chat > Saved prompts. Global Chat shows clickable example questions.
+- Export from a conversation's right-click menu: Export > Markdown..., PDF... and Subtitles (SRT)..., and Share... (a Markdown file). Markdown and Share include your Notes and Moments; PDF and SRT do not.
+- A Notes tab, during the recording and in the conversation, saved automatically. The next summary takes the notes into account as context (the transcript stays the source of truth); long notes are shortened to fit the model.
+- Mark moment (Option+Command+K on macOS, Ctrl+Alt+K on Windows; global, can be changed or turned off in Settings > Shortcuts), also as a button on the recording page and in the floating indicator, and while paused. Moments show as chips above the transcript: click to play from there, right-click to rename or delete.
+- Calendar attendees: a recording started from or linked to a calendar event keeps the display names of the invitees (never email addresses, at most 20). On macOS your own name is left out; on Windows the calendar does not say which invitee you are, so your own name may appear. Summaries and the conversation's chat get an "Invited:" line.
+- Settings > External access: "Allow AI apps to read your library (MCP)", off by default. A read-only MCP server with tools to list conversations, search, get a transcript, a summary, and notes and moments. "Copy config for Claude Desktop" copies the config for the echodiar-mcp helper.
+- URL scheme: echodiar://open?id=<conversation id> always works; echodiar://record/start, record/stop and record/toggle work only while "URL commands can start and stop recording" is on (off by default).
+- App Intents (macOS): Start Recording, Stop Recording and Mark moment in Shortcuts and Spotlight/Siri. They are not affected by the URL commands switch.
 
 ### Changed
 
 - Panel headers sit inside the cards, and the video, transcript and controls share one card. Header menus and buttons are as tall as the tabs track, and the panel header and bar controls are smaller (Windows).
+- New General summaries write action items as `- [ ]` task lines.
+- Summaries include your notes, and summaries and the conversation's chat (also Copy as prompt) include the calendar invitees' names, so both reach the AI provider you choose, also a cloud provider.
 
 ## [1.7.1] - 2026-11-25
 

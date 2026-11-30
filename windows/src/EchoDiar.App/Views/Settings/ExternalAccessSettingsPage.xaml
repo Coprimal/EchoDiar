@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Settings › External access (macOS ExternalAccessSettingsView.swift): the read-only MCP helper for AI apps (its
+    toggle, what it means for privacy, the Claude Desktop config) and the echodiar:// URL commands (the recording toggle
+    and the URL forms). The texts with an apostrophe and the open URL are set in code. Each searchable element's Tag is
+    its search entry's title (SearchEntries), so a search result can bring it into view.
+-->
+<UserControl
+    x:Class="EchoDiar.App.Views.ExternalAccessSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:local="using:EchoDiar.App">
+
+    <UserControl.Resources>
+        <Style x:Key="SectionHeaderStyle" TargetType="StackPanel">
+            <Setter Property="Margin" Value="1,24,0,4" />
+            <Setter Property="Spacing" Value="2" />
+        </Style>
+        <Style
+            x:Key="SectionDescriptionStyle"
+            BasedOn="{StaticResource CaptionTextBlockStyle}"
+            TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <!-- A URL as written, selectable to copy; never localized. -->
+        <Style x:Key="UrlTextStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer>
+        <!--
+            No MaxWidth on the ScrollViewer's own child: with it there, a window wider than MaxWidth laid the
+            page out wider than the window (the cards ran past its right edge, maximized). The column is
+            centred inside this Grid instead.
+        -->
+        <Grid>
+            <StackPanel
+                MaxWidth="1000"
+                Margin="24,12,24,24"
+                Spacing="4">
+
+                <!-- AI apps -->
+                <StackPanel Margin="1,0,0,4" Style="{StaticResource SectionHeaderStyle}">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='AI apps'}" />
+                    <TextBlock Style="{StaticResource SectionDescriptionStyle}" Text="{local:T Text='Off by default. AI apps reach EchoDiar through its MCP server.'}" />
+                </StackPanel>
+
+                <controls:SettingsCard
+                    Description="{local:T Text='An AI app you connect can list, search and read your transcripts, summaries and notes. Read only: it can never record, change or delete anything.'}"
+                    Header="{local:T Text='Allow AI apps to read your library (MCP)'}"
+                    Tag="Allow AI apps to read your library (MCP)">
+                    <ToggleSwitch x:Name="McpToggle" AutomationProperties.Name="{local:T Text='Allow AI apps to read your library (MCP)'}" />
+                </controls:SettingsCard>
+
+                <!-- What it means for privacy (set in code). -->
+                <TextBlock
+                    x:Name="PrivacyNoteText"
+                    Margin="1,4,0,4"
+                    Style="{StaticResource SectionDescriptionStyle}" />
+
+                <!-- The description is set in code. -->
+                <controls:SettingsCard x:Name="ClaudeDesktopCard" Header="{local:T Text='Claude Desktop'}">
+                    <Button x:Name="CopyConfigButton">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon
+                                x:Name="CopyConfigIcon"
+                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                FontSize="14"
+                                Glyph="&#xE8C8;" />
+                            <TextBlock x:Name="CopyConfigText" Text="{local:T Text='Copy config for Claude Desktop'}" />
+                        </StackPanel>
+                    </Button>
+                </controls:SettingsCard>
+
+                <!-- URL commands -->
+                <StackPanel Style="{StaticResource SectionHeaderStyle}">
+                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='URL commands'}" />
+                    <TextBlock Style="{StaticResource SectionDescriptionStyle}" Text="{local:T Text='Scripts and other apps can open echodiar:// links. The recording links work only while this is on.'}" />
+                </StackPanel>
+
+                <controls:SettingsCard
+                    Description="{local:T Text='Any app or web page can open these links, so they are off by default.'}"
+                    Header="{local:T Text='URL commands can start and stop recording'}"
+                    Tag="URL commands can start and stop recording">
+                    <ToggleSwitch x:Name="UrlRecordingToggle" AutomationProperties.Name="{local:T Text='URL commands can start and stop recording'}" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Header="{local:T Text='Start recording'}">
+                    <TextBlock Style="{StaticResource UrlTextStyle}" Text="echodiar://record/start" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Header="{local:T Text='Stop recording'}">
+                    <TextBlock Style="{StaticResource UrlTextStyle}" Text="echodiar://record/stop" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard Header="{local:T Text='Start or stop recording'}">
+                    <TextBlock Style="{StaticResource UrlTextStyle}" Text="echodiar://record/toggle" />
+                </controls:SettingsCard>
+
+                <!-- macOS: a section of its own, without a header. -->
+                <controls:SettingsCard
+                    Margin="0,24,0,0"
+                    Description="{local:T Text='Always works, even with URL commands off.'}"
+                    Header="{local:T Text='Open a conversation'}">
+                    <TextBlock x:Name="OpenUrlText" Style="{StaticResource UrlTextStyle}" />
+                </controls:SettingsCard>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

@@ -18,10 +18,11 @@ namespace EchoDiar.App.Services;
 
 /// <summary>
 /// The card's Export and Share actions (macOS <c>ConversationExporter.swift</c>): Markdown, PDF and SRT files of one
-/// conversation, or its Markdown shared through the Windows share sheet. The save dialog shows at once; the
-/// conversation's files are read, and Markdown and SRT built and written, off the UI thread. The PDF's HTML is built
-/// off the UI thread, then printed to the file by a hidden WebView2 on the UI thread (WebView2 needs it). Failures are
-/// logged and shown in the window's dialog.
+/// conversation, or its Markdown shared through the Windows share sheet. Only the Markdown (export and Share) has the
+/// user's notes and moments; PDF and SRT do not. The save dialog shows at once; the conversation's files are read, and
+/// Markdown and SRT built and written, off the UI thread. The PDF's HTML is built off the UI thread, then printed to
+/// the file by a hidden WebView2 on the UI thread (WebView2 needs it). Failures are logged and shown in the window's
+/// dialog.
 /// </summary>
 internal static class ConversationExporter
 {
@@ -31,7 +32,7 @@ internal static class ConversationExporter
         if (await ChooseFileAsync(target, "Markdown", ".md") is not { } path) return;
         try
         {
-            await Task.Run(() => Write(path, Content.Read(target).Markdown(target)));
+            await Task.Run(() => Write(path, Content.Read(target, notesAndMoments: true).Markdown(target)));
         }
         catch (Exception e)
         {
@@ -91,7 +92,7 @@ internal static class ConversationExporter
                 DeleteShares();
                 Directory.CreateDirectory(folder);
                 var path = Path.Combine(folder, FileName(target.Title) + ".md");
-                Write(path, Content.Read(target).Markdown(target));
+                Write(path, Content.Read(target, notesAndMoments: true).Markdown(target));
                 return path;
             });
             // Before the sheet shows, so DataRequested hands it over at once.
@@ -191,17 +192,19 @@ internal static class ConversationExporter
     // Content
 
     /// <summary>
-    /// What the exports are made of: the transcript's segments and display names, and the newest summary with its
-    /// checked task lines.
+    /// What the exports are made of: the transcript's segments and display names, the newest summary with its checked
+    /// task lines, and, for the Markdown only, the user's notes and moments.
     /// </summary>
     private sealed record Content(IReadOnlyList<Transcript.Segment> Segments, Transcript? Source, string? Summary,
-        IReadOnlySet<int>? Checked)
+        IReadOnlySet<int>? Checked, string Notes, IReadOnlyList<Bookmark> Bookmarks)
     {
         /// <summary>
-        /// Reads the conversation's files. Throws when it has a transcript that cannot be read, so an export never
-        /// silently leaves it out; an unreadable checklist only loses the checks (the summary's own marks stay).
+        /// Reads the conversation's files, its notes and moments too when <paramref name="notesAndMoments"/> (private
+        /// text: only the Markdown export and Share have them). Throws when it has a transcript that cannot be read, so
+        /// an export never silently leaves it out; an unreadable checklist only loses the checks (the summary's own
+        /// marks stay), unreadable notes or moments leave their section out.
         /// </summary>
-        public static Content Read(Target target)
+        public static Content Read(Target target, bool notesAndMoments = false)
         {
             var transcript = target.HasTranscript ? Transcript.Read(target.Folder) : null;
             string? summary = null;
@@ -218,14 +221,16 @@ internal static class ConversationExporter
                     Debug.WriteLine($"EchoDiar: could not read the checklist of {target.Folder}: {e.GetType().Name}");
                 }
             }
-            return new Content(transcript?.Segments ?? [], transcript, summary, checkedOrdinals);
+            var notes = notesAndMoments ? Conversation.ReadNotes(target.Folder) : "";
+            IReadOnlyList<Bookmark> bookmarks = notesAndMoments ? Conversation.ReadBookmarks(target.Folder) : [];
+            return new Content(transcript?.Segments ?? [], transcript, summary, checkedOrdinals, notes, bookmarks);
         }
 
         /// <summary>The speaker's display name, as the transcript shows it.</summary>
         public string Name(string speaker) => Source?.DisplayName(speaker) ?? Transcript.DefaultName(speaker);
 
         public string Markdown(Target target) => ConversationExport.Markdown(
-            target.Title, target.CreatedAt, Segments, Name, Summary, Checked, TimeZoneInfo.Local);
+            target.Title, target.CreatedAt, Segments, Name, Summary, Checked, TimeZoneInfo.Local, Notes, Bookmarks);
 
         public string Html(Target target) => ConversationExport.Html(
             target.Title, target.CreatedAt, Segments, Name, Summary, Checked, TimeZoneInfo.Local);

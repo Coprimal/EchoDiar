@@ -51,13 +51,15 @@ public static class SettingsSearch
     public const string AISettings = "aiSettings";
     public const string Storage = "storage";
     public const string Shortcuts = "shortcuts";
+    public const string ExternalAccess = "externalAccess";
     public const string About = "about";
     public const string Acknowledgements = "acknowledgements";
 
     /// <summary>
     /// Every section, in sidebar order (macOS: General, Recording, Calendar, Transcription, AI Providers, AI Settings,
-    /// Storage, Shortcuts, About, Acknowledgements). AI Settings' glyph is the app's stand-in for macOS "sparkles" (the
-    /// conversation card's Summarizing badge).
+    /// Storage, Shortcuts, External access, About, Acknowledgements). AI Settings' glyph is the app's stand-in for macOS
+    /// "sparkles" (the conversation card's Summarizing badge); External access's is Puzzle for macOS
+    /// "puzzlepiece.extension".
     /// </summary>
     public static IReadOnlyList<SettingsSection> Sections { get; } =
     [
@@ -77,6 +79,9 @@ public static class SettingsSearch
             (model, showDialog) => new AISettingsPage(model) { ShowDialog = showDialog }),
         new(Storage, "Storage", "\uEDA2", StorageSettingsPage.SubTabs, StorageSettingsPage.SearchEntries, (model, _) => new StorageSettingsPage(model)),
         new(Shortcuts, "Shortcuts", "\uE765", [], ShortcutsSettingsPage.SearchEntries, (model, _) => new ShortcutsSettingsPage(model)),
+        new(
+            ExternalAccess, "External access", "\uEA86", [], ExternalAccessSettingsPage.SearchEntries,
+            (model, _) => new ExternalAccessSettingsPage(model)),
         new(About, "About", "\uE946", [], AboutSettingsPage.SearchEntries, (model, _) => new AboutSettingsPage(model)),
         new(Acknowledgements, "Acknowledgements", "\uE8A5", [], AcknowledgementsSettingsPage.SearchEntries, (_, _) => new AcknowledgementsSettingsPage()),
     ];

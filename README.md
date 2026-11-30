@@ -23,6 +23,8 @@
 - **Screen recording** (macOS; Windows in Beta): a display, a window or a region, as a small video beside the transcript.
 - **Transcribe on device** (WhisperKit, Parakeet, Qwen3-ASR, Apple Speech) with speakers and live captions, or with a cloud provider of your choice.
 - **AI summaries and chat** with local or cloud models; answers cite timestamps you can click.
+- **Notes, moments and templates**: your own notes and marked moments next to the transcript, summary templates with checkable action items, saved chat prompts, and export to Markdown, PDF or SRT.
+- **External access** (off by default): a read-only MCP server for AI apps such as Claude Desktop, `echodiar://` links, and App Intents on macOS.
 - **Meeting detection and calendar triggers** that offer to record and stop when the call ends.
 - **A searchable library** with auto-delete, global shortcuts (⌥⌘R, ⌥⌘P) and automatic updates.
 
@@ -37,6 +39,8 @@ More in the [docs](https://echodiar.coprimal.dev/docs.html).
 
 - Local-first: recordings, transcripts and chats stay on your computer. No account, no analytics.
 - Audio or text goes to a cloud provider only when you choose one. API keys are stored in the Keychain.
+- Calendar attendees' display names (no email addresses; on Windows this may include your own name) go into the AI prompts of that conversation (its summaries, its chat and Copy as prompt), and your notes go into its summaries, so both reach the AI provider you choose.
+- MCP access for other AI apps is read-only and off by default.
 - Permissions (Microphone, System Audio; optionally Screen Recording, Camera, Calendars, ...) are asked only when a feature needs them.
 
 Always tell the other participants that you are recording.

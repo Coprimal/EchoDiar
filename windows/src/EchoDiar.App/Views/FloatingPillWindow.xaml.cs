@@ -4,6 +4,7 @@ using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Settings;
+using EchoDiar.Platform.SystemServices;
 using EchoDiar.Platform.Windowing;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
@@ -21,8 +22,8 @@ namespace EchoDiar.App.Views;
 
 /// <summary>
 /// The floating pill's window and content (macOS FloatingPillView.swift and PillHostingView): the recording
-/// indicator (a muted mic's glyph included), its controls on hover (Pause or Resume, Mute or Unmute, the screen on or
-/// off, Stop, Language),
+/// indicator (a muted mic's glyph included), its controls on hover (Pause or Resume, Mark moment, Mute or Unmute, the
+/// screen on or off, Stop, Language),
 /// and the meeting and calendar prompts in its place. <see cref="Services.FloatingPillController"/> owns it: it styles, shows,
 /// hides, places and closes it. The window reports its content's size in physical pixels and the user's drags
 /// (pointer capture on the capsule: the window has no title bar). A press may make the pill the foreground window: once
@@ -68,6 +69,10 @@ public sealed partial class FloatingPillWindow : Window
     private bool? _shownPaused;
     private (bool Muted, bool SystemMuted)? _shownMuted;
     private bool? _shownScreenOn;
+
+    /// <summary>The Mark moment button's state last shown: on or off, and its tooltip.</summary>
+    private (bool Enabled, string Tip)? _shownMark;
+
     private SizeInt32 _reportedSize;
 
     public FloatingPillWindow(AppViewModel model)
@@ -86,6 +91,7 @@ public sealed partial class FloatingPillWindow : Window
         _countdownTimer.Tick += (_, _) => UpdateCountdown();
 
         PauseButton.Click += (_, _) => _ = _model.TogglePauseAsync();
+        MarkButton.Click += (_, _) => _model.MarkMoment();
         MuteButton.Click += (_, _) => _model.ToggleMicMute();
         ScreenButton.Click += (_, _) => _model.ToggleScreenRecording();
         ScreenButton.Visibility = Features.ScreenRecording ? Visibility.Visible : Visibility.Collapsed;
@@ -136,6 +142,7 @@ public sealed partial class FloatingPillWindow : Window
         _shownPaused = null;
         _shownMuted = null;
         _shownScreenOn = null;
+        _shownMark = null;
         Update();
     }
 
@@ -166,8 +173,14 @@ public sealed partial class FloatingPillWindow : Window
             case nameof(AppViewModel.SystemLevel):
                 UpdateMeter();
                 break;
-            case nameof(AppViewModel.RecordingSnapshot):
             case nameof(AppViewModel.Settings):
+                Update();
+                UpdateMarkButton();
+                break;
+            case nameof(AppViewModel.MomentMarked):
+                UpdateMarkButton();
+                break;
+            case nameof(AppViewModel.RecordingSnapshot):
             case nameof(AppViewModel.AutoStartedAppName):
             case nameof(AppViewModel.PillPrompt):
             case nameof(AppViewModel.ScreenOn):
@@ -219,6 +232,8 @@ public sealed partial class FloatingPillWindow : Window
         // The snapshot changes at 15 Hz: a tooltip set again each time would close under the pointer.
         UpdateMuteButton(snapshot.MicMuted, snapshot.SystemMicMuted);
         UpdateScreenButton(paused);
+        // Only when the recording starts or ends (the snapshot changes at 15 Hz); settings and a marked moment call it too.
+        if (recording != _shownMark?.Enabled) UpdateMarkButton();
         if (paused == _shownPaused) return;
         _shownPaused = paused;
         AutomationProperties.SetName(DotGrid, Loc.T(paused ? "Paused" : "Recording"));
@@ -240,6 +255,27 @@ public sealed partial class FloatingPillWindow : Window
         var name = systemMuted ? Loc.T("Microphone muted in system settings") : title;
         AutomationProperties.SetName(MuteButton, name);
         ToolTipService.SetToolTip(MuteButton, name);
+    }
+
+    /// <summary>
+    /// Mark moment is on while a recording runs, paused too (as the recording page's); its flag is in the accent colour
+    /// while <see cref="AppViewModel.MomentMarked"/>. Its tooltip names the global shortcut when that is on (macOS: "Mark
+    /// this moment"); the state and tooltip are set again only when they changed.
+    /// </summary>
+    private void UpdateMarkButton()
+    {
+        var marked = _model.MomentMarked;
+        MarkIcon.Visibility = marked ? Visibility.Collapsed : Visibility.Visible;
+        MarkedIcon.Visibility = marked ? Visibility.Visible : Visibility.Collapsed;
+        var settings = _model.Settings;
+        var tip = settings.GlobalMarkHotKeyEnabled
+            ? Loc.Format("Mark this moment (%@)", GlobalHotKeys.Describe(settings.GlobalMarkHotKeyWindows))
+            : Loc.T("Mark this moment");
+        var enabled = _model.IsRecording;
+        if ((enabled, tip) == _shownMark) return;
+        _shownMark = (enabled, tip);
+        MarkButton.IsEnabled = enabled;
+        ToolTipService.SetToolTip(MarkButton, tip);
     }
 
     /// <summary>
@@ -386,8 +422,8 @@ public sealed partial class FloatingPillWindow : Window
         MeterTrack.CornerRadius = MeterFill.CornerRadius = new CornerRadius(2 * scale);
         // Icon-only buttons: their padding stands in for macOS's 12 pt spacing.
         Controls.Spacing = 4 * scale;
-        foreach (var button in new[] { PauseButton, MuteButton, ScreenButton, StopButton, LanguageButton }) button.Padding = new Thickness(4 * scale);
-        PauseIcon.FontSize = MuteIcon.FontSize = ScreenOffIcon.FontSize = ScreenOnIcon.FontSize = StopIcon.FontSize = GlobeIcon.FontSize = 13 * scale;
+        foreach (var button in new[] { PauseButton, MarkButton, MuteButton, ScreenButton, StopButton, LanguageButton }) button.Padding = new Thickness(4 * scale);
+        PauseIcon.FontSize = MarkIcon.FontSize = MarkedIcon.FontSize = MuteIcon.FontSize = ScreenOffIcon.FontSize = ScreenOnIcon.FontSize = StopIcon.FontSize = GlobeIcon.FontSize = 13 * scale;
         MutedIcon.FontSize = 11 * scale;
         UpdateMeter();
     }

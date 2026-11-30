@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The floating pill (macOS FloatingPillView.swift): the logo, the recording dot, "Recording <App>" after an automatic
-    start, the elapsed time, a level meter and a muted mic's glyph; Pause or Resume, Mute or Unmute, the screen on or
-    off, Stop and the language menu while the pointer is over it.
+    start, the elapsed time, a level meter and a muted mic's glyph; Pause or Resume, Mark moment, Mute or Unmute, the
+    screen on or off, Stop and the language menu while the pointer is over it.
     A meeting or calendar prompt takes the indicator's place. The capsule sizes to its content inside a Canvas, so its size is
     the window's, which the controller sets; the window's region clips it to the capsule. Its buttons never take the
     focus: focus would activate the window, which would then take the foreground (and Alt+F4) from the meeting app.
@@ -85,6 +85,30 @@
                         VerticalAlignment="Center"
                         Style="{StaticResource SubtleButtonStyle}">
                         <FontIcon x:Name="PauseIcon" FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE769;" />
+                    </Button>
+                    <!--
+                        Mark moment (macOS markMoment): its flag in the accent colour for a moment to confirm it (also for
+                        the global shortcut); off while no recording runs. Its tooltip, with the global shortcut when
+                        that is on, is set in code.
+                    -->
+                    <Button
+                        x:Name="MarkButton"
+                        AllowFocusOnInteraction="False"
+                        IsTabStop="False"
+                        MinWidth="0"
+                        MinHeight="0"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        AutomationProperties.Name="{local:T Text='Mark moment'}">
+                        <Grid>
+                            <FontIcon x:Name="MarkIcon" FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE7C1;" />
+                            <FontIcon
+                                x:Name="MarkedIcon"
+                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                Glyph="&#xE7C1;"
+                                Visibility="Collapsed" />
+                        </Grid>
                     </Button>
                     <Button
                         x:Name="MuteButton"

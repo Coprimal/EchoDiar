@@ -862,6 +862,7 @@ public sealed partial class AppViewModel : ObservableObject
         RecordingSkipsTranscription = skipsTranscription;
         // Before the page shows, so the recording page and card show it from their first frame.
         var eventTitle = TrimmedTitle(calendarEvent?.Title);
+        var eventAttendees = calendarEvent?.AttendeeNames ?? [];
         RecordingTitle = eventTitle;
         // A catch-up still writing for the previous recording finishes and saves in its folder, out of sight.
         ResetCatchUps();
@@ -900,7 +901,8 @@ public sealed partial class AppViewModel : ObservableObject
             {
                 if (_closing) return null;
                 target = Resolved(app);
-                var folder = _services.Engine.Start(target, language, micEndpointId, root, eventTitle, systemAudio, skipsTranscription);
+                var folder = _services.Engine.Start(
+                    target, language, micEndpointId, root, eventTitle, systemAudio, skipsTranscription, eventAttendees);
                 if (!_closing) return folder;
                 // The window closed while the devices opened: nothing else would stop this recording.
                 _services.Engine.Stop();

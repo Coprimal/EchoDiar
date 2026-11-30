@@ -261,23 +261,25 @@ public sealed class RecordingEngine : IDisposable
     /// session folder. Throws if the disk is nearly full or the system source cannot start; the folder is then removed.
     /// <paramref name="micEndpointId"/> null (or an input that is gone) records the default input.
     /// <paramref name="title"/> (e.g. the calendar event's) goes into the first <c>session.json</c>, trimmed; blank or
-    /// null leaves the default title.
+    /// null leaves the default title. <paramref name="attendees"/> (the calendar event's invitees, already cleaned by
+    /// <see cref="Calendar.CalendarEvent.CleanAttendees"/>) go into it too.
     /// <paramref name="systemAudio"/> false records the mic only: no system source is opened (nor reopened at resume or
     /// on an output change), the system channel is written as silence and is never reported as a silent tap.
     /// <paramref name="skipsTranscription"/> marks the recording "screen only" in the first <c>session.json</c>.
     /// </summary>
     public string Start(
         CaptureTarget target, string language, string? micEndpointId, string root, string? title = null,
-        bool systemAudio = true, bool skipsTranscription = false)
+        bool systemAudio = true, bool skipsTranscription = false, IReadOnlyList<string>? attendees = null)
     {
-        var folder = StartRecording(target, language, micEndpointId, root, NormalizedTitle(title), systemAudio, skipsTranscription);
+        var folder = StartRecording(
+            target, language, micEndpointId, root, NormalizedTitle(title), systemAudio, skipsTranscription, attendees ?? []);
         SyncRoutes();
         return folder;
     }
 
     private string StartRecording(
         CaptureTarget target, string language, string? micEndpointId, string root, string? title, bool systemAudio,
-        bool skipsTranscription)
+        bool skipsTranscription, IReadOnlyList<string> attendees)
     {
         lock (_gate)
         {
@@ -303,6 +305,7 @@ public sealed class RecordingEngine : IDisposable
                 LanguageMarkers = [new() { FileTime = 0, Language = language }],
                 Title = title,
                 SkipsTranscription = skipsTranscription,
+                Attendees = [.. attendees],
             };
             var folder = session.Folder(root);
             session.Write(folder);
@@ -481,6 +484,20 @@ public sealed class RecordingEngine : IDisposable
         {
             if (_state == State.Idle || _session is null) return;
             _session.Title = title;
+            Save();
+        }
+    }
+
+    /// <summary>
+    /// Sets the recording's invitees in <c>session.json</c> (a calendar event linked after start; already cleaned by
+    /// <see cref="Calendar.CalendarEvent.CleanAttendees"/>). No-op when idle.
+    /// </summary>
+    public void SetAttendees(IReadOnlyList<string> attendees)
+    {
+        lock (_gate)
+        {
+            if (_state == State.Idle || _session is null) return;
+            _session.Attendees = [.. attendees];
             Save();
         }
     }

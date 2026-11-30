@@ -164,11 +164,10 @@ public sealed partial class LibraryIndex(string root)
     private static partial Regex BlankLine();
 
     /// <summary>Foundation <c>CharacterSet.newlines</c>.</summary>
-    private static readonly char[] Newlines = ['\n', '\v', '\f', '\r', '\u0085', '\u2028', '\u2029'];
+    private static readonly char[] Newlines = FoundationCharacters.Newlines;
 
-    /// <summary>Foundation <c>CharacterSet.whitespaces</c>: Unicode Zs, tab and U+200B (listed from the set on macOS).</summary>
-    internal static bool IsWhitespace(char c) =>
-        c is '\t' or '\u200B' || char.GetUnicodeCategory(c) == UnicodeCategory.SpaceSeparator;
+    /// <summary>Foundation <c>CharacterSet.whitespaces</c> (<see cref="FoundationCharacters.IsWhitespace"/>).</summary>
+    internal static bool IsWhitespace(char c) => FoundationCharacters.IsWhitespace(c);
 
     /// <summary><paramref name="text"/> trimmed of Foundation <c>CharacterSet.whitespacesAndNewlines</c> (whitespaces and newlines).</summary>
     private static string TrimmingWhitespaceAndNewlines(string text)

@@ -168,4 +168,38 @@ public sealed class CalendarSchedulerTests
         var written = JsonNode.Parse(SwiftJson.Serialize(configuration))!;
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), written), written.ToJsonString());
     }
+
+    /// <summary>Invite names are untrusted: no emails, no blank or multi-line names stored in <c>session.json</c>.</summary>
+    [Fact]
+    public void AttendeesKeepDisplayNamesOnly()
+    {
+        string?[] names =
+        [
+            "  Nguyễn Thị Hương ", "", " \n ", "anna@example.com", "Bob <bob@example.com>", "Line\none", "Anna Berg",
+        ];
+        Assert.Equal(["Nguyễn Thị Hương", "Line one", "Anna Berg"], CalendarEvent.CleanAttendees(names));
+    }
+
+    [Fact]
+    public void AttendeesAreCappedInCountAndLength()
+    {
+        // 99 ASCII scalars then a four-byte emoji on the boundary: it is kept whole, the scalar after it is cut.
+        var longName = new string('a', 99) + "😀" + "b";
+        var cleaned = CalendarEvent.CleanAttendees([longName, .. Enumerable.Range(1, 25).Select(i => $"Person {i}")]);
+        Assert.Equal(20, cleaned.Count);
+        Assert.Equal(new string('a', 99) + "😀", cleaned[0]);
+        Assert.Equal(100, cleaned[0].EnumerateRunes().Count());
+        Assert.Equal("Person 19", cleaned[^1]);
+    }
+
+    /// <summary>An unchanged calendar sync is skipped by comparing events: the attendees keep value equality.</summary>
+    [Fact]
+    public void EventsWithTheSameAttendeesAreEqual()
+    {
+        var attendees = string.Join("\n", CalendarEvent.CleanAttendees(["Anna Berg", "Bob"]));
+        Assert.Equal(Event("call") with { Attendees = attendees }, Event("call") with { Attendees = "Anna Berg\nBob" });
+        Assert.NotEqual(Event("call") with { Attendees = attendees }, Event("call"));
+        Assert.Equal(["Anna Berg", "Bob"], (Event("call") with { Attendees = attendees }).AttendeeNames);
+        Assert.Empty(Event("call").AttendeeNames);
+    }
 }
