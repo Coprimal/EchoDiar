@@ -2433,6 +2433,34 @@
         }
       }
     },
+    "Add Prompt" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir prompt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un prompt"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm lời nhắc"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加提示词"
+          }
+        }
+      }
+    },
     "Add Template" : {
       "localizations" : {
         "es" : {
@@ -6955,6 +6983,34 @@
         }
       }
     },
+    "Could not export the conversation." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido exportar la conversación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’exporter la conversation."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xuất cuộc hội thoại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导出对话。"
+          }
+        }
+      }
+    },
     "Could not list the screens and windows." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -9442,6 +9498,34 @@
         }
       }
     },
+    "Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redacta el orden del día de la próxima reunión a partir de las preguntas abiertas, las tareas pendientes y los temas que quedaron sin terminar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparez l’ordre du jour de la prochaine réunion à partir des questions en suspens, des actions à mener et des sujets restés inachevés."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soạn chương trình cho cuộc họp tiếp theo dựa trên các câu hỏi còn bỏ ngỏ, các việc cần làm và các chủ đề chưa bàn xong."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根据未解决的问题、待办事项和尚未讨论完的议题，草拟下次会议的议程。"
+          }
+        }
+      }
+    },
     "Earlier chats across conversations" : {
       "localizations" : {
         "es" : {
@@ -10266,6 +10350,34 @@
         }
       }
     },
+    "Edit Prompt" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar prompt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le prompt"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sửa lời nhắc"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑提示词"
+          }
+        }
+      }
+    },
     "Edit Template" : {
       "localizations" : {
         "es" : {
@@ -10861,6 +10973,34 @@
         }
       }
     },
+    "Export" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xuất"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出"
+          }
+        }
+      }
+    },
     "Export Video" : {
       "localizations" : {
         "es" : {
@@ -11234,6 +11374,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "悬浮指示器"
+          }
+        }
+      }
+    },
+    "Follow-up email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo de seguimiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mail de suivi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email sau cuộc họp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟进邮件"
           }
         }
       }
@@ -14006,6 +14174,34 @@
         }
       }
     },
+    "Markdown…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markdown…"
+          }
+        }
+      }
+    },
     "Me" : {
       "localizations" : {
         "es" : {
@@ -15325,6 +15521,34 @@
         }
       }
     },
+    "New Prompt" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo prompt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau prompt"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lời nhắc mới"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建提示词"
+          }
+        }
+      }
+    },
     "New Template" : {
       "localizations" : {
         "es" : {
@@ -15433,6 +15657,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一个结果"
+          }
+        }
+      }
+    },
+    "Next meeting agenda" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden del día de la próxima reunión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordre du jour de la prochaine réunion"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chương trình họp tiếp theo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次会议议程"
           }
         }
       }
@@ -16141,6 +16393,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无结果"
+          }
+        }
+      }
+    },
+    "No saved prompts yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay prompts guardados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de prompt enregistré."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa có lời nhắc nào được lưu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有已存储的提示词。"
           }
         }
       }
@@ -17915,6 +18195,34 @@
         }
       }
     },
+    "PDF…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF…"
+          }
+        }
+      }
+    },
     "Parakeet transcription and speaker diarization" : {
       "localizations" : {
         "es" : {
@@ -19092,6 +19400,62 @@
         }
       }
     },
+    "Prompt" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompt"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lời nhắc"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示词"
+          }
+        }
+      }
+    },
+    "Prompts shown as buttons above the chat. The built-in ones are always there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompts que se muestran como botones encima del chat. Los integrados siempre están ahí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompts affichés sous forme de boutons au-dessus de la discussion. Les prompts intégrés sont toujours présents."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các lời nhắc hiển thị dưới dạng nút phía trên khung trò chuyện. Các lời nhắc tích hợp sẵn luôn có mặt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以按钮形式显示在聊天上方的提示词。内置提示词始终保留。"
+          }
+        }
+      }
+    },
     "Quality" : {
       "localizations" : {
         "es" : {
@@ -19545,6 +19909,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重建索引"
+          }
+        }
+      }
+    },
+    "Recap for absentees" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recapitulación para ausentes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte rendu pour les absents"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tóm tắt cho người vắng mặt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给缺席者的会议概要"
           }
         }
       }
@@ -21365,6 +21757,34 @@
         }
       }
     },
+    "Saved prompts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompts guardados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompts enregistrés"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lời nhắc đã lưu"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已存储的提示词"
+          }
+        }
+      }
+    },
     "Saves the streamed transcript instead of uploading the recording again after Stop, so you pay for streaming only. Parts missed while the connection was down are sent to %@ after Stop, with about 30 s of audio on each side, and around each pause, so speakers keep their labels. A cloud diarizer is billed separately. Realtime models can be less accurate than %@." : {
       "localizations" : {
         "en" : {
@@ -22429,6 +22849,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "设置…"
+          }
+        }
+      }
+    },
+    "Share…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chia sẻ…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享…"
           }
         }
       }
@@ -24642,6 +25090,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "流式传输到 %@"
+          }
+        }
+      }
+    },
+    "Subtitles (SRT)…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos (SRT)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres (SRT)…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phụ đề (SRT)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字幕（SRT）…"
           }
         }
       }
@@ -30679,6 +31155,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "现在将删除：%lld 个对话"
+          }
+        }
+      }
+    },
+    "Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un correo de seguimiento breve para los participantes: dales las gracias y enumera las decisiones, las tareas pendientes con sus responsables y fechas, y los próximos pasos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rédigez un court e-mail de suivi pour les participants : remerciez-les, listez les décisions, les actions à mener avec leurs responsables et leurs échéances, ainsi que les prochaines étapes."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viết một email ngắn sau cuộc họp gửi những người tham gia: cảm ơn họ, liệt kê các quyết định, các việc cần làm kèm người phụ trách và thời hạn, cùng các bước tiếp theo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给参会者写一封简短的跟进邮件：感谢他们，列出各项决定、待办事项（含负责人和日期）以及后续步骤。"
+          }
+        }
+      }
+    },
+    "Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un resumen breve de esta reunión para alguien que no asistió: qué se trató, qué se decidió y qué tiene que hacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rédigez un court compte rendu de cette réunion pour une personne absente : ce qui a été abordé, ce qui a été décidé et ce qu’elle doit faire."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viết một bản tóm tắt ngắn về cuộc họp này cho người đã vắng mặt: những gì đã được thảo luận, những gì đã được quyết định và những việc họ cần làm."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为错过这次会议的人写一份简短的会议概要：讨论了什么、做出了哪些决定，以及他们需要做什么。"
           }
         }
       }

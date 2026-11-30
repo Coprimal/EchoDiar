@@ -864,6 +864,7 @@ struct AIPanelView: View {
         VStack(alignment: .leading, spacing: 8) {
             busyElsewhere
             if model.detailTab == .chat {
+                promptChips
                 questionRow
             } else {
                 HStack(spacing: 8) {
@@ -926,6 +927,25 @@ struct AIPanelView: View {
                     .buttonStyle(BottomBarButtonStyle(prominent: true))
                     .disabled(!canRun || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+        }
+    }
+
+    /// The saved prompts, the built-ins then the user's own, as a scrolling row of small capsules: a click sends the
+    /// prompt as a question at once; off whenever Send would be (an answer streams, no transcript or provider).
+    private var promptChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(SavedPrompt.builtIns + model.settings.savedPrompts) { prompt in
+                    Button { send(prompt) } label: {
+                        Text(prompt.name).lineLimit(1)
+                    }
+                    .buttonStyle(BottomBarButtonStyle(height: MainView.headerControlHeight, horizontalPadding: 10))
+                    .fixedSize()
+                    .help(prompt.prompt)
+                }
+            }
+            // On the chips, not the scroll view, so the row still scrolls while they are off.
+            .disabled(!canRun)
         }
     }
 
@@ -1169,6 +1189,12 @@ struct AIPanelView: View {
         question = ""
     }
 
+    /// Sends a saved prompt as the question, through the same path as `ask`; the typed question stays as it is.
+    private func send(_ prompt: SavedPrompt) {
+        guard canRun else { return }
+        start(.question(prompt.prompt))
+    }
+
     private func copyPrompt() {
         guard let transcript else { return }
         let prompt = PromptBuilder.copyPrompt(
@@ -1250,6 +1276,20 @@ struct AIPanelView: View {
             }
         }
         return .handled
+    }
+}
+
+extension SavedPrompt {
+    /// The chat chips always shown before the user's saved prompts; their names and prompts follow the app's language.
+    static var builtIns: [SavedPrompt] {
+        [
+            SavedPrompt(id: "follow-up-email", name: String(localized: "Follow-up email"),
+                        prompt: String(localized: "Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps.")),
+            SavedPrompt(id: "recap-for-absentees", name: String(localized: "Recap for absentees"),
+                        prompt: String(localized: "Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do.")),
+            SavedPrompt(id: "next-meeting-agenda", name: String(localized: "Next meeting agenda"),
+                        prompt: String(localized: "Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.")),
+        ]
     }
 }
 

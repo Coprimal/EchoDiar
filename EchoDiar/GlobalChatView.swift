@@ -134,9 +134,9 @@ struct GlobalChatView: View {
             Text("Ask a question about all your conversations below.")
             VStack(spacing: 4) {
                 Text("For example:")
-                Text("What did we decide about the launch date?").italic()
-                Text("Who mentioned the budget, and when?").italic()
-                Text("What are my open action items?").italic()
+                exampleButton(String(localized: "What did we decide about the launch date?"))
+                exampleButton(String(localized: "Who mentioned the budget, and when?"))
+                exampleButton(String(localized: "What are my open action items?"))
             }
             .font(.callout)
         }
@@ -144,6 +144,15 @@ struct GlobalChatView: View {
         .multilineTextAlignment(.center)
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// An example question of the empty hint, in the hint's italic secondary text: a click asks it at once.
+    private func exampleButton(_ text: String) -> some View {
+        Button { ask(text) } label: {
+            Text(text).italic()
+        }
+        .buttonStyle(ExampleQuestionStyle())
+        .disabled(!canAsk)
     }
 
     private var messages: some View {
@@ -600,6 +609,12 @@ struct GlobalChatView: View {
         question = ""
     }
 
+    /// Asks `text` (an example question) as `ask` does; the typed question stays as it is.
+    private func ask(_ text: String) {
+        guard canAsk else { return }
+        model.askLibrary(text)
+    }
+
     /// Shows `text` for 2 s; a newer toast replaces it and gets its own 2 s.
     private func showToast(_ text: LocalizedStringKey) {
         toastTask?.cancel()
@@ -630,5 +645,29 @@ struct GlobalChatView: View {
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return .discarded }
         pendingLink = url
         return .handled
+    }
+}
+
+/// An example question of the Global Chat's empty hint: plain text in the hint's color, brighter with a pointing hand
+/// on hover, dimmed when disabled.
+private struct ExampleQuestionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Highlight(configuration: configuration)
+    }
+
+    private struct Highlight: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var hovered = false
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(hovered && isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .opacity(configuration.isPressed ? 0.6 : isEnabled ? 1 : 0.45)
+                .contentShape(Rectangle())
+                .animation(Motion.hover, value: hovered)
+                .onHover { hovered = $0 }
+                .pointerStyle(isEnabled ? .link : nil)
+        }
     }
 }

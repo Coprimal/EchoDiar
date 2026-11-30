@@ -142,6 +142,10 @@
     <value>添加端点</value>
     <comment>Add Endpoint</comment>
   </data>
+  <data name="AddPrompt" xml:space="preserve">
+    <value>添加提示词</value>
+    <comment>Add Prompt</comment>
+  </data>
   <data name="AddTemplate" xml:space="preserve">
     <value>添加模板</value>
     <comment>Add Template</comment>
@@ -890,6 +894,10 @@
     <value>无法检查更新</value>
     <comment>Could not check for updates</comment>
   </data>
+  <data name="CouldNotExportTheConversation" xml:space="preserve">
+    <value>无法导出对话。</value>
+    <comment>Could not export the conversation.</comment>
+  </data>
   <data name="CouldNotInstallTheUpdate" xml:space="preserve">
     <value>无法安装更新</value>
     <comment>Could not install the update</comment>
@@ -1226,6 +1234,10 @@
     <value>下载…</value>
     <comment>Download…</comment>
   </data>
+  <data name="DraftTheAgendaForTheNextMeetingFromTheOpenQuestionsTheAction" xml:space="preserve">
+    <value>根据未解决的问题、待办事项和尚未讨论完的议题，草拟下次会议的议程。</value>
+    <comment>Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.</comment>
+  </data>
   <data name="EarlierChatsAcrossConversations" xml:space="preserve">
     <value>跨对话的之前聊天</value>
     <comment>Earlier chats across conversations</comment>
@@ -1370,6 +1382,10 @@
     <value>编辑日程</value>
     <comment>Edit Event</comment>
   </data>
+  <data name="EditPrompt" xml:space="preserve">
+    <value>编辑提示词</value>
+    <comment>Edit Prompt</comment>
+  </data>
   <data name="EditTemplate" xml:space="preserve">
     <value>编辑模板</value>
     <comment>Edit Template</comment>
@@ -1459,8 +1475,8 @@
     <comment>Expanded</comment>
   </data>
   <data name="Export" xml:space="preserve">
-    <value>导出…</value>
-    <comment>Export…</comment>
+    <value>导出</value>
+    <comment>Export</comment>
   </data>
   <data name="ExportVideo" xml:space="preserve">
     <value>导出视频</value>
@@ -1469,6 +1485,10 @@
   <data name="ExportVideo_2" xml:space="preserve">
     <value>导出视频…</value>
     <comment>Export video…</comment>
+  </data>
+  <data name="Export_2" xml:space="preserve">
+    <value>导出…</value>
+    <comment>Export…</comment>
   </data>
   <data name="Exporting" xml:space="preserve">
     <value>正在导出…</value>
@@ -1521,6 +1541,10 @@
   <data name="FloatingIndicator" xml:space="preserve">
     <value>悬浮指示器</value>
     <comment>Floating indicator</comment>
+  </data>
+  <data name="FollowUpEmail" xml:space="preserve">
+    <value>跟进邮件</value>
+    <comment>Follow-up email</comment>
   </data>
   <data name="ForExample" xml:space="preserve">
     <value>例如：</value>
@@ -2110,6 +2134,10 @@
     <value>生成新摘要；之前的摘要会保留在版本菜单中</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
   </data>
+  <data name="Markdown" xml:space="preserve">
+    <value>Markdown…</value>
+    <comment>Markdown…</comment>
+  </data>
   <data name="Me" xml:space="preserve">
     <value>我</value>
     <comment>Me</comment>
@@ -2338,6 +2366,10 @@
     <value>新建日程…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewPrompt" xml:space="preserve">
+    <value>新建提示词</value>
+    <comment>New Prompt</comment>
+  </data>
   <data name="NewTemplate" xml:space="preserve">
     <value>新建模板</value>
     <comment>New Template</comment>
@@ -2345,6 +2377,10 @@
   <data name="NextMatch" xml:space="preserve">
     <value>下一个结果</value>
     <comment>Next match</comment>
+  </data>
+  <data name="NextMeetingAgenda" xml:space="preserve">
+    <value>下次会议议程</value>
+    <comment>Next meeting agenda</comment>
   </data>
   <data name="NextPage" xml:space="preserve">
     <value>下一页</value>
@@ -2445,6 +2481,10 @@
   <data name="NoResults" xml:space="preserve">
     <value>无结果</value>
     <comment>No results</comment>
+  </data>
+  <data name="NoSavedPromptsYet" xml:space="preserve">
+    <value>还没有已存储的提示词。</value>
+    <comment>No saved prompts yet.</comment>
   </data>
   <data name="NoScreenRecordingAtThisPoint" xml:space="preserve">
     <value>此时间点没有屏幕录制</value>
@@ -2750,6 +2790,10 @@
     <value>{0} + 输出（约）</value>
     <comment>%@ + output (approx.)</comment>
   </data>
+  <data name="PDF" xml:space="preserve">
+    <value>PDF…</value>
+    <comment>PDF…</comment>
+  </data>
   <data name="ParakeetTranscription" xml:space="preserve">
     <value>Parakeet 转写</value>
     <comment>Parakeet transcription</comment>
@@ -2926,6 +2970,14 @@
     <value>价格为每音频小时的大致标价；麦克风声道和系统声道会分别发送和计费。</value>
     <comment>Prices are approximate list prices per audio hour; the mic and system channels are sent and billed separately.</comment>
   </data>
+  <data name="Prompt" xml:space="preserve">
+    <value>提示词</value>
+    <comment>Prompt</comment>
+  </data>
+  <data name="PromptsShownAsButtonsAboveTheChatTheBuiltInOnesAreAlwaysTher" xml:space="preserve">
+    <value>以按钮形式显示在聊天上方的提示词。内置提示词始终保留。</value>
+    <comment>Prompts shown as buttons above the chat. The built-in ones are always there.</comment>
+  </data>
   <data name="ProviderModel" xml:space="preserve">
     <value>提供商/模型</value>
     <comment>provider/model</comment>
@@ -3013,6 +3065,10 @@
   <data name="RebuildIndex" xml:space="preserve">
     <value>重建索引</value>
     <comment>Rebuild index</comment>
+  </data>
+  <data name="RecapForAbsentees" xml:space="preserve">
+    <value>给缺席者的会议概要</value>
+    <comment>Recap for absentees</comment>
   </data>
   <data name="Reconnecting" xml:space="preserve">
     <value>正在重新连接…</value>
@@ -3310,6 +3366,10 @@
     <value>已存储</value>
     <comment>Saved</comment>
   </data>
+  <data name="SavedPrompts" xml:space="preserve">
+    <value>已存储的提示词</value>
+    <comment>Saved prompts</comment>
+  </data>
   <data name="SavesTheStreamedTranscriptInsteadOfUploadingTheRecordingAgai" xml:space="preserve">
     <value>保存实时流式转写文本，停止后不再重新上传录音，因此只需支付流式传输费用。连接中断期间漏掉的部分会在停止后发送到 {0}，前后各带约 30 秒音频，每次暂停前后也一样，以便说话人保持原有标签。云端说话人分离服务单独计费。实时流模型可能不如 {1} 准确。</value>
     <comment>Saves the streamed transcript instead of uploading the recording again after Stop, so you pay for streaming only. Parts missed while the connection was down are sent to %@ after Stop, with about 30 s of audio on each side, and around each pause, so speakers keep their labels. A cloud diarizer is billed separately. Realtime models can be less accurate than %@.</comment>
@@ -3461,6 +3521,10 @@
   <data name="Settings_2" xml:space="preserve">
     <value>设置…</value>
     <comment>Settings…</comment>
+  </data>
+  <data name="Share" xml:space="preserve">
+    <value>共享…</value>
+    <comment>Share…</comment>
   </data>
   <data name="Sharper" xml:space="preserve">
     <value>更清晰</value>
@@ -3801,6 +3865,10 @@
   <data name="StreamsTo" xml:space="preserve">
     <value>流式传输到 {0}</value>
     <comment>Streams to %@</comment>
+  </data>
+  <data name="SubtitlesSRT" xml:space="preserve">
+    <value>字幕（SRT）…</value>
+    <comment>Subtitles (SRT)…</comment>
   </data>
   <data name="Summarize" xml:space="preserve">
     <value>生成摘要</value>
@@ -4861,6 +4929,14 @@
   <data name="WouldDeleteNowLldConversations" xml:space="preserve">
     <value>现在将删除：{0} 个对话</value>
     <comment>Would delete now: %lld conversations</comment>
+  </data>
+  <data name="WriteAShortFollowUpEmailToTheParticipantsThankThemListTheDec" xml:space="preserve">
+    <value>给参会者写一封简短的跟进邮件：感谢他们，列出各项决定、待办事项（含负责人和日期）以及后续步骤。</value>
+    <comment>Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps.</comment>
+  </data>
+  <data name="WriteAShortRecapOfThisMeetingForSomeoneWhoMissedItWhatWasDis" xml:space="preserve">
+    <value>为错过这次会议的人写一份简短的会议概要：讨论了什么、做出了哪些决定，以及他们需要做什么。</value>
+    <comment>Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do.</comment>
   </data>
   <data name="WritingTheCatchUp" xml:space="preserve">
     <value>正在撰写回顾…</value>

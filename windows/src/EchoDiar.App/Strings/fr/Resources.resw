@@ -142,6 +142,10 @@
     <value>Ajouter un point de terminaison</value>
     <comment>Add Endpoint</comment>
   </data>
+  <data name="AddPrompt" xml:space="preserve">
+    <value>Ajouter un prompt</value>
+    <comment>Add Prompt</comment>
+  </data>
   <data name="AddTemplate" xml:space="preserve">
     <value>Ajouter un gabarit</value>
     <comment>Add Template</comment>
@@ -914,6 +918,10 @@
     <value>Impossible de rechercher les mises à jour</value>
     <comment>Could not check for updates</comment>
   </data>
+  <data name="CouldNotExportTheConversation" xml:space="preserve">
+    <value>Impossible d’exporter la conversation.</value>
+    <comment>Could not export the conversation.</comment>
+  </data>
   <data name="CouldNotInstallTheUpdate" xml:space="preserve">
     <value>Impossible d’installer la mise à jour</value>
     <comment>Could not install the update</comment>
@@ -1278,6 +1286,10 @@
     <value>Télécharger…</value>
     <comment>Download…</comment>
   </data>
+  <data name="DraftTheAgendaForTheNextMeetingFromTheOpenQuestionsTheAction" xml:space="preserve">
+    <value>Préparez l’ordre du jour de la prochaine réunion à partir des questions en suspens, des actions à mener et des sujets restés inachevés.</value>
+    <comment>Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.</comment>
+  </data>
   <data name="EarlierChatsAcrossConversations" xml:space="preserve">
     <value>Discussions précédentes sur toutes les conversations</value>
     <comment>Earlier chats across conversations</comment>
@@ -1422,6 +1434,10 @@
     <value>Modifier l’événement</value>
     <comment>Edit Event</comment>
   </data>
+  <data name="EditPrompt" xml:space="preserve">
+    <value>Modifier le prompt</value>
+    <comment>Edit Prompt</comment>
+  </data>
   <data name="EditTemplate" xml:space="preserve">
     <value>Modifier le gabarit</value>
     <comment>Edit Template</comment>
@@ -1511,8 +1527,8 @@
     <comment>Expanded</comment>
   </data>
   <data name="Export" xml:space="preserve">
-    <value>Exporter…</value>
-    <comment>Export…</comment>
+    <value>Exporter</value>
+    <comment>Export</comment>
   </data>
   <data name="ExportVideo" xml:space="preserve">
     <value>Exporter la vidéo</value>
@@ -1521,6 +1537,10 @@
   <data name="ExportVideo_2" xml:space="preserve">
     <value>Exporter la vidéo…</value>
     <comment>Export video…</comment>
+  </data>
+  <data name="Export_2" xml:space="preserve">
+    <value>Exporter…</value>
+    <comment>Export…</comment>
   </data>
   <data name="Exporting" xml:space="preserve">
     <value>Exportation…</value>
@@ -1573,6 +1593,10 @@
   <data name="FloatingIndicator" xml:space="preserve">
     <value>Indicateur flottant</value>
     <comment>Floating indicator</comment>
+  </data>
+  <data name="FollowUpEmail" xml:space="preserve">
+    <value>E-mail de suivi</value>
+    <comment>Follow-up email</comment>
   </data>
   <data name="ForExample" xml:space="preserve">
     <value>Par exemple :</value>
@@ -2210,6 +2234,10 @@
     <value>Créer un nouveau résumé ; les précédents restent dans le menu des versions</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
   </data>
+  <data name="Markdown" xml:space="preserve">
+    <value>Markdown…</value>
+    <comment>Markdown…</comment>
+  </data>
   <data name="Me" xml:space="preserve">
     <value>Moi</value>
     <comment>Me</comment>
@@ -2438,6 +2466,10 @@
     <value>Nouvel événement…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewPrompt" xml:space="preserve">
+    <value>Nouveau prompt</value>
+    <comment>New Prompt</comment>
+  </data>
   <data name="NewTemplate" xml:space="preserve">
     <value>Nouveau gabarit</value>
     <comment>New Template</comment>
@@ -2445,6 +2477,10 @@
   <data name="NextMatch" xml:space="preserve">
     <value>Résultat suivant</value>
     <comment>Next match</comment>
+  </data>
+  <data name="NextMeetingAgenda" xml:space="preserve">
+    <value>Ordre du jour de la prochaine réunion</value>
+    <comment>Next meeting agenda</comment>
   </data>
   <data name="NextPage" xml:space="preserve">
     <value>Page suivante</value>
@@ -2549,6 +2585,10 @@
   <data name="NoResults" xml:space="preserve">
     <value>Aucun résultat</value>
     <comment>No results</comment>
+  </data>
+  <data name="NoSavedPromptsYet" xml:space="preserve">
+    <value>Pas encore de prompt enregistré.</value>
+    <comment>No saved prompts yet.</comment>
   </data>
   <data name="NoScreenRecordingAtThisPoint" xml:space="preserve">
     <value>Aucun enregistrement de l’écran à ce moment</value>
@@ -2854,6 +2894,10 @@
     <value>{0} + sortie (env.)</value>
     <comment>%@ + output (approx.)</comment>
   </data>
+  <data name="PDF" xml:space="preserve">
+    <value>PDF…</value>
+    <comment>PDF…</comment>
+  </data>
   <data name="ParakeetTranscription" xml:space="preserve">
     <value>Transcription Parakeet</value>
     <comment>Parakeet transcription</comment>
@@ -3030,6 +3074,14 @@
     <value>Les prix sont des prix catalogue approximatifs par heure d’audio ; les canaux micro et système sont envoyés et facturés séparément.</value>
     <comment>Prices are approximate list prices per audio hour; the mic and system channels are sent and billed separately.</comment>
   </data>
+  <data name="Prompt" xml:space="preserve">
+    <value>Prompt</value>
+    <comment>Prompt</comment>
+  </data>
+  <data name="PromptsShownAsButtonsAboveTheChatTheBuiltInOnesAreAlwaysTher" xml:space="preserve">
+    <value>Prompts affichés sous forme de boutons au-dessus de la discussion. Les prompts intégrés sont toujours présents.</value>
+    <comment>Prompts shown as buttons above the chat. The built-in ones are always there.</comment>
+  </data>
   <data name="ProviderModel" xml:space="preserve">
     <value>fournisseur/modèle</value>
     <comment>provider/model</comment>
@@ -3117,6 +3169,10 @@
   <data name="RebuildIndex" xml:space="preserve">
     <value>Reconstruire l’index</value>
     <comment>Rebuild index</comment>
+  </data>
+  <data name="RecapForAbsentees" xml:space="preserve">
+    <value>Compte rendu pour les absents</value>
+    <comment>Recap for absentees</comment>
   </data>
   <data name="Reconnecting" xml:space="preserve">
     <value>Reconnexion…</value>
@@ -3414,6 +3470,10 @@
     <value>Enregistrée</value>
     <comment>Saved</comment>
   </data>
+  <data name="SavedPrompts" xml:space="preserve">
+    <value>Prompts enregistrés</value>
+    <comment>Saved prompts</comment>
+  </data>
   <data name="SavesTheStreamedTranscriptInsteadOfUploadingTheRecordingAgai" xml:space="preserve">
     <value>Enregistre la transcription diffusée au lieu d’envoyer à nouveau l’enregistrement après l’arrêt : vous ne payez que la diffusion. Les parties manquées pendant une coupure de la connexion sont envoyées à {0} après l’arrêt, avec environ 30 s d’audio de chaque côté, et autour de chaque pause, pour que les intervenants gardent leurs libellés. Une diarisation cloud est facturée séparément. Les modèles temps réel peuvent être moins précis que {1}.</value>
     <comment>Saves the streamed transcript instead of uploading the recording again after Stop, so you pay for streaming only. Parts missed while the connection was down are sent to %@ after Stop, with about 30 s of audio on each side, and around each pause, so speakers keep their labels. A cloud diarizer is billed separately. Realtime models can be less accurate than %@.</comment>
@@ -3565,6 +3625,10 @@
   <data name="Settings_2" xml:space="preserve">
     <value>Réglages…</value>
     <comment>Settings…</comment>
+  </data>
+  <data name="Share" xml:space="preserve">
+    <value>Partager…</value>
+    <comment>Share…</comment>
   </data>
   <data name="Sharper" xml:space="preserve">
     <value>Plus net</value>
@@ -3905,6 +3969,10 @@
   <data name="StreamsTo" xml:space="preserve">
     <value>Diffuse vers {0}</value>
     <comment>Streams to %@</comment>
+  </data>
+  <data name="SubtitlesSRT" xml:space="preserve">
+    <value>Sous-titres (SRT)…</value>
+    <comment>Subtitles (SRT)…</comment>
   </data>
   <data name="Summarize" xml:space="preserve">
     <value>Résumer</value>
@@ -5033,6 +5101,14 @@
   <data name="WouldDeleteNowLldConversations__One" xml:space="preserve">
     <value>Supprimerait maintenant : {0} conversation</value>
     <comment>Would delete now: %lld conversations</comment>
+  </data>
+  <data name="WriteAShortFollowUpEmailToTheParticipantsThankThemListTheDec" xml:space="preserve">
+    <value>Rédigez un court e-mail de suivi pour les participants : remerciez-les, listez les décisions, les actions à mener avec leurs responsables et leurs échéances, ainsi que les prochaines étapes.</value>
+    <comment>Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps.</comment>
+  </data>
+  <data name="WriteAShortRecapOfThisMeetingForSomeoneWhoMissedItWhatWasDis" xml:space="preserve">
+    <value>Rédigez un court compte rendu de cette réunion pour une personne absente : ce qui a été abordé, ce qui a été décidé et ce qu’elle doit faire.</value>
+    <comment>Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do.</comment>
   </data>
   <data name="WritingTheCatchUp" xml:space="preserve">
     <value>Rédaction du récapitulatif…</value>

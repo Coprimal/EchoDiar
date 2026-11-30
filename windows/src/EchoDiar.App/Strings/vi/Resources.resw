@@ -142,6 +142,10 @@
     <value>Thêm endpoint</value>
     <comment>Add Endpoint</comment>
   </data>
+  <data name="AddPrompt" xml:space="preserve">
+    <value>Thêm lời nhắc</value>
+    <comment>Add Prompt</comment>
+  </data>
   <data name="AddTemplate" xml:space="preserve">
     <value>Thêm mẫu</value>
     <comment>Add Template</comment>
@@ -890,6 +894,10 @@
     <value>Không thể kiểm tra bản cập nhật</value>
     <comment>Could not check for updates</comment>
   </data>
+  <data name="CouldNotExportTheConversation" xml:space="preserve">
+    <value>Không thể xuất cuộc hội thoại.</value>
+    <comment>Could not export the conversation.</comment>
+  </data>
   <data name="CouldNotInstallTheUpdate" xml:space="preserve">
     <value>Không thể cài đặt bản cập nhật</value>
     <comment>Could not install the update</comment>
@@ -1226,6 +1234,10 @@
     <value>Tải về…</value>
     <comment>Download…</comment>
   </data>
+  <data name="DraftTheAgendaForTheNextMeetingFromTheOpenQuestionsTheAction" xml:space="preserve">
+    <value>Soạn chương trình cho cuộc họp tiếp theo dựa trên các câu hỏi còn bỏ ngỏ, các việc cần làm và các chủ đề chưa bàn xong.</value>
+    <comment>Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.</comment>
+  </data>
   <data name="EarlierChatsAcrossConversations" xml:space="preserve">
     <value>Các cuộc trò chuyện trước trên mọi cuộc hội thoại</value>
     <comment>Earlier chats across conversations</comment>
@@ -1370,6 +1382,10 @@
     <value>Sửa sự kiện</value>
     <comment>Edit Event</comment>
   </data>
+  <data name="EditPrompt" xml:space="preserve">
+    <value>Sửa lời nhắc</value>
+    <comment>Edit Prompt</comment>
+  </data>
   <data name="EditTemplate" xml:space="preserve">
     <value>Sửa mẫu</value>
     <comment>Edit Template</comment>
@@ -1459,8 +1475,8 @@
     <comment>Expanded</comment>
   </data>
   <data name="Export" xml:space="preserve">
-    <value>Xuất…</value>
-    <comment>Export…</comment>
+    <value>Xuất</value>
+    <comment>Export</comment>
   </data>
   <data name="ExportVideo" xml:space="preserve">
     <value>Xuất video</value>
@@ -1469,6 +1485,10 @@
   <data name="ExportVideo_2" xml:space="preserve">
     <value>Xuất video…</value>
     <comment>Export video…</comment>
+  </data>
+  <data name="Export_2" xml:space="preserve">
+    <value>Xuất…</value>
+    <comment>Export…</comment>
   </data>
   <data name="Exporting" xml:space="preserve">
     <value>Đang xuất…</value>
@@ -1521,6 +1541,10 @@
   <data name="FloatingIndicator" xml:space="preserve">
     <value>Chỉ báo nổi</value>
     <comment>Floating indicator</comment>
+  </data>
+  <data name="FollowUpEmail" xml:space="preserve">
+    <value>Email sau cuộc họp</value>
+    <comment>Follow-up email</comment>
   </data>
   <data name="ForExample" xml:space="preserve">
     <value>Ví dụ:</value>
@@ -2110,6 +2134,10 @@
     <value>Tạo bản tóm tắt mới; các bản trước vẫn còn trong menu phiên bản</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
   </data>
+  <data name="Markdown" xml:space="preserve">
+    <value>Markdown…</value>
+    <comment>Markdown…</comment>
+  </data>
   <data name="Me" xml:space="preserve">
     <value>Tôi</value>
     <comment>Me</comment>
@@ -2338,6 +2366,10 @@
     <value>Sự kiện mới…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewPrompt" xml:space="preserve">
+    <value>Lời nhắc mới</value>
+    <comment>New Prompt</comment>
+  </data>
   <data name="NewTemplate" xml:space="preserve">
     <value>Mẫu mới</value>
     <comment>New Template</comment>
@@ -2345,6 +2377,10 @@
   <data name="NextMatch" xml:space="preserve">
     <value>Kết quả tiếp theo</value>
     <comment>Next match</comment>
+  </data>
+  <data name="NextMeetingAgenda" xml:space="preserve">
+    <value>Chương trình họp tiếp theo</value>
+    <comment>Next meeting agenda</comment>
   </data>
   <data name="NextPage" xml:space="preserve">
     <value>Trang sau</value>
@@ -2445,6 +2481,10 @@
   <data name="NoResults" xml:space="preserve">
     <value>Không có kết quả</value>
     <comment>No results</comment>
+  </data>
+  <data name="NoSavedPromptsYet" xml:space="preserve">
+    <value>Chưa có lời nhắc nào được lưu.</value>
+    <comment>No saved prompts yet.</comment>
   </data>
   <data name="NoScreenRecordingAtThisPoint" xml:space="preserve">
     <value>Không có bản ghi màn hình tại thời điểm này</value>
@@ -2750,6 +2790,10 @@
     <value>{0} + đầu ra (ước tính)</value>
     <comment>%@ + output (approx.)</comment>
   </data>
+  <data name="PDF" xml:space="preserve">
+    <value>PDF…</value>
+    <comment>PDF…</comment>
+  </data>
   <data name="ParakeetTranscription" xml:space="preserve">
     <value>Chép lời Parakeet</value>
     <comment>Parakeet transcription</comment>
@@ -2926,6 +2970,14 @@
     <value>Giá là giá niêm yết ước tính cho mỗi giờ âm thanh; kênh micrô và kênh hệ thống được gửi và tính phí riêng.</value>
     <comment>Prices are approximate list prices per audio hour; the mic and system channels are sent and billed separately.</comment>
   </data>
+  <data name="Prompt" xml:space="preserve">
+    <value>Lời nhắc</value>
+    <comment>Prompt</comment>
+  </data>
+  <data name="PromptsShownAsButtonsAboveTheChatTheBuiltInOnesAreAlwaysTher" xml:space="preserve">
+    <value>Các lời nhắc hiển thị dưới dạng nút phía trên khung trò chuyện. Các lời nhắc tích hợp sẵn luôn có mặt.</value>
+    <comment>Prompts shown as buttons above the chat. The built-in ones are always there.</comment>
+  </data>
   <data name="ProviderModel" xml:space="preserve">
     <value>nhà cung cấp/mô hình</value>
     <comment>provider/model</comment>
@@ -3013,6 +3065,10 @@
   <data name="RebuildIndex" xml:space="preserve">
     <value>Tạo lại chỉ mục</value>
     <comment>Rebuild index</comment>
+  </data>
+  <data name="RecapForAbsentees" xml:space="preserve">
+    <value>Tóm tắt cho người vắng mặt</value>
+    <comment>Recap for absentees</comment>
   </data>
   <data name="Reconnecting" xml:space="preserve">
     <value>Đang kết nối lại…</value>
@@ -3310,6 +3366,10 @@
     <value>Đã lưu</value>
     <comment>Saved</comment>
   </data>
+  <data name="SavedPrompts" xml:space="preserve">
+    <value>Lời nhắc đã lưu</value>
+    <comment>Saved prompts</comment>
+  </data>
   <data name="SavesTheStreamedTranscriptInsteadOfUploadingTheRecordingAgai" xml:space="preserve">
     <value>Lưu bản chép lời đã truyền trực tiếp thay vì tải bản ghi âm lên lại sau khi bấm Dừng, nên bạn chỉ trả phí truyền trực tiếp. Các phần bị lỡ khi mất kết nối được gửi đến {0} sau khi bấm Dừng, kèm khoảng 30 giây âm thanh ở mỗi bên, và quanh mỗi lần tạm dừng, để người nói giữ nguyên nhãn. Công cụ phân biệt người nói trên đám mây được tính phí riêng. Mô hình thời gian thực có thể kém chính xác hơn {1}.</value>
     <comment>Saves the streamed transcript instead of uploading the recording again after Stop, so you pay for streaming only. Parts missed while the connection was down are sent to %@ after Stop, with about 30 s of audio on each side, and around each pause, so speakers keep their labels. A cloud diarizer is billed separately. Realtime models can be less accurate than %@.</comment>
@@ -3461,6 +3521,10 @@
   <data name="Settings_2" xml:space="preserve">
     <value>Cài đặt…</value>
     <comment>Settings…</comment>
+  </data>
+  <data name="Share" xml:space="preserve">
+    <value>Chia sẻ…</value>
+    <comment>Share…</comment>
   </data>
   <data name="Sharper" xml:space="preserve">
     <value>Sắc nét hơn</value>
@@ -3801,6 +3865,10 @@
   <data name="StreamsTo" xml:space="preserve">
     <value>Truyền đến {0}</value>
     <comment>Streams to %@</comment>
+  </data>
+  <data name="SubtitlesSRT" xml:space="preserve">
+    <value>Phụ đề (SRT)…</value>
+    <comment>Subtitles (SRT)…</comment>
   </data>
   <data name="Summarize" xml:space="preserve">
     <value>Tóm tắt</value>
@@ -4861,6 +4929,14 @@
   <data name="WouldDeleteNowLldConversations" xml:space="preserve">
     <value>Sẽ xoá ngay: {0} cuộc hội thoại</value>
     <comment>Would delete now: %lld conversations</comment>
+  </data>
+  <data name="WriteAShortFollowUpEmailToTheParticipantsThankThemListTheDec" xml:space="preserve">
+    <value>Viết một email ngắn sau cuộc họp gửi những người tham gia: cảm ơn họ, liệt kê các quyết định, các việc cần làm kèm người phụ trách và thời hạn, cùng các bước tiếp theo.</value>
+    <comment>Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps.</comment>
+  </data>
+  <data name="WriteAShortRecapOfThisMeetingForSomeoneWhoMissedItWhatWasDis" xml:space="preserve">
+    <value>Viết một bản tóm tắt ngắn về cuộc họp này cho người đã vắng mặt: những gì đã được thảo luận, những gì đã được quyết định và những việc họ cần làm.</value>
+    <comment>Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do.</comment>
   </data>
   <data name="WritingTheCatchUp" xml:space="preserve">
     <value>Đang viết bản tóm tắt nhanh…</value>

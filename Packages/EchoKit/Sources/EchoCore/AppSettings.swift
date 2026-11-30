@@ -61,6 +61,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var summaryTemplates: [SummaryTemplate]
     /// The template a summary is made with unless another is picked: a built-in or user template id.
     public var defaultSummaryTemplateID: String
+    /// The user's own saved prompts, shown as chips above the Chat tab's question (the built-ins are in the app).
+    public var savedPrompts: [SavedPrompt]
     /// Length of answers in the Chat tab and Library chat.
     public var chatLength: AnswerLength
     /// Length of catch-ups and of answers in the Chat tab while recording.
@@ -207,6 +209,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         summaryLength: AnswerLength = .concise,
         summaryTemplates: [SummaryTemplate] = [],
         defaultSummaryTemplateID: String = SummaryTemplate.generalID,
+        savedPrompts: [SavedPrompt] = [],
         chatLength: AnswerLength = .concise,
         catchUpLength: AnswerLength = .concise,
         summaryLanguage: String = "auto",
@@ -291,6 +294,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.summaryLength = summaryLength
         self.summaryTemplates = summaryTemplates
         self.defaultSummaryTemplateID = defaultSummaryTemplateID
+        self.savedPrompts = savedPrompts
         self.chatLength = chatLength
         self.catchUpLength = catchUpLength
         self.summaryLanguage = summaryLanguage
@@ -369,7 +373,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case cloudSTTConfirmed, defaultAIProviderID, defaultAIModel, summaryLanguage, chatContextMessages
         case summaryAIProviderID, summaryAIModel, chatAIProviderID, chatAIModel
         case catchUpProviderID, catchUpModel, catchUpFromStart, summaryLength, chatLength, catchUpLength
-        case summaryTemplates, defaultSummaryTemplateID
+        case summaryTemplates, defaultSummaryTemplateID, savedPrompts
         case ragEnabled, embeddingModelID, embeddingAPIModel, cloudEmbeddingConfirmed
         case micDeviceUID, meetingDetection, perAppBehavior, pillPositions, showPill, hidePillWhenAppActive
         case showPillInScreenCaptures, attachPillToWindow, pillWindowOffset, pillSize, endMonitor, routeChangeBehavior
@@ -421,6 +425,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         summaryTemplates = try container.decodeIfPresent([SummaryTemplate].self, forKey: .summaryTemplates) ?? []
         defaultSummaryTemplateID = try container.decodeIfPresent(String.self, forKey: .defaultSummaryTemplateID)
             ?? SummaryTemplate.generalID
+        savedPrompts = try container.decodeIfPresent([SavedPrompt].self, forKey: .savedPrompts) ?? []
         chatLength = try container.decodeIfPresent(AnswerLength.self, forKey: .chatLength) ?? .concise
         catchUpLength = try container.decodeIfPresent(AnswerLength.self, forKey: .catchUpLength) ?? .concise
         summaryLanguage = try container.decodeIfPresent(String.self, forKey: .summaryLanguage) ?? "auto"
@@ -699,6 +704,22 @@ public enum MenuBarRecordingInfo: String, Codable, Sendable, CaseIterable {
     /// An unrecognized raw value (written by another build) falls back to `fileSize`, the default.
     public init(from decoder: Decoder) throws {
         self = MenuBarRecordingInfo(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .fileSize
+    }
+}
+
+/// A prompt the user saved, sent as a Chat tab question with one click. Kept in `AppSettings.savedPrompts` as
+/// `{"id", "name", "prompt"}` (the Windows twin uses the same JSON names); ids are UUID strings, so they never collide
+/// with a built-in id.
+public struct SavedPrompt: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var prompt: String
+
+    /// `id`: a new UUID string by default (a new saved prompt).
+    public init(id: String = UUID().uuidString, name: String, prompt: String) {
+        self.id = id
+        self.name = name
+        self.prompt = prompt
     }
 }
 

@@ -72,6 +72,14 @@ struct ConversationCard: View {
         .contextMenu {
             Button("Rename", action: beginEditing)
             Button("Reveal in Finder", action: revealInFinder)
+            Menu("Export") {
+                Button("Markdown…") { ConversationExporter.exportMarkdown(conversation) }
+                Button("PDF…") { ConversationExporter.exportPDF(conversation) }
+                    .disabled(!conversation.hasTranscript)
+                Button("Subtitles (SRT)…") { ConversationExporter.exportSRT(conversation) }
+                    .disabled(!conversation.hasTranscript)
+            }
+            Button("Share…") { ConversationExporter.share(conversation) }
             Divider()
             if model.canStopTranscription(conversation.id) {
                 Button("Stop transcription") { model.stopTranscription(conversation.id) }
