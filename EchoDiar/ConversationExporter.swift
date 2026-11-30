@@ -164,10 +164,11 @@ enum ConversationExporter {
     /// Imports the escaped HTML (no script runs) and prints it to `url` as a PDF on the user's paper size, without
     /// the print or progress panel.
     private static func printPDF(html: String, to url: URL) throws {
-        guard let text = NSAttributedString(
+        guard let text = NSMutableAttributedString(
             html: Data(html.utf8),
             options: [.characterEncoding: String.Encoding.utf8.rawValue],
             documentAttributes: nil) else { throw PrintFailed() }
+        removeTaskMarkers(text)
         let info = NSPrintInfo(dictionary: [:])
         info.paperSize = NSPrintInfo.shared.paperSize
         let margin: CGFloat = 54
@@ -183,22 +184,55 @@ enum ConversationExporter {
         info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = url
 
         let width = info.paperSize.width - 2 * margin
-        let view = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 1))
+        // TextKit 1: the import writes each list marker into the text ("\t•\t") and also sets the paragraphs'
+        // `textLists`, which a TextKit 2 view draws a second time. The storage owns this chain, not the view.
+        let storage = NSTextStorage(attributedString: text)
+        let layoutManager = NSLayoutManager()
+        storage.addLayoutManager(layoutManager)
+        let container = NSTextContainer(size: NSSize(width: width, height: .greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        container.lineFragmentPadding = 0
+        layoutManager.addTextContainer(container)
+        let view = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 1), textContainer: container)
         view.isVerticallyResizable = true
         view.isHorizontallyResizable = false
-        view.textContainer?.widthTracksTextView = true
+        view.maxSize = NSSize(width: width, height: .greatestFiniteMagnitude)
         view.textContainerInset = .zero
-        view.textContainer?.lineFragmentPadding = 0
         // The CSS colors are for paper; the app's dark appearance must not paint the page.
         view.drawsBackground = false
         view.appearance = NSAppearance(named: .aqua)
-        view.textStorage?.setAttributedString(text)
+        layoutManager.ensureLayout(for: container)
         view.sizeToFit()
 
         let operation = NSPrintOperation(view: view, printInfo: info)
         operation.showsPrintPanel = false
         operation.showsProgressPanel = false
-        guard operation.run() else { throw PrintFailed() }
+        let printed = withExtendedLifetime(storage) { operation.run() }
+        guard printed else { throw PrintFailed() }
+    }
+
+    /// A task item ("☐ text", "☑ text") imported with the list's marker before it ("\t•\t☐ text"): the import
+    /// ignores the CSS `list-style: none`. The marker goes and the box takes its place at the paragraph's tab stops
+    /// ("\t☐ \ttext"), so the box sits where the bullets' markers do and the text, wrapped lines too, at their indent.
+    private static func removeTaskMarkers(_ text: NSMutableAttributedString) {
+        let string = text.string
+        var edits: [(marker: NSRange, space: NSRange)] = []
+        (string as NSString).enumerateSubstrings(
+            in: NSRange(location: 0, length: text.length), options: .byParagraphs
+        ) { _, range, _, _ in
+            guard range.length > 0,
+                  let style = text.attribute(.paragraphStyle, at: range.location, effectiveRange: nil)
+                    as? NSParagraphStyle, !style.textLists.isEmpty,
+                  let paragraph = Range(range, in: string),
+                  let match = string[paragraph].prefixMatch(of: #/\t?([^\t]+\t)[☐☑]( )/#) else { return }
+            edits.append((NSRange(match.output.1.startIndex..<match.output.1.endIndex, in: string),
+                          NSRange(match.output.2.startIndex..<match.output.2.endIndex, in: string)))
+        }
+        // From the end, so the ranges still to edit do not move.
+        for edit in edits.reversed() {
+            text.replaceCharacters(in: edit.space, with: " \t")
+            text.deleteCharacters(in: edit.marker)
+        }
     }
 
     // MARK: - Errors
