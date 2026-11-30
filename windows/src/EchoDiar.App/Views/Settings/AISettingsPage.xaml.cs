@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using CommunityToolkit.WinUI.Controls;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core.Settings;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace EchoDiar.App.Views;
@@ -11,7 +13,9 @@ namespace EchoDiar.App.Views;
 /// Settings › AI Settings (macOS AISettingsView.swift), the Chat, Summary, Catch-up, Transcription and Library chat inner
 /// tabs; the title bar picks the tab (<see cref="AppViewModel.SubTabOf"/>). Chat and Summary each pick their own default
 /// model (macOS <c>AIModelPicker</c>, <see cref="AIPurpose"/>) and share the AI answer language; Chat also has the chat
-/// context. Catch-up is where "Catch up" runs while recording. Transcription (macOS <c>transcription</c>) has the default
+/// context. Summary also has the default summary template and the user's own templates, each edited in a dialog shown in
+/// the toolbar's dialog queue (macOS <c>SummaryTemplateEditor</c>) and saved with <see cref="AppViewModel.ApplySettings"/>.
+/// Catch-up is where "Catch up" runs while recording. Transcription (macOS <c>transcription</c>) has the default
 /// transcription and diarization models' pickers (<see cref="DefaultEnginePicker"/>), the same settings as Settings ›
 /// Transcription's. Library chat is the RAG page (<see cref="RAGSettingsPage"/>), whose
 /// providers and keys changed elsewhere are picked up each time it is shown (macOS RAGSettingsView <c>shown</c>). Every
@@ -45,6 +49,10 @@ public sealed partial class AISettingsPage : UserControl
         new("AI answer language", ["language", "output language", "answers", "summaries"], ChatTab),
         new("Summary model", ["summary", "summaries", "LLM", "default model"], SummaryTab),
         new("Summary length", ["summary", "concise", "full", "short", "detail", "verbose"], SummaryTab),
+        new("Default template", ["template", "templates", "summary", "sections", "meeting type"], SummaryTab),
+        new("Your templates",
+            ["template", "templates", "custom template", "add template", "edit template", "instructions", "summary"],
+            SummaryTab),
         new("AI answer language", ["language", "output language", "answers", "summaries"], SummaryTab),
         new("Catch-up", ["catch up", "live summary", "recording", "meeting so far"], CatchUpTab),
         new("Catch-up provider", ["catch up", "live summary", "cloud", "CLI", "local server", "live chat"], CatchUpTab),
@@ -93,6 +101,19 @@ public sealed partial class AISettingsPage : UserControl
     private List<string> _catchUpProviderIds = [];
     private List<string> _catchUpProviderTitles = [];
     private List<string> _catchUpModels = [];
+
+    /// <summary>The default template box's ids as listed (null = the separator) and their titles, rebuilt only when these change.</summary>
+    private List<string?> _templateIds = [];
+    private List<string> _templateTitles = [];
+
+    /// <summary>The user templates' ids and names the rows show, rebuilt only when these change.</summary>
+    private List<(string Id, string Name)> _templateRows = [];
+
+    /// <summary>The template editor is up.</summary>
+    private bool _editingTemplate;
+
+    /// <summary>Shows the template editor in the toolbar's dialog queue; false when another dialog is open.</summary>
+    internal Func<ContentDialog, Task<bool>>? ShowDialog { get; set; }
 
     public AISettingsPage(AppViewModel model)
     {
@@ -144,6 +165,15 @@ public sealed partial class AISettingsPage : UserControl
             if (_syncing || CatchUpFromStartToggle.IsOn == _providers.CatchUpFromStart) return;
             _providers.CatchUpFromStart = CatchUpFromStartToggle.IsOn;
         };
+        DefaultTemplateCombo.SelectionChanged += (_, _) =>
+        {
+            var index = DefaultTemplateCombo.SelectedIndex;
+            if (_syncing || index < 0 || index >= _templateIds.Count || _templateIds[index] is not { } id
+                || id == ShownDefaultTemplateId()) return;
+            _model.ApplySettings(_model.Settings with { DefaultSummaryTemplateID = id });
+        };
+        AddTemplateButton.Click += (_, _) =>
+            _ = EditTemplateAsync(new SummaryTemplate { Id = Guid.NewGuid().ToString().ToUpperInvariant(), Name = "", Instructions = "" });
 
         Loaded += (_, _) =>
         {
@@ -212,6 +242,8 @@ public sealed partial class AISettingsPage : UserControl
             RefreshChatContext();
             ChatLengthCombo.SelectedIndex = (int)_providers.ChatLength;
             SummaryLengthCombo.SelectedIndex = (int)_providers.SummaryLength;
+            RefreshDefaultTemplate();
+            RefreshTemplateRows();
             CatchUpLengthCombo.SelectedIndex = (int)_providers.CatchUpLength;
             RefreshCatchUp();
         }
@@ -290,6 +322,166 @@ public sealed partial class AISettingsPage : UserControl
             }
         }
         ChatContextCombo.SelectedIndex = _chatContextValues.IndexOf(current);
+    }
+
+    // Summary templates
+
+    /// <summary>
+    /// The template new summaries use (macOS <c>defaultTemplatePicker</c>), with the choices of the Summary tab's template
+    /// menu: the built-ins, then a separator and the user's own.
+    /// </summary>
+    private void RefreshDefaultTemplate()
+    {
+        var userTemplates = _model.Settings.SummaryTemplates;
+        List<string?> ids = [.. SummaryTemplate.BuiltIns.Select(t => t.Id)];
+        List<string> titles = [.. SummaryTemplate.BuiltIns.Select(AppViewModel.SummaryTemplateName)];
+        if (userTemplates.Count > 0)
+        {
+            ids.Add(null);
+            titles.Add("");
+            ids.AddRange(userTemplates.Select(t => t.Id));
+            titles.AddRange(userTemplates.Select(AppViewModel.SummaryTemplateName));
+        }
+        // Rebuilt only when the choices change: rebuilding closes an open list.
+        if (!ids.SequenceEqual(_templateIds) || !titles.SequenceEqual(_templateTitles))
+        {
+            _templateIds = ids;
+            _templateTitles = titles;
+            DefaultTemplateCombo.Items.Clear();
+            for (var i = 0; i < ids.Count; i++)
+            {
+                DefaultTemplateCombo.Items.Add(ids[i] is null
+                    ? new ComboBoxItem
+                    {
+                        IsEnabled = false,
+                        IsTabStop = false,
+                        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                        Content = new Microsoft.UI.Xaml.Shapes.Rectangle { Style = (Style)Resources["TemplateSeparatorStyle"] },
+                    }
+                    : titles[i]);
+            }
+        }
+        DefaultTemplateCombo.SelectedIndex = _templateIds.IndexOf(ShownDefaultTemplateId());
+    }
+
+    /// <summary>
+    /// <c>defaultSummaryTemplateID</c>, General when this PC does not know the saved id (a template made on the other OS),
+    /// so the picker shows what runs (<see cref="SummaryTemplate.Resolve"/>); the saved id is kept until the user picks.
+    /// </summary>
+    private string ShownDefaultTemplateId()
+    {
+        var settings = _model.Settings;
+        var id = settings.DefaultSummaryTemplateID;
+        return SummaryTemplate.BuiltIns.Concat(settings.SummaryTemplates).Any(t => t.Id == id) ? id : SummaryTemplate.GeneralID;
+    }
+
+    /// <summary>The user's own templates, each with Edit and Delete, or "No templates yet." (macOS <c>userTemplatesSection</c>).</summary>
+    private void RefreshTemplateRows()
+    {
+        var templates = _model.Settings.SummaryTemplates;
+        List<(string Id, string Name)> rows = [.. templates.Select(t => (t.Id, t.Name))];
+        NoTemplatesText.Visibility = Show(rows.Count == 0);
+        if (rows.SequenceEqual(_templateRows)) return;
+        _templateRows = rows;
+        TemplatesList.Children.Clear();
+        foreach (var (id, name) in rows)
+        {
+            var edit = new Button { Content = Loc.T("Edit") };
+            AutomationProperties.SetName(edit, $"{Loc.T("Edit")}, {name}");
+            edit.Click += (_, _) =>
+            {
+                if (_model.Settings.SummaryTemplates.FirstOrDefault(t => t.Id == id) is { } template) _ = EditTemplateAsync(template);
+            };
+            var delete = new Button { Content = Loc.T("Delete") };
+            AutomationProperties.SetName(delete, $"{Loc.T("Delete")}, {name}");
+            delete.Click += (_, _) => DeleteTemplate(id);
+            TemplatesList.Children.Add(new SettingsCard
+            {
+                Header = new TextBlock { Text = name, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap },
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { edit, delete } },
+            });
+        }
+    }
+
+    /// <summary>
+    /// The template editor (macOS <c>SummaryTemplateEditor</c>) for <paramref name="template"/>, a new one (a fresh id) or
+    /// a saved one: its name and instructions; Save is off while either is empty (trimmed) and saves them trimmed. Shown
+    /// in the toolbar's dialog queue; nothing when another dialog is open.
+    /// </summary>
+    private async Task EditTemplateAsync(SummaryTemplate template)
+    {
+        if (_editingTemplate || XamlRoot is not { } root || ShowDialog is not { } show) return;
+        // Fixed when the dialog opens, as on macOS.
+        var isNew = !_model.Settings.SummaryTemplates.Any(t => t.Id == template.Id);
+        var nameBox = new TextBox
+        {
+            Header = Loc.T("Name"),
+            PlaceholderText = Loc.T("Weekly review"),
+            Text = template.Name,
+        };
+        var instructionsBox = new TextBox
+        {
+            Header = Loc.T("Instructions"),
+            Description = Loc.T("The sections the summary has and what goes in each."),
+            Text = template.Instructions,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            Height = 220,
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(instructionsBox, ScrollBarVisibility.Auto);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
+            Title = isNew ? Loc.T("New Template") : Loc.T("Edit Template"),
+            Content = new StackPanel { MinWidth = 400, Spacing = 12, Children = { nameBox, instructionsBox } },
+            PrimaryButtonText = Loc.T("Save"),
+            CloseButtonText = Loc.T("Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        void UpdateSave() => dialog.IsPrimaryButtonEnabled =
+            nameBox.Text.Trim().Length > 0 && instructionsBox.Text.Trim().Length > 0;
+        nameBox.TextChanged += (_, _) => UpdateSave();
+        instructionsBox.TextChanged += (_, _) => UpdateSave();
+        UpdateSave();
+        // The queue throws the result away: Save is read from its click.
+        var saved = false;
+        dialog.PrimaryButtonClick += (_, _) => saved = true;
+        _editingTemplate = true;
+        try
+        {
+            await show(dialog);
+        }
+        finally
+        {
+            _editingTemplate = false;
+        }
+        if (_model.IsClosing || !saved) return;
+        SaveTemplate(template with { Name = nameBox.Text.Trim(), Instructions = instructionsBox.Text.Trim() });
+    }
+
+    /// <summary>Replaces the template with the same id, or adds it as a new one; a new list, so the change is seen and saved.</summary>
+    private void SaveTemplate(SummaryTemplate template)
+    {
+        var settings = _model.Settings;
+        List<SummaryTemplate> templates = [.. settings.SummaryTemplates];
+        var index = templates.FindIndex(t => t.Id == template.Id);
+        if (index >= 0) templates[index] = template;
+        else templates.Add(template);
+        _model.ApplySettings(settings with { SummaryTemplates = templates });
+    }
+
+    /// <summary>Removes the template; when it was the default, General becomes the default.</summary>
+    private void DeleteTemplate(string id)
+    {
+        var settings = _model.Settings;
+        _model.ApplySettings(settings with
+        {
+            SummaryTemplates = [.. settings.SummaryTemplates.Where(t => t.Id != id)],
+            DefaultSummaryTemplateID = settings.DefaultSummaryTemplateID == id
+                ? SummaryTemplate.GeneralID
+                : settings.DefaultSummaryTemplateID,
+        });
     }
 
     // Catch-up

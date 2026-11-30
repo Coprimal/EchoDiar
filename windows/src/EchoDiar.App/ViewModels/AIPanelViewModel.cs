@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using EchoDiar.AI;
 using EchoDiar.Core.Model;
+using EchoDiar.Core.Settings;
 
 namespace EchoDiar.App.ViewModels;
 
@@ -124,6 +125,27 @@ public sealed class AIPanelViewModel
     public string? CurrentModel =>
         Providers.CurrentAIProvider(AIPurpose.Chat) is { } provider ? Providers.AIModelFor(provider, AIPurpose.Chat) : null;
 
+    // Template
+
+    /// <summary>
+    /// The id of the template the next summary and Copy as prompt use (<see cref="AppViewModel.SummaryTemplateId"/>, with
+    /// the shown version's template).
+    /// </summary>
+    public string TemplateId => _model.SummaryTemplateId(ConversationId, ShownSummary?.Template);
+
+    /// <summary>The name shown for <see cref="TemplateId"/>.</summary>
+    public string TemplateName => AppViewModel.SummaryTemplateName(TemplateId, UserTemplates);
+
+    /// <summary>The user's own templates, after the built-ins in the template menu.</summary>
+    public IReadOnlyList<SummaryTemplate> UserTemplates => _model.Settings.SummaryTemplates;
+
+    /// <summary>The template menu: <paramref name="id"/> is kept for this conversation's next summaries.</summary>
+    public void PickTemplate(string id)
+    {
+        _model.PickSummaryTemplate(ConversationId, id);
+        Changed?.Invoke();
+    }
+
     // Versions
 
     /// <summary>The model, else the provider's name, of a kept summary; null for one saved before versions (macOS <c>versionModel</c>).</summary>
@@ -138,10 +160,14 @@ public sealed class AIPanelViewModel
     public string VersionLabel(SummaryVersion version) =>
         string.Join(" · ", new[] { Loc.Format("Version %lld", version.Number), VersionModel(version) }.OfType<string>());
 
-    /// <summary>Its model, date and whether it was stopped (macOS <c>versionDetails</c>).</summary>
+    /// <summary>
+    /// Its template's name (none for a summary saved before templates), model, date and whether it was stopped (macOS
+    /// <c>versionDetails</c>).
+    /// </summary>
     public string VersionDetails(SummaryVersion version) =>
         string.Join(" · ", new[]
         {
+            version.Template is { } template ? AppViewModel.SummaryTemplateName(template, UserTemplates) : null,
             VersionModel(version),
             version.CreatedAt?.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture),
             version.Stopped ? Loc.T("Stopped") : null,
@@ -372,7 +398,8 @@ public sealed class AIPanelViewModel
         var summary = newest is not null && Checks.TryGetValue(newest.Number, out var newestChecks)
             ? Checklist.Marked(newest.Text, newestChecks)
             : newest?.Text;
-        _model.StartAIJob(kind, question, conversation, transcript, summary, Chat, provider, Providers.AIModelFor(provider, purpose));
+        _model.StartAIJob(kind, question, conversation, transcript, summary, Chat, provider, Providers.AIModelFor(provider, purpose),
+            kind == AIJobKind.Summary ? TemplateId : null);
     }
 
     /// <summary>
@@ -445,13 +472,13 @@ public sealed class AIPanelViewModel
 
     /// <summary>
     /// The transcript as a prompt for any chat app (macOS <c>copyPrompt</c>): a summary prompt (the panel's Summary passes
-    /// no question), or with <paramref name="question"/> a question prompt, in the summary language setting; null
-    /// without a transcript.
+    /// no question) in the picked template's structure, or with <paramref name="question"/> a question prompt, in the
+    /// summary language setting; null without a transcript.
     /// </summary>
     public string? CopyPrompt(string? question) =>
         Conversation is { } conversation && Transcript is { } transcript
             ? PromptBuilder.CopyPrompt(
                 conversation, transcript, question, _model.Settings.SummaryLanguage, _model.Settings.SummaryLength,
-                _model.Settings.ChatLength)
+                _model.Settings.ChatLength, SummaryTemplate.Resolve(TemplateId, UserTemplates))
             : null;
 }

@@ -548,21 +548,52 @@
                                 Content="{local:T Text='Stop'}" />
                         </Grid>
 
-                        <!-- Summary's actions at the trailing edge: Copy as prompt, then Summarize, Re-summarize or Stop. -->
-                        <StackPanel
-                            x:Name="SummaryActions"
-                            HorizontalAlignment="Right"
-                            Orientation="Horizontal"
-                            Spacing="8">
+                        <!--
+                            Summary's actions at the trailing edge: Copy as prompt, the template menu, then Summarize, Re-summarize
+                            or Stop. A Grid, not a horizontal StackPanel: in a narrow panel the template's name is trimmed with "…"
+                            first, so Summarize stays whole.
+                        -->
+                        <Grid x:Name="SummaryActions" HorizontalAlignment="Right" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <Button
                                 x:Name="SummaryCopyButton"
                                 AutomationProperties.Name="{local:T Text='Copy as prompt'}"
                                 ToolTipService.ToolTip="{local:T Text='Copy the transcript as a summary prompt for any chat app'}">
                                 <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE8C8;" />
                             </Button>
-                            <Button x:Name="SummarizeButton" Style="{StaticResource AccentButtonStyle}" />
+                            <!-- The template of the next summary (macOS templateMenu), shown before the first one too. -->
+                            <DropDownButton
+                                x:Name="TemplateButton"
+                                Grid.Column="1"
+                                MaxWidth="160"
+                                ToolTipService.ToolTip="{local:T Text='Template of the summary'}">
+                                <!-- As the model's: the star column gives the name a finite width to trim with "…". -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE8FD;" />
+                                    <TextBlock
+                                        x:Name="TemplateText"
+                                        Grid.Column="1"
+                                        Margin="6,0,0,0"
+                                        MaxLines="1"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="NoWrap" />
+                                </Grid>
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout x:Name="TemplateMenu" Placement="TopEdgeAlignedRight" />
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                            <Button x:Name="SummarizeButton" Grid.Column="2" Style="{StaticResource AccentButtonStyle}" />
                             <Button
                                 x:Name="SummaryStopButton"
+                                Grid.Column="2"
                                 Style="{StaticResource AccentButtonStyle}"
                                 ToolTipService.ToolTip="{local:T Text='Stop the summary and keep what is written so far'}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -570,7 +601,7 @@
                                     <TextBlock Text="{local:T Text='Summarizing'}" />
                                 </StackPanel>
                             </Button>
-                        </StackPanel>
+                        </Grid>
 
                         <!-- Chat's question (Enter sends, Shift+Enter starts a new line) and Send or Stop. -->
                         <Grid x:Name="QuestionRow" ColumnSpacing="8">

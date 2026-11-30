@@ -6,6 +6,7 @@ using EchoDiar.AI;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
 using EchoDiar.Core.Model;
+using EchoDiar.Core.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -149,6 +150,7 @@ public sealed partial class AIPanelView : UserControl
         };
         PanelTabsBar.SelectionChanged += (_, _) => OnPanelTabSelected();
         VersionMenu.Opening += (_, _) => BuildVersionMenu();
+        TemplateMenu.Opening += (_, _) => BuildTemplateMenu();
         ModelMenu.Opening += (_, _) => BuildModelMenu();
         LanguageMenu.Opening += (_, _) => BuildLanguageMenu();
         MoreMenu.Opening += (_, _) => BuildMoreMenu();
@@ -513,7 +515,7 @@ public sealed partial class AIPanelView : UserControl
         _catchUpOpenStates[id] = card.IsOpen;
     }
 
-    /// <summary>The kept summaries, newest first, each with its model, date and whether it was stopped.</summary>
+    /// <summary>The kept summaries, newest first, each with its template, model, date and whether it was stopped.</summary>
     private void BuildVersionMenu()
     {
         VersionMenu.Items.Clear();
@@ -1181,7 +1183,10 @@ public sealed partial class AIPanelView : UserControl
         else AutomationProperties.SetName(LanguageButton, $"{Loc.T("Language")}: {LanguageText.Text}");
     }
 
-    /// <summary>Summarize, Re-summarize or Stop; Send or Stop; Copy as prompt (Summary), a fresh chat; each enabled when it can run.</summary>
+    /// <summary>
+    /// Summarize, Re-summarize or Stop; Send or Stop; Copy as prompt and the template's name (Summary), a fresh chat; each
+    /// enabled when it can run.
+    /// </summary>
     private void UpdateActions()
     {
         if (_panel is null || _model is null) return;
@@ -1200,6 +1205,38 @@ public sealed partial class AIPanelView : UserControl
         FreshChatButton.IsEnabled = _panel.Chat.Count > 0 && !questionRunning && !_model.ChatChanging;
 
         SummaryCopyButton.IsEnabled = _panel.Transcript is not null;
+        var template = _panel.TemplateName;
+        TemplateText.Text = template;
+        AutomationProperties.SetName(TemplateButton, $"{Loc.T("Template of the summary")}: {template}");
+    }
+
+    /// <summary>
+    /// The summary templates (macOS <c>templateMenu</c>): the built-ins, then the user's own, the current one checked; a
+    /// pick is kept for this conversation.
+    /// </summary>
+    private void BuildTemplateMenu()
+    {
+        TemplateMenu.Items.Clear();
+        if (_panel is null) return;
+        var current = _panel.TemplateId;
+        foreach (var template in SummaryTemplate.BuiltIns) TemplateMenu.Items.Add(TemplateItem(template, current));
+        var userTemplates = _panel.UserTemplates;
+        if (userTemplates.Count == 0) return;
+        TemplateMenu.Items.Add(new MenuFlyoutSeparator());
+        foreach (var template in userTemplates) TemplateMenu.Items.Add(TemplateItem(template, current));
+    }
+
+    private RadioMenuFlyoutItem TemplateItem(SummaryTemplate template, string current)
+    {
+        var item = new RadioMenuFlyoutItem
+        {
+            Text = AppViewModel.SummaryTemplateName(template),
+            GroupName = "SummaryTemplate",
+            IsChecked = template.Id == current,
+        };
+        var id = template.Id;
+        item.Click += (_, _) => _panel?.PickTemplate(id);
+        return item;
     }
 
     /// <summary>

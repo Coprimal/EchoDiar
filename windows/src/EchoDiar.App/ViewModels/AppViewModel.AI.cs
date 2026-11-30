@@ -83,6 +83,12 @@ public sealed partial class AppViewModel
     /// </summary>
     private readonly HashSet<Guid> _deletingConversationIds = [];
 
+    /// <summary>
+    /// The summary template picked in each conversation's Summary tab, by conversation id (macOS
+    /// <c>summaryTemplateChoice</c>); in memory only (the summary made with it records its id). On the UI thread.
+    /// </summary>
+    private readonly Dictionary<Guid, string> _summaryTemplateChoice = [];
+
     /// <summary>Cancelled at Shutdown: the chat titles asked outside <see cref="AIJobs"/>.</summary>
     private readonly CancellationTokenSource _aiLifetime = new();
 
@@ -155,6 +161,46 @@ public sealed partial class AppViewModel
     /// <summary>The card's Summary button (shown when it has a summary): the conversation's Summary tab.</summary>
     public void OpenSummary(Guid id) => Open(id, DetailTab.Summary);
 
+    // Summary templates
+
+    /// <summary>Keeps <paramref name="templateId"/> as the template of conversation <paramref name="id"/>'s next summaries.</summary>
+    public void PickSummaryTemplate(Guid id, string templateId) => _summaryTemplateChoice[id] = templateId;
+
+    /// <summary>
+    /// The id of the template the next summary of conversation <paramref name="id"/> is made with (macOS
+    /// <c>summaryTemplateID(for:shown:)</c>): the one picked for it, else <paramref name="shown"/> (the template of the
+    /// summary version on screen), else the default template setting, else General. An id this PC does not know (a user
+    /// template made on the other OS, or deleted) is skipped, so the picker shows the template the summary really uses.
+    /// </summary>
+    public string SummaryTemplateId(Guid id, string? shown = null)
+    {
+        var settings = Settings;
+        var known = SummaryTemplate.BuiltIns.Concat(settings.SummaryTemplates).Select(t => t.Id).ToHashSet();
+        return new[] { _summaryTemplateChoice.GetValueOrDefault(id), shown, settings.DefaultSummaryTemplateID }
+            .FirstOrDefault(t => t is not null && known.Contains(t)) ?? SummaryTemplate.GeneralID;
+    }
+
+    /// <summary>The name shown for <paramref name="template"/>: a built-in's localized name, a user template's own.</summary>
+    public static string SummaryTemplateName(SummaryTemplate template) => template.Id switch
+    {
+        SummaryTemplate.GeneralID => Loc.T("General"),
+        SummaryTemplate.OneOnOneID => Loc.T("One-on-one"),
+        SummaryTemplate.StandupID => Loc.T("Standup"),
+        SummaryTemplate.InterviewID => Loc.T("Interview"),
+        SummaryTemplate.SalesCallID => Loc.T("Sales call"),
+        SummaryTemplate.LectureID => Loc.T("Lecture"),
+        _ => template.Name,
+    };
+
+    /// <summary>
+    /// The name shown for the template with <paramref name="id"/>; "Custom" for an id this PC does not know (a user
+    /// template made on the other OS, or deleted).
+    /// </summary>
+    public static string SummaryTemplateName(string id, IReadOnlyList<SummaryTemplate> userTemplates) =>
+        SummaryTemplate.BuiltIns.Concat(userTemplates).FirstOrDefault(t => t.Id == id) is { } template
+            ? SummaryTemplateName(template)
+            : Loc.T("Custom");
+
     // Jobs
 
     /// <summary>
@@ -163,7 +209,8 @@ public sealed partial class AppViewModel
     /// beside the jobs of the other conversations; does nothing while the conversation has a job or is being deleted
     /// (its answer would recreate the folder going to the Recycle Bin).
     /// <paramref name="summary"/> and <paramref name="history"/> are the saved summary and chat, sent with a question.
-    /// <paramref name="template"/> is the id of the summary template (null = the default template setting). A
+    /// <paramref name="template"/> is the id of the summary template (null = <see cref="SummaryTemplateId"/>: the one
+    /// picked for the conversation, else the default template setting). A
     /// conversation's first summary also names it, unless the user did.
     /// The client is made off the UI thread; the job's updates come back on it.
     /// </summary>
@@ -191,7 +238,7 @@ public sealed partial class AppViewModel
         var config = provider.Kind == AIProviderKind.InApp ? null : ProvidersModel.Config(provider.Id);
         var settings = Settings;
         var summaryTemplate = kind == AIJobKind.Summary
-            ? SummaryTemplate.Resolve(template ?? settings.DefaultSummaryTemplateID, settings.SummaryTemplates)
+            ? SummaryTemplate.Resolve(template ?? SummaryTemplateId(conversation.Id), settings.SummaryTemplates)
             : null;
         // A summary over a legacy summary.md (read back as version 1) is version 2, so it names nothing.
         var namesConversation = kind == AIJobKind.Summary && !conversation.HasSummary;

@@ -74,7 +74,7 @@ public static class SettingsSearch
             (model, _) => new ProvidersSettingsPage(model)),
         new(
             AISettings, "AI Settings", "\uE945", AISettingsPage.SubTabs, AISettingsPage.SearchEntries,
-            (model, _) => new AISettingsPage(model)),
+            (model, showDialog) => new AISettingsPage(model) { ShowDialog = showDialog }),
         new(Storage, "Storage", "\uEDA2", StorageSettingsPage.SubTabs, StorageSettingsPage.SearchEntries, (model, _) => new StorageSettingsPage(model)),
         new(Shortcuts, "Shortcuts", "\uE765", [], ShortcutsSettingsPage.SearchEntries, (model, _) => new ShortcutsSettingsPage(model)),
         new(About, "About", "\uE946", [], AboutSettingsPage.SearchEntries, (model, _) => new AboutSettingsPage(model)),
