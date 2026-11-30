@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Settings › Shortcuts (macOS ShortcutsSettingsView.swift): the global record and pause shortcuts, each with its on/off
+    Settings › Shortcuts (macOS ShortcutsSettingsView.swift): the global record, pause and Mark moment shortcuts, each with its on/off
     toggle, its recorder (Views/HotKeyRecorder.cs, made in code) and why Windows refused it; then the shortcuts used
     inside EchoDiar, read-only (InAppShortcuts). Each searchable element's Tag is its search entry's title
     (SearchEntries), so a search result can bring it into view.
@@ -99,6 +99,25 @@
                     Visibility="Collapsed">
                     <FontIcon Style="{StaticResource CautionIconStyle}" Glyph="&#xE7BA;" />
                     <TextBlock x:Name="PauseErrorText" Style="{StaticResource CautionTextStyle}" />
+                </StackPanel>
+
+                <!-- Mark moment (macOS: a section of its own) -->
+                <controls:SettingsCard
+                    Margin="0,24,0,0"
+                    Description="{local:T Text='Marks the current moment of the recording from any app.'}"
+                    Header="{local:T Text='Global mark moment shortcut'}"
+                    Tag="Global mark moment shortcut">
+                    <ToggleSwitch x:Name="MarkToggle" AutomationProperties.Name="{local:T Text='Global mark moment shortcut'}" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard x:Name="MarkShortcutCard" Header="{local:T Text='Shortcut'}" />
+
+                <StackPanel
+                    x:Name="MarkErrorRow"
+                    Style="{StaticResource ErrorRowStyle}"
+                    Visibility="Collapsed">
+                    <FontIcon Style="{StaticResource CautionIconStyle}" Glyph="&#xE7BA;" />
+                    <TextBlock x:Name="MarkErrorText" Style="{StaticResource CautionTextStyle}" />
                 </StackPanel>
 
                 <!-- The shortcuts inside EchoDiar, read-only: one card per ShortcutsSettingsPage.InAppShortcuts row, set in code. -->

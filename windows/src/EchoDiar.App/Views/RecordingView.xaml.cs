@@ -6,6 +6,7 @@ using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Screen;
 using EchoDiar.Core.Settings;
+using EchoDiar.Platform.SystemServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -22,8 +23,9 @@ namespace EchoDiar.App.Views;
 /// RecordingWave), opened from the recording's card: the title, the elapsed time with the size so far and the "screen
 /// recorded" glyph, "Catch up", the calendar suggestion, the capture warnings and the screen video's notice, pinned on
 /// top, then the live transcript (or the wave and why there is none) on the left and a panel on the
-/// right with its Catch-up | Chat tabs (<see cref="AppViewModel.RecordingTab"/>), the catch-up model and the answer
-/// language over the catch-ups (macOS CatchUpPanel) or the live chat; the gap between them drags to resize them, and
+/// right with its Catch-up | Chat | Notes tabs (<see cref="AppViewModel.RecordingTab"/>), the catch-up model and the answer
+/// language over the catch-ups (macOS CatchUpPanel), the live chat or the recording's notes (<see cref="NotesView"/>);
+/// the gap between them drags to resize them, and
 /// with Stack Panes (<see cref="AppSettings.StackedPanes"/>) the transcript is above the panel. The meters and the wave move at 15 Hz while the
 /// window is shown and the recording is not paused; the wave stands still when Windows animations are off (Reduce
 /// Motion).
@@ -49,9 +51,13 @@ public sealed partial class RecordingView : UserControl
     private const double StackedTranscriptMinHeight = 160;
     private const double StackedPanelMinHeight = 200;
 
-    /// <summary>The tabs' icons in a narrow panel (macOS <c>tabIcon</c>): a bulleted list, as Catch up's, and a chat bubble.</summary>
+    /// <summary>
+    /// The tabs' icons in a narrow panel (macOS <c>tabIcon</c>): a bulleted list, as Catch up's, a chat bubble and a note
+    /// (QuickNote, macOS <c>note.text</c>), as the AI panel's.
+    /// </summary>
     private const string CatchUpTabGlyph = "\uE8FD";
     private const string ChatTabGlyph = "\uE8BD";
+    private const string NotesTabGlyph = "\uE70B";
 
     /// <summary>The collapse button's chevron, as the AI panel's: right beside the transcript, down under it.</summary>
     private const string CollapseGlyph = "\uE76C";
@@ -100,6 +106,9 @@ public sealed partial class RecordingView : UserControl
     /// <summary>"Catch up"'s tooltip as last set: one set again while shown closes under the pointer (the captions change it often).</summary>
     private string? _catchUpTip;
 
+    /// <summary>The Mark moment button's state last shown: on or off, and its tooltip.</summary>
+    private (bool Enabled, string Tip)? _markMomentShown;
+
     /// <summary>The live size's level as last styled (<see cref="RecordingCard.ShowLiveSize"/>).</summary>
     private SizeLevel.Level? _sizeLevel;
 
@@ -121,8 +130,10 @@ public sealed partial class RecordingView : UserControl
         AutomationProperties.SetName(ScreenGlyph, screenRecorded);
         AutomationProperties.SetName(MicMeter, Loc.T("Mic level"));
         AutomationProperties.SetName(SystemMeter, Loc.T("System audio level"));
-        // Again whenever the row or one of its columns changes width (the clock, the state, "Catch up", the language).
-        foreach (var element in new FrameworkElement[] { StatusRow, ElapsedPanel, StateText, ChannelMeters, CatchUpButtonHost, LanguageHost })
+        // Again whenever the row or one of its columns changes width (the clock, the state, "Catch up", "Mark moment",
+        // the language).
+        foreach (var element in new FrameworkElement[]
+            { StatusRow, ElapsedPanel, StateText, ChannelMeters, CatchUpButtonHost, MarkMomentButtonHost, LanguageHost })
         {
             element.SizeChanged += (_, _) => UpdateMetersLayout();
         }
@@ -139,6 +150,7 @@ public sealed partial class RecordingView : UserControl
             _model.RecordingTab = RecordingTab.CatchUp;
             _model.RecordingPanelCollapsed = false;
         };
+        MarkMomentButton.Click += (_, _) => _model.MarkMoment();
         PanelTabsBar.SelectionChanged += (_, _) => OnPanelTabSelected();
         PanelHeader.SizeChanged += (_, _) => FitHeader();
         // The menus and Search exactly as tall as the tabs' track, as the AI panel's.
@@ -150,7 +162,11 @@ public sealed partial class RecordingView : UserControl
         CatchUpSearchButton.Click += (_, _) => SetCatchUpSearch(CatchUpSearchButton.IsChecked == true);
         CollapseButton.Click += (_, _) => _model.RecordingPanelCollapsed = true;
         List<(object Tab, string Glyph, string Title)> railTabs =
-            [(RecordingTab.CatchUp, CatchUpTabGlyph, Loc.T("Catch-up")), (RecordingTab.Chat, ChatTabGlyph, Loc.T("Chat"))];
+            [
+                (RecordingTab.CatchUp, CatchUpTabGlyph, Loc.T("Catch-up")),
+                (RecordingTab.Chat, ChatTabGlyph, Loc.T("Chat")),
+                (RecordingTab.Notes, NotesTabGlyph, Loc.T("Notes")),
+            ];
         CollapsedRail.SetTabs(railTabs);
         CollapsedRail.TabInvoked += OnRailTabInvoked;
         CollapsedRail.ExpandInvoked += OnRailExpandInvoked;
@@ -182,6 +198,7 @@ public sealed partial class RecordingView : UserControl
             UpdateLive();
             UpdateCatchUps();
             UpdateCatchUpButton();
+            UpdateMarkMomentButton();
             UpdateContent();
             UpdatePanelMenus();
             UpdateScreen();
@@ -195,6 +212,8 @@ public sealed partial class RecordingView : UserControl
             Splitter.CollapseRequested -= OnCollapseRequested;
             _ticker.Run(false);
             _shownState = null;
+            // What was typed in the notes is written now; made again by UpdateContent if the page comes back.
+            DetachNotes();
         };
     }
 
@@ -203,6 +222,10 @@ public sealed partial class RecordingView : UserControl
         switch (e.PropertyName)
         {
             case nameof(AppViewModel.RecordingSnapshot):
+                Update();
+                // The snapshot changes at 15 Hz (the elapsed time): the button only when the recording starts or ends.
+                if (_model.IsRecording != _markMomentShown?.Enabled) UpdateMarkMomentButton();
+                break;
             case nameof(AppViewModel.RecordingSourceName):
                 Update();
                 break;
@@ -211,7 +234,11 @@ public sealed partial class RecordingView : UserControl
                 ApplyCollapsed();
                 UpdateReason();
                 UpdateCatchUpButton();
+                UpdateMarkMomentButton();
                 UpdatePanelMenus();
+                break;
+            case nameof(AppViewModel.MomentMarked):
+                UpdateMarkMomentButton();
                 break;
             case nameof(AppViewModel.RecordingLanguage):
             case nameof(AppViewModel.InstalledModelIds):
@@ -336,34 +363,54 @@ public sealed partial class RecordingView : UserControl
     }
 
     /// <summary>
-    /// The right panel's tab (macOS <c>RecordingDetailView</c> <c>sidePanel</c>): the catch-ups or the chat. The chat is
-    /// made when its tab shows, so its question takes the focus, and dropped when the other one does (macOS: only the
-    /// selected tab's view). Back on the catch-ups, the newest is in view.
+    /// The right panel's tab (macOS <c>RecordingDetailView</c> <c>sidePanel</c>): the catch-ups, the chat or the notes.
+    /// The chat and the notes are made when their tab shows, so the chat's question takes the focus, and dropped when
+    /// another one does, the notes written then (macOS: only the selected tab's view). Back on the catch-ups, the newest
+    /// is in view.
     /// </summary>
     private void UpdateContent()
     {
-        var chat = _model.RecordingTab == RecordingTab.Chat;
+        var tab = _model.RecordingTab;
+        var catchUp = tab == RecordingTab.CatchUp;
         var catchUpsShown = CatchUpPanel.Visibility == Visibility.Visible;
-        CatchUpPanel.Visibility = Shown(!chat);
-        CatchUpSearchButton.Visibility = Shown(!chat);
-        if (!chat)
+        CatchUpPanel.Visibility = Shown(catchUp);
+        CatchUpSearchButton.Visibility = Shown(catchUp);
+        if (catchUp && !catchUpsShown) ScrollCatchUpsToTop();
+        if (tab != RecordingTab.Chat) ChatHost.Child = null;
+        else if (ChatHost.Child is null) ChatHost.Child = new LiveChatView(_model) { Framed = false };
+        if (tab != RecordingTab.Notes)
         {
-            ChatHost.Child = null;
-            if (!catchUpsShown) ScrollCatchUpsToTop();
+            DetachNotes();
         }
-        else if (ChatHost.Child is null)
+        else if (NotesHost.Child is null)
         {
-            ChatHost.Child = new LiveChatView(_model) { Framed = false };
+            var notes = new NotesView();
+            NotesHost.Child = notes;
+            notes.ShowRecording(_model);
         }
-        var item = chat ? ChatPanelTab : CatchUpPanelTab;
+        var item = tab switch
+        {
+            RecordingTab.Chat => ChatPanelTab,
+            RecordingTab.Notes => NotesPanelTab,
+            _ => CatchUpPanelTab,
+        };
         if (PanelTabsBar.SelectedItem != item) PanelTabsBar.SelectedItem = item;
+    }
+
+    /// <summary>The notes' editor goes, what was typed in it written now.</summary>
+    private void DetachNotes()
+    {
+        if (NotesHost.Child is NotesView notes) notes.Detach();
+        NotesHost.Child = null;
     }
 
     /// <summary>A tab picked in the right panel; only a pick that differs from the model's tab is written.</summary>
     private void OnPanelTabSelected()
     {
         if (PanelTabsBar.SelectedItem is not { } item) return;
-        var picked = item == ChatPanelTab ? RecordingTab.Chat : RecordingTab.CatchUp;
+        var picked = item == ChatPanelTab ? RecordingTab.Chat
+            : item == NotesPanelTab ? RecordingTab.Notes
+            : RecordingTab.CatchUp;
         if (picked != _model.RecordingTab) _model.RecordingTab = picked;
     }
 
@@ -451,7 +498,7 @@ public sealed partial class RecordingView : UserControl
         _headerFitted = key;
         CatchUpSearchButton.Visibility = Visibility.Visible;
         AIMenus.FitRow(width, PanelHeader, PanelTabsTrack, PanelHeaderMenus, 5, ApplyHeaderStep);
-        CatchUpSearchButton.Visibility = Shown(_model.RecordingTab != RecordingTab.Chat);
+        CatchUpSearchButton.Visibility = Shown(_model.RecordingTab == RecordingTab.CatchUp);
         // Measured at their natural width above: the next layout pass measures them with the header's width again.
         PanelHeader.InvalidateMeasure();
     }
@@ -467,8 +514,9 @@ public sealed partial class RecordingView : UserControl
         ShowHeaderLabels(model: step < 2, language: step < 1);
         AIMenus.ShowTabLabel(CatchUpPanelTab, Loc.T("Catch-up"), CatchUpTabGlyph, label: step < 3);
         AIMenus.ShowTabLabel(ChatPanelTab, Loc.T("Chat"), ChatTabGlyph, label: step < 3);
+        AIMenus.ShowTabLabel(NotesPanelTab, Loc.T("Notes"), NotesTabGlyph, label: step < 3);
         var compact = step >= 4;
-        foreach (var control in new Control[] { CatchUpPanelTab, ChatPanelTab, PanelModelButton, PanelLanguageButton, CatchUpSearchButton, CollapseButton })
+        foreach (var control in new Control[] { CatchUpPanelTab, ChatPanelTab, NotesPanelTab, PanelModelButton, PanelLanguageButton, CatchUpSearchButton, CollapseButton })
         {
             AIMenus.CompactPadding(control, compact);
         }
@@ -566,6 +614,28 @@ public sealed partial class RecordingView : UserControl
         ToolTipService.SetToolTip(CatchUpButtonHost, reason);
         ToolTipService.SetToolTip(CatchUpButton, reason is null ? tip : null);
         AutomationProperties.SetHelpText(CatchUpButton, tip);
+    }
+
+    /// <summary>
+    /// "Mark moment" is on while a recording runs, paused too; its bookmark is in the accent colour while
+    /// <see cref="AppViewModel.MomentMarked"/>. Its tooltip names the global shortcut when that is on (macOS
+    /// <c>markMomentButton</c>): the button's own while on, its host's while off, as a disabled button shows none.
+    /// </summary>
+    private void UpdateMarkMomentButton()
+    {
+        var marked = _model.MomentMarked;
+        MarkMomentIcon.Visibility = Shown(!marked);
+        MomentMarkedIcon.Visibility = Shown(marked);
+        var settings = _model.Settings;
+        var tip = settings.GlobalMarkHotKeyEnabled
+            ? Loc.Format("Mark this moment (%@)", GlobalHotKeys.Describe(settings.GlobalMarkHotKeyWindows))
+            : Loc.T("Mark this moment");
+        var enabled = _model.IsRecording;
+        if ((enabled, tip) == _markMomentShown) return;
+        _markMomentShown = (enabled, tip);
+        MarkMomentButton.IsEnabled = enabled;
+        ToolTipService.SetToolTip(MarkMomentButtonHost, enabled ? null : tip);
+        ToolTipService.SetToolTip(MarkMomentButton, enabled ? tip : null);
     }
 
     /// <summary>

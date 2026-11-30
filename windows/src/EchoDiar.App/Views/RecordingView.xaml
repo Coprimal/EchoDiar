@@ -94,6 +94,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Grid VerticalAlignment="Center">
                         <FontIcon
@@ -244,8 +245,40 @@
                         </Button>
                     </Border>
 
+                    <!--
+                        "Mark moment" (macOS markMomentButton): marks the recording's current moment at once, its bookmark
+                        in the accent colour for a moment to confirm it (also for the global shortcut); off while no
+                        recording runs. Its tooltip, with the global shortcut when that is on, on the host too, as a
+                        disabled button shows none (set in code).
+                    -->
+                    <Border
+                        x:Name="MarkMomentButtonHost"
+                        Grid.Column="6"
+                        VerticalAlignment="Center"
+                        Background="Transparent">
+                        <Button x:Name="MarkMomentButton">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Grid>
+                                    <FontIcon
+                                        x:Name="MarkMomentIcon"
+                                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                        FontSize="14"
+                                        Glyph="&#xE8A4;" />
+                                    <FontIcon
+                                        x:Name="MomentMarkedIcon"
+                                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                        FontSize="14"
+                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                        Glyph="&#xE8A4;"
+                                        Visibility="Collapsed" />
+                                </Grid>
+                                <TextBlock Text="{local:T Text='Mark moment'}" />
+                            </StackPanel>
+                        </Button>
+                    </Border>
+
                     <!-- The language menu, set in code. -->
-                    <ContentPresenter x:Name="LanguageHost" Grid.Column="6" VerticalAlignment="Center" />
+                    <ContentPresenter x:Name="LanguageHost" Grid.Column="7" VerticalAlignment="Center" />
                 </Grid>
             </StackPanel>
         </Border>
@@ -299,7 +332,7 @@
             Title="{local:T Text='No system audio'}" />
 
         <!--
-            The transcript on the left; on the right, the panel with its Catch-up | Chat tabs (AppViewModel.RecordingTab);
+            The transcript on the left; on the right, the panel with its Catch-up | Chat | Notes tabs (AppViewModel.RecordingTab);
             50/50 at first, the 10 px gap between them drags to resize them, each at least 240 / 300 px wide (kept by the
             gap: half and half when there is no room for both). Stacked
             (AppSettings.StackedPanes), the transcript above the panel, at least 160 / 200 px high (set in code:
@@ -374,9 +407,9 @@
             </views:PaneSplitter>
 
             <!--
-                One card, as the conversation's AI panel (AIPanelView): a header 10 px inside it (the Catch-up | Chat
+                One card, as the conversation's AI panel (AIPanelView): a header 10 px inside it (the Catch-up | Chat | Notes
                 tabs, then the catch-up model, which also answers the chat, the answer language and, on the Catch-up tab,
-                Search, then the collapse button), a line, then only the catch-ups or the chat. The header is one row, never
+                Search, then the collapse button), a line, then only the catch-ups, the chat or the notes. The header is one row, never
                 wrapped: narrower, the language shows only its globe, then the model only its chip, then the tabs only
                 their icons, the names in the tooltips, then the menus and buttons narrow; the same step on both tabs
                 (RecordingView.FitHeader). Collapsed (AppViewModel.RecordingPanelCollapsed, as each recording starts), the
@@ -424,6 +457,7 @@
                                     </SelectorBar.Resources>
                                     <SelectorBarItem x:Name="CatchUpPanelTab" Text="{local:T Text='Catch-up'}" />
                                     <SelectorBarItem x:Name="ChatPanelTab" Text="{local:T Text='Chat'}" />
+                                    <SelectorBarItem x:Name="NotesPanelTab" Text="{local:T Text='Notes'}" />
                                 </SelectorBar>
                             </Border>
                             <!--
@@ -558,6 +592,12 @@
 
                             <!-- LiveChatView, made in code while the Chat tab is shown. -->
                             <Border x:Name="ChatHost" />
+
+                            <!--
+                                NotesView, made in code while the Notes tab is shown: the recording's notes, kept by the
+                                model until its folder exists (AppViewModel.RecordingNotes).
+                            -->
+                            <Border x:Name="NotesHost" Margin="10,0,10,10" />
                         </Grid>
                     </Grid>
                 </Border>

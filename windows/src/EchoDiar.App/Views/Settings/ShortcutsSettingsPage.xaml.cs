@@ -57,6 +57,7 @@ public sealed partial class ShortcutsSettingsPage : UserControl
     [
         new("Global record shortcut", ["hotkey", "keyboard", "record from any app"]),
         new("Global pause shortcut", ["hotkey", "keyboard", "pause", "resume"]),
+        new("Global mark moment shortcut", ["hotkey", "keyboard", "bookmark", "moment"]),
         new("In EchoDiar", ["keyboard shortcuts", "keys", .. InAppShortcuts.Select(s => s.Title)]),
     ];
 
@@ -72,8 +73,9 @@ public sealed partial class ShortcutsSettingsPage : UserControl
         _settings = model.SettingsModel;
         InitializeComponent();
         var noteStyle = (Style)Resources["NoteStyle"];
-        RecordShortcutCard.Content = new HotKeyRecorder(model, pause: false, noteStyle);
-        PauseShortcutCard.Content = new HotKeyRecorder(model, pause: true, noteStyle);
+        RecordShortcutCard.Content = new HotKeyRecorder(model, GlobalShortcut.Record, noteStyle);
+        PauseShortcutCard.Content = new HotKeyRecorder(model, GlobalShortcut.Pause, noteStyle);
+        MarkShortcutCard.Content = new HotKeyRecorder(model, GlobalShortcut.Mark, noteStyle);
         var keysStyle = (Style)Resources["KeysTextStyle"];
         foreach (var shortcut in InAppShortcuts)
         {
@@ -86,6 +88,7 @@ public sealed partial class ShortcutsSettingsPage : UserControl
 
         RecordToggle.Toggled += (_, _) => Set(() => _settings.GlobalHotKeyEnabled = RecordToggle.IsOn);
         PauseToggle.Toggled += (_, _) => Set(() => _settings.GlobalPauseHotKeyEnabled = PauseToggle.IsOn);
+        MarkToggle.Toggled += (_, _) => Set(() => _settings.GlobalMarkHotKeyEnabled = MarkToggle.IsOn);
 
         Loaded += (_, _) =>
         {
@@ -99,7 +102,8 @@ public sealed partial class ShortcutsSettingsPage : UserControl
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AppViewModel.Settings) or nameof(AppViewModel.HotKeyError) or nameof(AppViewModel.PauseHotKeyError))
+        if (e.PropertyName is nameof(AppViewModel.Settings) or nameof(AppViewModel.HotKeyError) or nameof(AppViewModel.PauseHotKeyError)
+            or nameof(AppViewModel.MarkHotKeyError))
         {
             Refresh();
         }
@@ -122,6 +126,9 @@ public sealed partial class ShortcutsSettingsPage : UserControl
             PauseToggle.IsOn = _settings.GlobalPauseHotKeyEnabled;
             PauseShortcutCard.IsEnabled = _settings.GlobalPauseHotKeyEnabled;
             ShowError(PauseErrorRow, PauseErrorText, _model.PauseHotKeyError);
+            MarkToggle.IsOn = _settings.GlobalMarkHotKeyEnabled;
+            MarkShortcutCard.IsEnabled = _settings.GlobalMarkHotKeyEnabled;
+            ShowError(MarkErrorRow, MarkErrorText, _model.MarkHotKeyError);
         }
         finally
         {

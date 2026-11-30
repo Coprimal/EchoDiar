@@ -9,8 +9,9 @@ namespace EchoDiar.Core.Settings;
 /// <summary>
 /// The <c>settings.json</c> file format, version 1, shared with macOS. Every key is optional when read; property
 /// defaults are the read defaults of Swift's <c>init(from:)</c>, and the clamps and shortcut resets apply only when
-/// read (as in Swift). Keys this type does not model (the macOS-only Carbon <c>globalHotKey</c> and
-/// <c>globalPauseHotKey</c>, keys of newer builds) are kept in <see cref="Extra"/> and written back unchanged.
+/// read (as in Swift). Keys this type does not model (the macOS-only Carbon <c>globalHotKey</c>,
+/// <c>globalPauseHotKey</c> and <c>globalMarkHotKey</c>, keys of newer builds) are kept in <see cref="Extra"/> and
+/// written back unchanged.
 /// </summary>
 public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
 {
@@ -134,6 +135,9 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     /// <summary>Windows-only pause/resume shortcut.</summary>
     [JsonPropertyName("globalPauseHotKeyWindows")] public WindowsHotKey GlobalPauseHotKeyWindows { get; set; } = WindowsHotKey.DefaultPause;
     [JsonPropertyName("globalPauseHotKeyEnabled")] public bool GlobalPauseHotKeyEnabled { get; set; } = true;
+    /// <summary>Windows-only Mark moment shortcut (macOS keeps its Carbon <c>globalMarkHotKey</c> in <see cref="Extra"/>).</summary>
+    [JsonPropertyName("globalMarkHotKeyWindows")] public WindowsHotKey GlobalMarkHotKeyWindows { get; set; } = WindowsHotKey.DefaultMark;
+    [JsonPropertyName("globalMarkHotKeyEnabled")] public bool GlobalMarkHotKeyEnabled { get; set; } = true;
     /// <summary>
     /// Cloud provider ids that automatic picks (first usable AI provider, automatic catch-up, ...) skip; an explicit pick
     /// or a saved key removes the id. Filled by <see cref="MigratingProviderAvailability"/>. Compared case-insensitively,
@@ -291,6 +295,7 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
         // A shortcut the recorder refuses (a hand-edited or synced file) would take keys away from every app.
         if (!GlobalHotKeyWindows.IsAllowedGlobal) GlobalHotKeyWindows = WindowsHotKey.DefaultRecord;
         if (!GlobalPauseHotKeyWindows.IsAllowedGlobal) GlobalPauseHotKeyWindows = WindowsHotKey.DefaultPause;
+        if (!GlobalMarkHotKeyWindows.IsAllowedGlobal) GlobalMarkHotKeyWindows = WindowsHotKey.DefaultMark;
         // Credential Manager names keys case-insensitively: ids differing only in case would share one API key and send
         // it to each other's host. The first wins, like Swift's uniquingKeysWith { first, _ in first }.
         Providers = Providers.DistinctBy(provider => provider.Id, StringComparer.OrdinalIgnoreCase).ToList();
@@ -352,6 +357,8 @@ public readonly record struct WindowsHotKey
     public static readonly WindowsHotKey DefaultRecord = new() { VirtualKey = 0x52, Modifiers = ModControl | ModAlt };
     /// <summary>Ctrl+Alt+P.</summary>
     public static readonly WindowsHotKey DefaultPause = new() { VirtualKey = 0x50, Modifiers = ModControl | ModAlt };
+    /// <summary>Ctrl+Alt+K.</summary>
+    public static readonly WindowsHotKey DefaultMark = new() { VirtualKey = 0x4B, Modifiers = ModControl | ModAlt };
 
     /// <summary>
     /// Standard edit and window shortcuts, by English title, that a global one would take from every app (the recorder

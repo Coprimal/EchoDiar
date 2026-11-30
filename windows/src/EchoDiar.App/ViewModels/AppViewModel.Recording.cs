@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using EchoDiar.AI.Cloud;
 using EchoDiar.App.Services;
@@ -9,6 +10,7 @@ using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
 using EchoDiar.Transcribe;
+using Microsoft.UI.Dispatching;
 
 namespace EchoDiar.App.ViewModels;
 
@@ -182,6 +184,101 @@ public sealed partial class AppViewModel
                 Debug.WriteLine($"EchoDiar: could not mute or unmute the mic: {e}");
             }
         });
+    }
+
+    // Mark moment
+
+    /// <summary>How long the Mark moment button shows that a moment was marked (macOS: 1.2 s).</summary>
+    private static readonly TimeSpan MomentMarkedDuration = TimeSpan.FromSeconds(1.2);
+
+    /// <summary>
+    /// Times of the moments marked while the recording started, before its folder existed (macOS
+    /// <c>pendingMomentTimes</c>): written into it when the start ends, dropped when it failed
+    /// (<see cref="OnStartEndedForMoments"/>), so each start begins with none.
+    /// </summary>
+    private readonly List<double> _pendingMomentTimes = [];
+
+    private bool _momentMarked;
+
+    /// <summary>Turns <see cref="MomentMarked"/> off again.</summary>
+    private DispatcherQueueTimer? _momentMarkedTimer;
+
+    /// <summary>A moment was just marked: the Mark moment button shows it for a moment (macOS <c>momentMarked</c>).</summary>
+    public bool MomentMarked
+    {
+        get => _momentMarked;
+        private set => SetProperty(ref _momentMarked, value);
+    }
+
+    /// <summary>
+    /// Mark moment (its global shortcut, the recording page's button): a bookmark at the recording's elapsed time, also
+    /// while paused, appended by the notes writer off the UI thread; <see cref="MomentMarked"/> confirms it, no dialog
+    /// (macOS <c>markMoment</c>). A press while the recording starts is kept until its folder exists. Nothing when no
+    /// recording runs, or while it stops.
+    /// </summary>
+    public void MarkMoment()
+    {
+        if (_closing) return;
+        if (IsRecording && _activeFolder is { } folder)
+        {
+            WriteMoment(RecordingSnapshot.Elapsed, folder);
+        }
+        else if (IsStarting)
+        {
+            // Until the engine publishes the new recording, the snapshot is the last one's: this one starts now.
+            if (_pendingMomentTimes.Count == 0) PropertyChanged += OnStartEndedForMoments;
+            _pendingMomentTimes.Add(IsRecording ? RecordingSnapshot.Elapsed : 0);
+        }
+        else
+        {
+            return;
+        }
+        MomentMarked = true;
+        if (_momentMarkedTimer is null)
+        {
+            _momentMarkedTimer = _dispatcher.CreateTimer();
+            _momentMarkedTimer.Interval = MomentMarkedDuration;
+            _momentMarkedTimer.IsRepeating = false;
+            _momentMarkedTimer.Tick += (_, _) => MomentMarked = false;
+        }
+        _momentMarkedTimer.Stop();
+        _momentMarkedTimer.Start();
+    }
+
+    /// <summary>
+    /// The start the pending moments were marked in has ended (<see cref="IsStarting"/> turns false right after the
+    /// recording's folder is set, or after a failure left none): they are written into the folder, or dropped.
+    /// </summary>
+    private void OnStartEndedForMoments(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(IsStarting) || IsStarting) return;
+        PropertyChanged -= OnStartEndedForMoments;
+        if (_activeFolder is { } folder)
+        {
+            foreach (var time in _pendingMomentTimes) WriteMoment(time, folder);
+        }
+        _pendingMomentTimes.Clear();
+    }
+
+    /// <summary>
+    /// Appends a moment at <paramref name="time"/> to <paramref name="folder"/>'s <c>bookmarks.json</c> through the notes
+    /// writer, after every notes read and write handed over before. A <c>bookmarks.json</c> that cannot be read is
+    /// logged and never overwritten (<see cref="Conversation.AppendBookmark"/> throws before it writes).
+    /// </summary>
+    private void WriteMoment(double time, string folder) =>
+        _notesQueue = _notesQueue.ContinueWith(_ => AppendMoment(time, folder), TaskScheduler.Default);
+
+    private static void AppendMoment(double time, string folder)
+    {
+        try
+        {
+            Conversation.AppendBookmark(time, null, folder);
+        }
+        catch (Exception e)
+        {
+            // Never a fault, which would stop the writer.
+            Debug.WriteLine($"EchoDiar: could not mark a moment in {Path.GetFileName(folder)}: {e.GetType().Name}");
+        }
     }
 
     /// <summary>The window closed: views stop their frame callbacks, since its controls fail every call.</summary>

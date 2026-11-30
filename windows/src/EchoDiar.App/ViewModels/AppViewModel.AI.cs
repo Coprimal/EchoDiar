@@ -42,6 +42,12 @@ public sealed class AIJob(AIJobKind kind, string? question)
     /// <summary>Stop was asked before its stream started: it is stopped as soon as it is registered.</summary>
     internal bool StopRequested { get; set; }
 
+    /// <summary>
+    /// A summary waiting for the notes handed to the writer before it to be written (macOS
+    /// <c>summariesWaitingForNotes</c>): a Stop cancels it through <see cref="Cancel"/>, as it has no stream yet.
+    /// </summary>
+    internal bool WaitingForNotes { get; set; }
+
     /// <summary>Streamed text not in <see cref="Text"/> yet, and its scheduled flush (macOS <c>pendingAIText</c>).</summary>
     internal StringBuilder PendingText { get; } = new();
 
@@ -211,8 +217,9 @@ public sealed partial class AppViewModel
     /// <paramref name="summary"/> and <paramref name="history"/> are the saved summary and chat, sent with a question.
     /// <paramref name="template"/> is the id of the summary template (null = <see cref="SummaryTemplateId"/>: the one
     /// picked for the conversation, else the default template setting). A
-    /// conversation's first summary also names it, unless the user did.
-    /// The client is made off the UI thread; the job's updates come back on it.
+    /// conversation's first summary also names it, unless the user did. A summary hands the conversation's notes draft
+    /// to the notes writer and waits for it inside its job, so it reads the latest notes without the click waiting for
+    /// the disk. The client is made off the UI thread; the job's updates come back on it.
     /// </summary>
     public void StartAIJob(
         AIJobKind kind, string? question, Conversation conversation, Transcript transcript, string? summary,
@@ -242,17 +249,23 @@ public sealed partial class AppViewModel
             : null;
         // A summary over a legacy summary.md (read back as version 1) is version 2, so it names nothing.
         var namesConversation = kind == AIJobKind.Summary && !conversation.HasSummary;
+        // Notes typed in the last second (a draft, or a save still queued) must reach notes.md before the summary reads it.
+        var notesWritten = kind == AIJobKind.Summary ? FlushedNotes(conversation.Folder) : null;
         job.Work = RunAIJobAsync(kind, question, conversation, transcript, summary, history, provider, config, model,
             settings.SummaryLanguage, settings.ChatContextMessages,
             kind == AIJobKind.Summary ? settings.SummaryLength : settings.ChatLength, summaryTemplate, namesConversation,
-            job);
+            notesWritten, job);
     }
 
+    /// <summary>
+    /// The job of <see cref="StartAIJob"/>; a summary first waits for <paramref name="notesWritten"/> (the notes writer's
+    /// tail), then, unless it was stopped or deleted meanwhile, makes its client and streams.
+    /// </summary>
     private async Task RunAIJobAsync(
         AIJobKind kind, string? question, Conversation conversation, Transcript transcript, string? summary,
         IReadOnlyList<ChatLog.Message> history, AIProviderInfo provider, ProviderConfig? config, string model,
         string language, int historyLimit, AnswerLength length, SummaryTemplate? template, bool namesConversation,
-        AIJob job)
+        Task? notesWritten, AIJob job)
     {
         var id = conversation.Id;
         var cancel = job.Cancel;
@@ -260,6 +273,20 @@ public sealed partial class AppViewModel
         ILLMProvider? finishedClient = null;
         try
         {
+            if (notesWritten is not null)
+            {
+                job.WaitingForNotes = true;
+                try
+                {
+                    await notesWritten.WaitAsync(cancel.Token);
+                }
+                finally
+                {
+                    job.WaitingForNotes = false;
+                }
+                // A Stop or a delete meanwhile: no stream is built (its answer would recreate a trashed folder).
+                if (job.StopRequested || _closing || _deletingConversationIds.Contains(id)) return;
+            }
             if (await MakeJobClientAsync(provider, config, id, cancel.Token) is not { } client) return;
             var stream = kind == AIJobKind.Summary
                 ? _services.AI.Summarize(conversation, transcript, client, provider.Id, model, language, cancel.Token,
@@ -271,7 +298,7 @@ public sealed partial class AppViewModel
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
-            // A deleted conversation: nothing was saved.
+            // A deleted conversation, or a summary stopped while it waited for its notes: nothing was saved.
         }
         catch (Exception e)
         {
@@ -434,6 +461,18 @@ public sealed partial class AppViewModel
     {
         if (AIJobs.EntryFor(key)?.Payload is not { } job) return;
         if (key is null && job.Text.Length == 0)
+        {
+            try
+            {
+                job.Cancel.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The job ended meanwhile.
+            }
+        }
+        // A summary still waiting for its notes to be written has no AIService job yet: its wait ends now.
+        if (job.WaitingForNotes)
         {
             try
             {

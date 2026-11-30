@@ -341,6 +341,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         set => Update(s => s with { GlobalPauseHotKeyWindows = value });
     }
 
+    /// <summary>"Global mark moment shortcut" on.</summary>
+    public bool GlobalMarkHotKeyEnabled
+    {
+        get => Settings.GlobalMarkHotKeyEnabled;
+        set => Update(s => s with { GlobalMarkHotKeyEnabled = value });
+    }
+
     /// <summary>Every property follows the settings (an empty name refreshes every binding).</summary>
     private void OnAppChanged(object? sender, PropertyChangedEventArgs e)
     {
