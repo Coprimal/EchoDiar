@@ -98,6 +98,10 @@
     <value>Clés API</value>
     <comment>API Keys</comment>
   </data>
+  <data name="ATemplateShapesTheSectionsOfNewSummariesTheOutputFormatRules" xml:space="preserve">
+    <value>Un gabarit définit les sections des nouveaux résumés. Les règles de format de sortie s’appliquent toujours.</value>
+    <comment>A template shapes the sections of new summaries. The output format rules always apply.</comment>
+  </data>
   <data name="About" xml:space="preserve">
     <value>À propos</value>
     <comment>About</comment>
@@ -137,6 +141,10 @@
   <data name="AddEndpoint" xml:space="preserve">
     <value>Ajouter un point de terminaison</value>
     <comment>Add Endpoint</comment>
+  </data>
+  <data name="AddTemplate" xml:space="preserve">
+    <value>Ajouter un gabarit</value>
+    <comment>Add Template</comment>
   </data>
   <data name="Added" xml:space="preserve">
     <value>Ajouté</value>
@@ -994,6 +1002,10 @@
     <value>Langue par défaut</value>
     <comment>Default language</comment>
   </data>
+  <data name="DefaultTemplate" xml:space="preserve">
+    <value>Gabarit par défaut</value>
+    <comment>Default template</comment>
+  </data>
   <data name="DefaultTranscriptionModel" xml:space="preserve">
     <value>Modèle de transcription par défaut</value>
     <comment>Default transcription model</comment>
@@ -1410,6 +1422,10 @@
     <value>Modifier l’événement</value>
     <comment>Edit Event</comment>
   </data>
+  <data name="EditTemplate" xml:space="preserve">
+    <value>Modifier le gabarit</value>
+    <comment>Edit Template</comment>
+  </data>
   <data name="Edit_2" xml:space="preserve">
     <value>Modifier…</value>
     <comment>Edit…</comment>
@@ -1786,6 +1802,14 @@
     <value>Installation de la mise à jour… {0} %</value>
     <comment>Installing the update… %lld%%</comment>
   </data>
+  <data name="Instructions" xml:space="preserve">
+    <value>Instructions</value>
+    <comment>Instructions</comment>
+  </data>
+  <data name="Interview" xml:space="preserve">
+    <value>Entretien</value>
+    <comment>Interview</comment>
+  </data>
   <data name="IsAlreadyUsedByAnotherAppPickAnotherShortcut" xml:space="preserve">
     <value>{0} est déjà utilisé par une autre app. Choisissez un autre raccourci.</value>
     <comment>%@ is already used by another app. Pick another shortcut.</comment>
@@ -1937,6 +1961,10 @@
   <data name="LeavesThisPC_2" xml:space="preserve">
     <value>Quitte ce PC</value>
     <comment>Leaves this PC</comment>
+  </data>
+  <data name="Lecture" xml:space="preserve">
+    <value>Cours</value>
+    <comment>Lecture</comment>
   </data>
   <data name="Library" xml:space="preserve">
     <value>Bibliothèque</value>
@@ -2410,6 +2438,10 @@
     <value>Nouvel événement…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewTemplate" xml:space="preserve">
+    <value>Nouveau gabarit</value>
+    <comment>New Template</comment>
+  </data>
   <data name="NextMatch" xml:space="preserve">
     <value>Résultat suivant</value>
     <comment>Next match</comment>
@@ -2541,6 +2573,10 @@
   <data name="NoSystemAudio" xml:space="preserve">
     <value>Pas d’audio du système</value>
     <comment>No system audio</comment>
+  </data>
+  <data name="NoTemplatesYet" xml:space="preserve">
+    <value>Pas encore de gabarit.</value>
+    <comment>No templates yet.</comment>
   </data>
   <data name="NoTranscriptYet" xml:space="preserve">
     <value>Pas encore de transcription.</value>
@@ -2697,6 +2733,10 @@
   <data name="OnceADayMovesTranscribedConversationsOlderThanTheAgeBelowToT_2" xml:space="preserve">
     <value>Une fois par jour, place dans la Corbeille les conversations transcrites plus anciennes que la durée ci-dessous.</value>
     <comment>Once a day, moves transcribed conversations older than the age below to the Trash.</comment>
+  </data>
+  <data name="OneOnOne" xml:space="preserve">
+    <value>Point individuel</value>
+    <comment>One-on-one</comment>
   </data>
   <data name="OnePerLineNameValueSavedInTheSettingsFilePutAPIKeysInTheAPIK" xml:space="preserve">
     <value>Un par ligne, Nom: valeur. Enregistrés dans le fichier de réglages : mettez les clés API dans le champ Clé API.</value>
@@ -3346,6 +3386,10 @@
     <value>{0} : {1}</value>
     <comment>%@: %@</comment>
   </data>
+  <data name="SalesCall" xml:space="preserve">
+    <value>Appel commercial</value>
+    <comment>Sales call</comment>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>Enregistrer</value>
     <comment>Save</comment>
@@ -3718,6 +3762,10 @@
     <value>Empiler les volets</value>
     <comment>Stack Panes</comment>
   </data>
+  <data name="Standup" xml:space="preserve">
+    <value>Point quotidien</value>
+    <comment>Standup</comment>
+  </data>
   <data name="Start" xml:space="preserve">
     <value>Début</value>
     <comment>Start</comment>
@@ -3941,6 +3989,10 @@
   <data name="TellThePeopleYouRecordYouAreResponsibleForTheirConsent" xml:space="preserve">
     <value>Prévenez les personnes que vous enregistrez. Vous êtes responsable de leur consentement.</value>
     <comment>Tell the people you record. You are responsible for their consent.</comment>
+  </data>
+  <data name="TemplateOfTheSummary" xml:space="preserve">
+    <value>Gabarit du résumé</value>
+    <comment>Template of the summary</comment>
   </data>
   <data name="Test" xml:space="preserve">
     <value>Tester</value>
@@ -4233,6 +4285,10 @@
   <data name="TheScreenWasRecordedUntilItStopped" xml:space="preserve">
     <value>L’écran a été enregistré jusqu’à son arrêt</value>
     <comment>The screen was recorded until it stopped</comment>
+  </data>
+  <data name="TheSectionsTheSummaryHasAndWhatGoesInEach" xml:space="preserve">
+    <value>Les sections du résumé et ce que chacune contient.</value>
+    <comment>The sections the summary has and what goes in each.</comment>
   </data>
   <data name="TheSelectedAppStoppedPlayingAudioBeforeRecordingCouldResume" xml:space="preserve">
     <value>L’app sélectionnée a cessé de lire de l’audio avant que l’enregistrement puisse reprendre.</value>
@@ -4774,6 +4830,10 @@
     <value>Utilisé pour les nouveaux résumés. Le menu des modèles de l’onglet Résumé le modifie aussi.</value>
     <comment>Used for new summaries. The model menu in the Summary tab changes it too.</comment>
   </data>
+  <data name="UsedForNewSummariesTheTemplateMenuInTheSummaryTabPicksAnothe" xml:space="preserve">
+    <value>Utilisé pour les nouveaux résumés. Le menu des gabarits de l’onglet Résumé en choisit un autre pour une conversation.</value>
+    <comment>Used for new summaries. The template menu in the Summary tab picks another for one conversation.</comment>
+  </data>
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>Utilisé pour les questions de l’onglet Discussion et de la Discussion avec la bibliothèque. Le menu des modèles de l’onglet Discussion le modifie aussi.</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
@@ -4873,6 +4933,10 @@
   <data name="Weekly" xml:space="preserve">
     <value>Toutes les semaines</value>
     <comment>Weekly</comment>
+  </data>
+  <data name="WeeklyReview" xml:space="preserve">
+    <value>Bilan hebdomadaire</value>
+    <comment>Weekly review</comment>
   </data>
   <data name="WelcomeToEchoDiar" xml:space="preserve">
     <value>Bienvenue dans EchoDiar</value>
@@ -4997,6 +5061,10 @@
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>La limite de sessions en direct de votre forfait {0} est atteinte.</value>
     <comment>Your %@ plan's limit on live sessions was reached.</comment>
+  </data>
+  <data name="YourTemplates" xml:space="preserve">
+    <value>Vos gabarits</value>
+    <comment>Your templates</comment>
   </data>
   <data name="ZoomGoogleMeetMicrosoftTeamsOrWebexLinkInTheEvent" xml:space="preserve">
     <value>Lien Zoom, Google Meet, Microsoft Teams ou Webex dans l’événement.</value>

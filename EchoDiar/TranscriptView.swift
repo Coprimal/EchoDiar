@@ -441,7 +441,8 @@ struct TranscriptView: View {
         }
         model.startAIJob(
             .summary, conversation: conversation, transcript: transcript, summary: nil, history: [],
-            provider: provider, model: model.aiModel(for: provider, purpose: .summary))
+            provider: provider, model: model.aiModel(for: provider, purpose: .summary),
+            template: model.summaryTemplateID(for: conversation.id))
     }
 
     /// Installed batch ASR models and configured cloud engines; picking one transcribes the conversation again with

@@ -141,6 +141,9 @@ final class AppModel {
     /// Bumped per key (nil: the library chat) when its AI job ends, so its AI tab or chat reloads `summary.md` and
     /// `chat.json`, and other keys' views keep their state.
     private(set) var aiJobEnds: [UUID?: Int] = [:]
+    /// The summary template picked in each conversation's Summary tab, by conversation id; in memory only (the
+    /// summary made with it records its id).
+    var summaryTemplateChoice: [UUID: String] = [:]
     /// Bumped when a conversation's chat or archived chats change outside a question job, so the AI tab reloads them.
     private(set) var chatHistoryChanges = 0
     /// Bumped per conversation when a speaker is renamed in `transcript.json`, so search rereads that document.
@@ -2459,6 +2462,17 @@ extension AppModel {
         detailTab = .chat
         aiPanelCollapsed = false
         chatFocusRequests += 1
+    }
+
+    /// The id of the template the next summary of conversation `id` is made with: the one picked for it, else `shown`
+    /// (the template of the summary version on screen), else the default template setting, else General. An id this
+    /// Mac does not know (a user template made on the other OS, or deleted) is skipped, so the picker shows the
+    /// template the summary really uses.
+    func summaryTemplateID(for id: UUID, shown: String? = nil) -> String {
+        let known = Set((SummaryTemplate.builtIns + settings.summaryTemplates).map(\.id))
+        return [summaryTemplateChoice[id], shown, settings.defaultSummaryTemplateID]
+            .compactMap { $0 }
+            .first { known.contains($0) } ?? SummaryTemplate.generalID
     }
 
     /// Starts a summary or a question with `provider` and `model` (saved as the summary or chat default), beside the

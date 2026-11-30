@@ -2028,6 +2028,34 @@
         }
       }
     },
+    "A template shapes the sections of new summaries. The output format rules always apply." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una plantilla define las secciones de los resúmenes nuevos. Las reglas de formato de salida se aplican siempre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un gabarit définit les sections des nouveaux résumés. Les règles de format de sortie s’appliquent toujours."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mẫu quyết định các phần của bản tóm tắt mới. Quy tắc định dạng đầu ra luôn được áp dụng."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模板决定新摘要包含哪些部分。输出格式规则始终适用。"
+          }
+        }
+      }
+    },
     "AI" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2401,6 +2429,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加端点"
+          }
+        }
+      }
+    },
+    "Add Template" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir plantilla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un gabarit"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm mẫu"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加模板"
           }
         }
       }
@@ -7386,6 +7442,34 @@
         }
       }
     },
+    "Default template" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plantilla predeterminada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gabarit par défaut"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mẫu mặc định"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认模板"
+          }
+        }
+      }
+    },
     "Default transcription model" : {
       "localizations" : {
         "es" : {
@@ -10182,6 +10266,34 @@
         }
       }
     },
+    "Edit Template" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar plantilla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le gabarit"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sửa mẫu"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑模板"
+          }
+        }
+      }
+    },
     "Edit…" : {
       "localizations" : {
         "es" : {
@@ -12517,6 +12629,62 @@
         }
       }
     },
+    "Instructions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instrucciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instructions"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hướng dẫn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令"
+          }
+        }
+      }
+    },
+    "Interview" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrevista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entretien"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phỏng vấn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "面试"
+          }
+        }
+      }
+    },
     "It needs an index of your transcripts, built on this Mac by default." : {
       "localizations" : {
         "es" : {
@@ -13178,6 +13346,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "离开这台 Mac"
+          }
+        }
+      }
+    },
+    "Lecture" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clase"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cours"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bài giảng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讲座"
           }
         }
       }
@@ -15129,6 +15325,34 @@
         }
       }
     },
+    "New Template" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva plantilla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau gabarit"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mẫu mới"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建模板"
+          }
+        }
+      }
+    },
     "New calendars are watched too." : {
       "localizations" : {
         "es" : {
@@ -16091,6 +16315,34 @@
         }
       }
     },
+    "No templates yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay plantillas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de gabarit."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa có mẫu nào."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有模板。"
+          }
+        }
+      }
+    },
     "No transcript yet." : {
       "localizations" : {
         "es" : {
@@ -17005,6 +17257,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每天一次，将超过以下时长的已转写对话移到废纸篓。"
+          }
+        }
+      }
+    },
+    "One-on-one" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reunión individual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point individuel"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Họp 1:1"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一对一会议"
           }
         }
       }
@@ -20884,6 +21164,34 @@
         }
       }
     },
+    "Sales call" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llamada de ventas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appel commercial"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuộc gọi bán hàng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "销售电话"
+          }
+        }
+      }
+    },
     "Save" : {
       "comment" : "A button that saves a key to the Keychain.",
       "isCommentAutoGenerated" : true,
@@ -23347,6 +23655,34 @@
         }
       }
     },
+    "Standup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reunión diaria"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point quotidien"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Họp standup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "站会"
+          }
+        }
+      }
+    },
     "Start" : {
       "localizations" : {
         "es" : {
@@ -24886,6 +25222,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请告知你录制的对象。你需要负责取得他们的同意。"
+          }
+        }
+      }
+    },
+    "Template of the summary" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plantilla del resumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gabarit du résumé"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mẫu của bản tóm tắt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要模板"
           }
         }
       }
@@ -26541,6 +26905,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕录制已在中途停止"
+          }
+        }
+      }
+    },
+    "The sections the summary has and what goes in each." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las secciones del resumen y lo que va en cada una."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les sections du résumé et ce que chacune contient."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các phần của bản tóm tắt và nội dung của từng phần."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摘要包含哪些部分，以及每个部分写什么。"
           }
         }
       }
@@ -29218,6 +29610,34 @@
         }
       }
     },
+    "Used for new summaries. The template menu in the Summary tab picks another for one conversation." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usa para los resúmenes nuevos. El menú de plantillas de la pestaña Resumen elige otra para una conversación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisé pour les nouveaux résumés. Le menu des gabarits de l’onglet Résumé en choisit un autre pour une conversation."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dùng cho các bản tóm tắt mới. Menu mẫu trong tab Bản tóm tắt chọn mẫu khác cho một cuộc hội thoại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于新的摘要。“摘要”标签页中的模板菜单可为单个对话选择其他模板。"
+          }
+        }
+      }
+    },
     "Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too." : {
       "localizations" : {
         "es" : {
@@ -29784,6 +30204,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每周"
+          }
+        }
+      }
+    },
+    "Weekly review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisión semanal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilan hebdomadaire"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tổng kết tuần"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每周回顾"
           }
         }
       }
@@ -30372,6 +30820,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的对话尚未编入索引。"
+          }
+        }
+      }
+    },
+    "Your templates" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus plantillas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos gabarits"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mẫu của bạn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的模板"
           }
         }
       }

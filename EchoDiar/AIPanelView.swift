@@ -664,8 +664,10 @@ struct AIPanelView: View {
         return model.aiProviders.first { $0.id == provider }?.name ?? provider
     }
 
+    /// Its template's name (none for a summary saved before templates), model, date and whether it was stopped.
     private func versionDetails(_ version: SummaryVersion) -> String {
-        [versionModel(version), version.createdAt?.formatted(date: .abbreviated, time: .shortened),
+        [version.template.map { SummaryTemplate.displayName(id: $0, userTemplates: model.settings.summaryTemplates) },
+         versionModel(version), version.createdAt?.formatted(date: .abbreviated, time: .shortened),
          version.stopped ? String(localized: "Stopped") : nil]
             .compactMap { $0 }
             .joined(separator: " · ")
@@ -856,8 +858,8 @@ struct AIPanelView: View {
         .help("More")
     }
 
-    /// Inside the card, under the tab: Summary has "Copy as prompt" and its action, Chat the question row (with Send
-    /// only). Then the missing-model warning.
+    /// Inside the card, under the tab: Summary has "Copy as prompt", the template menu and its action, Chat the
+    /// question row (with Send only). Then the missing-model warning.
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
             busyElsewhere
@@ -867,6 +869,7 @@ struct AIPanelView: View {
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
                     copyButton
+                    templateMenu
                     if summaryJob != nil {
                         Button { model.stopAIJob(conversation.id) } label: {
                             Label("Summarizing", systemImage: "stop.fill")
@@ -981,6 +984,37 @@ struct AIPanelView: View {
         .buttonStyle(BottomBarButtonStyle(horizontalPadding: 0))
         .disabled(transcript == nil)
         .help("Copy the transcript as a summary prompt for any chat app")
+    }
+
+    /// The template the next summary and "Copy as prompt" use (`AppModel.summaryTemplateID`).
+    private var templateID: String {
+        model.summaryTemplateID(for: conversation.id, shown: shownSummary?.template)
+    }
+
+    /// The summary template: the built-ins, then the user's own; a pick is kept for this conversation.
+    private var templateMenu: some View {
+        let current = templateID
+        let userTemplates = model.settings.summaryTemplates
+        return Menu {
+            ForEach(SummaryTemplate.builtIns) { template in templateItem(template, current: current) }
+            if !userTemplates.isEmpty {
+                Divider()
+                ForEach(userTemplates) { template in templateItem(template, current: current) }
+            }
+        } label: {
+            AIMenuLabel(title: SummaryTemplate.displayName(id: current, userTemplates: userTemplates),
+                        systemImage: "list.bullet.rectangle")
+        }
+        .modifier(CompactMenu(maxWidth: 160, height: BottomBarButtonStyle.height))
+        .help("Template of the summary")
+    }
+
+    private func templateItem(_ template: SummaryTemplate, current: String) -> some View {
+        let id = conversation.id
+        return Toggle(template.displayName, isOn: Binding(
+            get: { template.id == current },
+            set: { if $0 { model.summaryTemplateChoice[id] = template.id } }
+        ))
     }
 
     /// Where the data goes with the tab's provider: off this Mac, and how far a CLI agent is contained.
@@ -1124,7 +1158,8 @@ struct AIPanelView: View {
         let markedSummary = summary.map { text in newestChecks.map { Checklist.marked(text, checked: $0) } ?? text }
         model.startAIJob(
             kind, conversation: conversation, transcript: transcript, summary: markedSummary, history: chat,
-            provider: provider, model: model.aiModel(for: provider, purpose: purpose))
+            provider: provider, model: model.aiModel(for: provider, purpose: purpose),
+            template: kind == .summary ? templateID : nil)
     }
 
     private func ask() {
@@ -1139,7 +1174,8 @@ struct AIPanelView: View {
         let prompt = PromptBuilder.copyPrompt(
             conversation: conversation, transcript: transcript, question: nil,
             languageSetting: model.settings.summaryLanguage, summaryLength: model.settings.summaryLength,
-            chatLength: model.settings.chatLength)
+            chatLength: model.settings.chatLength,
+            template: SummaryTemplate.resolve(id: templateID, userTemplates: model.settings.summaryTemplates))
         // Transient (nspasteboard.org) and this Mac only: clipboard managers and Universal Clipboard skip the transcript.
         let pasteboard = NSPasteboard.general
         let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
@@ -1350,6 +1386,27 @@ struct AILanguageMenu: View {
 
     static func languageBinding(_ model: AppModel) -> Binding<String> {
         Binding(get: { model.settings.summaryLanguage }, set: { value in model.updateSettings { $0.summaryLanguage = value } })
+    }
+}
+
+extension SummaryTemplate {
+    /// The name shown: a built-in's localized name, a user template's own.
+    var displayName: String {
+        switch id {
+        case Self.generalID: String(localized: "General")
+        case Self.oneOnOneID: String(localized: "One-on-one")
+        case Self.standupID: String(localized: "Standup")
+        case Self.interviewID: String(localized: "Interview")
+        case Self.salesCallID: String(localized: "Sales call")
+        case Self.lectureID: String(localized: "Lecture")
+        default: name
+        }
+    }
+
+    /// The shown name of the template with `id`; "Custom" for an id this Mac does not know (a user template made on
+    /// the other OS, or deleted).
+    static func displayName(id: String, userTemplates: [SummaryTemplate]) -> String {
+        (builtIns + userTemplates).first { $0.id == id }?.displayName ?? String(localized: "Custom")
     }
 }
 

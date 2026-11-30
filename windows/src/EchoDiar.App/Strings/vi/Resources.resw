@@ -98,6 +98,10 @@
     <value>Khoá API</value>
     <comment>API Keys</comment>
   </data>
+  <data name="ATemplateShapesTheSectionsOfNewSummariesTheOutputFormatRules" xml:space="preserve">
+    <value>Mẫu quyết định các phần của bản tóm tắt mới. Quy tắc định dạng đầu ra luôn được áp dụng.</value>
+    <comment>A template shapes the sections of new summaries. The output format rules always apply.</comment>
+  </data>
   <data name="About" xml:space="preserve">
     <value>Giới thiệu</value>
     <comment>About</comment>
@@ -137,6 +141,10 @@
   <data name="AddEndpoint" xml:space="preserve">
     <value>Thêm endpoint</value>
     <comment>Add Endpoint</comment>
+  </data>
+  <data name="AddTemplate" xml:space="preserve">
+    <value>Thêm mẫu</value>
+    <comment>Add Template</comment>
   </data>
   <data name="Added" xml:space="preserve">
     <value>Đã thêm</value>
@@ -966,6 +974,10 @@
     <value>Ngôn ngữ mặc định</value>
     <comment>Default language</comment>
   </data>
+  <data name="DefaultTemplate" xml:space="preserve">
+    <value>Mẫu mặc định</value>
+    <comment>Default template</comment>
+  </data>
   <data name="DefaultTranscriptionModel" xml:space="preserve">
     <value>Mô hình chép lời mặc định</value>
     <comment>Default transcription model</comment>
@@ -1358,6 +1370,10 @@
     <value>Sửa sự kiện</value>
     <comment>Edit Event</comment>
   </data>
+  <data name="EditTemplate" xml:space="preserve">
+    <value>Sửa mẫu</value>
+    <comment>Edit Template</comment>
+  </data>
   <data name="Edit_2" xml:space="preserve">
     <value>Sửa…</value>
     <comment>Edit…</comment>
@@ -1730,6 +1746,14 @@
     <value>Đang cài đặt bản cập nhật… {0}%</value>
     <comment>Installing the update… %lld%%</comment>
   </data>
+  <data name="Instructions" xml:space="preserve">
+    <value>Hướng dẫn</value>
+    <comment>Instructions</comment>
+  </data>
+  <data name="Interview" xml:space="preserve">
+    <value>Phỏng vấn</value>
+    <comment>Interview</comment>
+  </data>
   <data name="IsAlreadyUsedByAnotherAppPickAnotherShortcut" xml:space="preserve">
     <value>{0} đã được một ứng dụng khác sử dụng. Hãy chọn phím tắt khác.</value>
     <comment>%@ is already used by another app. Pick another shortcut.</comment>
@@ -1881,6 +1905,10 @@
   <data name="LeavesThisPC_2" xml:space="preserve">
     <value>Rời khỏi máy tính này</value>
     <comment>Leaves this PC</comment>
+  </data>
+  <data name="Lecture" xml:space="preserve">
+    <value>Bài giảng</value>
+    <comment>Lecture</comment>
   </data>
   <data name="Library" xml:space="preserve">
     <value>Thư viện</value>
@@ -2310,6 +2338,10 @@
     <value>Sự kiện mới…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewTemplate" xml:space="preserve">
+    <value>Mẫu mới</value>
+    <comment>New Template</comment>
+  </data>
   <data name="NextMatch" xml:space="preserve">
     <value>Kết quả tiếp theo</value>
     <comment>Next match</comment>
@@ -2437,6 +2469,10 @@
   <data name="NoSystemAudio" xml:space="preserve">
     <value>Không có âm thanh hệ thống</value>
     <comment>No system audio</comment>
+  </data>
+  <data name="NoTemplatesYet" xml:space="preserve">
+    <value>Chưa có mẫu nào.</value>
+    <comment>No templates yet.</comment>
   </data>
   <data name="NoTranscriptYet" xml:space="preserve">
     <value>Chưa có bản chép lời.</value>
@@ -2593,6 +2629,10 @@
   <data name="OnceADayMovesTranscribedConversationsOlderThanTheAgeBelowToT_2" xml:space="preserve">
     <value>Mỗi ngày một lần, chuyển các cuộc hội thoại đã chép lời cũ hơn mốc thời gian bên dưới vào Thùng rác.</value>
     <comment>Once a day, moves transcribed conversations older than the age below to the Trash.</comment>
+  </data>
+  <data name="OneOnOne" xml:space="preserve">
+    <value>Họp 1:1</value>
+    <comment>One-on-one</comment>
   </data>
   <data name="OnePerLineNameValueSavedInTheSettingsFilePutAPIKeysInTheAPIK" xml:space="preserve">
     <value>Mỗi dòng một header, dạng Tên: giá trị. Được lưu trong tệp cài đặt: hãy nhập khoá API vào ô Khoá API.</value>
@@ -3242,6 +3282,10 @@
     <value>{0}: {1}</value>
     <comment>%@: %@</comment>
   </data>
+  <data name="SalesCall" xml:space="preserve">
+    <value>Cuộc gọi bán hàng</value>
+    <comment>Sales call</comment>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>Lưu</value>
     <comment>Save</comment>
@@ -3614,6 +3658,10 @@
     <value>Xếp chồng hai khung</value>
     <comment>Stack Panes</comment>
   </data>
+  <data name="Standup" xml:space="preserve">
+    <value>Họp standup</value>
+    <comment>Standup</comment>
+  </data>
   <data name="Start" xml:space="preserve">
     <value>Bắt đầu</value>
     <comment>Start</comment>
@@ -3837,6 +3885,10 @@
   <data name="TellThePeopleYouRecordYouAreResponsibleForTheirConsent" xml:space="preserve">
     <value>Hãy báo cho những người bạn ghi âm. Bạn chịu trách nhiệm về sự đồng ý của họ.</value>
     <comment>Tell the people you record. You are responsible for their consent.</comment>
+  </data>
+  <data name="TemplateOfTheSummary" xml:space="preserve">
+    <value>Mẫu của bản tóm tắt</value>
+    <comment>Template of the summary</comment>
   </data>
   <data name="Test" xml:space="preserve">
     <value>Kiểm tra</value>
@@ -4093,6 +4145,10 @@
   <data name="TheScreenWasRecordedUntilItStopped" xml:space="preserve">
     <value>Màn hình đã được ghi cho đến khi dừng</value>
     <comment>The screen was recorded until it stopped</comment>
+  </data>
+  <data name="TheSectionsTheSummaryHasAndWhatGoesInEach" xml:space="preserve">
+    <value>Các phần của bản tóm tắt và nội dung của từng phần.</value>
+    <comment>The sections the summary has and what goes in each.</comment>
   </data>
   <data name="TheSelectedAppStoppedPlayingAudioBeforeRecordingCouldResume" xml:space="preserve">
     <value>Ứng dụng đã chọn ngừng phát âm thanh trước khi có thể tiếp tục ghi âm.</value>
@@ -4606,6 +4662,10 @@
     <value>Dùng cho các bản tóm tắt mới. Menu mô hình trong tab Bản tóm tắt cũng thay đổi được mô hình này.</value>
     <comment>Used for new summaries. The model menu in the Summary tab changes it too.</comment>
   </data>
+  <data name="UsedForNewSummariesTheTemplateMenuInTheSummaryTabPicksAnothe" xml:space="preserve">
+    <value>Dùng cho các bản tóm tắt mới. Menu mẫu trong tab Bản tóm tắt chọn mẫu khác cho một cuộc hội thoại.</value>
+    <comment>Used for new summaries. The template menu in the Summary tab picks another for one conversation.</comment>
+  </data>
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>Dùng cho câu hỏi trong tab Trò chuyện và Trò chuyện thư viện. Menu mô hình trong tab Trò chuyện cũng thay đổi được mô hình này.</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
@@ -4705,6 +4765,10 @@
   <data name="Weekly" xml:space="preserve">
     <value>Hàng tuần</value>
     <comment>Weekly</comment>
+  </data>
+  <data name="WeeklyReview" xml:space="preserve">
+    <value>Tổng kết tuần</value>
+    <comment>Weekly review</comment>
   </data>
   <data name="WelcomeToEchoDiar" xml:space="preserve">
     <value>Chào mừng bạn đến với EchoDiar</value>
@@ -4825,6 +4889,10 @@
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>Đã đạt giới hạn phiên trực tiếp trong gói {0} của bạn.</value>
     <comment>Your %@ plan's limit on live sessions was reached.</comment>
+  </data>
+  <data name="YourTemplates" xml:space="preserve">
+    <value>Mẫu của bạn</value>
+    <comment>Your templates</comment>
   </data>
   <data name="ZoomGoogleMeetMicrosoftTeamsOrWebexLinkInTheEvent" xml:space="preserve">
     <value>Có liên kết Zoom, Google Meet, Microsoft Teams hoặc Webex trong sự kiện.</value>

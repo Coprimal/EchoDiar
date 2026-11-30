@@ -98,6 +98,10 @@
     <value>API 密钥</value>
     <comment>API Keys</comment>
   </data>
+  <data name="ATemplateShapesTheSectionsOfNewSummariesTheOutputFormatRules" xml:space="preserve">
+    <value>模板决定新摘要包含哪些部分。输出格式规则始终适用。</value>
+    <comment>A template shapes the sections of new summaries. The output format rules always apply.</comment>
+  </data>
   <data name="About" xml:space="preserve">
     <value>关于</value>
     <comment>About</comment>
@@ -137,6 +141,10 @@
   <data name="AddEndpoint" xml:space="preserve">
     <value>添加端点</value>
     <comment>Add Endpoint</comment>
+  </data>
+  <data name="AddTemplate" xml:space="preserve">
+    <value>添加模板</value>
+    <comment>Add Template</comment>
   </data>
   <data name="Added" xml:space="preserve">
     <value>已添加</value>
@@ -966,6 +974,10 @@
     <value>默认语言</value>
     <comment>Default language</comment>
   </data>
+  <data name="DefaultTemplate" xml:space="preserve">
+    <value>默认模板</value>
+    <comment>Default template</comment>
+  </data>
   <data name="DefaultTranscriptionModel" xml:space="preserve">
     <value>默认转写模型</value>
     <comment>Default transcription model</comment>
@@ -1358,6 +1370,10 @@
     <value>编辑日程</value>
     <comment>Edit Event</comment>
   </data>
+  <data name="EditTemplate" xml:space="preserve">
+    <value>编辑模板</value>
+    <comment>Edit Template</comment>
+  </data>
   <data name="Edit_2" xml:space="preserve">
     <value>编辑…</value>
     <comment>Edit…</comment>
@@ -1730,6 +1746,14 @@
     <value>正在安装更新… {0}%</value>
     <comment>Installing the update… %lld%%</comment>
   </data>
+  <data name="Instructions" xml:space="preserve">
+    <value>指令</value>
+    <comment>Instructions</comment>
+  </data>
+  <data name="Interview" xml:space="preserve">
+    <value>面试</value>
+    <comment>Interview</comment>
+  </data>
   <data name="IsAlreadyUsedByAnotherAppPickAnotherShortcut" xml:space="preserve">
     <value>{0} 已被其他应用使用。请选择其他快捷键。</value>
     <comment>%@ is already used by another app. Pick another shortcut.</comment>
@@ -1881,6 +1905,10 @@
   <data name="LeavesThisPC_2" xml:space="preserve">
     <value>离开这台电脑</value>
     <comment>Leaves this PC</comment>
+  </data>
+  <data name="Lecture" xml:space="preserve">
+    <value>讲座</value>
+    <comment>Lecture</comment>
   </data>
   <data name="Library" xml:space="preserve">
     <value>资料库</value>
@@ -2310,6 +2338,10 @@
     <value>新建日程…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewTemplate" xml:space="preserve">
+    <value>新建模板</value>
+    <comment>New Template</comment>
+  </data>
   <data name="NextMatch" xml:space="preserve">
     <value>下一个结果</value>
     <comment>Next match</comment>
@@ -2437,6 +2469,10 @@
   <data name="NoSystemAudio" xml:space="preserve">
     <value>没有系统音频</value>
     <comment>No system audio</comment>
+  </data>
+  <data name="NoTemplatesYet" xml:space="preserve">
+    <value>还没有模板。</value>
+    <comment>No templates yet.</comment>
   </data>
   <data name="NoTranscriptYet" xml:space="preserve">
     <value>还没有转写文本。</value>
@@ -2593,6 +2629,10 @@
   <data name="OnceADayMovesTranscribedConversationsOlderThanTheAgeBelowToT_2" xml:space="preserve">
     <value>每天一次，将超过以下时长的已转写对话移到废纸篓。</value>
     <comment>Once a day, moves transcribed conversations older than the age below to the Trash.</comment>
+  </data>
+  <data name="OneOnOne" xml:space="preserve">
+    <value>一对一会议</value>
+    <comment>One-on-one</comment>
   </data>
   <data name="OnePerLineNameValueSavedInTheSettingsFilePutAPIKeysInTheAPIK" xml:space="preserve">
     <value>每行一个，格式为“名称: 值”。保存在设置文件中：请将 API 密钥填入“API 密钥”栏。</value>
@@ -3242,6 +3282,10 @@
     <value>{0}：{1}</value>
     <comment>%@: %@</comment>
   </data>
+  <data name="SalesCall" xml:space="preserve">
+    <value>销售电话</value>
+    <comment>Sales call</comment>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>存储</value>
     <comment>Save</comment>
@@ -3614,6 +3658,10 @@
     <value>上下排列</value>
     <comment>Stack Panes</comment>
   </data>
+  <data name="Standup" xml:space="preserve">
+    <value>站会</value>
+    <comment>Standup</comment>
+  </data>
   <data name="Start" xml:space="preserve">
     <value>开始</value>
     <comment>Start</comment>
@@ -3837,6 +3885,10 @@
   <data name="TellThePeopleYouRecordYouAreResponsibleForTheirConsent" xml:space="preserve">
     <value>请告知你录制的对象。你需要负责取得他们的同意。</value>
     <comment>Tell the people you record. You are responsible for their consent.</comment>
+  </data>
+  <data name="TemplateOfTheSummary" xml:space="preserve">
+    <value>摘要模板</value>
+    <comment>Template of the summary</comment>
   </data>
   <data name="Test" xml:space="preserve">
     <value>测试</value>
@@ -4093,6 +4145,10 @@
   <data name="TheScreenWasRecordedUntilItStopped" xml:space="preserve">
     <value>屏幕录制已在中途停止</value>
     <comment>The screen was recorded until it stopped</comment>
+  </data>
+  <data name="TheSectionsTheSummaryHasAndWhatGoesInEach" xml:space="preserve">
+    <value>摘要包含哪些部分，以及每个部分写什么。</value>
+    <comment>The sections the summary has and what goes in each.</comment>
   </data>
   <data name="TheSelectedAppStoppedPlayingAudioBeforeRecordingCouldResume" xml:space="preserve">
     <value>所选应用在录音继续之前停止了播放音频。</value>
@@ -4606,6 +4662,10 @@
     <value>用于新的摘要。“摘要”标签页中的模型菜单也可以更改它。</value>
     <comment>Used for new summaries. The model menu in the Summary tab changes it too.</comment>
   </data>
+  <data name="UsedForNewSummariesTheTemplateMenuInTheSummaryTabPicksAnothe" xml:space="preserve">
+    <value>用于新的摘要。“摘要”标签页中的模板菜单可为单个对话选择其他模板。</value>
+    <comment>Used for new summaries. The template menu in the Summary tab picks another for one conversation.</comment>
+  </data>
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>用于“聊天”标签页和“资料库聊天”中的提问。“聊天”标签页中的模型菜单也可以更改它。</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
@@ -4705,6 +4765,10 @@
   <data name="Weekly" xml:space="preserve">
     <value>每周</value>
     <comment>Weekly</comment>
+  </data>
+  <data name="WeeklyReview" xml:space="preserve">
+    <value>每周回顾</value>
+    <comment>Weekly review</comment>
   </data>
   <data name="WelcomeToEchoDiar" xml:space="preserve">
     <value>欢迎使用 EchoDiar</value>
@@ -4825,6 +4889,10 @@
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>已达到你的 {0} 套餐的实时会话上限。</value>
     <comment>Your %@ plan's limit on live sessions was reached.</comment>
+  </data>
+  <data name="YourTemplates" xml:space="preserve">
+    <value>你的模板</value>
+    <comment>Your templates</comment>
   </data>
   <data name="ZoomGoogleMeetMicrosoftTeamsOrWebexLinkInTheEvent" xml:space="preserve">
     <value>日程中包含 Zoom、Google Meet、Microsoft Teams 或 Webex 链接。</value>
