@@ -341,6 +341,27 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(available, config.IsAvailable(hasKey));
     }
 
+    // Offline mode keeps providers whose host is on this PC, never a CLI or a speech-to-text vendor (same rows as macOS).
+    [Theory]
+    [InlineData("openai", null, false)]
+    [InlineData("anthropic", null, false)]
+    [InlineData("azure", null, false)]
+    [InlineData("deepgram", null, false)]
+    [InlineData("claude-cli", null, false)]
+    [InlineData("ollama", null, true)]
+    [InlineData("lmstudio", null, true)]
+    [InlineData("ollama", "http://192.168.1.5:11434", false)]
+    [InlineData("ollama", " http://localhost:11434 ", true)]
+    [InlineData("anthropic", "http://127.0.0.1:8082", true)]
+    [InlineData("custom", "http://[::1]:8080/v1", true)]
+    [InlineData("custom", "https://h/v1", false)]
+    [InlineData("custom", "http://localhost.example.com/v1", false)]
+    [InlineData("custom", "", false)]
+    public void WorksOffline(string id, string? baseURL, bool works)
+    {
+        Assert.Equal(works, Config(id, enabled: true, baseURL: baseURL).WorksOffline);
+    }
+
     // Every reference points at id; savedEnabled null = the provider was never saved to Providers (its preset applies).
     [Theory]
     [InlineData("openai", false, true)]
@@ -496,7 +517,7 @@ public sealed class SettingsTests : IDisposable
           "stackedPanes": false, "screenFPS": 15, "screenQuality": 0.75, "screenShowsCursor": true,
           "screenShowsClicks": false, "screenTranscribes": true, "transcriptVideoLayout": "stacked",
           "screenCamera": false, "screenKeyStrokes": false, "screenAllKeys": false, "screenRecordingEnabled": false,
-          "screenCameraBlur": true, "menuBarRecordingDetail": "fileSize"
+          "screenCameraBlur": true, "menuBarRecordingDetail": "fileSize", "offlineMode": false, "vocabulary": []
         }
         """;
 }

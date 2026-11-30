@@ -4,8 +4,8 @@ import EchoTranscribe
 import SwiftUI
 
 /// The Transcription tab: the default language with the transcribe-while-recording switch and deleting the audio
-/// after transcription, the default transcription model (with the cloud engine's live options), and speaker
-/// separation with the default diarizer. The local models are downloaded in AI Providers › Local AI.
+/// after transcription, the default transcription model (with the cloud engine's live options), the custom vocabulary,
+/// and speaker separation with the default diarizer. The local models are downloaded in AI Providers › Local AI.
 struct ModelsSettingsView: View {
     let model: AppModel
 
@@ -16,6 +16,7 @@ struct ModelsSettingsView: View {
                 DefaultEnginePicker(kind: .asr, model: model)
                 if let config = model.defaultCloudConfig { CloudLiveOptions(config: config, model: model) }
             }
+            VocabularySection(model: model)
             Section("Speakers") {
                 SpeakerSeparationToggle(model: model)
                 if model.settings.diarization { SpeakerCountPicker(model: model) }
@@ -41,7 +42,7 @@ struct ModelsSettingsView: View {
                 ForEach(idleMinutesOptions, id: \.self) { Text("\($0) min").tag($0) }
             } label: {
                 Text("Free unused models after")
-                Text("While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.")
+                Text("While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.")
             }
             // Also in Storage › Audio: the same setting.
             Toggle(isOn: model.setting(\.deleteAudioAfterTranscription)) {
@@ -61,6 +62,72 @@ struct ModelsSettingsView: View {
     private var defaultLanguage: Binding<String> {
         Binding(get: { model.settings.defaultLanguage },
                 set: { code in model.updateSettings { $0.defaultLanguage = code } })
+    }
+}
+
+/// The custom vocabulary (`AppSettings.vocabulary`): a field that adds a term (Return or Add), then the terms as rows
+/// with a remove button. Stores the trimmed term as typed; `Vocabulary` cleans the terms where they are used. Add is
+/// refused for a term `Vocabulary` would drop for its length, and once the list holds `Vocabulary.maxTerms` terms.
+private struct VocabularySection: View {
+    let model: AppModel
+    @State private var newTerm = ""
+
+    private var terms: [String] { model.settings.vocabulary }
+    private var trimmed: String { newTerm.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var full: Bool { terms.count >= Vocabulary.maxTerms }
+    private var tooLong: Bool { trimmed.utf16.count > Vocabulary.maxTermLength }
+    private var canAdd: Bool { !trimmed.isEmpty && !tooLong && !full }
+
+    var body: some View {
+        Section {
+            HStack {
+                TextField("New term", text: $newTerm, prompt: Text("Name or term"))
+                    .onSubmit(add)
+                Button("Add", action: add)
+                    .controlSize(.small)
+                    .disabled(!canAdd)
+            }
+            if full || tooLong {
+                Text("Up to \(Vocabulary.maxTerms) terms of \(Vocabulary.maxTermLength) characters.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            // By offset: a hand-edited settings file may hold the same term twice.
+            ForEach(Array(terms.enumerated()), id: \.offset) { index, term in
+                HStack {
+                    Text(term)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 8)
+                    Button("Remove", systemImage: "minus.circle") { remove(at: index) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Remove")
+                }
+            }
+        } header: {
+            SectionHeader(
+                title: "Vocabulary",
+                description: "Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.")
+        }
+    }
+
+    /// Adds the trimmed term; a case-insensitive duplicate of a listed term only clears the field.
+    private func add() {
+        guard canAdd else { return }
+        let term = trimmed
+        let key = term.lowercased()
+        if !terms.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == key }) {
+            model.updateSettings { $0.vocabulary.append(term) }
+        }
+        newTerm = ""
+    }
+
+    private func remove(at index: Int) {
+        model.updateSettings { settings in
+            guard settings.vocabulary.indices.contains(index) else { return }
+            settings.vocabulary.remove(at: index)
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using EchoDiar.Core;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 
@@ -216,19 +217,20 @@ public sealed record LiveChatPlan(IReadOnlyList<string> Summaries, IReadOnlyList
 
     /// <summary>
     /// The characters of live lines (and catch-up texts) that fit <paramref name="contextWindow"/> beside the live
-    /// chat's instructions, header, <paramref name="history"/> and <paramref name="question"/>, as the summaries count
-    /// them (<see cref="TranscriptChunker"/>: UTF-8 bytes / 4 per token, 20% kept for the answer); characters (text
+    /// chat's instructions, header, <paramref name="history"/>, <paramref name="question"/> and
+    /// <paramref name="vocabulary"/>'s spelling line (which <see cref="AIService"/> adds; null = none), as the summaries
+    /// count them (<see cref="TranscriptChunker"/>: UTF-8 bytes / 4 per token, 20% kept for the answer); characters (text
     /// elements, as <see cref="Make"/> counts them) per byte of <paramref name="lines"/>' text, so accented and CJK text
     /// count as many tokens as for a summary (Swift <c>LiveChatPlan.characterBudget</c>).
     /// </summary>
     public static int CharacterBudget(
         int contextWindow, IReadOnlyList<CatchUpLine> lines, string title, DateTimeOffset startedAt, double elapsed,
         string question, IReadOnlyList<LLMMessage> history, OutputLanguage? language,
-        AnswerLength length = AnswerLength.Full)
+        AnswerLength length = AnswerLength.Full, Vocabulary? vocabulary = null)
     {
         var empty = new LiveChatPlan([], [], Omitted: true);
-        var instructions = PromptBuilder.LiveQuestionMessages(
-                empty, title, startedAt, elapsed, question, history, language, length)
+        var instructions = PromptBuilder.WithSpellingLine(PromptBuilder.LiveQuestionMessages(
+                empty, title, startedAt, elapsed, question, history, language, length), vocabulary)
             .Sum(m => TranscriptChunker.EstimateTokens(m.Content));
         var bytes = TranscriptChunker.Budget(contextWindow, instructions) * 4;
         var textBytes = lines.Sum(l => Encoding.UTF8.GetByteCount(l.Text));
@@ -242,7 +244,8 @@ public sealed record LiveChatPlan(IReadOnlyList<string> Summaries, IReadOnlyList
 /// Prompts for summaries (single pass, map, reduce), catch-ups, Q&amp;A, chat titles and "Copy as prompt" (Swift <c>PromptBuilder</c>).
 /// Instructions go only in the system message; the transcript, notes, meeting title, speaker names and chat questions
 /// (all user or model data) go only in the user message, escaped (inside tagged blocks whose tags the data cannot close,
-/// except the bare questions of a title request).
+/// except the bare questions of a title request). The one exception is the custom vocabulary's spelling line
+/// (<see cref="WithSpellingLine"/>), escaped at the end of the system message.
 /// </summary>
 public static partial class PromptBuilder
 {
@@ -253,6 +256,36 @@ public static partial class PromptBuilder
     public sealed record LibrarySource(int Number, string Title, DateTimeOffset Date, IReadOnlyList<string> Passages);
 
     // Messages
+
+    /// <summary>
+    /// <paramref name="messages"/> with <paramref name="vocabulary"/>'s spelling line, escaped, appended on its own line to
+    /// the end of the system message's last part (its cache mark kept), so the instructions before it stay a stable
+    /// prefix; <paramref name="messages"/> itself when there are no terms (null = none) or no system message.
+    /// </summary>
+    public static IReadOnlyList<LLMMessage> WithSpellingLine(IReadOnlyList<LLMMessage> messages, Vocabulary? vocabulary)
+    {
+        var line = vocabulary?.SpellingLine ?? "";
+        if (line.Length == 0) return messages;
+        for (var index = 0; index < messages.Count; index++)
+        {
+            if (messages[index].Role != LLMRole.System) continue;
+            var parts = messages[index].Parts;
+            if (parts.IsEmpty) return messages;
+            var last = parts[^1];
+            var spelled = messages.ToList();
+            spelled[index] = LLMMessage.FromParts(
+                LLMRole.System, parts.SetItem(parts.Length - 1, last with { Text = last.Text + "\n" + Escape(line) }));
+            return spelled;
+        }
+        return messages;
+    }
+
+    /// <summary>The estimated tokens <see cref="WithSpellingLine"/> adds for <paramref name="vocabulary"/>; 0 with no terms.</summary>
+    public static int SpellingLineTokens(Vocabulary? vocabulary)
+    {
+        var line = vocabulary?.SpellingLine ?? "";
+        return line.Length == 0 ? 0 : TranscriptChunker.EstimateTokens("\n" + line);
+    }
 
     /// <summary>One call that summarizes the whole transcript, <paramref name="length"/> long.</summary>
     public static List<LLMMessage> SummaryMessages(

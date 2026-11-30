@@ -49,6 +49,28 @@ struct ProviderAvailabilityTests {
         #expect(config.isAvailable(hasKey: hasKey) == available)
     }
 
+    /// Offline mode keeps providers whose host is on this Mac, never a CLI or a speech-to-text vendor.
+    // (provider, baseURL override, works offline)
+    @Test(arguments: [
+        ("openai", nil, false),
+        ("anthropic", nil, false),
+        ("azure", nil, false),
+        ("deepgram", nil, false),
+        ("claude-cli", nil, false),
+        ("ollama", nil, true),
+        ("lmstudio", nil, true),
+        ("ollama", "http://192.168.1.5:11434", false),
+        ("ollama", " http://localhost:11434 ", true),
+        ("anthropic", "http://127.0.0.1:8082", true),
+        ("custom", "http://[::1]:8080/v1", true),
+        ("custom", "https://h/v1", false),
+        ("custom", "http://localhost.example.com/v1", false),
+        ("custom", "", false),
+    ] as [(String, String?, Bool)])
+    func worksOffline(id: String, baseURL: String?, works: Bool) {
+        #expect(Self.config(id, enabled: true, baseURL: baseURL).worksOffline == works)
+    }
+
     /// Every reference points at `id`; `saved` nil = the provider was never saved to `providers` (its preset applies).
     // (provider, saved config enabled (nil = not saved), references cleared and id excluded)
     @Test(arguments: [

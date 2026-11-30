@@ -1,3 +1,4 @@
+import EchoCore
 @testable import EchoTranscribe
 import Foundation
 import Testing
@@ -47,6 +48,12 @@ struct WhisperKitSpeechTextTests {
             "Thanks for watching!", "Hãy đăng ký kênh để ủng hộ kênh nhé!", "- Sous-titrage ST' 501",
             "Subtítulos por la comunidad de Amara.org", "字幕由志愿者社区提供", "Bonjour, on commence la réunion.",
             "Can we enable subtitles by default?", "On doit prévoir le sous-titrage de la vidéo.", "字幕由谁提供？",
+            "Untertitel im Auftrag des ZDF, 2021", "Редактор субтитров А.Синецкая", "Субтитры сделал DimaTorzok",
+            "Captions by the Example Captioning Team", "– Корректор А. Егорова", "Les sous-titres sont activés",
+            "Untertitel der Präsentation müssen wir noch prüfen, bevor wir das Video morgen veröffentlichen.",
+            "We still need captions by Friday for the launch video.", "Субтитры создаются автоматически.",
+            "Untertitelung des NDR", "Captioned by Example Media", "Sottotitoli a cura di QTSS",
+            "Legendas pela comunidade", "Napisy wykonane przez zespół", "Ondertiteling door de NOS",
         ]
         let speech = (0..<(2 * texts.count * rate)).map {
             Float(0.1 * sin(2 * Double.pi * 220 * Double($0) / Double(rate)))
@@ -62,7 +69,9 @@ struct WhisperKitSpeechTextTests {
                 results, in: speech, offset: 0, detectLanguage: false, voicing: voicing)
             #expect(kept.map(\.text) == [
                 "Bonjour, on commence la réunion.", "Can we enable subtitles by default?",
-                "On doit prévoir le sous-titrage de la vidéo.", "字幕由谁提供？",
+                "On doit prévoir le sous-titrage de la vidéo.", "字幕由谁提供？", "Les sous-titres sont activés",
+                "Untertitel der Präsentation müssen wir noch prüfen, bevor wir das Video morgen veröffentlichen.",
+                "We still need captions by Friday for the launch video.", "Субтитры создаются автоматически.",
             ])
         }
     }
@@ -98,6 +107,59 @@ struct WhisperKitSpeechTextTests {
                 results, in: noise, offset: 0, detectLanguage: false, voicing: voicing)
             #expect(kept.map(\.text) == ["Merci."])
         }
+    }
+
+    /// Guards the vocabulary prompt read-back: with a prompt, a line that is only the prompt is dropped and a leading
+    /// read-back is stripped from real speech; without one, the same lines come out as before.
+    @Test func dropsPromptEchoOnlyWithAPrompt() throws {
+        let prompt = try #require(Vocabulary(["Kubernetes", "Postgres", "Grafana"]).whisperPrompt)
+        #expect(prompt == "We talk about Kubernetes, Postgres and Grafana.")
+        let echo = " We talk about Kubernetes, Postgres and Grafana."
+        let labelled = " We talk about Kubernetes, Postgres and Grafana. So the cluster is down."
+        let mention = " Kubernetes is down again."
+
+        #expect(WhisperKitEngine.speechText(echo) == "We talk about Kubernetes, Postgres and Grafana.")
+        #expect(WhisperKitEngine.speechText(labelled)
+            == "We talk about Kubernetes, Postgres and Grafana. So the cluster is down.")
+        #expect(WhisperKitEngine.speechText(mention) == "Kubernetes is down again.")
+
+        #expect(WhisperKitEngine.speechText(echo, prompt: prompt) == "")
+        #expect(WhisperKitEngine.speechText(" Kubernetes, Postgres and Grafana", prompt: prompt) == "")
+        #expect(WhisperKitEngine.speechText(labelled, prompt: prompt) == "So the cluster is down.")
+        #expect(WhisperKitEngine.speechText(mention, prompt: prompt) == "Kubernetes is down again.")
+        #expect(WhisperKitEngine.speechText(" [Music] We talk about Kubernetes, Postgres and Grafana. ...",
+                                            prompt: prompt) == "")
+
+        let rate = 16_000
+        let speech = (0..<(6 * rate)).map { Float(0.1 * sin(2 * Double.pi * 220 * Double($0) / Double(rate))) }
+        let segments = [echo, labelled, mention].enumerated().map { index, text in
+            TranscriptionSegment(start: Float(2 * index), end: Float(2 * index + 2), text: text)
+        }
+        let results = [TranscriptionResult(
+            text: "", segments: segments, language: "en", timings: TranscriptionTimings())]
+        let kept = WhisperKitEngine.speechSegments(
+            results, in: speech, offset: 0, detectLanguage: false, voicing: nil, prompt: prompt)
+        #expect(kept.map(\.text) == ["So the cluster is down.", "Kubernetes is down again."])
+        let unfiltered = WhisperKitEngine.speechSegments(
+            results, in: speech, offset: 0, detectLanguage: false, voicing: nil)
+        #expect(unfiltered.count == 3)
+    }
+
+    /// Guards the Whisper prompt's token cap: WhisperKit's decoder holds 224 tokens and keeps only the prompt's last
+    /// 111, so the prompt is cut to whole leading terms within `maxPromptTokens`, keeping its lead-in.
+    @Test func promptIsCappedInTokensByLeadingTerms() throws {
+        let vocabulary = Vocabulary((10..<60).map { "Term\($0)" })
+        let words = { (text: String) in text.split(separator: " ").map { _ in 1 } }
+        let fitted = try #require(WhisperKitEngine.fittingPrompt(vocabulary, encode: words))
+        #expect(fitted.tokens.count <= WhisperKitEngine.maxPromptTokens)
+        #expect(fitted.text.hasPrefix("We talk about Term10, Term11"))
+        let kept = (1...50).last(where: { vocabulary.whisperPrompt(maxTerms: $0) == fitted.text }) ?? 0
+        #expect(kept > 0)
+        #expect(words(vocabulary.whisperPrompt(maxTerms: kept + 1) ?? "").count > WhisperKitEngine.maxPromptTokens)
+        // A prompt that fits is kept whole; one term alone over the cap gives no prompt.
+        #expect(WhisperKitEngine.fittingPrompt(Vocabulary(["Kubernetes"]), encode: words)?.text
+            == "We talk about Kubernetes.")
+        #expect(WhisperKitEngine.fittingPrompt(vocabulary) { _ in Array(0...60) } == nil)
     }
 
     /// Guards that the Silero model ships in `Bundle.module`: without it the speech gate is silently off.

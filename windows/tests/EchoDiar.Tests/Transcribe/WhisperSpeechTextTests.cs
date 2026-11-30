@@ -1,3 +1,4 @@
+using EchoDiar.Core;
 using EchoDiar.Transcribe.Engines;
 
 namespace EchoDiar.Tests.Transcribe;
@@ -69,9 +70,77 @@ public sealed class WhisperSpeechTextTests
             ("Can we enable subtitles by default?", false),
             ("On doit prévoir le sous-titrage de la vidéo.", false),
             ("字幕由谁提供？", false),
+            ("Untertitel im Auftrag des ZDF, 2021", true),
+            ("Редактор субтитров А.Синецкая", true),
+            ("Субтитры сделал DimaTorzok", true),
+            ("Captions by the Example Captioning Team", true),
+            ("– Корректор А. Егорова", true),
+            ("Les sous-titres sont activés", false),
+            ("Untertitel der Präsentation müssen wir noch prüfen, bevor wir das Video morgen veröffentlichen.", false),
+            ("We still need captions by Friday for the launch video.", false),
+            ("Субтитры создаются автоматически.", false),
+            ("Untertitelung des NDR", true),
+            ("Captioned by Example Media", true),
+            ("Sottotitoli a cura di QTSS", true),
+            ("Legendas pela comunidade", true),
+            ("Napisy wykonane przez zespół", true),
+            ("Ondertiteling door de NOS", true),
         })
         {
             Assert.True(WhisperEngine.IsSubtitleCredit(text) == credit, text);
         }
+    }
+
+    // Guards the vocabulary prompt read-back: with a prompt, a line that is only the prompt is dropped and a leading
+    // read-back is stripped from real speech; without one, the same lines come out as before.
+    [Fact]
+    public void DropsPromptEchoOnlyWithAPrompt()
+    {
+        var prompt = new Vocabulary(["Kubernetes", "Postgres", "Grafana"]).WhisperPrompt();
+        Assert.Equal("We talk about Kubernetes, Postgres and Grafana.", prompt);
+        const string echo = " We talk about Kubernetes, Postgres and Grafana.";
+        const string labelled = " We talk about Kubernetes, Postgres and Grafana. So the cluster is down.";
+        const string mention = " Kubernetes is down again.";
+
+        Assert.Equal("We talk about Kubernetes, Postgres and Grafana.", WhisperEngine.SpeechText(echo));
+        Assert.Equal("We talk about Kubernetes, Postgres and Grafana. So the cluster is down.", WhisperEngine.SpeechText(labelled));
+        Assert.Equal("Kubernetes is down again.", WhisperEngine.SpeechText(mention));
+
+        Assert.Equal("", WhisperEngine.SpeechText(echo, prompt));
+        Assert.Equal("", WhisperEngine.SpeechText(" Kubernetes, Postgres and Grafana", prompt));
+        Assert.Equal("So the cluster is down.", WhisperEngine.SpeechText(labelled, prompt));
+        Assert.Equal("Kubernetes is down again.", WhisperEngine.SpeechText(mention, prompt));
+        Assert.Equal("", WhisperEngine.SpeechText(" [Music] We talk about Kubernetes, Postgres and Grafana. ...", prompt));
+    }
+
+    // Guards the Whisper prompt's token cap: the prompt is cut to whole leading terms within MaxPromptTokens, keeping
+    // its lead-in; Whisper.net has no tokenizer, so the app counts with EstimatedTokens, which counts high.
+    [Fact]
+    public void PromptIsCappedInTokensByLeadingTerms()
+    {
+        var vocabulary = new Vocabulary(Enumerable.Range(10, 50).Select(n => $"Term{n}"));
+        static int Words(string text) => text.Split(' ').Length;
+        var fitted = WhisperEngine.FittingPrompt(vocabulary, Words);
+        Assert.NotNull(fitted);
+        Assert.True(Words(fitted) <= WhisperEngine.MaxPromptTokens);
+        Assert.StartsWith("We talk about Term10, Term11", fitted);
+        var kept = Enumerable.Range(1, 50).LastOrDefault(n => vocabulary.WhisperPrompt(n) == fitted);
+        Assert.True(kept > 0);
+        Assert.True(Words(vocabulary.WhisperPrompt(kept + 1) ?? "") > WhisperEngine.MaxPromptTokens);
+        // A prompt that fits is kept whole; one term alone over the cap gives no prompt.
+        Assert.Equal("We talk about Kubernetes.", WhisperEngine.FittingPrompt(new Vocabulary(["Kubernetes"]), Words));
+        Assert.Null(WhisperEngine.FittingPrompt(vocabulary, _ => WhisperEngine.MaxPromptTokens + 1));
+        Assert.Null(WhisperEngine.WhisperPrompt(new Vocabulary([])));
+
+        // ASCII letters count one per three, whitespace none, any other UTF-8 byte one.
+        Assert.Equal(0, WhisperEngine.EstimatedTokens(" "));
+        Assert.Equal(8, WhisperEngine.EstimatedTokens("We talk about Kubernetes."));
+        Assert.Equal(5, WhisperEngine.EstimatedTokens("Nguy\u1EC5n"));
+        Assert.Equal(6, WhisperEngine.EstimatedTokens("字幕"));
+        var whisper = WhisperEngine.WhisperPrompt(vocabulary);
+        Assert.NotNull(whisper);
+        Assert.True(WhisperEngine.EstimatedTokens(whisper) <= WhisperEngine.MaxPromptTokens);
+        var terms = Enumerable.Range(1, 50).LastOrDefault(n => vocabulary.WhisperPrompt(n) == whisper);
+        Assert.True(WhisperEngine.EstimatedTokens(vocabulary.WhisperPrompt(terms + 1) ?? "") > WhisperEngine.MaxPromptTokens);
     }
 }

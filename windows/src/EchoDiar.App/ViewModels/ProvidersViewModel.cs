@@ -75,7 +75,11 @@ public sealed partial class ProvidersViewModel : ObservableObject
     private int _keysGeneration;
 
     private (string? Reason, bool Hidden)? _windowsAI;
+    /// <summary>Whether Windows AI's model is not installed yet (its first job downloads it, which Offline mode refuses).</summary>
+    private bool _windowsAINotReady;
     private int _windowsAIGeneration;
+    /// <summary>Offline mode at the last settings change: turning it on or off reads Windows AI's state again.</summary>
+    private bool _offlineMode;
 
     private IReadOnlyList<DiscoveredHost>? _hosts;
     private bool _scanning;
@@ -90,6 +94,7 @@ public sealed partial class ProvidersViewModel : ObservableObject
     {
         _app = app;
         _services = services;
+        _offlineMode = app.Settings.OfflineMode;
         app.PropertyChanged += OnAppChanged;
         // The pickers need both from the start.
         _ = RefreshKeysAsync();
@@ -107,12 +112,22 @@ public sealed partial class ProvidersViewModel : ObservableObject
 
     private AppSettings Settings => _app.Settings;
 
+    /// <summary>Offline mode is on: the Cloud and CLIs tabs say their providers are unavailable (macOS <c>ProvidersSettingsView</c>).</summary>
+    public bool OfflineMode => Settings.OfflineMode;
+
     private void OnAppChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {
             case nameof(AppViewModel.Settings):
+                if (!_app.IsClosing) OnPropertyChanged(nameof(OfflineMode));
                 RaiseChanged();
+                if (_offlineMode != Settings.OfflineMode)
+                {
+                    _offlineMode = Settings.OfflineMode;
+                    // Its model may have been installed (or removed) since the last read.
+                    if (!_app.IsClosing) _ = RefreshWindowsAIAsync();
+                }
                 break;
             case nameof(AppViewModel.InstalledModelIds):
                 // An installed GGUF model joins the pickers; a deleted one leaves them.
@@ -381,23 +396,27 @@ public sealed partial class ProvidersViewModel : ObservableObject
     /// </summary>
     public (string? Reason, bool Hidden)? WindowsAI => _windowsAI;
 
+    /// <summary>Windows AI's model is not installed yet (as of the last read): while Offline mode is on, the pickers leave it out.</summary>
+    internal bool WindowsAINotReady => _windowsAINotReady;
+
     /// <summary>Asks Windows AI again, off the UI thread (macOS "Check Again").</summary>
     public async Task RefreshWindowsAIAsync()
     {
         var generation = ++_windowsAIGeneration;
         var services = _services;
-        (string? Reason, bool Hidden) availability;
+        WindowsAIReadyState state;
         try
         {
-            availability = await Task.Run(() => services.WindowsAI.Availability());
+            state = await Task.Run(() => services.WindowsAI.ReadyState());
         }
         catch (Exception e)
         {
             Debug.WriteLine($"EchoDiar: could not read Windows AI's state: {e}");
-            availability = WindowsAIAvailability.Describe(WindowsAIReadyState.ApiUnavailable);
+            state = WindowsAIReadyState.ApiUnavailable;
         }
         if (generation != _windowsAIGeneration || _app.IsClosing) return;
-        _windowsAI = availability;
+        _windowsAI = WindowsAIAvailability.Describe(state);
+        _windowsAINotReady = state == WindowsAIReadyState.NotReady;
         OnPropertyChanged(nameof(WindowsAI));
         RaiseChanged();
     }
@@ -565,16 +584,17 @@ public sealed partial class ProvidersViewModel : ObservableObject
     // The pickers
 
     /// <summary>
-    /// Windows AI (unless this PC can never run it; with why it cannot run now), the installed GGUF models, then the
-    /// available providers (<see cref="ProviderConfig.IsAvailable"/>) with what they need: a base URL and, when they send
-    /// one, a saved key (macOS <c>aiProviders</c>).
+    /// Windows AI (unless this PC can never run it, or while Offline mode is on its model is not installed yet, like an
+    /// unusable cloud provider; with why it cannot run now), the installed GGUF models, then the usable providers
+    /// (<see cref="AppViewModel.IsProviderUsable"/>: offline, only those on this PC) with what they need: a base URL
+    /// and, when they send one, a saved key (macOS <c>aiProviders</c>).
     /// </summary>
     public IReadOnlyList<AIProviderInfo> AIProviders
     {
         get
         {
             List<AIProviderInfo> providers = [];
-            if (_windowsAI is { Hidden: false } windowsAI
+            if (_windowsAI is { Hidden: false } windowsAI && !(Settings.OfflineMode && _windowsAINotReady)
                 && ModelCatalog.Llm.FirstOrDefault(e => e.Runtime == ModelRuntime.WindowsAI) is { } entry)
             {
                 providers.Add(new AIProviderInfo(
@@ -587,7 +607,7 @@ public sealed partial class ProvidersViewModel : ObservableObject
             }
             foreach (var config in ProviderConfigs)
             {
-                if (!config.IsAvailable(HasApiKey(config.Id)) || config.Kind == ProviderKind.SpeechToText) continue;
+                if (!_app.IsProviderUsable(config) || config.Kind == ProviderKind.SpeechToText) continue;
                 var kind = config.Kind switch
                 {
                     ProviderKind.Cli => AIProviderKind.Cli,

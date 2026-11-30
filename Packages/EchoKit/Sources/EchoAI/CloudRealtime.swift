@@ -294,6 +294,7 @@ public final class RealtimeConnection: Sendable {
         guard CloudRealtime.allowsSocket(url, for: adapter) else {
             throw LLMError.provider("Unexpected realtime host.")
         }
+        try ProviderHTTP.checkPolicy(url)
         // A WebSocket task fails once nothing was received for its request timeout (60 s by default), which would cut
         // a quiet socket (no audio during a drain, a provider that only answers commits); the runner also pings.
         var request = URLRequest(url: url, timeoutInterval: idleTimeout)

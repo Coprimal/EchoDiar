@@ -31,6 +31,7 @@ public sealed partial class GeneralSettingsPage : UserControl
     [
         new("Launch at login", ["startup", "startup apps", "login item", "open at login", "sign in"]),
         new("App language", ["language", "locale", "interface", "relaunch"]),
+        new("Offline mode", ["offline", "network", "internet", "airplane", "no connection", "privacy"]),
         new("Show floating indicator while recording", ["pill", "overlay", "floating"]),
         new("Hide it while an EchoDiar window is in front", ["floating indicator", "pill", "hide"]),
         new("Show it in screenshots and screen recordings", ["floating indicator", "pill", "screenshot", "screen sharing", "capture"]),
@@ -53,6 +54,10 @@ public sealed partial class GeneralSettingsPage : UserControl
         _settings = model.SettingsModel;
         InitializeComponent();
         ConsentText.Text = $"\"{Loc.T(ConsentMessage)}\"";
+        // macOS "on this Mac" made "on this PC", then what Windows itself may still do.
+        OfflineCard.Description =
+            Loc.T("Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.")
+            + "\n" + Loc.T("Windows may still check for App Installer updates and download Phi Silica by itself.");
         var system = Loc.T("System");
         LanguageCombo.ItemsSource = AppLanguages.All.Select(language => language.DisplayName(system)).ToList();
         foreach (var size in LibraryPaging.SizeOptions) PageSizeCombo.Items.Add(size.ToString(CultureInfo.CurrentCulture));
@@ -70,6 +75,7 @@ public sealed partial class GeneralSettingsPage : UserControl
         };
         LanguageCombo.SelectionChanged += (_, _) => OnLanguageChosen();
         RelaunchButton.Click += (_, _) => OnRelaunchClicked();
+        OfflineToggle.Toggled += (_, _) => Set(() => _settings.Update(s => s with { OfflineMode = OfflineToggle.IsOn }));
         DeleteToggle.Toggled += (_, _) => Set(() => _settings.DeleteWithoutConfirmation = DeleteToggle.IsOn);
         PageSizeCombo.SelectionChanged += (_, _) =>
         {
@@ -126,6 +132,7 @@ public sealed partial class GeneralSettingsPage : UserControl
             LaunchToggle.IsOn = _settings.LaunchAtLogin;
             LaunchToggle.IsEnabled = _settings.CanChangeLaunchAtLogin;
             LaunchCard.Description = _settings.LaunchAtLoginNote!; // null hides it
+            OfflineToggle.IsOn = _settings.Settings.OfflineMode;
             ShowPillToggle.IsOn = _settings.ShowPill;
             HidePillToggle.IsOn = _settings.HidePillWhenAppActive;
             // macOS disables "Hide it…" while the indicator is off.

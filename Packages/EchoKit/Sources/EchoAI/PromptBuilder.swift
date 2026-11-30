@@ -189,18 +189,19 @@ public struct LiveChatPlan: Equatable, Sendable {
     }
 
     /// The characters of live lines (and catch-up texts) that fit `contextWindow` beside the live chat's
-    /// instructions, header, `history` and `question`, as the summaries count them (`TranscriptChunker`: UTF-8 bytes
-    /// / 4 per token, 20% kept for the answer); characters per byte of `lines`' text, so accented and CJK text count
-    /// as many tokens as for a summary.
+    /// instructions, header, `history`, `question` and `vocabulary`'s spelling line (which `AIService` adds), as the
+    /// summaries count them (`TranscriptChunker`: UTF-8 bytes / 4 per token, 20% kept for the answer); characters
+    /// per byte of `lines`' text, so accented and CJK text count as many tokens as for a summary.
     public static func characterBudget(
         contextWindow: Int, lines: [CatchUpLine], title: String, startedAt: Date, elapsed: TimeInterval,
-        question: String, history: [LLMMessage], language: OutputLanguage?, length: AnswerLength = .full
+        question: String, history: [LLMMessage], language: OutputLanguage?, length: AnswerLength = .full,
+        vocabulary: Vocabulary = Vocabulary([])
     ) -> Int {
         let empty = LiveChatPlan(summaries: [], lines: [], omitted: true)
-        let instructions = PromptBuilder.liveQuestionMessages(
+        let instructions = PromptBuilder.withSpellingLine(PromptBuilder.liveQuestionMessages(
             plan: empty, title: title, startedAt: startedAt, elapsed: elapsed, question: question, history: history,
             language: language, length: length
-        ).reduce(0) { $0 + TranscriptChunker.estimateTokens($1.content) }
+        ), vocabulary).reduce(0) { $0 + TranscriptChunker.estimateTokens($1.content) }
         let bytes = TranscriptChunker.budget(contextWindow: contextWindow, instructionTokens: instructions) * 4
         let textBytes = lines.reduce(0) { $0 + $1.text.utf8.count }
         guard textBytes > 0 else { return bytes }
@@ -212,9 +213,21 @@ public struct LiveChatPlan: Equatable, Sendable {
 /// Prompts for summaries (single pass, map, reduce), catch-ups, Q&A, chat titles and "Copy as prompt"
 /// (docs/research/llm-providers.md F). Instructions go only in the system message; the transcript, notes, meeting
 /// title, speaker names and chat questions (all user or model data) go only in the user message, escaped (inside
-/// tagged blocks whose tags the data cannot close, except the bare questions of a title request).
+/// tagged blocks whose tags the data cannot close, except the bare questions of a title request). The one exception
+/// is the custom vocabulary's spelling line (`withSpellingLine`), escaped at the end of the system message.
 public enum PromptBuilder {
     // MARK: Messages
+
+    /// `messages` with `vocabulary`'s spelling line, escaped, appended on its own line to the end of the system
+    /// message, so the instructions before it stay a stable prefix; `messages` unchanged when there are no terms.
+    public static func withSpellingLine(_ messages: [LLMMessage], _ vocabulary: Vocabulary) -> [LLMMessage] {
+        let line = vocabulary.spellingLine
+        guard !line.isEmpty, let index = messages.firstIndex(where: { $0.role == .system }),
+              !messages[index].parts.isEmpty else { return messages }
+        var messages = messages
+        messages[index].parts[messages[index].parts.count - 1].text += "\n" + escape(line)
+        return messages
+    }
 
     /// One call that summarizes the whole transcript, `length` long.
     public static func summaryMessages(

@@ -38,6 +38,22 @@ public sealed partial class AppViewModel
     /// <summary>The meeting app whose mic use was detected last; null once its mic is off.</summary>
     private DetectedMeeting? _detectedMeeting;
 
+    /// <summary>Bumped per detected meeting: a browser title read for an earlier one is dropped.</summary>
+    private int _detectionGeneration;
+
+    private WebMeetingMatch? _webMatch;
+
+    /// <summary>
+    /// The web service a detected browser meeting seems to be in, from the browser's front window title (macOS
+    /// <c>webMatch</c>); read with
+    /// <see cref="WebMeetingMatchFor"/>, which drops a match left from an earlier detection. The pill follows it.
+    /// </summary>
+    public WebMeetingMatch? WebMatch
+    {
+        get => _webMatch;
+        private set => SetProperty(ref _webMatch, value);
+    }
+
     private EndWatch? _endWatch;
     private int _endWatchGeneration;
     private DispatcherQueueTimer? _autoStartNoticeTimer;
@@ -83,13 +99,33 @@ public sealed partial class AppViewModel
     {
         if (_closing || PillPrompt is not PillPrompt.MeetingDetected asking) return;
         PillPrompt = null;
-        var app = asking.Meeting.App;
-        // Never for browsers: any web page using the mic would start a recording.
-        if (always && !app.IsBrowser)
+        // A browser only for its web service, on a strict title match: any web page using the mic would record.
+        if (always && AlwaysBehaviorKey(asking.Meeting) is { } key)
         {
-            SaveSettings(Settings with { PerAppBehavior = new(Settings.PerAppBehavior) { [app.AppExe] = MeetingBehavior.Always } });
+            SaveSettings(Settings with { PerAppBehavior = new(Settings.PerAppBehavior) { [key] = MeetingBehavior.Always } });
         }
         _ = StartRecordingAsync(asking.Meeting.Group, bringForward: false);
+    }
+
+    /// <summary>The web match of <paramref name="meeting"/> while it is still the detected meeting; null otherwise.</summary>
+    public WebMeetingMatch? WebMeetingMatchFor(DetectedMeeting meeting) =>
+        ReferenceEquals(_detectedMeeting, meeting) && WebMatch is { } match && ReferenceEquals(match.Meeting, meeting)
+            ? match
+            : null;
+
+    /// <summary>The detection prompt's name: the web service's brand name when the title matched, else the app's.</summary>
+    public string DetectedMeetingDisplayName(DetectedMeeting meeting) =>
+        WebMeetingMatchFor(meeting)?.Service.DisplayName() ?? meeting.Name;
+
+    /// <summary>
+    /// The <c>PerAppBehavior</c> key "Always for &lt;name&gt;" stores for <paramref name="meeting"/>: the app's, or for a
+    /// browser the web service's on a strict match only; null for a browser otherwise (any web page using the mic would
+    /// record).
+    /// </summary>
+    public string? AlwaysBehaviorKey(DetectedMeeting meeting)
+    {
+        if (!meeting.App.IsBrowser) return meeting.App.AppExe;
+        return WebMeetingMatchFor(meeting) is { Strict: true } match ? match.Service.SettingsKey() : null;
     }
 
     /// <summary>"Not now" on the detection prompt.</summary>
@@ -231,6 +267,9 @@ public sealed partial class AppViewModel
         if (behavior == MeetingBehavior.Ignore) return;
         if (behavior == MeetingBehavior.Always && meeting.App.IsBrowser) behavior = MeetingBehavior.Ask;
         SetDetectedMeeting(meeting);
+        WebMatch = null;
+        _detectionGeneration++;
+        if (meeting.App.IsBrowser) _ = ReadBrowserTitleAsync(meeting);
         if (IsRecording || IsStarting) return;
         // Its mic went off before this post ran (its Ended is queued): nothing to record.
         lock (_raisedMeetings)
@@ -248,6 +287,65 @@ public sealed partial class AppViewModel
             // A calendar prompt stays: its Record records this app.
             PillPrompt = new PillPrompt.MeetingDetected(meeting);
         }
+    }
+
+    /// <summary>
+    /// Upgrades a detected browser meeting once the browser's front window title is read off the UI thread, never
+    /// blocking the detection (macOS <c>readBrowserTitle</c>): a match names the web service on the pill; a strict one
+    /// with the service set to "Always" also starts recording, as <see cref="OnMeetingDetected"/> does for an app. The
+    /// title is the front window's, not necessarily the tab using the mic (a heuristic), so it never suppresses a
+    /// detection: a stored "Ignore" counts as "Ask". Dropped when another detection, its end, a recording or the user's
+    /// answer on the pill came first. The title is only matched here, never kept, logged or posted.
+    /// </summary>
+    private async Task ReadBrowserTitleAsync(DetectedMeeting meeting)
+    {
+        var generation = _detectionGeneration;
+        // A calendar prompt already up stays and still counts as asking, as for an app's "Always".
+        var calendarPrompt = PillPrompt;
+        WebMeetingService? service;
+        bool strict;
+        try
+        {
+            var title = await BrowserWindowTitle.TitleAsync(meeting.Group).ConfigureAwait(false);
+            if (title is null || MeetingTitle.Service(title) is not { } found) return;
+            service = found;
+            strict = MeetingTitle.StrictService(title) == found;
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: could not read the browser's window title: {e.GetType().Name}");
+            return;
+        }
+        var match = new WebMeetingMatch(meeting, service.Value, strict);
+        Post(() => ApplyWebMeetingMatch(match, generation, calendarPrompt));
+    }
+
+    /// <summary>The UI-thread half of <see cref="ReadBrowserTitleAsync"/>.</summary>
+    private void ApplyWebMeetingMatch(WebMeetingMatch match, int generation, PillPrompt? calendarPrompt)
+    {
+        var meeting = match.Meeting;
+        if (generation != _detectionGeneration || !ReferenceEquals(_detectedMeeting, meeting)) return;
+        WebMatch = match;
+        if (!match.Strict) return;
+        var prompt = PillPrompt;
+        var asking = prompt switch
+        {
+            PillPrompt.MeetingDetected shown => ReferenceEquals(shown.Meeting, meeting),
+            PillPrompt.CalendarEvent => Equals(prompt, calendarPrompt),
+            _ => false,
+        };
+        var behavior = Settings.PerAppBehavior.GetValueOrDefault(match.Service.SettingsKey(), MeetingBehavior.Ask);
+        if (behavior != MeetingBehavior.Always || !asking || IsRecording || IsStarting) return;
+        // Its mic went off before this post ran (its Ended is queued): nothing to record.
+        lock (_raisedMeetings)
+        {
+            if (!_raisedMeetings.Contains(meeting.Exe)) return;
+        }
+        StartupTrace.Write($"web meeting auto-start: {match.Service}");
+        if (prompt is PillPrompt.MeetingDetected) PillPrompt = null;
+        CalendarWaitEvent = null;
+        AutoStartedAppName = match.Service.DisplayName();
+        _ = StartRecordingAsync(meeting.Group, bringForward: false);
     }
 
     /// <summary>
@@ -514,3 +612,12 @@ public sealed partial class AppViewModel
 #endif
     }
 }
+
+/// <summary>
+/// The web meeting service a detected browser meeting seems to be in, from the browser's front window title: that
+/// window, not necessarily the tab using the mic, so a heuristic (macOS <c>WebMeetingMatch</c>). Only the service is
+/// kept: the title itself is matched and dropped, never stored, logged or sent anywhere. <paramref name="Strict"/>:
+/// <see cref="MeetingTitle.StrictService"/> matched, so the service's own "Always" (<c>PerAppBehavior[SettingsKey]</c>)
+/// applies; a match never suppresses a detection. A loose match only labels the detection.
+/// </summary>
+public sealed record WebMeetingMatch(DetectedMeeting Meeting, WebMeetingService Service, bool Strict);

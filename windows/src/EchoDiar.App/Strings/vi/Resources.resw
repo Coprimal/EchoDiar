@@ -226,6 +226,10 @@
     <value>Luôn ghi âm</value>
     <comment>Always record</comment>
   </data>
+  <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
+    <value>"Luôn ghi âm" chỉ áp dụng khi tiêu đề cửa sổ phía trước của trình duyệt hiển thị một cuộc họp của dịch vụ đó. EchoDiar đọc cửa sổ đó, không phải thẻ đang dùng micrô, nên trong các trường hợp khác sẽ hỏi.</value>
+    <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>Đang viết câu trả lời.</value>
     <comment>An answer is being written.</comment>
@@ -586,6 +590,10 @@
     <value>Huỷ</value>
     <comment>Cancel</comment>
   </data>
+  <data name="CancelImport" xml:space="preserve">
+    <value>Huỷ nhập</value>
+    <comment>Cancel import</comment>
+  </data>
   <data name="CancelTheSelectionEsc" xml:space="preserve">
     <value>Huỷ lựa chọn (Esc)</value>
     <comment>Cancel the selection (Esc)</comment>
@@ -725,6 +733,10 @@
   <data name="CloudAPIs" xml:space="preserve">
     <value>API đám mây</value>
     <comment>Cloud APIs</comment>
+  </data>
+  <data name="CloudAndCLIProvidersAreUnavailableInOfflineMode" xml:space="preserve">
+    <value>Các nhà cung cấp đám mây và CLI không khả dụng ở chế độ ngoại tuyến.</value>
+    <comment>Cloud and CLI providers are unavailable in offline mode.</comment>
   </data>
   <data name="CloudDiarization" xml:space="preserve">
     <value>Phân biệt người nói trên đám mây</value>
@@ -1314,6 +1326,10 @@
     <value>EchoDiar chỉ phản hồi các cuộc họp khi đang chạy. Hãy bật Mở khi đăng nhập trong Chung.</value>
     <comment>EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.</comment>
   </data>
+  <data name="EchoDiarReadsTheBrowserSWindowTitleToTellWhichMeetingService" xml:space="preserve">
+    <value>EchoDiar đọc tiêu đề cửa sổ của trình duyệt để biết dịch vụ họp nào đang được dùng. Việc này cần quyền Trợ năng.</value>
+    <comment>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</comment>
+  </data>
   <data name="EchoDiarRecording" xml:space="preserve">
     <value>EchoDiar, đang ghi âm</value>
     <comment>EchoDiar, recording</comment>
@@ -1641,6 +1657,18 @@
   <data name="Ignore" xml:space="preserve">
     <value>Bỏ qua</value>
     <comment>Ignore</comment>
+  </data>
+  <data name="ImportAudio" xml:space="preserve">
+    <value>Nhập âm thanh…</value>
+    <comment>Import Audio…</comment>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>Nhập không thành công</value>
+    <comment>Import failed</comment>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>Đang nhập…</value>
+    <comment>Importing…</comment>
   </data>
   <data name="InAppModelsAreNotOfferedTheLiveTranscriptHoldsTheModelDuring" xml:space="preserve">
     <value>Không dùng các mô hình trong ứng dụng: chép lời trực tiếp chiếm giữ mô hình trong suốt lúc ghi âm.</value>
@@ -2258,6 +2286,22 @@
     <value>Tên cho {0}</value>
     <comment>Name for %@</comment>
   </data>
+  <data name="NameOrTerm" xml:space="preserve">
+    <value>Tên hoặc thuật ngữ</value>
+    <comment>Name or term</comment>
+  </data>
+  <data name="NameSpeakersFromZoomTeamsAndMeet" xml:space="preserve">
+    <value>Đặt tên người nói từ Zoom, Teams và Meet</value>
+    <comment>Name speakers from Zoom, Teams and Meet</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
+    <value>Các tên và thuật ngữ cần viết đúng trong bản chép lời. Whisper và Apple Speech dùng danh sách này, và nó cũng giúp sửa chính tả với mọi công cụ.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndTo" xml:space="preserve">
+    <value>Các tên và thuật ngữ cần viết đúng trong bản chép lời. Whisper dùng danh sách này, và nó cũng giúp sửa chính tả với mọi công cụ.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</comment>
+  </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} cần thiết lập thanh toán hoặc có tín dụng trong tài khoản của bạn.</value>
     <comment>%@ needs billing or credits on your account.</comment>
@@ -2309,6 +2353,10 @@
   <data name="NewEvent_2" xml:space="preserve">
     <value>Sự kiện mới…</value>
     <comment>New Event…</comment>
+  </data>
+  <data name="NewTerm" xml:space="preserve">
+    <value>Thuật ngữ mới</value>
+    <comment>New term</comment>
   </data>
   <data name="NextMatch" xml:space="preserve">
     <value>Kết quả tiếp theo</value>
@@ -2561,6 +2609,30 @@
   <data name="OffersToRecordWhenAMeetingAppStartsUsingTheMicrophone" xml:space="preserve">
     <value>Đề nghị ghi âm khi một ứng dụng họp bắt đầu dùng micrô.</value>
     <comment>Offers to record when a meeting app starts using the microphone.</comment>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Ngoại tuyến</value>
+    <comment>Offline</comment>
+  </data>
+  <data name="OfflineMode" xml:space="preserve">
+    <value>Chế độ ngoại tuyến</value>
+    <comment>Offline mode</comment>
+  </data>
+  <data name="OfflineModeIsOnClickToChangeItInSettings" xml:space="preserve">
+    <value>Chế độ ngoại tuyến đang bật. Bấm để thay đổi trong Cài đặt.</value>
+    <comment>Offline mode is on. Click to change it in Settings.</comment>
+  </data>
+  <data name="OfflineModeIsOnLiveCloudTranscriptionStoppedTheRecordingCont" xml:space="preserve">
+    <value>Chế độ ngoại tuyến đang bật: đã dừng chép lời trực tiếp trên đám mây. Vẫn tiếp tục ghi âm.</value>
+    <comment>Offline mode is on: live cloud transcription stopped. The recording continues.</comment>
+  </data>
+  <data name="OfflineModeIsOnUpdateChecksAreOffUntilYouTurnItOffInSettings" xml:space="preserve">
+    <value>Chế độ ngoại tuyến đang bật. Việc kiểm tra bản cập nhật sẽ tắt cho đến khi bạn tắt chế độ này trong Cài đặt › Chung.</value>
+    <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
+  </data>
+  <data name="OfflineModeIsOnWindowsAISModelIsNotInstalledYet" xml:space="preserve">
+    <value>Chế độ ngoại tuyến đang bật: mô hình của Windows AI chưa được cài đặt.</value>
+    <comment>Offline mode is on: Windows AI's model is not installed yet.</comment>
   </data>
   <data name="Older" xml:space="preserve">
     <value>Cũ hơn</value>
@@ -3738,6 +3810,14 @@
     <value>Dừng sau {0} giây</value>
     <comment>Stopping in %lld s</comment>
   </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
+    <value>Dừng tải mô hình, kiểm tra bản cập nhật, cùng các nhà cung cấp đám mây và CLI. Các mô hình chạy trên máy và máy chủ cục bộ trên máy Mac này vẫn hoạt động.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi_2" xml:space="preserve">
+    <value>Dừng tải mô hình, kiểm tra bản cập nhật, cùng các nhà cung cấp đám mây và CLI. Các mô hình chạy trên máy và máy chủ cục bộ trên máy tính này vẫn hoạt động.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>Dung lượng</value>
     <comment>Storage</comment>
@@ -3909,6 +3989,10 @@
   <data name="TheAudioAndVideoOfTranscribedConversationsOlderThanLldDaysWi_2" xml:space="preserve">
     <value>Âm thanh và video của các cuộc hội thoại đã chép lời cũ hơn {0} ngày sẽ được chuyển vào Thùng rác mỗi ngày một lần. Hiện không có gì khớp.</value>
     <comment>The audio and video of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now.</comment>
+  </data>
+  <data name="TheAudioCouldNotBeImported" xml:space="preserve">
+    <value>Không thể nhập âm thanh.</value>
+    <comment>The audio could not be imported.</comment>
   </data>
   <data name="TheAudioDeviceChangedWhileRecordingWasStartingTryAgain" xml:space="preserve">
     <value>Thiết bị âm thanh đã thay đổi khi đang bắt đầu ghi âm. Hãy thử lại.</value>
@@ -4246,6 +4330,14 @@
     <value>Chỉ sự kiện này</value>
     <comment>This Event Only</comment>
   </data>
+  <data name="ThisFileContainsNoAudio" xml:space="preserve">
+    <value>Tệp này không chứa âm thanh.</value>
+    <comment>This file contains no audio.</comment>
+  </data>
+  <data name="ThisFileCouldNotBeReadAsAudio" xml:space="preserve">
+    <value>Không thể đọc tệp này dưới dạng âm thanh.</value>
+    <comment>This file could not be read as audio.</comment>
+  </data>
   <data name="ThisLink" xml:space="preserve">
     <value>liên kết này</value>
     <comment>this link</comment>
@@ -4510,6 +4602,10 @@
     <value>Không có tiêu đề</value>
     <comment>Untitled</comment>
   </data>
+  <data name="UpToLldTermsOfLldCharacters" xml:space="preserve">
+    <value>Tối đa {0} thuật ngữ, mỗi thuật ngữ tối đa {1} ký tự.</value>
+    <comment>Up to %lld terms of %lld characters.</comment>
+  </data>
   <data name="Upcoming" xml:space="preserve">
     <value>Sắp tới</value>
     <comment>Upcoming</comment>
@@ -4662,6 +4758,10 @@
     <value>Hiển thị</value>
     <comment>View</comment>
   </data>
+  <data name="Vocabulary" xml:space="preserve">
+    <value>Từ vựng</value>
+    <comment>Vocabulary</comment>
+  </data>
   <data name="WaitForTheCall" xml:space="preserve">
     <value>Chờ cuộc gọi</value>
     <comment>Wait for the call</comment>
@@ -4698,6 +4798,10 @@
     <value>Lịch được theo dõi</value>
     <comment>Watched calendars</comment>
   </data>
+  <data name="WebMeetingsInABrowser" xml:space="preserve">
+    <value>Cuộc họp web trong trình duyệt</value>
+    <comment>Web meetings in a browser</comment>
+  </data>
   <data name="WeekdaysMonFri" xml:space="preserve">
     <value>Ngày trong tuần (T2–T6)</value>
     <comment>Weekdays (Mon–Fri)</comment>
@@ -4727,6 +4831,10 @@
     <comment>When the microphone disconnects</comment>
   </data>
   <data name="WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI" xml:space="preserve">
+    <value>Khi bản ghi âm tạm dừng lâu như vậy, mô hình đang chép lời bản ghi âm đó sẽ được giải phóng; mô hình sẽ tải lại khi bạn tiếp tục. Mô hình trò chuyện cục bộ vẫn được tải trong khoảng thời gian này giữa các câu hỏi của một cuộc hội thoại, trừ khi một tác vụ khác cần đến nó. Các mô hình khác được giải phóng ngay khi xong việc.</value>
+    <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.</comment>
+  </data>
+  <data name="WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI_2" xml:space="preserve">
     <value>Khi bản ghi âm tạm dừng lâu như vậy, mô hình đang chép lời bản ghi âm đó sẽ được giải phóng; mô hình sẽ tải lại khi bạn tiếp tục. Các mô hình khác được giải phóng ngay khi xong việc.</value>
     <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.</comment>
   </data>
@@ -4737,6 +4845,10 @@
   <data name="WhileRecording" xml:space="preserve">
     <value>Trong khi ghi âm</value>
     <comment>While recording</comment>
+  </data>
+  <data name="WhileRecordingEchoDiarReadsTheCallAppSParticipantListOnThisM" xml:space="preserve">
+    <value>Khi ghi âm, EchoDiar đọc danh sách người tham gia của ứng dụng gọi điện ngay trên máy Mac này, qua quyền Trợ năng, để đặt tên những người nói khác.</value>
+    <comment>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</comment>
   </data>
   <data name="WhisperTranscription" xml:space="preserve">
     <value>Chép lời Whisper</value>
@@ -4789,6 +4901,10 @@
   <data name="WindowsAISystem" xml:space="preserve">
     <value>Windows AI (hệ thống)</value>
     <comment>Windows AI (system)</comment>
+  </data>
+  <data name="WindowsMayStillCheckForAppInstallerUpdatesAndDownloadPhiSili" xml:space="preserve">
+    <value>Windows vẫn có thể tự kiểm tra bản cập nhật qua App Installer và tự tải về Phi Silica.</value>
+    <comment>Windows may still check for App Installer updates and download Phi Silica by itself.</comment>
   </data>
   <data name="WindowsShowsAWarningWhenYouInstallEchoDiarBecauseItIsNotYetS" xml:space="preserve">
     <value>Windows hiển thị cảnh báo khi bạn cài đặt EchoDiar vì ứng dụng chưa được ký bằng chứng chỉ của một tổ chức cấp chứng chỉ công khai. EchoDiar là phần mềm nguồn mở, được GitHub Actions xây dựng; mỗi bản phát hành đều liệt kê các mã băm SHA-256 của mình. Chứng chỉ riêng của EchoDiar được tin cậy trên máy tính này để các bản cập nhật có thể cài đặt.</value>

@@ -14,7 +14,7 @@ namespace EchoDiar.App.Views;
 /// <see cref="CopyPrompt"/> is Windows only (the AI panel's Copy as prompt). <see cref="DeleteSelection"/> is Windows'
 /// Delete key, not one of the page's shortcuts (<see cref="MainWindow"/>).
 /// </summary>
-public enum InAppAction { RecordStop, PauseResume, ShowRecording, ShowList, OpenChat, CopyPrompt, Search, Settings, Back, PlayPause, DeleteSelection }
+public enum InAppAction { RecordStop, PauseResume, ImportAudio, ShowRecording, ShowList, OpenChat, CopyPrompt, Search, Settings, Back, PlayPause, DeleteSelection }
 
 /// <summary>
 /// A shortcut used inside EchoDiar: its action, its title on the Shortcuts page, and its keys (Ctrl for macOS ⌘; Esc and
@@ -42,6 +42,7 @@ public sealed partial class ShortcutsSettingsPage : UserControl
     [
         new(InAppAction.RecordStop, "Record / Stop", [Key('R', WindowsHotKey.ModControl)]),
         new(InAppAction.PauseResume, "Pause / Resume", [Key('P', WindowsHotKey.ModControl | WindowsHotKey.ModShift)]),
+        new(InAppAction.ImportAudio, "Import Audio…", [Key('I', WindowsHotKey.ModControl | WindowsHotKey.ModShift)]),
         new(InAppAction.ShowRecording, "Show the recording", [Key('1', WindowsHotKey.ModControl)]),
         new(InAppAction.ShowList, "Show the recordings list", [Key('2', WindowsHotKey.ModControl)]),
         new(InAppAction.OpenChat, "Open the chat of the open conversation", [Key('I', WindowsHotKey.ModControl)]),

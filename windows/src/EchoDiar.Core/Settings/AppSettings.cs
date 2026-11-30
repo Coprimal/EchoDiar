@@ -194,6 +194,13 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     /// </summary>
     [JsonPropertyName("menuBarRecordingDetail"), JsonConverter(typeof(LenientMenuBarRecordingInfoConverter))]
     public MenuBarRecordingInfo MenuBarRecordingInfo { get; set; } = MenuBarRecordingInfo.FileSize;
+    /// <summary>Offline mode: nothing leaves the machine, only loopback hosts are reached (<c>NetworkPolicy</c>).</summary>
+    [JsonPropertyName("offlineMode")] public bool OfflineMode { get; set; }
+    /// <summary>
+    /// Custom vocabulary: names and terms used as a transcription prompt, to respell transcripts and as a spelling line in
+    /// AI prompts (<c>Vocabulary</c>).
+    /// </summary>
+    [JsonPropertyName("vocabulary")] public List<string> Vocabulary { get; set; } = [];
 
     /// <summary>Keys not modeled here, written back as read.</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; } = [];

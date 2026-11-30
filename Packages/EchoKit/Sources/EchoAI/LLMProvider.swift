@@ -71,6 +71,16 @@ public protocol LocalLLMProvider: LLMProvider {
     func withLoadedModel<T: Sendable>(
         model: String, _ body: @Sendable (any LocalLLMGenerator) async throws -> T
     ) async throws -> T
+
+    /// `withLoadedModel` for the chat questions of one conversation (`WarmModel`), which may share state between
+    /// them (MLX: the prompt prefix); `withLoadedModel` unless the provider says otherwise.
+    func withLoadedChatModel<T: Sendable>(
+        model: String, _ body: @Sendable (any LocalLLMGenerator) async throws -> T
+    ) async throws -> T
+
+    /// Whether `AIService` keeps the model loaded between the questions of one conversation (`WarmModel`); false
+    /// unless the provider says so.
+    var keepsWarm: Bool { get }
 }
 
 /// A loaded in-app model, valid inside `LocalLLMProvider.withLoadedModel`.
@@ -80,9 +90,31 @@ public protocol LocalLLMGenerator: Sendable {
     func generate(
         messages: [LLMMessage], maxTokens: Int, onText: @escaping @Sendable (String) -> Void
     ) async throws -> String
+
+    /// `generate(messages:maxTokens:onText:)` with a sampling `temperature` (0 = greedy); nil = the model's default.
+    func generate(
+        messages: [LLMMessage], maxTokens: Int, temperature: Float?, onText: @escaping @Sendable (String) -> Void
+    ) async throws -> String
+}
+
+extension LocalLLMGenerator {
+    /// Generators without a temperature setting ignore it.
+    public func generate(
+        messages: [LLMMessage], maxTokens: Int, temperature: Float?, onText: @escaping @Sendable (String) -> Void
+    ) async throws -> String {
+        try await generate(messages: messages, maxTokens: maxTokens, onText: onText)
+    }
 }
 
 extension LocalLLMProvider {
+    public var keepsWarm: Bool { false }
+
+    public func withLoadedChatModel<T: Sendable>(
+        model: String, _ body: @Sendable (any LocalLLMGenerator) async throws -> T
+    ) async throws -> T {
+        try await withLoadedModel(model: model, body)
+    }
+
     /// One answer with the model loaded for it alone (no `ModelLoadGate`); `AIService` uses `withLoadedModel`.
     public func stream(messages: [LLMMessage], model: String, maxTokens: Int) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
@@ -144,6 +176,13 @@ enum ProviderHTTP {
         return !from.host.isEmpty && from.scheme == to.scheme && from.host == to.host && from.port == to.port
     }
 
+    /// Throws `NetworkPolicyError.offline` when Offline mode refuses `url`'s host; every request point calls it
+    /// before it sends. A nil URL passes (URLSession fails it on its own).
+    static func checkPolicy(_ url: URL?) throws {
+        guard let url, !NetworkPolicy.allows(url, offline: NetworkPolicy.offline) else { return }
+        throw NetworkPolicyError.offline(host: url.host ?? url.absoluteString)
+    }
+
     static func baseURL(_ config: ProviderConfig) throws -> URL {
         let text = config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else {
@@ -183,6 +222,7 @@ enum ProviderHTTP {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
+                    try checkPolicy(request.url)
                     let (bytes, response) = try await session.bytes(for: request)
                     if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
                         var body = Data()
@@ -229,6 +269,7 @@ enum ProviderHTTP {
     }
 
     static func getJSON<T: Decodable>(_ type: T.Type, _ request: URLRequest, session: URLSession) async throws -> T {
+        try checkPolicy(request.url)
         let (data, response) = try await session.data(for: request)
         if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
             throw LLMError.httpStatus(status, String(decoding: data.prefix(2048), as: UTF8.self))
@@ -237,15 +278,16 @@ enum ProviderHTTP {
     }
 }
 
-/// Refuses redirects that leave the original request's origin; URLSession then returns the 3xx response itself,
-/// which the callers report as an HTTP error.
+/// Refuses redirects that leave the original request's origin or that Offline mode refuses; URLSession then returns
+/// the 3xx response itself, which the callers report as an HTTP error.
 final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
         guard let original = task.originalRequest?.url, let target = request.url,
-              ProviderHTTP.allowsRedirect(from: original, to: target) else {
+              ProviderHTTP.allowsRedirect(from: original, to: target),
+              NetworkPolicy.allows(target, offline: NetworkPolicy.offline) else {
             return completionHandler(nil)
         }
         completionHandler(request)

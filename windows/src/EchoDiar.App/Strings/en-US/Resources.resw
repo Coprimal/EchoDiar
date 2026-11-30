@@ -250,6 +250,10 @@
     <value>Always record</value>
     <comment>Always record</comment>
   </data>
+  <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
+    <value>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</value>
+    <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>An answer is being written.</value>
     <comment>An answer is being written.</comment>
@@ -610,6 +614,10 @@
     <value>Cancel</value>
     <comment>Cancel</comment>
   </data>
+  <data name="CancelImport" xml:space="preserve">
+    <value>Cancel import</value>
+    <comment>Cancel import</comment>
+  </data>
   <data name="CancelTheSelectionEsc" xml:space="preserve">
     <value>Cancel the selection (Esc)</value>
     <comment>Cancel the selection (Esc)</comment>
@@ -749,6 +757,10 @@
   <data name="CloudAPIs" xml:space="preserve">
     <value>Cloud APIs</value>
     <comment>Cloud APIs</comment>
+  </data>
+  <data name="CloudAndCLIProvidersAreUnavailableInOfflineMode" xml:space="preserve">
+    <value>Cloud and CLI providers are unavailable in offline mode.</value>
+    <comment>Cloud and CLI providers are unavailable in offline mode.</comment>
   </data>
   <data name="CloudDiarization" xml:space="preserve">
     <value>Cloud diarization</value>
@@ -1366,6 +1378,10 @@
     <value>EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.</value>
     <comment>EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.</comment>
   </data>
+  <data name="EchoDiarReadsTheBrowserSWindowTitleToTellWhichMeetingService" xml:space="preserve">
+    <value>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</value>
+    <comment>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</comment>
+  </data>
   <data name="EchoDiarRecording" xml:space="preserve">
     <value>EchoDiar, recording</value>
     <comment>EchoDiar, recording</comment>
@@ -1693,6 +1709,18 @@
   <data name="Ignore" xml:space="preserve">
     <value>Ignore</value>
     <comment>Ignore</comment>
+  </data>
+  <data name="ImportAudio" xml:space="preserve">
+    <value>Import Audio…</value>
+    <comment>Import Audio…</comment>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>Import failed</value>
+    <comment>Import failed</comment>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>Importing…</value>
+    <comment>Importing…</comment>
   </data>
   <data name="InAppModelsAreNotOfferedTheLiveTranscriptHoldsTheModelDuring" xml:space="preserve">
     <value>In-app models are not offered: the live transcript holds the model during a recording.</value>
@@ -2358,6 +2386,22 @@
     <value>Name for {0}</value>
     <comment>Name for %@</comment>
   </data>
+  <data name="NameOrTerm" xml:space="preserve">
+    <value>Name or term</value>
+    <comment>Name or term</comment>
+  </data>
+  <data name="NameSpeakersFromZoomTeamsAndMeet" xml:space="preserve">
+    <value>Name speakers from Zoom, Teams and Meet</value>
+    <comment>Name speakers from Zoom, Teams and Meet</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
+    <value>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndTo" xml:space="preserve">
+    <value>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</comment>
+  </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} needs billing or credits on your account.</value>
     <comment>%@ needs billing or credits on your account.</comment>
@@ -2409,6 +2453,10 @@
   <data name="NewEvent_2" xml:space="preserve">
     <value>New Event…</value>
     <comment>New Event…</comment>
+  </data>
+  <data name="NewTerm" xml:space="preserve">
+    <value>New term</value>
+    <comment>New term</comment>
   </data>
   <data name="NextMatch" xml:space="preserve">
     <value>Next match</value>
@@ -2665,6 +2713,30 @@
   <data name="OffersToRecordWhenAMeetingAppStartsUsingTheMicrophone" xml:space="preserve">
     <value>Offers to record when a meeting app starts using the microphone.</value>
     <comment>Offers to record when a meeting app starts using the microphone.</comment>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Offline</value>
+    <comment>Offline</comment>
+  </data>
+  <data name="OfflineMode" xml:space="preserve">
+    <value>Offline mode</value>
+    <comment>Offline mode</comment>
+  </data>
+  <data name="OfflineModeIsOnClickToChangeItInSettings" xml:space="preserve">
+    <value>Offline mode is on. Click to change it in Settings.</value>
+    <comment>Offline mode is on. Click to change it in Settings.</comment>
+  </data>
+  <data name="OfflineModeIsOnLiveCloudTranscriptionStoppedTheRecordingCont" xml:space="preserve">
+    <value>Offline mode is on: live cloud transcription stopped. The recording continues.</value>
+    <comment>Offline mode is on: live cloud transcription stopped. The recording continues.</comment>
+  </data>
+  <data name="OfflineModeIsOnUpdateChecksAreOffUntilYouTurnItOffInSettings" xml:space="preserve">
+    <value>Offline mode is on. Update checks are off until you turn it off in Settings › General.</value>
+    <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
+  </data>
+  <data name="OfflineModeIsOnWindowsAISModelIsNotInstalledYet" xml:space="preserve">
+    <value>Offline mode is on: Windows AI's model is not installed yet.</value>
+    <comment>Offline mode is on: Windows AI's model is not installed yet.</comment>
   </data>
   <data name="Older" xml:space="preserve">
     <value>Older</value>
@@ -3850,6 +3922,14 @@
     <value>Stopping in {0} s</value>
     <comment>Stopping in %lld s</comment>
   </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
+    <value>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi_2" xml:space="preserve">
+    <value>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>Storage</value>
     <comment>Storage</comment>
@@ -4045,6 +4125,10 @@
   <data name="TheAudioAndVideoOfTranscribedConversationsOlderThanLldDaysWi__One" xml:space="preserve">
     <value>The audio and video of transcribed conversations older than {0} day will be moved to the Recycle Bin once a day. Nothing matches now.</value>
     <comment>The audio and video of transcribed conversations older than %lld days will be moved to the Recycle Bin once a day. Nothing matches now.</comment>
+  </data>
+  <data name="TheAudioCouldNotBeImported" xml:space="preserve">
+    <value>The audio could not be imported.</value>
+    <comment>The audio could not be imported.</comment>
   </data>
   <data name="TheAudioDeviceChangedWhileRecordingWasStartingTryAgain" xml:space="preserve">
     <value>The audio device changed while recording was starting. Try again.</value>
@@ -4418,6 +4502,14 @@
     <value>This Event Only</value>
     <comment>This Event Only</comment>
   </data>
+  <data name="ThisFileContainsNoAudio" xml:space="preserve">
+    <value>This file contains no audio.</value>
+    <comment>This file contains no audio.</comment>
+  </data>
+  <data name="ThisFileCouldNotBeReadAsAudio" xml:space="preserve">
+    <value>This file could not be read as audio.</value>
+    <comment>This file could not be read as audio.</comment>
+  </data>
   <data name="ThisLink" xml:space="preserve">
     <value>this link</value>
     <comment>this link</comment>
@@ -4686,6 +4778,10 @@
     <value>Untitled</value>
     <comment>Untitled</comment>
   </data>
+  <data name="UpToLldTermsOfLldCharacters" xml:space="preserve">
+    <value>Up to {0} terms of {1} characters.</value>
+    <comment>Up to %lld terms of %lld characters.</comment>
+  </data>
   <data name="Upcoming" xml:space="preserve">
     <value>Upcoming</value>
     <comment>Upcoming</comment>
@@ -4838,6 +4934,10 @@
     <value>View</value>
     <comment>View</comment>
   </data>
+  <data name="Vocabulary" xml:space="preserve">
+    <value>Vocabulary</value>
+    <comment>Vocabulary</comment>
+  </data>
   <data name="WaitForTheCall" xml:space="preserve">
     <value>Wait for the call</value>
     <comment>Wait for the call</comment>
@@ -4874,6 +4974,10 @@
     <value>Watched calendars</value>
     <comment>Watched calendars</comment>
   </data>
+  <data name="WebMeetingsInABrowser" xml:space="preserve">
+    <value>Web meetings in a browser</value>
+    <comment>Web meetings in a browser</comment>
+  </data>
   <data name="WeekdaysMonFri" xml:space="preserve">
     <value>Weekdays (Mon–Fri)</value>
     <comment>Weekdays (Mon–Fri)</comment>
@@ -4903,6 +5007,10 @@
     <comment>When the microphone disconnects</comment>
   </data>
   <data name="WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI" xml:space="preserve">
+    <value>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.</value>
+    <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.</comment>
+  </data>
+  <data name="WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI_2" xml:space="preserve">
     <value>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.</value>
     <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.</comment>
   </data>
@@ -4913,6 +5021,10 @@
   <data name="WhileRecording" xml:space="preserve">
     <value>While recording</value>
     <comment>While recording</comment>
+  </data>
+  <data name="WhileRecordingEchoDiarReadsTheCallAppSParticipantListOnThisM" xml:space="preserve">
+    <value>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</value>
+    <comment>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</comment>
   </data>
   <data name="WhisperTranscription" xml:space="preserve">
     <value>Whisper transcription</value>
@@ -4965,6 +5077,10 @@
   <data name="WindowsAISystem" xml:space="preserve">
     <value>Windows AI (system)</value>
     <comment>Windows AI (system)</comment>
+  </data>
+  <data name="WindowsMayStillCheckForAppInstallerUpdatesAndDownloadPhiSili" xml:space="preserve">
+    <value>Windows may still check for App Installer updates and download Phi Silica by itself.</value>
+    <comment>Windows may still check for App Installer updates and download Phi Silica by itself.</comment>
   </data>
   <data name="WindowsShowsAWarningWhenYouInstallEchoDiarBecauseItIsNotYetS" xml:space="preserve">
     <value>Windows shows a warning when you install EchoDiar because it is not yet signed with a certificate from a public authority. EchoDiar is open source and built by GitHub Actions; every release lists its SHA-256 checksums. EchoDiar's own certificate is trusted on this PC so that updates install.</value>

@@ -94,6 +94,8 @@ public sealed partial class MainWindow : Window
         Toolbar.TitleBar.LayoutUpdated += OnTitleBarLayoutUpdated;
 
         Toolbar.Attach(_model);
+        // Import Audio…'s file picker is owned by this window.
+        Toolbar.WindowHandle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         // One library, always the sidebar beside the detail. Its deletes ask through the toolbar, which shows the
         // window's dialogs one at a time.
         _library = new ConversationListView(_model) { Delete = Toolbar.DeleteAsync };
@@ -388,6 +390,8 @@ public sealed partial class MainWindow : Window
         RouteHost.Content = route switch
         {
             { Kind: RouteKind.Recording } when _model.IsRecording => new RecordingView(_model),
+            // An audio file being imported (its placeholder's id) until its conversation is listed.
+            { Kind: RouteKind.Conversation, ConversationId: { } id } when _model.FindAudioImport(id) is not null => new AudioImportView(_model, id),
             { Kind: RouteKind.Conversation, ConversationId: { } id } => new ConversationView(_model, id) { ShowDialog = Toolbar.ShowDialogAsync },
             { Kind: RouteKind.Settings } => new SettingsPage(_model) { ShowDialog = Toolbar.ShowDialogAsync },
             { Kind: RouteKind.Calendar } => new CalendarPage(_model) { ShowDialog = Toolbar.ShowDialogAsync },
@@ -638,6 +642,10 @@ public sealed partial class MainWindow : Window
                 return true;
             case InAppAction.PauseResume when _model.IsRecording:
                 _ = _model.TogglePauseAsync();
+                return true;
+            // The toolbar's Import Audio… (macOS File › Import Audio…).
+            case InAppAction.ImportAudio:
+                _ = Toolbar.ImportAudioAsync();
                 return true;
             case InAppAction.ShowRecording when _model.IsRecording:
                 _model.ShowRecording();

@@ -40,8 +40,9 @@ internal sealed class AppServices : IDisposable
         Paths = paths;
         Settings = new SettingsStore(paths);
         Library = new LibraryStore(paths.Conversations, new ShellFiles());
-        // No overall timeout: large models take longer than the 100 s default; cancellation stops a download.
-        _http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        // No overall timeout: large models take longer than the 100 s default; cancellation stops a download. No
+        // automatic redirects: ModelStore follows them itself, each target through its Offline check (CheckPolicy).
+        _http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
         Models = new ModelStore(paths.Models, _http);
         Gate = new ModelLoadGate();
         AI = new AIService(Gate);

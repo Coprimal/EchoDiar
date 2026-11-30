@@ -116,6 +116,10 @@ struct ProvidersSettingsView: View {
         Section {
             Label("Data sent to cloud providers or CLIs leaves this Mac.", systemImage: "info.circle")
                 .foregroundStyle(.secondary)
+            if model.settings.offlineMode {
+                Label("Cloud and CLI providers are unavailable in offline mode.", systemImage: "wifi.slash")
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 

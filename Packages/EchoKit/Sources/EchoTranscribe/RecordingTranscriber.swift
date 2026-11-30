@@ -171,6 +171,8 @@ public actor RecordingTranscriber {
     private nonisolated let idleRelease: Duration?
     private nonisolated let deferWhenConstrained: Bool
     private nonisolated let language: @Sendable () -> String?
+    /// Set on each session the chunk path loads; empty for Apple Speech and cloud realtime.
+    private nonisolated let vocabulary: Vocabulary
     /// The Apple Speech streams; nil for WhisperKit, Parakeet and cloud realtime.
     private nonisolated let live: Live?
     /// The cloud realtime stream; nil otherwise.
@@ -195,10 +197,12 @@ public actor RecordingTranscriber {
     /// next one; nil keeps it until `finish()`. `deferWhenConstrained` stops decoding while the Mac is hot or in Low
     /// Power Mode. Apple Speech ignores both. `language` gives the current marker language ("auto", a BCP-47 code, or
     /// nil = detect; Apple Speech: the default language), read per block. `displayOnly` keeps nothing at Stop
-    /// (`finish()` returns nil at once); Apple Speech always is.
+    /// (`finish()` returns nil at once); Apple Speech always is. `vocabulary` is set on the model at each load (Apple
+    /// Speech, display only, ignores it).
     public init(
         entry: ModelEntry, folder: URL, gate: ModelLoadGate, idleRelease: Duration? = nil,
-        deferWhenConstrained: Bool, displayOnly: Bool = false, language: @escaping @Sendable () -> String?
+        deferWhenConstrained: Bool, displayOnly: Bool = false, vocabulary: Vocabulary = Vocabulary([]),
+        language: @escaping @Sendable () -> String?
     ) {
         self.entry = entry
         self.folder = folder
@@ -206,6 +210,7 @@ public actor RecordingTranscriber {
         engineID = entry.id
         self.idleRelease = idleRelease
         self.deferWhenConstrained = deferWhenConstrained
+        self.vocabulary = vocabulary
         self.language = language
         buffer = Mutex(Buffer(maxChunkSeconds: min(entry.windowSeconds ?? 30, Self.liveMaxChunkSeconds),
                               shortPauseMinSeconds: Self.liveShortPauseMinSeconds,
@@ -234,6 +239,7 @@ public actor RecordingTranscriber {
         self.engineID = engineID
         idleRelease = nil
         deferWhenConstrained = false
+        vocabulary = Vocabulary([])
         self.language = language
         buffer = Mutex(Buffer(maxChunkSeconds: Self.liveMaxChunkSeconds))
         (updates, updatesContinuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -411,8 +417,9 @@ public actor RecordingTranscriber {
     /// Owns the session from load to unload, and loads it again after an idle release.
     private nonisolated func run() async throws {
         guard let entry, let folder else { throw TranscriptionError.unknownEngine(engineID) }
-        let load = { [entry, folder] () async throws -> any TranscriptionSession in
-            guard let session = try await TranscriptionSessions.load(entry: entry, folder: folder) else {
+        let load = { [entry, folder, vocabulary] () async throws -> any TranscriptionSession in
+            guard let session = try await TranscriptionSessions.load(
+                entry: entry, folder: folder, vocabulary: vocabulary) else {
                 throw TranscriptionError.unknownEngine(entry.id)
             }
             return session

@@ -160,10 +160,7 @@ enum AppleSpeechLiveStream {
         ) async throws -> Analysis {
             let transcriber = SpeechTranscriber(locale: locale, preset: AppleSpeechLiveStream.preset)
             try await AppleSpeechEngine.reserve(locale)
-            if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-                callbacks.preparing()
-                try await request.downloadAndInstall()
-            }
+            try await AppleSpeechAssets.installIfMissing(for: transcriber, preparing: callbacks.preparing)
             // 16 kHz mono Int16 (measured), so the converter only changes the sample type.
             let rate = Double(AppleSpeechLiveStream.sampleRate)
             guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]),

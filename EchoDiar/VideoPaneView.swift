@@ -291,6 +291,13 @@ enum DetailTiming {
         NSLog("EchoDiar timing: open %@%@", id.uuidString, event)
     }
 
+    /// An import placeholder (`id`) became its conversation (`newID`): the conversation's stages log against the
+    /// placeholder's open.
+    static func adopt(_ id: UUID, as newID: UUID) {
+        guard let current = opened, current.id == id else { return }
+        opened = (newID, current.at)
+    }
+
     /// Logs `stage` the first time it happens after the open of `id`.
     static func log(_ stage: String, _ id: UUID) {
         guard let opened, opened.id == id, !logged.contains(stage) else { return }

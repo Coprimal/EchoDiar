@@ -30,6 +30,8 @@ struct MainView: View {
     @State private var settingsQuery = ""
     /// The sidebar's page (0-based) of the sorted, searched list; shown clamped to the pages that exist.
     @State private var listPage = 0
+    /// Files are dragged over the library pane: its drop highlight shows.
+    @State private var dropTargeted = false
     /// The window's width, which the toolbar title's room is measured from.
     @State private var windowWidth: CGFloat = 0
     /// The route on screen; it follows `model.route`, with a slide when the page changes.
@@ -163,6 +165,7 @@ struct MainView: View {
             leadingItems
             // Pushes the other capsules to the trailing edge.
             flexibleSpacer
+            offlineItem
             updateItem
             layoutItem
             revealItem
@@ -357,6 +360,20 @@ struct MainView: View {
 
     private var showsUpdate: Bool { updater.updateAvailable && !model.isRecording && !model.isStarting }
 
+    /// Its own capsule, first of the trailing ones, while Offline mode is on; opens Settings › General, where it is
+    /// turned off.
+    @ToolbarContentBuilder private var offlineItem: some ToolbarContent {
+        if model.settings.offlineMode {
+            ToolbarItem {
+                SingleToolbarButton(title: "Offline", systemImage: "wifi.slash", showsTitle: true) {
+                    model.openSettings(tab: .general)
+                }
+                .help("Offline mode is on. Click to change it in Settings.")
+            }
+            fixedSpacer
+        }
+    }
+
     /// The shown conversation's title, left-aligned after the record capsule, with its date, duration and size under
     /// it; double-click to rename it in a popover (Return saves, Esc or a click elsewhere cancels), drag to move the
     /// window. Plain text, without a capsule. The first item to drop into the overflow menu.
@@ -440,6 +457,14 @@ struct MainView: View {
     private static let trailingButtonsWidth: CGFloat = 208
 
     private var updateWidth: CGFloat { showsUpdate ? 52 : 0 }
+    /// The Offline capsule, icon and title, and the gap after it.
+    private var offlineWidth: CGFloat { model.settings.offlineMode ? Self.offlineCapsuleWidth : 0 }
+    /// The localized title's width in the label's font, plus 63 pt for the icon, the padding and the gap (104 pt in
+    /// English): "Sin conexión" or "Ngoại tuyến" are 30 pt wider than "Offline".
+    private static let offlineCapsuleWidth: CGFloat = {
+        let title = String(localized: "Offline") as NSString
+        return ceil(title.size(withAttributes: [.font: NSFont.preferredFont(forTextStyle: .body)]).width) + 63
+    }()
     /// The layout button's capsule and the gap after it.
     private var layoutWidth: CGFloat { showsLayoutItem ? 52 : 0 }
     /// The record capsule's screen, camera bubble and microphone buttons, there only while recording (a conversation
@@ -450,7 +475,7 @@ struct MainView: View {
     /// pushing buttons into the overflow menu.
     private var titleWidth: CGFloat {
         min(Self.titleMaxWidth,
-            windowWidth - Self.leadingWidth - Self.trailingButtonsWidth - updateWidth - layoutWidth
+            windowWidth - Self.leadingWidth - Self.trailingButtonsWidth - offlineWidth - updateWidth - layoutWidth
                 - recordingButtonsWidth)
     }
 
@@ -623,6 +648,9 @@ struct MainView: View {
            let conversation = model.conversations.first(where: { $0.id == id }) {
             TranscriptView(conversation: conversation, model: model)
                 .id(id)
+        } else if case .conversation(let id) = shownRoute, let item = model.audioImport(id) {
+            AudioImportDetail(item: item, model: model)
+                .id(id)
         } else if shownRoute == .recording && model.isRecording {
             RecordingDetailView(model: model)
         } else {
@@ -641,7 +669,7 @@ struct MainView: View {
         let sections = LibrarySections.sections(from: Array(list[range]), now: .now)
         return VStack(spacing: 0) {
             Group {
-                if sections.isEmpty && model.isRecording && searchTerm.isEmpty {
+                if sections.isEmpty && (model.isRecording || !model.audioImports.isEmpty) && searchTerm.isEmpty {
                     ConversationListView(model: model, sections: [], selectedID: selectedID)
                 } else if !model.conversations.contains(where: listed) {
                     emptyState("No conversations yet")
@@ -656,6 +684,23 @@ struct MainView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if LibraryPaging.pageCount(total: list.count, size: size) > 1 {
                 pageBar(page: page, range: range, total: list.count, size: size)
+            }
+        }
+        // Audio files dropped from the Finder are imported (`AppModel.importAudio`), other files left out; a drop with
+        // none is refused. On the whole pane, so an empty library or a search with no match takes the drop too.
+        .contentShape(Rectangle())
+        .dropDestination(for: URL.self) { urls, _ in
+            let audio = urls.filter { $0.isFileURL && AudioImport.accepts($0) }
+            guard !audio.isEmpty else { return false }
+            model.importAudio(audio)
+            return true
+        } isTargeted: { dropTargeted = $0 }
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(Color.accentColor, lineWidth: 2)
+                    .padding(4)
+                    .allowsHitTesting(false)
             }
         }
         // Conversations added or deleted: still on a page that exists.
@@ -970,17 +1015,22 @@ private struct SingleToolbarButton: View {
     var iconColor: Color?
     /// On macOS 26: a bigger font for an icon that should stand out (Update).
     var iconFont: Font = .body
+    /// The title beside the icon (Offline), in a capsule highlight as wide as both.
+    var showsTitle = false
     let action: () -> Void
 
     var body: some View {
         if #available(macOS 26, *) {
             Button(action: action) {
-                label
-                    .labelStyle(.iconOnly)
-                    .font(iconFont)
-                    .imageScale(.large)
+                Group {
+                    if showsTitle { label.labelStyle(.titleAndIcon) } else { label.labelStyle(.iconOnly) }
+                }
+                .font(iconFont)
+                .imageScale(.large)
             }
-            .buttonStyle(Highlight())
+            .buttonStyle(Highlight(showsTitle: showsTitle))
+        } else if showsTitle {
+            Button(action: action) { label.labelStyle(.titleAndIcon) }
         } else {
             Button(action: action) { label }
         }
@@ -999,27 +1049,39 @@ private struct SingleToolbarButton: View {
     }
 
     /// AppKit pads the item less on the sides than above and below: 36 by 24 makes the capsule round. The highlight
-    /// is as big as a group button's.
+    /// is as big as a group button's. With a title: as tall, with a capsule highlight as wide as the label.
     private struct Highlight: ButtonStyle {
+        var showsTitle = false
+
         func makeBody(configuration: Configuration) -> some View {
-            HoverCircle(configuration: configuration)
+            HoverCircle(configuration: configuration, showsTitle: showsTitle)
         }
 
         private struct HoverCircle: View {
             let configuration: ButtonStyleConfiguration
+            let showsTitle: Bool
             @State private var hovered = false
 
+            private var fill: Color {
+                configuration.isPressed ? Palette.pressedFill : hovered ? Palette.hoverFill : .clear
+            }
+
             var body: some View {
-                configuration.label
-                    .frame(width: 36, height: 24)
-                    .background {
-                        Circle()
-                            .fill(configuration.isPressed ? Palette.pressedFill : hovered ? Palette.hoverFill : .clear)
-                            .frame(width: 28, height: 28)
+                Group {
+                    if showsTitle {
+                        configuration.label
+                            .padding(.horizontal, 10)
+                            .frame(height: 24)
+                            .background { Capsule().fill(fill).frame(height: 28) }
+                    } else {
+                        configuration.label
+                            .frame(width: 36, height: 24)
+                            .background { Circle().fill(fill).frame(width: 28, height: 28) }
                     }
-                    .contentShape(Rectangle())
-                    .animation(Motion.hover, value: hovered)
-                    .onHover { hovered = $0 }
+                }
+                .contentShape(Rectangle())
+                .animation(Motion.hover, value: hovered)
+                .onHover { hovered = $0 }
             }
         }
     }

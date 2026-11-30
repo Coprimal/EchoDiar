@@ -17,9 +17,12 @@ public struct AppleSpeechEngine: TranscriptionEngine {
     private static let languages = OSAllocatedUnfairLock<[String]>(initialState: [])
 
     public let entry: ModelEntry
+    /// The custom vocabulary.
+    public let vocabulary: Vocabulary
 
-    public init(entry: ModelEntry) {
+    public init(entry: ModelEntry, vocabulary: Vocabulary = Vocabulary([])) {
         self.entry = entry
+        self.vocabulary = vocabulary
     }
 
     public static var isAvailable: Bool { PlatformFeatures.speechAnalyzer && SpeechTranscriber.isAvailable }
@@ -65,7 +68,8 @@ public struct AppleSpeechEngine: TranscriptionEngine {
             let whole = range.start <= 0 && end >= duration
             let url = whole ? channelURL : try Self.excerpt(of: channelURL, from: range.start, to: end, index: index)
             defer { if !whole { try? FileManager.default.removeItem(at: url) } }
-            segments += try await Self.analyze(url, locale: locale, offset: whole ? 0 : range.start)
+            segments += try await Self.analyze(
+                url, locale: locale, offset: whole ? 0 : range.start, terms: vocabulary.terms)
             progress(Self.installShare + (1 - Self.installShare) * min(1, end / total))
         }
         await SpeechModels.endRetention()
@@ -75,16 +79,11 @@ public struct AppleSpeechEngine: TranscriptionEngine {
 
     // MARK: - Assets
 
-    /// Reserves the locale for this app and installs its assets when missing; `progress` gets 0...1.
+    /// Reserves the locale for this app and installs its assets when missing (refused offline); `progress` gets 0...1.
     public static func installAssets(for locale: Locale, progress: @escaping @Sendable (Double) -> Void) async throws {
         try await reserve(locale)
         let transcriber = SpeechTranscriber(locale: locale, preset: .transcription)
-        guard let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) else {
-            return progress(1)
-        }
-        let observation = request.progress.observe(\.fractionCompleted) { value, _ in progress(value.fractionCompleted) }
-        defer { observation.invalidate() }
-        try await request.downloadAndInstall()
+        try await AppleSpeechAssets.installIfMissing(for: transcriber, progress: progress)
         progress(1)
     }
 
@@ -102,6 +101,8 @@ public struct AppleSpeechEngine: TranscriptionEngine {
     }
 
     /// At `maximumReservedLocales`, the least recently used reserved locale (unknown ones first) is released first.
+    /// Offline it throws `NetworkPolicyError.offline` instead, so an installed locale is never evicted for one that
+    /// cannot be downloaded.
     static func reserve(_ locale: Locale) async throws {
         let id = locale.identifier(.bcp47)
         let usage = UserDefaults.standard.stringArray(forKey: usageKey) ?? []
@@ -109,6 +110,7 @@ public struct AppleSpeechEngine: TranscriptionEngine {
         if !reserved.contains(where: { $0.identifier(.bcp47) == id }),
            reserved.count >= AssetInventory.maximumReservedLocales,
            let oldest = reserved.max(by: { rank($0, in: usage) < rank($1, in: usage) }) {
+            if NetworkPolicy.offline { throw NetworkPolicyError.offline(host: AppleSpeechAssets.offlineLabel) }
             await AssetInventory.release(reservedLocale: oldest)
         }
         try await AssetInventory.reserve(locale: locale)
@@ -121,12 +123,21 @@ public struct AppleSpeechEngine: TranscriptionEngine {
 
     // MARK: - Analysis
 
-    /// Final results only, one segment each, with times shifted by `offset`.
-    private static func analyze(_ url: URL, locale: Locale, offset: Double) async throws -> [RawSegment] {
+    /// Final results only, one segment each, with times shifted by `offset`. Non-empty `terms` (the custom
+    /// vocabulary) are given to the analyzer as general contextual strings, a best-effort hint.
+    private static func analyze(
+        _ url: URL, locale: Locale, offset: Double, terms: [String]
+    ) async throws -> [RawSegment] {
         let transcriber = SpeechTranscriber(
             locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [.audioTimeRange])
         let analyzer = SpeechAnalyzer(
             modules: [transcriber], options: .init(priority: .utility, modelRetention: .whileInUse))
+        if !terms.isEmpty {
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = terms
+            // Set before the results are collected; a refused hint does not fail the transcription.
+            try? await analyzer.setContext(context)
+        }
         let file = try AVAudioFile(forReading: url)
         let results = transcriber.results
         async let collected = Self.segments(from: results, offset: offset)

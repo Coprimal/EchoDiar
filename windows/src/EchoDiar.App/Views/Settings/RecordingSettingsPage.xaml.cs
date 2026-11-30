@@ -47,6 +47,9 @@ public sealed partial class RecordingSettingsPage : UserControl
             ["tray", "notification area", "status item", "elapsed time", "timer", "file size", "icon"], MicrophoneTab),
         new("Detect meetings", ["auto record", "meeting apps", .. MeetingApps.Known.Select(a => a.Name)], MeetingsTab),
         new("Attach the indicator to the meeting window", ["floating indicator", "pill", "anchor"], MeetingsTab),
+        new("Web meetings in a browser",
+            ["meet", "teams", "zoom", "browser", "web", .. Enum.GetValues<WebMeetingService>().Select(s => s.DisplayName())],
+            MeetingsTab),
         new("Stop when the app is quiet for", ["auto-stop", "inactive", "idle"], AutoStopTab),
         new("Stop when the call seems over for", ["auto-stop", "call ended", "hang up"], AutoStopTab),
         new("Stop after silence of", ["auto-stop", "quiet", "silent"], AutoStopTab),
@@ -114,8 +117,20 @@ public sealed partial class RecordingSettingsPage : UserControl
     /// <summary>Shows the 60 fps confirmation in the toolbar's dialog queue; false when another dialog is open.</summary>
     internal Func<ContentDialog, Task<bool>>? ShowDialog { get; set; }
 
-    /// <summary>One row per meeting app: its app, its combo and the behaviors of the combo's items.</summary>
-    private readonly List<(MeetingApp App, ComboBox Combo, MeetingBehavior[] Behaviors)> _appRows = [];
+    /// <summary>
+    /// One row per meeting app, then per web meeting service: its <c>PerAppBehavior</c> key (the app's exe, the
+    /// service's <see cref="WebMeetingServiceExtensions.SettingsKey"/>), its combo and the behaviors of the combo's items.
+    /// </summary>
+    private readonly List<(string Key, ComboBox Combo, MeetingBehavior[] Behaviors)> _appRows = [];
+
+    /// <summary>"Ask", "Always record", "Ignore".</summary>
+    private static readonly MeetingBehavior[] AllBehaviors = [MeetingBehavior.Ask, MeetingBehavior.Always, MeetingBehavior.Ignore];
+
+    /// <summary>
+    /// "Ask", "Always record": a web service's title match never suppresses a detection, so a stored "Ignore" shows as
+    /// Ask (and acts as it).
+    /// </summary>
+    private static readonly MeetingBehavior[] WebBehaviors = [MeetingBehavior.Ask, MeetingBehavior.Always];
 
     public RecordingSettingsPage(AppViewModel model)
     {
@@ -133,6 +148,7 @@ public sealed partial class RecordingSettingsPage : UserControl
         for (var count = min; count <= max; count++) SpeakerCountCombo.Items.Add(count.ToString(CultureInfo.CurrentCulture));
         foreach (var fps in AppSettings.ScreenFPSOptions) FrameRateCombo.Items.Add(Loc.Format("%lld fps", fps));
         AddAppRows();
+        WebMeetingsNote.Text = Loc.T("\"Always record\" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.");
         SetUpNumber(SourceInactiveBox, SourceInactiveCard, MeetingEndMonitorConfiguration.SourceInactiveRange, "s",
             (s, v) => s with { EndMonitor = s.EndMonitor with { SourceInactiveSeconds = v } });
         SetUpNumber(CallEndedBox, CallEndedCard, MeetingEndMonitorConfiguration.CallEndedRange, "s",
@@ -271,10 +287,11 @@ public sealed partial class RecordingSettingsPage : UserControl
 
             AttachToggle.IsOn = settings.AttachPillToWindow;
             DetectToggle.IsOn = settings.MeetingDetection;
-            foreach (var (app, combo, behaviors) in _appRows)
+            foreach (var (key, combo, behaviors) in _appRows)
             {
-                // "Ask" is stored as no entry, the default; a stored "Always" for a browser shows as Ask (it asks).
-                var behavior = settings.PerAppBehavior.GetValueOrDefault(app.AppExe, MeetingBehavior.Ask);
+                // "Ask" is stored as no entry, the default; a stored "Always" for a browser, or "Ignore" for a web
+                // service, shows as Ask (it asks).
+                var behavior = settings.PerAppBehavior.GetValueOrDefault(key, MeetingBehavior.Ask);
                 var index = Array.IndexOf(behaviors, behavior);
                 combo.SelectedIndex = index >= 0 ? index : 0;
                 combo.IsEnabled = settings.MeetingDetection;
@@ -369,41 +386,55 @@ public sealed partial class RecordingSettingsPage : UserControl
 
     // Meetings
 
-    /// <summary>A row per detectable app: Ask, Always record (not for browsers), Ignore.</summary>
+    /// <summary>
+    /// A row per detectable app: Ask, Always record (not for browsers), Ignore; then a row per web meeting service, its
+    /// brand name not localized: Ask, Always record.
+    /// </summary>
     private void AddAppRows()
     {
         foreach (var app in _model.DetectableMeetingApps)
         {
-            MeetingBehavior[] behaviors = app.IsBrowser
-                ? [MeetingBehavior.Ask, MeetingBehavior.Ignore]
-                : [MeetingBehavior.Ask, MeetingBehavior.Always, MeetingBehavior.Ignore];
-            var combo = new ComboBox { MinWidth = 200 };
-            AutomationProperties.SetName(combo, app.Name);
-            foreach (var behavior in behaviors)
-            {
-                combo.Items.Add(Loc.T(behavior switch
-                {
-                    MeetingBehavior.Always => "Always record",
-                    MeetingBehavior.Ignore => "Ignore",
-                    _ => "Ask",
-                }));
-            }
-            combo.SelectionChanged += (_, _) =>
-            {
-                var index = combo.SelectedIndex;
-                if (!_syncing && index >= 0) SetBehavior(app, behaviors[index]);
-            };
-            AppsList.Children.Add(new SettingsCard { Header = app.Name, Content = combo });
-            _appRows.Add((app, combo, behaviors));
+            MeetingBehavior[] behaviors = app.IsBrowser ? [MeetingBehavior.Ask, MeetingBehavior.Ignore] : AllBehaviors;
+            AddBehaviorRow(AppsList, app.AppExe, app.Name, behaviors);
+        }
+        foreach (var service in Enum.GetValues<WebMeetingService>())
+        {
+            AddBehaviorRow(WebMeetingsList, service.SettingsKey(), service.DisplayName(), WebBehaviors);
         }
     }
 
-    /// <summary>"Ask" is stored as no entry, the default.</summary>
-    private void SetBehavior(MeetingApp app, MeetingBehavior behavior) => _settings.Update(s =>
+    /// <summary>A row in <paramref name="list"/> whose combo sets <c>PerAppBehavior[key]</c>.</summary>
+    private void AddBehaviorRow(StackPanel list, string key, string name, MeetingBehavior[] behaviors)
+    {
+        var combo = new ComboBox { MinWidth = 200 };
+        AutomationProperties.SetName(combo, name);
+        foreach (var behavior in behaviors)
+        {
+            combo.Items.Add(Loc.T(behavior switch
+            {
+                MeetingBehavior.Always => "Always record",
+                MeetingBehavior.Ignore => "Ignore",
+                _ => "Ask",
+            }));
+        }
+        combo.SelectionChanged += (_, _) =>
+        {
+            var index = combo.SelectedIndex;
+            if (!_syncing && index >= 0) SetBehavior(key, behaviors[index]);
+        };
+        list.Children.Add(new SettingsCard { Header = name, Content = combo });
+        _appRows.Add((key, combo, behaviors));
+    }
+
+    /// <summary>
+    /// The behavior stored under <paramref name="key"/> (an app's exe or a web service's settings key); "Ask" is stored
+    /// as no entry, the default.
+    /// </summary>
+    private void SetBehavior(string key, MeetingBehavior behavior) => _settings.Update(s =>
     {
         var behaviors = new Dictionary<string, MeetingBehavior>(s.PerAppBehavior);
-        if (behavior == MeetingBehavior.Ask) behaviors.Remove(app.AppExe);
-        else behaviors[app.AppExe] = behavior;
+        if (behavior == MeetingBehavior.Ask) behaviors.Remove(key);
+        else behaviors[key] = behavior;
         return s with { PerAppBehavior = behaviors };
     });
 

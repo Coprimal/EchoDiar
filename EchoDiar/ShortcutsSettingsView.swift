@@ -11,6 +11,7 @@ struct ShortcutsSettingsView: View {
     static let inAppShortcuts: [(action: LocalizedStringResource, keys: String)] = [
         ("Record / Stop", "⌘R"),
         ("Pause / Resume", "⇧⌘P"),
+        ("Import Audio…", "⇧⌘I"),
         ("Show the recording", "⌘1"),
         ("Show the recordings list", "⌘2"),
         ("Open the chat of the open conversation", "⌘I"),

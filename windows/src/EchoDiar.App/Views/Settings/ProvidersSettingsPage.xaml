@@ -276,6 +276,19 @@
                                 Text="{local:T Text='Data sent to cloud providers or CLIs leaves this PC.'}"
                                 TextWrapping="Wrap" />
                         </StackPanel>
+                        <!-- While Offline mode is on (code-behind). -->
+                        <StackPanel
+                            x:Name="CloudOfflineNote"
+                            Margin="1,0,0,8"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            Visibility="Collapsed">
+                            <FontIcon Glyph="&#xE709;" Style="{StaticResource NoticeIconStyle}" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{local:T Text='Cloud and CLI providers are unavailable in offline mode.'}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
 
                         <!-- The provider cards' group titles, cards and Add Endpoint (macOS ProviderCardSections), made in code. -->
                         <StackPanel x:Name="CloudCardsPanel" Spacing="4" />
@@ -295,6 +308,18 @@
                             <TextBlock
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 Text="{local:T Text='Data sent to cloud providers or CLIs leaves this PC.'}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel
+                            x:Name="CliOfflineNote"
+                            Margin="1,0,0,8"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            Visibility="Collapsed">
+                            <FontIcon Glyph="&#xE709;" Style="{StaticResource NoticeIconStyle}" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{local:T Text='Cloud and CLI providers are unavailable in offline mode.'}"
                                 TextWrapping="Wrap" />
                         </StackPanel>
 

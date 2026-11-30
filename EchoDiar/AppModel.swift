@@ -34,7 +34,7 @@ final class AppModel {
 
     /// DEBUG harness launch args handled here; they skip onboarding and auto-queued work.
     static let harnessArguments: Set<String> = [
-        "--transcribe", "--download-model", "--delete-model", "--measure", "--measure-screen",
+        "--transcribe", "--download-model", "--delete-model", "--measure", "--measure-screen", "--measure-chat",
     ]
 
     private(set) var settings = AppSettings()
@@ -59,6 +59,9 @@ final class AppModel {
     var mainWindowVisible = false
     /// The library, newest first, as last emitted by `library.changes()`.
     private(set) var conversations: [Conversation] = []
+    /// Audio files being imported, or whose import failed (`importAudio`), oldest first: cards above the library's, in
+    /// memory only (AppModel+Import.swift).
+    var audioImports: [AudioImport] = []
     /// The last snapshot published by the engine.
     private(set) var snapshot: RecordingEngine.Snapshot
     /// The size of the current recording's files on disk so far, read every 2 s while it runs or is paused
@@ -149,6 +152,9 @@ final class AppModel {
     var pendingTranscriptTime: Double?
     /// The meeting app whose mic use was detected last (menu "Detected: Zoom"); nil once its mic is off.
     private(set) var detectedMeeting: DetectedMeeting?
+    /// The web service a detected browser meeting seems to be in, from the browser's front window title
+    /// (`AppModel+WebMeetings`); read with `webMeetingMatch(for:)`, which drops a match left from an earlier detection.
+    private(set) var webMatch: WebMeetingMatch?
     /// What the floating pill asks; nil = no question. The end prompt also posts an OS notification, removed with it.
     private(set) var pillPrompt: PillPrompt? {
         didSet { pillPromptChanged(from: oldValue) }
@@ -407,6 +413,8 @@ final class AppModel {
     @ObservationIgnored private var languageCache: [String: [String]] = [:]
     /// The current recording's transcriber, from its start until the `.idle` snapshot; one per recording.
     @ObservationIgnored private var recordingTranscriber: RecordingTranscriber?
+    /// The current recording's call-app watcher (`beginCallNamesWatch`), until the `.idle` snapshot.
+    @ObservationIgnored private var callNamesWatcher: CallNamesWatcher?
     /// Streamed AI text not in `aiJobText` yet, and its scheduled flush, per job key (see `applyAIUpdate`).
     @ObservationIgnored private var pendingAIText: [UUID?: String] = [:]
     @ObservationIgnored private var aiTextFlush: [UUID?: Task<Void, Never>] = [:]
@@ -426,6 +434,8 @@ final class AppModel {
     @ObservationIgnored private var pill: FloatingPillController?
     @ObservationIgnored private var endWatch: EndWatch?
     @ObservationIgnored private var endWatchGeneration = 0
+    /// Bumped per detected meeting: a browser title read for an earlier one is dropped.
+    @ObservationIgnored private var detectionGeneration = 0
     /// Bundle IDs of the meeting apps whose mic is on, per the detector (every known app, ignored ones too).
     @ObservationIgnored private var meetingMics: Set<String> = []
     @ObservationIgnored private var autoStartNoticeTask: Task<Void, Never>?
@@ -487,17 +497,22 @@ final class AppModel {
     }
 
     /// Called once by the AppDelegate after the main window is built. Dispatches the DEBUG harness launch args
-    /// `--measure`, `--transcribe`, `--download-model` and `--delete-model`.
+    /// `--measure`, `--measure-chat`, `--transcribe`, `--download-model` and `--delete-model`.
     func start() {
         settings = store.load()
+        aiService.setSpellingTerms(settings.vocabulary)
+        aiService.setModelIdleMinutes(settings.modelIdleMinutes)
+        // Before anything here or the updater (started after this) reaches the network.
+        applyOfflineMode(turnedOn: false)
         // Before any launch-time automatic path (library indexing, retried transcriptions) reads the providers.
         updateSettings { $0 = $0.migratingProviderAvailability().migratingAISettings() }
         recovery = (NSApp.delegate as? AppDelegate)?.recovery
         observeSnapshots()
         terminateObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: nil
-        ) { [engine, screenRecording] _ in
+        ) { [engine, screenRecording, aiService] _ in
             engine.stop(reason: .user)
+            aiService.releaseWarmModel()
             // Posted on the main thread: removes the key tap and releases the camera explicitly.
             MainActor.assumeIsolated { screenRecording.hideOverlays() }
         }
@@ -530,7 +545,7 @@ final class AppModel {
             openMeetingLink: { [weak self] in self?.openMeetingLink($0) })
 
         #if DEBUG
-        if runMeasureHarness() || runTranscribeHarness() || runModelHarness() { return }
+        if runMeasureHarness() || runMeasureChatHarness() || runTranscribeHarness() || runModelHarness() { return }
         if runScreenHarness(settingsDirectory: store.directory, transcriberStarted: { [weak self] in
             guard let self else { return false }
             return recordingTranscriber != nil || harnessTranscriberAttached
@@ -551,6 +566,7 @@ final class AppModel {
             Task {
                 for await conversations in changes {
                     self.conversations = conversations
+                    adoptImportedConversations()
                     libraryLoaded = true
                     syncLibraryIndex()
                     guard let pending = pendingOpenFolder else { continue }
@@ -701,6 +717,7 @@ final class AppModel {
                 }
                 recordingEvent = event
                 beginEndWatch(target: resolved)
+                beginCallNamesWatch(target: resolved, folder: folder)
                 loadLiveChat(folder)
             } catch {
                 let transcriber = recordingTranscriber
@@ -795,7 +812,8 @@ final class AppModel {
         else { return nil }
         let transcriber = RecordingTranscriber(
             entry: entry, folder: folder, gate: modelGate, idleRelease: .seconds(settings.modelIdleMinutes * 60),
-            deferWhenConstrained: settings.deferTranscriptionWhenConstrained, displayOnly: displayOnly
+            deferWhenConstrained: settings.deferTranscriptionWhenConstrained, displayOnly: displayOnly,
+            vocabulary: Vocabulary(settings.vocabulary)
         ) { [engine] in engine.currentLanguage() ?? language }
         Task { await transcriber.start() }
         let appleSpeech = entry.runtime == .appleSpeech
@@ -1016,6 +1034,8 @@ final class AppModel {
                 recordingError = Self.captureFailureMessage(failure, action: .resume)
             } else if state == .paused {
                 await screenRecording.resume()
+            } else {
+                callNamesWatcher?.pause()
             }
         }
     }
@@ -1162,7 +1182,11 @@ final class AppModel {
                     engine.liveSink = nil
                     let transcriber = recordingTranscriber
                     recordingTranscriber = nil
+                    let callNames = callNamesWatcher
+                    callNamesWatcher = nil
                     Task {
+                        // Its last save lands before the transcription reads `call-names.json`.
+                        await callNames?.stop()
                         let outcome = await video?.value
                         if let error = outcome?.finishError { NSLog("EchoDiar: could not finish the screen video: \(error)") }
                         #if DEBUG
@@ -1556,7 +1580,8 @@ final class AppModel {
             // Per job rather than a re-created pipeline: the pipeline and its progress stream live as long as the app.
             processNow: processNow || !settings.deferTranscriptionWhenConstrained,
             speakerCountHint: settings.speakerCountHint,
-            diarizerID: settings.defaultDiarizerModelID, diarize: settings.diarization, prior: prior)
+            diarizerID: settings.defaultDiarizerModelID, diarize: settings.diarization, prior: prior,
+            vocabulary: settings.vocabulary)
         transcriptionErrors[session.id] = nil
         // Set now so the card leaves its button before the pipeline's first event arrives.
         transcriptionProgress[session.id] = JobProgress(conversationID: session.id, step: .queued, fraction: 0)
@@ -1717,7 +1742,7 @@ final class AppModel {
     var cloudEngineConfigs: [ProviderConfig] {
         _ = keychainVersion
         return providerConfigs.filter { config in
-            config.isAvailable(hasKey: hasSavedKey(config.id)) && CloudTranscription.isComplete(config)
+            isProviderUsable(config) && CloudTranscription.isComplete(config)
                 && (!CloudTranscription.needsKey(config) || hasSavedKey(config.id))
         }
     }
@@ -1727,7 +1752,7 @@ final class AppModel {
     var cloudDiarizerConfigs: [ProviderConfig] {
         _ = keychainVersion
         return providerConfigs.filter { config in
-            config.isAvailable(hasKey: hasSavedKey(config.id))
+            isProviderUsable(config)
                 && CloudTranscription.diarizationPresets.contains(config.preset ?? "")
                 && CloudTranscription.supports(config) && CloudTranscription.destination(for: config) != nil
                 && (!CloudTranscription.needsKey(config) || hasSavedKey(config.id))
@@ -1942,6 +1967,8 @@ final class AppModel {
                 // Its `library.reload(id:)` too, so it does not list the conversation again after the trash.
                 await job.task.value
             }
+            // Its transcript stays in the warm chat model's state until that model is unloaded.
+            aiService.releaseWarmModel(conversation: id)
             do {
                 try await library.delete(id: id)
             } catch {
@@ -2049,6 +2076,8 @@ final class AppModel {
         for id in ids where !isBusy(id) {
             let whole = conversations.first { $0.id == id }.map { !$0.hasAudio && !$0.hasVideo } ?? false
             if whole, route == .conversation(id) { route = .list }
+            // Its transcript stays in the warm chat model's state until that model is unloaded.
+            aiService.releaseWarmModel(conversation: id)
             do {
                 try await library.deleteTranscriptsAndAI(id: id)
             } catch {
@@ -2140,11 +2169,16 @@ final class AppModel {
             || updated.globalPauseHotKeyEnabled != settings.globalPauseHotKeyEnabled
         let notificationTurnedOn = updated.endPromptNotification && !settings.endPromptNotification
         let notificationTurnedOff = !updated.endPromptNotification && settings.endPromptNotification
+        let offlineTurnedOn = updated.offlineMode && !settings.offlineMode
+        let callNamesTurnedOff = !updated.callSpeakerNames && settings.callSpeakerNames
         let ragChanged = updated.ragEnabled != settings.ragEnabled
             || updated.embeddingModelID != settings.embeddingModelID
             // An edit of the API embedder's `embeddingModel` changes `providers`.
             || (updated.embeddingModelID.hasPrefix(Self.apiEmbedderPrefix) && updated.providers != settings.providers)
         settings = updated
+        aiService.setSpellingTerms(updated.vocabulary)
+        aiService.setModelIdleMinutes(updated.modelIdleMinutes)
+        applyOfflineMode(turnedOn: offlineTurnedOn)
         if !updated.screenRecordingEnabled { systemAudioOff = false }
         do {
             try store.save(updated)
@@ -2157,6 +2191,15 @@ final class AppModel {
         if hotKeyChanged { syncHotKey() }
         if notificationTurnedOn { requestNotificationAccess() }
         if notificationTurnedOff { endPromptNotifier.dismiss() }
+        // Off mid-recording: the watch ends (its last save, the attributes reset), then its file goes, so the pipeline
+        // applies no partial names. Turned on mid-recording, no watch starts: the next recording's does.
+        if callNamesTurnedOff, let watcher = callNamesWatcher {
+            callNamesWatcher = nil
+            Task {
+                await watcher.stop()
+                try? FileManager.default.removeItem(at: watcher.folder.appendingPathComponent(CallNames.fileName))
+            }
+        }
         // A pass still running would keep embedding with the old choice.
         if ragChanged { syncLibraryIndex(restart: true) }
     }
@@ -2227,6 +2270,13 @@ final class AppModel {
         case .settings: route = returnRoute(settingsReturnRoute)
         case .calendar: route = returnRoute(calendarReturnRoute)
         }
+    }
+
+    /// An import placeholder's id saved as Settings' or the Calendar page's return route becomes its conversation's
+    /// (`adoptImportedConversations`), so Back still opens it.
+    func adoptReturnRoutes(from placeholderID: UUID, to conversationID: UUID) {
+        if settingsReturnRoute == .conversation(placeholderID) { settingsReturnRoute = .conversation(conversationID) }
+        if calendarReturnRoute == .conversation(placeholderID) { calendarReturnRoute = .conversation(conversationID) }
     }
 
     /// `saved`, or the list when it is a conversation that is gone or a recording that has ended.
@@ -2316,7 +2366,7 @@ final class AppModel {
             return AppleFoundationModelProvider()
         case .mlx:
             guard modelStore.isInstalled(entryID), let folder = modelStore.folder(for: entryID) else { return nil }
-            return MLXProvider(entryID: entryID, folder: folder)
+            return MLXProvider(entryID: entryID, folder: folder, kvReuse: true)
         default:
             return nil
         }
@@ -2342,7 +2392,7 @@ extension AppModel {
             }
         }
         for config in providerConfigs
-        where config.isAvailable(hasKey: hasSavedKey(config.id)) && config.kind != .speechToText {
+        where isProviderUsable(config) && config.kind != .speechToText {
             let kind: AIProvider.Kind
             switch config.kind {
             case .cli: kind = .cli
@@ -2461,9 +2511,10 @@ extension AppModel {
         chatFocusRequests += 1
     }
 
-    /// Starts a summary or a question with `provider` and `model` (saved as the summary or chat default), beside the
-    /// jobs of the other conversations; does nothing while the conversation has a job or is being deleted. `summary`
-    /// and `history` are the conversation's saved summary and chat, sent with a question.
+    /// Starts a summary or a question with `provider` and `model` (the model saved when `provider` is the summary or
+    /// chat default; a fallback, e.g. while Offline mode is on, is not saved), beside the jobs of the other
+    /// conversations; does nothing while the conversation has a job or is being deleted. `summary` and `history` are the
+    /// conversation's saved summary and chat, sent with a question.
     func startAIJob(
         _ kind: AIJob.Kind, conversation: Conversation, transcript: Transcript, summary: String?,
         history: [ChatLog.Message], provider: AIProvider, model: String
@@ -2474,7 +2525,10 @@ extension AppModel {
             return
         }
         let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        setAIModel(model, of: provider, purpose: kind == .summary ? .summary : .chat)
+        let purpose: AIPurpose = kind == .summary ? .summary : .chat
+        if settings[keyPath: Self.aiDefault(purpose).provider] == provider.id {
+            setAIModel(model, of: provider, purpose: purpose)
+        }
         aiError = nil
         let client: (any LLMProvider)?
         do {
@@ -2745,7 +2799,7 @@ extension AppModel {
             }
             let maxCharacters = Self.catchUpCharacters(
                 contextWindow: context, lines: lines, title: title, startedAt: startedAt, elapsed: elapsed,
-                language: language, length: length)
+                language: language, length: length, vocabulary: Vocabulary(settings.vocabulary))
             guard let plan = CatchUpPlan.make(
                 lines: lines, log: log, fromStart: fromStart, maxCharacters: maxCharacters) else {
                 recordingCatchUps = log.catchUps
@@ -2773,19 +2827,20 @@ extension AppModel {
         aiService.stop(run.jobID)
     }
 
-    /// The characters of live lines that fit `contextWindow` beside the catch-up's instructions and header, as the
-    /// summaries count them (`TranscriptChunker`: UTF-8 bytes / 4 per token, 20% kept for the answer); characters
-    /// per byte of `lines`' text, so accented and CJK text count as many tokens as for a summary.
+    /// The characters of live lines that fit `contextWindow` beside the catch-up's instructions, header and
+    /// `vocabulary`'s spelling line (which `AIService.catchUp` adds), as the summaries count them
+    /// (`TranscriptChunker`: UTF-8 bytes / 4 per token, 20% kept for the answer); characters per byte of `lines`'
+    /// text, so accented and CJK text count as many tokens as for a summary.
     private static func catchUpCharacters(
         contextWindow: Int, lines: [CatchUpLine], title: String, startedAt: Date, elapsed: Double,
-        language: OutputLanguage?, length: AnswerLength
+        language: OutputLanguage?, length: AnswerLength, vocabulary: Vocabulary
     ) -> Int {
         let empty = CatchUpPlan(
             previous: nil, context: [], transcript: [], omitted: true, fullPass: true, throughLineID: -1,
             throughTime: 0)
-        let instructions = PromptBuilder.catchUpMessages(
+        let instructions = PromptBuilder.withSpellingLine(PromptBuilder.catchUpMessages(
             plan: empty, title: title, startedAt: startedAt, elapsed: elapsed, language: language, length: length
-        ).reduce(0) { $0 + TranscriptChunker.estimateTokens($1.content) }
+        ), vocabulary).reduce(0) { $0 + TranscriptChunker.estimateTokens($1.content) }
         let bytes = TranscriptChunker.budget(contextWindow: contextWindow, instructionTokens: instructions) * 4
         let textBytes = lines.reduce(0) { $0 + $1.text.utf8.count }
         guard textBytes > 0 else { return bytes }
@@ -2909,7 +2964,8 @@ extension AppModel {
             }
             let maxCharacters = LiveChatPlan.characterBudget(
                 contextWindow: context, lines: lines, title: title, startedAt: startedAt, elapsed: elapsed,
-                question: question, history: history, language: language, length: length)
+                question: question, history: history, language: language, length: length,
+                vocabulary: Vocabulary(settings.vocabulary))
             let plan = LiveChatPlan.make(lines: lines, catchUps: log.catchUps, maxCharacters: maxCharacters)
             let messages = PromptBuilder.liveQuestionMessages(
                 plan: plan, title: title, startedAt: startedAt, elapsed: elapsed, question: question,
@@ -3056,14 +3112,16 @@ extension AppModel {
     /// never the saved setting) sets "Transcribe while recording": `on` starts the transcriber that
     /// `startRecordingTranscriber` gives (WhisperKit, Parakeet, or Apple Speech on macOS 26+), feeds it the fixture in
     /// 100 ms blocks at `--pace` (absolute deadlines, `duration / pace` in all), then at Stop awaits its `finish()` and
-    /// passes the prior to `finishRecording` (`result.json` gains `transcriber`). Other flags are ignored.
+    /// passes the prior to `finishRecording` (`result.json` gains `transcriber`). `--vocabulary "A;B"` (none, never the
+    /// saved setting): semicolon-separated custom vocabulary terms, for both the recording transcriber and the job.
+    /// Other flags are ignored.
     private func runMeasureHarness() -> Bool {
         guard ProcessInfo.processInfo.arguments.contains("--measure") else { return false }
         guard let fixturePath = Self.harnessValue(after: "--measure"), let outPath = Self.harnessValue(after: "--out")
         else {
             Self.fail("usage: --measure <2-channel 16 kHz CAF> --out <dir> [--engine <catalog id>] "
                 + "[--diarizer <catalog id>] [--language <code>] [--pace <x>] [--diarization on|off] "
-                + "[--incremental on|off] [--tag <git sha>]")
+                + "[--incremental on|off] [--vocabulary \"A;B\"] [--tag <git sha>]")
         }
         let out = URL(fileURLWithPath: outPath, isDirectory: true)
         do {
@@ -3084,10 +3142,11 @@ extension AppModel {
         let pace = Self.harnessValue(after: "--pace").map { Double($0) ?? 0 } ?? 1
         let diarization = Self.harnessValue(after: "--diarization") ?? "on"
         let incremental = Self.harnessValue(after: "--incremental") ?? "off"
+        let vocabulary = Self.harnessValue(after: "--vocabulary")?.components(separatedBy: ";") ?? []
         run.fields["tag"] = Self.harnessValue(after: "--tag") ?? NSNull()
         run.fields["options"] = [
             "fixture": fixture.path, "engine": engineID, "diarizer": diarizerFlag ?? NSNull(), "language": language,
-            "pace": pace, "diarization": diarization, "incremental": incremental,
+            "pace": pace, "diarization": diarization, "incremental": incremental, "vocabulary": vocabulary,
         ] as [String: Any]
         run.fields["otherInstances"] = MeasureRun.otherInstances()
         run.fields["appNap"] = "suppressed"
@@ -3124,6 +3183,7 @@ extension AppModel {
         measured.deleteAudioAfterTranscription = false
         measured.keepUncompressedAudio = false
         measured.deferTranscriptionWhenConstrained = false
+        measured.vocabulary = vocabulary
         settings = measured
 
         // What the job resolves to (as `submitTranscription` does): local engines only, installed, no stand-in.
@@ -3234,6 +3294,201 @@ extension AppModel {
             }
             do { try run.write(error: nil) } catch { Self.fail("error: cannot write result.json: \(error)") }
             try? fm.removeItem(at: folder)
+            Self.finish(0, out.appendingPathComponent("result.json").path)
+        }
+        return true
+    }
+
+    /// One question of `--measure-chat`: seconds from the `AIService.ask` call to the generator's start
+    /// (`promptSeconds`: gate, excerpts, prompt), to its first text (`ttftSeconds`) and to the stream's end.
+    private struct ChatAnswer: Sendable {
+        var question: String
+        var answer: String
+        var promptSeconds: Double?
+        var ttftSeconds: Double?
+        var totalSeconds: Double
+        var call: TimedGenerator.Call?
+    }
+
+    /// `--measure-chat <transcript.json> --out <dir> --questions "q1|q2" [--model <MLX catalog id>]
+    /// [--kv-reuse on|off] [--tag <git sha>]`: asks the questions one after the other about the transcript through
+    /// `AIService.ask` (the app's question path: `ModelLoadGate`, `TranscriptChunker.questionExcerpts`,
+    /// `PromptBuilder.questionMessages`, `chat.json`; each later question gets the earlier ones as history, as in the
+    /// app), and writes `result.json` to `--out`. The transcript is copied into a temp conversation folder
+    /// (`EchoDiar-measure-chat-<uuid>`, removed after a successful run) with a fixed title and its `createdAt`, so the
+    /// prompts are the same in every run; a fresh `AIService` (no custom vocabulary), answer language "auto", length
+    /// concise, 10 history messages. The model (default `mlx-qwen3.5-4b`, installed) is loaded once before the first
+    /// question (`withLoadedChatModel`, as the app's warm holder) and unloaded after the last, whatever `--kv-reuse`
+    /// says, through `HeldLocalModel`: each job's `withLoadedModel` reuses it, so later questions find it warm.
+    /// Answers are greedy (temperature 0). `--kv-reuse on|off` (off) is passed to `MLXProvider`. `result.json`:
+    /// `loadSeconds`, per question `ttftSeconds`, `promptSeconds`, `totalSeconds`, the answer (as saved in
+    /// `chat.json`) and the text of its first 64 tokens (`first64Tokens`, the answer re-encoded with the model's
+    /// tokenizer), the prompt's SHA-256, `promptTokens`, `reusedTokens` (0 = none), `generatedTokens`,
+    /// `generationSeconds` (first token until generation stopped) and `tokensPerSecond`; the prefix snapshot's
+    /// `snapshotBytes` (its arrays when built; also as `snapshotMB`, the MB of `maxFootprintMB`), `snapshotSeconds`
+    /// (its prefill) and `snapshotsBuilt`; peak `phys_footprint` per phase (`start`, `load`, `q1`...) and overall.
+    /// Exit 0 on success, else 1 with the message on stderr (and in `result.json` once `--out` exists).
+    private func runMeasureChatHarness() -> Bool {
+        guard ProcessInfo.processInfo.arguments.contains("--measure-chat") else { return false }
+        guard let transcriptPath = Self.harnessValue(after: "--measure-chat"),
+              let outPath = Self.harnessValue(after: "--out"),
+              let questionList = Self.harnessValue(after: "--questions")
+        else {
+            Self.fail("usage: --measure-chat <transcript.json> --out <dir> --questions \"q1|q2\" "
+                + "[--model <MLX catalog id>] [--kv-reuse on|off] [--tag <git sha>]")
+        }
+        let out = URL(fileURLWithPath: outPath, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        } catch {
+            Self.fail("error: cannot create \(out.path): \(error.localizedDescription)")
+        }
+        let peaks = FootprintPeaks()
+        let macOS = ProcessInfo.processInfo.operatingSystemVersionString
+        let system = ["hwModel": MeasureRun.hardwareModel(), "macOS": macOS]
+        var fields: [String: Any] = [
+            "system": system,
+            "start": MeasureRun.conditions(), "otherInstances": MeasureRun.otherInstances(), "appNap": "suppressed",
+        ]
+        let write: (_ fields: [String: Any], _ error: String?) throws -> Void = { fields, error in
+            var result = fields
+            let (phases, maxMB) = peaks.finish()
+            result["phases"] = phases
+            result["maxFootprintMB"] = maxMB
+            result["end"] = MeasureRun.conditions()
+            result["error"] = error ?? NSNull()
+            let data = try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
+            try data.write(to: out.appendingPathComponent("result.json"), options: .atomic)
+        }
+        let fail: (_ fields: [String: Any], _ message: String) -> Never = { fields, message in
+            do { try write(fields, message) } catch { Self.writeError("error: cannot write result.json: \(error)") }
+            Self.fail(message)
+        }
+
+        let modelID = Self.harnessValue(after: "--model") ?? "mlx-qwen3.5-4b"
+        let kvReuse = Self.harnessValue(after: "--kv-reuse") ?? "off"
+        let questions = questionList.components(separatedBy: "|")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let (language, length, historyLimit, temperature) = ("auto", AnswerLength.concise, 10, Float(0))
+        fields["tag"] = Self.harnessValue(after: "--tag") ?? NSNull()
+        fields["options"] = [
+            "transcript": transcriptPath, "model": modelID, "kvReuse": kvReuse, "questions": questions,
+            "language": language, "length": length.rawValue, "historyLimit": historyLimit, "temperature": temperature,
+        ] as [String: Any]
+        guard ["on", "off"].contains(kvReuse) else { fail(fields, "error: --kv-reuse takes on or off") }
+        guard !questions.isEmpty else { fail(fields, "error: --questions has no question") }
+        guard let entry = ModelCatalog.entry(id: modelID), entry.kind == .llm, entry.runtime == .mlx,
+              modelStore.isInstalled(modelID), let modelFolder = modelStore.folder(for: modelID) else {
+            fail(fields, "error: \(modelID) is not an installed MLX model")
+        }
+        let stats = MLXStatsRecorder()
+        let mlx = MLXProvider(entryID: modelID, folder: modelFolder, kvReuse: kvReuse == "on", stats: stats)
+
+        // The conversation, in a temp folder (never the Conversations root): `ask` appends to its `chat.json`.
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("EchoDiar-measure-chat-\(UUID().uuidString)", isDirectory: true)
+        fields["folder"] = folder.path
+        let transcript: Transcript
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(
+                at: URL(fileURLWithPath: transcriptPath), to: folder.appendingPathComponent(Transcript.fileName))
+            transcript = try Transcript.read(from: folder)
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            fail(fields, "error: cannot read the transcript: \(error.localizedDescription)")
+        }
+        let conversation = Conversation(
+            id: UUID(), title: "Weekly planning call", customTitle: true, createdAt: transcript.createdAt,
+            duration: transcript.segments.last?.end ?? 0, status: .transcribed, hasTranscript: true, folder: folder)
+        let service = AIService(gate: modelGate)
+        // A windowless process gets App Napped, which the app answering in its window is not.
+        let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "--measure-chat")
+        let setup = fields
+        Task {
+            var fields = setup
+            let clock = ContinuousClock()
+            let loadStart = clock.now
+            peaks.enter("load")
+            let loadSeconds: Double
+            let answers: [ChatAnswer]
+            do {
+                // The chat load (`withLoadedChatModel`), as the app's warm holder does: only it applies `kvReuse`.
+                (loadSeconds, answers) = try await mlx.withLoadedChatModel(model: modelID) { generator in
+                    let loaded = clock.now
+                    let timed = TimedGenerator(base: generator, temperature: temperature) { peaks.sample() }
+                    let held = HeldLocalModel(base: mlx, generator: timed)
+                    var done: [ChatAnswer] = []
+                    for (index, question) in questions.enumerated() {
+                        peaks.enter("q\(index + 1)")
+                        let history = ChatLog.read(from: folder).messages
+                        let asked = clock.now
+                        let stream = service.ask(
+                            question: question, conversation: conversation, transcript: transcript, summary: nil,
+                            history: history, historyLimit: historyLimit, provider: held, providerID: modelID,
+                            model: modelID, language: language, length: length)
+                        for try await _ in stream {}
+                        let ended = clock.now
+                        peaks.sample()
+                        let call = timed.calls.count > index ? timed.calls[index] : nil
+                        let saved = ChatLog.read(from: folder).messages.last { $0.role == .assistant }
+                        done.append(ChatAnswer(
+                            question: question, answer: saved?.text ?? "",
+                            promptSeconds: call.map { ($0.start - asked) / .seconds(1) },
+                            ttftSeconds: call?.firstText.map { ($0 - asked) / .seconds(1) },
+                            totalSeconds: (ended - asked) / .seconds(1), call: call))
+                    }
+                    return ((loaded - loadStart) / .seconds(1), done)
+                }
+            } catch {
+                ProcessInfo.processInfo.endActivity(activity)
+                try? FileManager.default.removeItem(at: folder)
+                fail(fields, "error: \(error.localizedDescription)")
+            }
+            // The answers are read: the temp conversation is no longer needed, also when the run fails below.
+            try? FileManager.default.removeItem(at: folder)
+            peaks.enter("unloaded")
+            ProcessInfo.processInfo.endActivity(activity)
+            var results: [[String: Any]] = []
+            let calls = stats.all
+            for (index, answer) in answers.enumerated() {
+                let first64 = try? await mlx.leadingTokens(of: answer.answer, count: 64)
+                var result: [String: Any] = [
+                    "question": answer.question, "answer": answer.answer, "first64Tokens": first64 ?? NSNull(),
+                    "promptSeconds": answer.promptSeconds ?? NSNull(), "ttftSeconds": answer.ttftSeconds ?? NSNull(),
+                    "totalSeconds": answer.totalSeconds, "promptSHA256": answer.call?.promptSHA256 ?? NSNull(),
+                    "cachedContextPart": answer.call?.cachedContext ?? NSNull(),
+                    "maxTokens": answer.call?.maxTokens ?? NSNull(),
+                ]
+                if index < calls.count {
+                    let call = calls[index]
+                    result["promptTokens"] = call.promptTokens
+                    result["reusedTokens"] = call.reusedTokens
+                    result["generatedTokens"] = call.generatedTokens
+                    result["generationSeconds"] = call.generationSeconds
+                    result["tokensPerSecond"] = call.generationSeconds > 0
+                        ? Double(call.generatedTokens) / call.generationSeconds : NSNull()
+                }
+                results.append(result)
+            }
+            // The prefix snapshot (`--kv-reuse on`): the bytes of its arrays when it was built, in bytes and in the
+            // MB of `maxFootprintMB`, and the time of its prefill; the last one built when there were more.
+            if let built = calls.last(where: { $0.snapshotBytes != nil }), let bytes = built.snapshotBytes {
+                fields["snapshotBytes"] = bytes
+                fields["snapshotMB"] = MeasureRun.megabytes(UInt64(bytes))
+                fields["snapshotSeconds"] = built.snapshotSeconds ?? NSNull()
+            }
+            fields["snapshotsBuilt"] = calls.count { $0.snapshotBytes != nil }
+            fields["loadSeconds"] = loadSeconds
+            fields["questions"] = results
+            // The answers must have streamed through the generator, from a prompt with the cached context part.
+            if let missing = answers.firstIndex(where: {
+                $0.answer.isEmpty || $0.ttftSeconds == nil || $0.call?.cachedContext != true
+            }) {
+                fail(fields, "error: question \(missing + 1) has no answer, no first text or no cached context part "
+                    + "(the transcript went as excerpts)")
+            }
+            do { try write(fields, nil) } catch { Self.fail("error: cannot write result.json: \(error)") }
             Self.finish(0, out.appendingPathComponent("result.json").path)
         }
         return true
@@ -3403,8 +3658,8 @@ extension AppModel {
     func recordDetectedMeeting(always: Bool = false) {
         guard case .meetingDetected(let meeting)? = pillPrompt else { return }
         pillPrompt = nil
-        // Never for browsers: any web page using the mic would start a recording.
-        if always, !meeting.app.isBrowser { updateSettings { $0.perAppBehavior[meeting.app.appBundleID] = .always } }
+        // A browser only for its web service, on a strict title match: any web page using the mic would record.
+        if always, let key = alwaysBehaviorKey(for: meeting) { updateSettings { $0.perAppBehavior[key] = .always } }
         startRecording(target: .app(meeting.group), bringForward: false)
     }
 
@@ -3686,6 +3941,9 @@ extension AppModel {
         guard behavior != .ignore else { return }
         if behavior == .always, meeting.app.isBrowser { behavior = .ask }
         detectedMeeting = meeting
+        webMatch = nil
+        detectionGeneration += 1
+        if meeting.app.isBrowser { readBrowserTitle(meeting) }
         guard !isRecording, !isStarting else { return }
         let waiting = calendarWaitEvent.flatMap { Date() < $0.end ? $0 : nil }
         if behavior == .always || waiting != nil {
@@ -3699,6 +3957,37 @@ extension AppModel {
         }
     }
 
+    /// Upgrades a detected browser meeting once the browser's front window title is read, never blocking the
+    /// detection: a match names the web service on the pill; a strict one with the service set to "Always" also
+    /// starts recording, as `meetingDetected` does for an app. The title is the front window's, not necessarily the
+    /// tab using the mic (a heuristic), so it never suppresses a detection: a stored "Ignore" counts as "Ask".
+    /// Dropped when another detection, its end, a recording or the user's answer on the pill came first.
+    private func readBrowserTitle(_ meeting: DetectedMeeting) {
+        let generation = detectionGeneration
+        // A calendar prompt already up stays and still counts as asking, as for an app's "Always".
+        let calendarPrompt = pillPrompt
+        Task { [weak self] in
+            guard let match = await Self.readWebMeetingMatch(for: meeting), let self,
+                  generation == detectionGeneration, detectedMeeting == meeting else { return }
+            webMatch = match
+            guard match.strict else { return }
+            let prompt = pillPrompt
+            let asking: Bool
+            switch prompt {
+            case .meetingDetected(let shown)?: asking = shown == meeting
+            case .calendarEvent?: asking = prompt == calendarPrompt
+            default: asking = false
+            }
+            guard settings.perAppBehavior[match.service.settingsKey] == .always, asking, !isRecording, !isStarting
+            else { return }
+            NSLog("EchoDiar: web meeting auto-start: \(match.service)")
+            if case .meetingDetected? = prompt { pillPrompt = nil }
+            calendarWaitEvent = nil
+            autoStartedAppName = match.service.displayName
+            startRecording(target: .app(meeting.group), bringForward: false)
+        }
+    }
+
     /// The app's mic is off (call over, or a muted web client): forget it and drop its prompt. Never an end signal
     /// alone: the call-ended trigger also needs the system channel silent.
     private func meetingEnded(_ meeting: DetectedMeeting) {
@@ -3707,6 +3996,27 @@ extension AppModel {
         guard detectedMeeting?.bundleID == meeting.bundleID else { return }
         detectedMeeting = nil
         if case .meetingDetected(let shown)? = pillPrompt, shown.bundleID == meeting.bundleID { pillPrompt = nil }
+    }
+
+    /// With "Name speakers from Zoom, Teams and Meet" on, Accessibility granted and the call app's markers not empty
+    /// (`CallNamesWatcher.Target`): watches the recorded app until the `.idle` snapshot. A browser in the detected
+    /// meeting's web service, else (no detection, the source picker, a title not read yet) in any service its call
+    /// window's title names. No AX call here.
+    private func beginCallNamesWatch(target: CaptureTarget, folder: URL) {
+        // The engine may already have stopped (disk full), its end snapshot handled.
+        guard settings.callSpeakerNames, case .app(let group) = target, engine.currentSnapshot().state != .idle,
+              let app = MeetingApps.app(forBundleID: group.bundleID) else { return }
+        // The resolved group may differ from the detection's: matched by bundle ID. Only a strict title match pins the
+        // service; a loose one (any title naming a service) leaves every service with markers open.
+        let service = detectedMeeting.flatMap { meeting in
+            meeting.bundleID == group.bundleID
+                ? webMeetingMatch(for: meeting).flatMap { $0.strict ? $0.service : nil } : nil
+        }
+        guard let watched = CallNamesWatcher.Target(app: app, bundleID: group.bundleID, service: service),
+              AXIsProcessTrusted() else { return }
+        callNamesWatcher = CallNamesWatcher(target: watched, folder: folder) { [engine] in
+            engine.fileTime(atHostTime: mach_absolute_time())
+        }
     }
 
     /// Feeds the end monitor's call-ended trigger whether the recorded meeting app's mic is on (any known app's for a

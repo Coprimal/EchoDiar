@@ -53,6 +53,33 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
         "amara.org",
     ];
 
+    /// <summary>
+    /// Subtitle credits matched as regular expressions without case (diacritics count, unlike the lists above): a
+    /// segment is dropped only when the pattern starts it, after leading whitespace and punctuation as for
+    /// <see cref="SubtitleCredits"/>, and its whole text is at most <see cref="MaxCreditLineLength"/> characters, so a
+    /// long sentence that starts with the same words stays. <see cref="SubtitleCredits"/> keep their rule with no
+    /// length limit.
+    /// </summary>
+    private static readonly Regex[] SubtitleCreditLines = Array.ConvertAll(
+    [
+        // Russian: "Редактор субтитров А.Синецкая", "Субтитры сделал DimaTorzok", "Корректор А. Егорова".
+        @"редактор\s+субтитров\b",
+        @"субтитры\s+(сделал[аи]?|сделаны|создал[аи]?|созданы|создавала?|подготовил[аи]?|подготовлены)\b",
+        @"корректор\s+\p{L}\.\s*\p{L}",
+        // German: "Untertitel im Auftrag des ZDF, 2021", "Untertitelung des NDR".
+        @"untertitel(ung)?\s+(im\s+auftrag|der|des|von)\b",
+        // Italian, Portuguese, Polish, Dutch and English credits.
+        @"sottotitoli\s+(creati|a\s+cura|di)\b",
+        @"legendas\s+(pela|por|feitas)\b",
+        @"napisy\s+(wykonane|stworzone|przygotowane)\b",
+        @"ondertiteling\s+(door|van)\b",
+        @"caption(s|ed|ing)\s+by\b",
+    ], (string pattern) => new Regex(
+        $"^(?:{pattern})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+
+    /// <summary>The longest segment text, in characters, that a <see cref="SubtitleCreditLines"/> pattern drops.</summary>
+    internal const int MaxCreditLineLength = 80;
+
     private const CompareOptions CreditCompare = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
 
     private const int SampleRate = (int)MonoAudio.SampleRate;
@@ -66,11 +93,20 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
     /// each window is decoded by one <see cref="Session"/> (every window detects its own language when the range has
     /// none).
     /// </summary>
-    public async Task<IReadOnlyList<RawSegment>> TranscribeAsync(
+    public Task<IReadOnlyList<RawSegment>> TranscribeAsync(
         string channelPath, IReadOnlyList<LanguageRange> languageRanges, Action<double> progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        TranscribeAsync(channelPath, languageRanges, null, progress, cancellationToken);
+
+    /// <summary>
+    /// <see cref="TranscribeAsync(string, IReadOnlyList{LanguageRange}, Action{double}, CancellationToken)"/> with the
+    /// vocabulary's Whisper prompt given to every window (<see cref="OpenSessionAsync(IReadOnlyList{string}, CancellationToken)"/>).
+    /// </summary>
+    public async Task<IReadOnlyList<RawSegment>> TranscribeAsync(
+        string channelPath, IReadOnlyList<LanguageRange> languageRanges, IReadOnlyList<string>? vocabulary,
+        Action<double> progress, CancellationToken cancellationToken)
     {
-        await using var session = await OpenSessionAsync(cancellationToken).ConfigureAwait(false);
+        await using var session = await OpenSessionAsync(vocabulary, cancellationToken).ConfigureAwait(false);
         var duration = MonoAudio.Duration(channelPath);
         var total = Math.Max(1, duration);
         var windowSamples = (entry.WindowSeconds ?? DefaultWindowSeconds) * SampleRate;
@@ -112,21 +148,83 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
     }
 
     /// <summary>Loads the model from the entry's single ggml file; disposing the session frees it.</summary>
-    public Task<ITranscriptionSession> OpenSessionAsync(CancellationToken cancellationToken)
+    public Task<ITranscriptionSession> OpenSessionAsync(CancellationToken cancellationToken) =>
+        OpenSessionAsync(null, cancellationToken);
+
+    /// <summary>
+    /// <see cref="OpenSessionAsync(CancellationToken)"/> with the vocabulary's Whisper prompt (<see cref="WhisperPrompt"/>)
+    /// given to every window of the session; no terms = no prompt.
+    /// </summary>
+    public Task<ITranscriptionSession> OpenSessionAsync(IReadOnlyList<string>? vocabulary, CancellationToken cancellationToken)
     {
         var model = entry.Files is [var file] ? Path.Combine(folder, file) : null;
         if (model is null || !File.Exists(model)) throw new TranscriptionException(TranscriptionErrorKind.NeedsModel, entry.Id);
-        return Task.FromResult<ITranscriptionSession>(
-            new Session(WhisperFactory.FromPath(model), (entry.WindowSeconds ?? DefaultWindowSeconds) * SampleRate));
+        return Task.FromResult<ITranscriptionSession>(new Session(
+            WhisperFactory.FromPath(model), (entry.WindowSeconds ?? DefaultWindowSeconds) * SampleRate,
+            WhisperPrompt(new Vocabulary(vocabulary ?? []))));
+    }
+
+    /// <summary>
+    /// The most tokens a Whisper prompt may have (Swift <c>WhisperKitEngine.maxPromptTokens</c>): a longer prompt
+    /// crowds out the window's text.
+    /// </summary>
+    internal const int MaxPromptTokens = 60;
+
+    /// <summary>
+    /// The vocabulary's Whisper prompt, cut by <see cref="FittingPrompt"/> with <see cref="EstimatedTokens"/>; null
+    /// without terms. The echo filters (<see cref="SpeechText"/>) must get this text: it is what the decoder was given.
+    /// </summary>
+    internal static string? WhisperPrompt(Vocabulary vocabulary) => FittingPrompt(vocabulary, EstimatedTokens);
+
+    /// <summary>
+    /// The Whisper prompt of the most leading terms (<see cref="Vocabulary.WhisperPrompt(int)"/>) whose
+    /// <paramref name="countTokens"/> is 1 to <see cref="MaxPromptTokens"/>; null without terms or when the first term
+    /// alone is over the cap (Swift <c>WhisperKitEngine.fittingPrompt</c>).
+    /// </summary>
+    internal static string? FittingPrompt(Vocabulary vocabulary, Func<string, int> countTokens)
+    {
+        string? fitted = null;
+        string? previous = null;
+        // Stops once more terms no longer change the prompt (all terms, or its MaxPromptLength cap).
+        for (var count = 1; vocabulary.WhisperPrompt(count) is { } text && text != previous; count++)
+        {
+            var tokens = countTokens(text);
+            if (tokens > MaxPromptTokens) break;
+            if (tokens > 0) fitted = text;
+            previous = text;
+        }
+        return fitted;
+    }
+
+    /// <summary>
+    /// Whisper.net exposes no tokenizer (macOS counts the prompt with WhisperKit's), so the prompt's tokens are
+    /// estimated, meant to count high: ASCII letters count one token per three (Whisper's byte-level BPE averages about
+    /// four per token on English words, fewer on rare names), whitespace none (it joins the next token), and every other
+    /// UTF-8 byte (digits, punctuation, accented and non-Latin letters) one token, the most a byte-level BPE spends on a
+    /// byte. So accented and non-Latin terms are over-counted and get fewer terms into the prompt than on macOS; a term
+    /// of rare ASCII letter pairs can still be under-counted.
+    /// </summary>
+    internal static int EstimatedTokens(string text)
+    {
+        var letters = 0;
+        var others = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (Rune.IsWhiteSpace(rune)) continue;
+            if (rune.IsAscii && Rune.IsLetter(rune)) letters++;
+            else others += rune.Utf8SequenceLength;
+        }
+        return (letters + 2) / 3 + others;
     }
 
     /// <summary>
     /// One loaded model for many chunks, decoded like WhisperKit's batch windows (Swift <c>WhisperKitEngine.Session</c>):
     /// a chunk longer than the window is split at silences, a window where the <see cref="SpeechGate"/> hears no speech
     /// is not decoded, and each window is filtered by <see cref="SpeechText"/>, <see cref="IsSubtitleCredit"/>,
-    /// <see cref="IsSilent"/> and the gate. Not thread-safe.
+    /// <see cref="IsSilent"/> and the gate. <paramref name="prompt"/> (<see cref="WhisperPrompt"/>) conditions every
+    /// window and is given to <see cref="SpeechText"/>; null = none. Not thread-safe.
     /// </summary>
-    public sealed class Session(WhisperFactory factory, int windowSamples) : ITranscriptionSession
+    public sealed class Session(WhisperFactory factory, int windowSamples, string? prompt = null) : ITranscriptionSession
     {
         /// <summary>Null when Silero cannot load: windows are then decoded without it.</summary>
         private readonly SpeechGate? _gate = SpeechGate.TryLoad(windowSamples);
@@ -153,7 +251,7 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
                 if (speech is { Count: 0 }) continue;
                 await foreach (var segment in processor.ProcessAsync(window, cancellationToken).ConfigureAwait(false))
                 {
-                    var text = SpeechText(segment.Text);
+                    var text = SpeechText(segment.Text, prompt);
                     if (text.Length == 0 || IsSubtitleCredit(text) || IsSilent(window.Span, (float)segment.Start.TotalSeconds, (float)segment.End.TotalSeconds)) continue;
                     if (speech is not null && !SpeechGate.HasSpeech(speech, segment.Start.TotalSeconds, segment.End.TotalSeconds)) continue;
                     segments.Add(new RawSegment(
@@ -166,14 +264,17 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
 
         /// <summary>
         /// The processor for <paramref name="language"/>, rebuilt when it changes. No context: each window is decoded
-        /// on its own, as WhisperKit does, so a hallucination never seeds the next.
+        /// on its own, as WhisperKit does, so a hallucination never seeds the next; the session's prompt, if any, is
+        /// given to every window.
         /// </summary>
         private async ValueTask<WhisperProcessor> Processor(string language)
         {
             if (_processor is not null && _processorLanguage == language) return _processor;
             if (_processor is not null) await _processor.DisposeAsync().ConfigureAwait(false);
             _processor = null;
-            _processor = factory.CreateBuilder().WithLanguage(language).WithNoContext().Build();
+            var builder = factory.CreateBuilder().WithLanguage(language).WithNoContext();
+            if (prompt is not null) builder = builder.WithPrompt(prompt);
+            _processor = builder.Build();
             _processorLanguage = language;
             return _processor;
         }
@@ -213,9 +314,12 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
     /// <item>At the start or end of speech, only annotations naming a known non-speech sound are removed, so speech
     /// that merely contains brackets is kept.</item>
     /// <item>Text left with no letter or digit, e.g. <c>...</c> on a silent mic, is removed.</item>
+    /// <item>With a <paramref name="prompt"/> (the Whisper prompt the text was decoded with), a read-back of it is
+    /// removed: the whole text when it is <see cref="Vocabulary.IsPromptEcho"/>, else a leading read-back
+    /// (<see cref="Vocabulary.WithoutPromptLabel"/>). Without one, nothing else changes.</item>
     /// </list>
     /// </summary>
-    public static string SpeechText(string raw)
+    public static string SpeechText(string raw, string? prompt = null)
     {
         var text = SpecialToken().Replace(raw, "").Trim();
         if (Annotation().Replace(text, "").Trim().Length == 0) return "";
@@ -227,6 +331,10 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
         {
             text = text[..match.Index].Trim();
         }
+        if (!HasLetterOrDigit(text)) return "";
+        if (prompt is null) return text;
+        if (Vocabulary.IsPromptEcho(text, prompt)) return "";
+        text = Vocabulary.WithoutPromptLabel(text, prompt);
         return HasLetterOrDigit(text) ? text : "";
     }
 
@@ -267,7 +375,9 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
 
     /// <summary>
     /// True when <paramref name="text"/> starts with one of the <see cref="SubtitleCredits"/>, after leading whitespace
-    /// and punctuation, or contains one of the <see cref="SubtitleCreditsAnywhere"/>.
+    /// and punctuation, or contains one of the <see cref="SubtitleCreditsAnywhere"/>, or is at most
+    /// <see cref="MaxCreditLineLength"/> characters and starts with one of the <see cref="SubtitleCreditLines"/>, after
+    /// the same leading whitespace and punctuation.
     /// </summary>
     internal static bool IsSubtitleCredit(string text)
     {
@@ -284,7 +394,9 @@ public sealed partial class WhisperEngine(ModelEntry entry, string folder) : ISe
             if (compare.IsPrefix(start, parts[0], CreditCompare)
                 && parts.Skip(1).All(part => compare.IndexOf(start, part, CreditCompare) >= 0)) return true;
         }
-        return false;
+        // Characters as Swift counts them (grapheme clusters), not UTF-16 code units.
+        return new StringInfo(text).LengthInTextElements <= MaxCreditLineLength
+            && SubtitleCreditLines.Any(line => line.IsMatch(start));
     }
 
     private static float Rms(ReadOnlySpan<float> samples)

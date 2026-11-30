@@ -4,6 +4,34 @@
     "" : {
 
     },
+    "\"Always record\" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Grabar siempre\" solo se aplica cuando el título de la ventana del navegador que está delante muestra una reunión de ese servicio. Se lee esa ventana, no la pestaña que usa el micrófono, así que en otros casos EchoDiar pregunta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Toujours enregistrer\" ne s’applique que si le titre de la fenêtre du navigateur au premier plan montre une réunion de ce service. EchoDiar lit cette fenêtre, pas l’onglet qui utilise le micro : dans les autres cas, il demande."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Luôn ghi âm\" chỉ áp dụng khi tiêu đề cửa sổ phía trước của trình duyệt hiển thị một cuộc họp của dịch vụ đó. EchoDiar đọc cửa sổ đó, không phải thẻ đang dùng micrô, nên trong các trường hợp khác sẽ hỏi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“始终录制”仅在浏览器最前面窗口的标题显示该服务的会议时适用。EchoDiar 读取的是该窗口，而不是正在使用麦克风的标签页，因此其他情况下会询问。"
+          }
+        }
+      }
+    },
     "%@ (approx.)" : {
       "localizations" : {
         "es" : {
@@ -5145,6 +5173,34 @@
         }
       }
     },
+    "Cancel import" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar la importación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler l’importation"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huỷ nhập"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消导入"
+          }
+        }
+      }
+    },
     "Cancel the selection (Esc)" : {
       "localizations" : {
         "es" : {
@@ -5973,6 +6029,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "云端 API"
+          }
+        }
+      }
+    },
+    "Cloud and CLI providers are unavailable in offline mode." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los proveedores en la nube y CLI no están disponibles en el modo sin conexión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fournisseurs cloud et CLI ne sont pas disponibles en mode hors ligne."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các nhà cung cấp đám mây và CLI không khả dụng ở chế độ ngoại tuyến."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式下无法使用云端和 CLI 提供商。"
           }
         }
       }
@@ -9927,6 +10011,34 @@
         }
       }
     },
+    "EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar lee el título de la ventana del navegador para saber qué servicio de reuniones se está usando. Esto requiere acceso de Accesibilidad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar lit le titre de la fenêtre du navigateur pour savoir quel service de réunion est utilisé. Cela nécessite l’accès Accessibilité."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar đọc tiêu đề cửa sổ của trình duyệt để biết dịch vụ họp nào đang được dùng. Việc này cần quyền Trợ năng."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar 会读取浏览器的窗口标题，以判断正在使用哪种会议服务。这需要“无障碍”访问权限。"
+          }
+        }
+      }
+    },
     "EchoDiar records the other people on the call from your Mac's audio. The test plays a short sound and listens for it. macOS asks for System Audio Recording permission the first time." : {
       "localizations" : {
         "es" : {
@@ -11892,6 +12004,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "忽略"
+          }
+        }
+      }
+    },
+    "Import Audio…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar audio…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer de l’audio…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập âm thanh…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入音频…"
+          }
+        }
+      }
+    },
+    "Import failed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error de importación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de l’importation"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập không thành công"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入失败"
+          }
+        }
+      }
+    },
+    "Importing…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importation…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang nhập…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在导入…"
           }
         }
       }
@@ -14870,6 +15066,90 @@
         }
       }
     },
+    "Name or term" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre o término"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom ou terme"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tên hoặc thuật ngữ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称或术语"
+          }
+        }
+      }
+    },
+    "Name speakers from Zoom, Teams and Meet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombrar a los hablantes desde Zoom, Teams y Meet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nommer les intervenants depuis Zoom, Teams et Meet"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đặt tên người nói từ Zoom, Teams và Meet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 Zoom、Teams 和 Meet 获取说话人姓名"
+          }
+        }
+      }
+    },
+    "Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres y términos que la transcripción debe escribir bien. Los usan Whisper y Apple Speech, y sirven para corregir la ortografía en todos los motores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms et termes que la transcription doit bien orthographier. Utilisés par Whisper et Apple Speech, et pour corriger l’orthographe avec tous les moteurs."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các tên và thuật ngữ cần viết đúng trong bản chép lời. Whisper và Apple Speech dùng danh sách này, và nó cũng giúp sửa chính tả với mọi công cụ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转写文本中需要正确拼写的名称和术语。供 Whisper 和 Apple Speech 使用，并用于在所有引擎上纠正拼写。"
+          }
+        }
+      }
+    },
     "Needs confirmation" : {
       "localizations" : {
         "es" : {
@@ -15181,6 +15461,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新聊天"
+          }
+        }
+      }
+    },
+    "New term" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Término nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau terme"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thuật ngữ mới"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新术语"
           }
         }
       }
@@ -16833,6 +17141,146 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会议应用开始使用麦克风时提示录制。"
+          }
+        }
+      }
+    },
+    "Offline" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngoại tuyến"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线"
+          }
+        }
+      }
+    },
+    "Offline mode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo sin conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode hors ligne"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ ngoại tuyến"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式"
+          }
+        }
+      }
+    },
+    "Offline mode is on. Click to change it in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo sin conexión está activado. Haz clic para cambiarlo en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode hors ligne est activé. Cliquez pour le modifier dans Réglages."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ ngoại tuyến đang bật. Bấm để thay đổi trong Cài đặt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式已打开。点按可在“设置”中更改。"
+          }
+        }
+      }
+    },
+    "Offline mode is on. Update checks are off until you turn it off in Settings › General." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo sin conexión está activado. La búsqueda de actualizaciones está desactivada hasta que lo desactives en Ajustes › General."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode hors ligne est activé. La recherche de mises à jour est désactivée jusqu’à ce que vous le désactiviez dans Réglages › Général."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ ngoại tuyến đang bật. Việc kiểm tra bản cập nhật sẽ tắt cho đến khi bạn tắt chế độ này trong Cài đặt › Chung."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式已打开。在“设置 › 通用”中将其关闭之前，不会检查更新。"
+          }
+        }
+      }
+    },
+    "Offline mode is on: live cloud transcription stopped. The recording continues." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo sin conexión está activado: la transcripción en directo en la nube se ha detenido. La grabación continúa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode hors ligne est activé : la transcription cloud en direct est arrêtée. L’enregistrement continue."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chế độ ngoại tuyến đang bật: đã dừng chép lời trực tiếp trên đám mây. Vẫn tiếp tục ghi âm."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线模式已打开：云端实时转写已停止。录音仍在继续。"
           }
         }
       }
@@ -24190,6 +24638,34 @@
         }
       }
     },
+    "Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detiene las descargas de modelos, la búsqueda de actualizaciones y los proveedores en la nube y CLI. Los modelos en el dispositivo y los servidores locales de este Mac siguen funcionando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrête le téléchargement des modèles, la recherche de mises à jour et les fournisseurs cloud et CLI. Les modèles sur l’appareil et les serveurs locaux de ce Mac continuent de fonctionner."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dừng tải mô hình, kiểm tra bản cập nhật, cùng các nhà cung cấp đám mây và CLI. Các mô hình chạy trên máy và máy chủ cục bộ trên máy Mac này vẫn hoạt động."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止下载模型、检查更新以及云端和 CLI 提供商。这台 Mac 上的设备端模型和本地服务器仍可正常使用。"
+          }
+        }
+      }
+    },
     "Storage" : {
       "localizations" : {
         "es" : {
@@ -25389,6 +25865,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "超过 %lld 天的已转写对话的音频和视频将每天移到废纸篓一次。目前没有匹配项。"
+          }
+        }
+      }
+    },
+    "The audio could not be imported." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido importar el audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio n’a pas pu être importé."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể nhập âm thanh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导入音频。"
           }
         }
       }
@@ -27414,6 +27918,62 @@
         }
       }
     },
+    "This file contains no audio." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo no contiene audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier ne contient pas d’audio."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp này không chứa âm thanh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件不包含音频。"
+          }
+        }
+      }
+    },
+    "This file could not be read as audio." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer este archivo como audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier n’a pas pu être lu comme audio."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đọc tệp này dưới dạng âm thanh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法将此文件读取为音频。"
+          }
+        }
+      }
+    },
     "This model does not label speakers; a model on this Mac is used instead." : {
       "localizations" : {
         "es" : {
@@ -28793,6 +29353,40 @@
         }
       }
     },
+    "Up to %lld terms of %lld characters." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Up to %1$lld terms of %2$lld characters."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta %1$lld términos de %2$lld caracteres como máximo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu’à %1$lld termes de %2$lld caractères au plus."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tối đa %1$lld thuật ngữ, mỗi thuật ngữ tối đa %2$lld ký tự."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 %1$lld 个术语，每个最多 %2$lld 个字符。"
+          }
+        }
+      }
+    },
     "Upcoming" : {
       "localizations" : {
         "es" : {
@@ -29592,6 +30186,34 @@
         }
       }
     },
+    "Vocabulary" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vocabulario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vocabulaire"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Từ vựng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "词汇表"
+          }
+        }
+      }
+    },
     "Wait for the call" : {
       "localizations" : {
         "es" : {
@@ -29728,6 +30350,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关注的日历"
+          }
+        }
+      }
+    },
+    "Web meetings in a browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reuniones web en un navegador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunions web dans un navigateur"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuộc họp web trong trình duyệt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浏览器中的网页会议"
           }
         }
       }
@@ -29956,30 +30606,30 @@
         }
       }
     },
-    "While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends." : {
+    "While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si una grabación sigue en pausa este tiempo, se libera el modelo que la transcribe; se vuelve a cargar al reanudar. Los demás modelos se liberan en cuanto termina su tarea."
+            "value" : "Si una grabación sigue en pausa este tiempo, se libera el modelo que la transcribe; se vuelve a cargar al reanudar. Un modelo de chat local permanece cargado este tiempo entre las preguntas de una conversación, salvo que otra tarea lo necesite. Los demás modelos se liberan en cuanto termina su tarea."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Quand un enregistrement reste en pause aussi longtemps, le modèle qui le transcrit est libéré ; il se recharge quand vous reprenez. Les autres modèles sont libérés dès que leur tâche se termine."
+            "value" : "Quand un enregistrement reste en pause aussi longtemps, le modèle qui le transcrit est libéré ; il se recharge quand vous reprenez. Un modèle de discussion local reste chargé aussi longtemps entre les questions d’une conversation, sauf si une autre tâche en a besoin. Les autres modèles sont libérés dès que leur tâche se termine."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Khi bản ghi âm tạm dừng lâu như vậy, mô hình đang chép lời bản ghi âm đó sẽ được giải phóng; mô hình sẽ tải lại khi bạn tiếp tục. Các mô hình khác được giải phóng ngay khi xong việc."
+            "value" : "Khi bản ghi âm tạm dừng lâu như vậy, mô hình đang chép lời bản ghi âm đó sẽ được giải phóng; mô hình sẽ tải lại khi bạn tiếp tục. Mô hình trò chuyện cục bộ vẫn được tải trong khoảng thời gian này giữa các câu hỏi của một cuộc hội thoại, trừ khi một tác vụ khác cần đến nó. Các mô hình khác được giải phóng ngay khi xong việc."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "录音暂停达到此时长时，将释放用于转写它的模型；继续录音时会重新载入。其他模型会在任务结束后立即释放。"
+            "value" : "录音暂停达到此时长时，将释放用于转写它的模型；继续录音时会重新载入。本地聊天模型在同一对话的两次提问之间会保持载入此时长，除非其他任务需要它。其他模型会在任务结束后立即释放。"
           }
         }
       }
@@ -30008,6 +30658,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "录音时"
+          }
+        }
+      }
+    },
+    "While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante la grabación, EchoDiar lee en este Mac la lista de participantes de la app de llamadas, mediante Accesibilidad, para nombrar a los demás hablantes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendant l’enregistrement, EchoDiar lit sur ce Mac la liste des participants de l’app d’appel, via l’Accessibilité, pour nommer les autres intervenants."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi ghi âm, EchoDiar đọc danh sách người tham gia của ứng dụng gọi điện ngay trên máy Mac này, qua quyền Trợ năng, để đặt tên những người nói khác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制时，EchoDiar 会在这台 Mac 上通过“无障碍”功能读取通话应用的参与者列表，为其他说话人命名。"
           }
         }
       }

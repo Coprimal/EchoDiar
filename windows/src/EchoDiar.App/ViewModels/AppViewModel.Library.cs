@@ -2,9 +2,11 @@ using System.Diagnostics;
 using System.Text.Json;
 using EchoDiar.App.Services;
 using EchoDiar.Core;
+using EchoDiar.Core.Audio;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
+using EchoDiar.Platform.Audio;
 using EchoDiar.Platform.SystemServices;
 
 namespace EchoDiar.App.ViewModels;
@@ -16,6 +18,54 @@ namespace EchoDiar.App.ViewModels;
 /// </summary>
 public sealed record LibraryPageContent(
     int Page, int PageCount, int Start, int Count, int Total, IReadOnlyList<LibrarySection> Sections);
+
+/// <summary>Where an audio file being imported is (macOS <c>AudioImport.State</c>).</summary>
+public enum AudioImportState
+{
+    /// <summary>Waiting for the files dropped or picked before it, imported one at a time.</summary>
+    Queued,
+    Importing,
+
+    /// <summary>Imported as <see cref="AudioImport.ConversationId"/>, which the library does not list yet.</summary>
+    Imported,
+
+    /// <summary>The reason is <see cref="AudioImport.Failure"/>, shown on its card until it is removed.</summary>
+    Failed,
+}
+
+/// <summary>
+/// An audio file being imported (<see cref="AppViewModel.ImportAudioAsync"/>, macOS <c>AudioImport</c>): a card above
+/// the library's until the library lists its conversation, which then takes its place. In memory only, never written
+/// to disk nor part of the library.
+/// </summary>
+public sealed class AudioImport
+{
+    internal AudioImport(string path)
+    {
+        Path = path;
+        var name = System.IO.Path.GetFileNameWithoutExtension(path).Trim();
+        Title = name.Length == 0 ? System.IO.Path.GetFileName(path) : name;
+    }
+
+    /// <summary>The placeholder's own id (not the conversation's): the conversation route's id while it is open.</summary>
+    public Guid Id { get; } = Guid.NewGuid();
+
+    /// <summary>The file name without its extension, as the imported conversation is titled.</summary>
+    public string Title { get; }
+
+    public AudioImportState State { get; internal set; }
+
+    /// <summary>The imported conversation, once <see cref="AudioImportState.Imported"/>.</summary>
+    public Guid? ConversationId { get; internal set; }
+
+    /// <summary>Why it failed, once <see cref="AudioImportState.Failed"/>.</summary>
+    public string? Failure { get; internal set; }
+
+    internal string Path { get; }
+
+    /// <summary>Cancelled when the card is removed: a queued import never starts, a running one stops.</summary>
+    internal CancellationTokenSource Cancel { get; } = new();
+}
 
 /// <summary>Asks the user with a dialog (a title, a message and the confirming button's text, with Cancel); true when confirmed.</summary>
 public delegate Task<bool> ConfirmDialog(string title, string message, string confirm);
@@ -312,6 +362,245 @@ public sealed partial class AppViewModel
         catch (Exception e)
         {
             Debug.WriteLine($"EchoDiar: could not reveal {conversation.Folder}: {e}");
+        }
+    }
+
+    // Audio import
+
+    /// <summary>
+    /// The files Import Audio… offers and a drop on the list accepts: macOS's without aiff, which Media Foundation's
+    /// supported formats do not list.
+    /// </summary>
+    public static IReadOnlyList<string> ImportExtensions { get; } = [".mp3", ".m4a", ".wav"];
+
+    /// <summary>Whether <paramref name="path"/> is one of <see cref="ImportExtensions"/>, by its extension.</summary>
+    public static bool AcceptsImport(string path) =>
+        ImportExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    private static readonly MediaFoundationAudio ImportAudioDecoder = new();
+
+    private readonly List<AudioImport> _audioImports = [];
+
+    /// <summary>The last import queued: each next one waits for it.</summary>
+    private Task _lastImport = Task.CompletedTask;
+
+    /// <summary>
+    /// Audio files being imported, or whose import failed, oldest first (macOS <c>audioImports</c>): cards above the
+    /// library's. Raised whenever one is added, changes or goes.
+    /// </summary>
+    public IReadOnlyList<AudioImport> AudioImports => _audioImports;
+
+    /// <summary>The import placeholder with <paramref name="id"/>; null for a conversation.</summary>
+    public AudioImport? FindAudioImport(Guid id) => _audioImports.FirstOrDefault(i => i.Id == id);
+
+    /// <summary>
+    /// Import Audio… and a drop on the list (macOS <c>importAudio</c>): each file gets a placeholder card at once and the
+    /// first one is opened in the same update, before any file is read (the detail shows its loading pane). The files are
+    /// decoded one at a time off the UI thread (<see cref="AudioImporter"/>, at a lower thread priority, the lowest while
+    /// recording), with the recording language as their language marker. Each imported conversation then goes through
+    /// <see cref="CompressAndTranscribeAsync"/> as a stopped recording (transcription and speakers as the settings say,
+    /// and compression). Local only, so it works in Offline mode. A failure leaves a failed card with its reason, until
+    /// it is removed. Completes when every file of this call is imported, failed or removed.
+    /// </summary>
+    public Task ImportAudioAsync(IEnumerable<string> paths)
+    {
+        if (_closing) return Task.CompletedTask;
+        var items = paths.Select(path => new AudioImport(path)).ToList();
+        if (items.Count == 0) return Task.CompletedTask;
+        // The Conversations tab, so the new cards show in the sidebar.
+        GlobalChatOpen = false;
+        _audioImports.AddRange(items);
+        OnPropertyChanged(nameof(AudioImports));
+        Open(items[0].Id);
+        var runs = new List<Task>();
+        foreach (var item in items)
+        {
+            _lastImport = RunImportAsync(item, _lastImport);
+            runs.Add(_lastImport);
+        }
+        return Task.WhenAll(runs);
+    }
+
+    /// <summary>
+    /// The card's Cancel import or Remove (and Delete on the open one): a queued or running import is cancelled (the
+    /// importer deletes its partial folder), a failed card goes; the list shows if it was open. Not once imported: its
+    /// conversation is about to be listed.
+    /// </summary>
+    public void RemoveAudioImport(Guid id)
+    {
+        if (FindAudioImport(id) is not { } item || item.State == AudioImportState.Imported) return;
+        item.Cancel.Cancel();
+        _audioImports.Remove(item);
+        if (Route.ConversationId == id) Route = Route.List;
+        OnPropertyChanged(nameof(AudioImports));
+    }
+
+    /// <summary>
+    /// Called as the library is listed: an imported placeholder gives way to its listed conversation, which stays open if
+    /// the placeholder was, in the same update (no frame without either); Settings and the Calendar page go back to it.
+    /// </summary>
+    private void AdoptImportedConversations()
+    {
+        var adopted = false;
+        foreach (var item in _audioImports.ToList())
+        {
+            if (item.ConversationId is not { } id || !Conversations.Any(c => c.Id == id)) continue;
+            if (Route.ConversationId == item.Id) Route = Route.ForConversation(id);
+            if (_settingsReturnRoute.ConversationId == item.Id) _settingsReturnRoute = Route.ForConversation(id);
+            if (_calendarReturnRoute.ConversationId == item.Id) _calendarReturnRoute = Route.ForConversation(id);
+            _audioImports.Remove(item);
+            adopted = true;
+        }
+        if (adopted) OnPropertyChanged(nameof(AudioImports));
+    }
+
+    /// <summary>After <paramref name="previous"/> ends, decodes the file; skipped when the card was removed meanwhile.</summary>
+    private async Task RunImportAsync(AudioImport item, Task previous)
+    {
+        await previous;
+        if (_closing || item.Cancel.IsCancellationRequested || !_audioImports.Contains(item)) return;
+        item.State = AudioImportState.Importing;
+        OnPropertyChanged(nameof(AudioImports));
+        var decoder = new ImportDecoder(ImportAudioDecoder, IsRecording ? ThreadPriority.Lowest : ThreadPriority.BelowNormal);
+        try
+        {
+            var conversation = await new AudioImporter(decoder).ImportFileAsync(
+                item.Path, _services.Paths.Conversations, RecordingLanguage, item.Cancel.Token);
+            // At quit the folder stays: the next launch compresses and transcribes it as a leftover recording.
+            if (_closing) return;
+            if (!_audioImports.Contains(item))
+            {
+                // Removed after the importer's last cancellation check: its folder must not reach the library.
+                _ = Task.Run(() => DeleteImportedFolder(conversation.Folder));
+                return;
+            }
+            item.State = AudioImportState.Imported;
+            item.ConversationId = conversation.Id;
+            OnPropertyChanged(nameof(AudioImports));
+            // A refresh meanwhile (another import's compression) may already list it.
+            AdoptImportedConversations();
+            // Not awaited: the next file does not wait for this one's transcription.
+            _ = FinishImportAsync(item, conversation.Id, conversation.Folder);
+        }
+        catch (OperationCanceledException) when (item.Cancel.IsCancellationRequested)
+        {
+            // Removed: the importer deleted its partial folder.
+        }
+        catch (Exception e)
+        {
+            if (_closing || !_audioImports.Contains(item)) return;
+            Debug.WriteLine($"EchoDiar: could not import {Path.GetFileName(item.Path)}: {e}");
+            item.State = AudioImportState.Failed;
+            item.Failure = ImportFailureMessage(e, decoder.FoundNoAudio);
+            OnPropertyChanged(nameof(AudioImports));
+        }
+    }
+
+    /// <summary>
+    /// The steps after a recording stops, for an imported folder: listed, then compressed and transcribed. A folder the
+    /// library does not list (or a refresh that failed) would leave its card waiting forever: it fails instead.
+    /// </summary>
+    private async Task FinishImportAsync(AudioImport item, Guid conversationId, string folder)
+    {
+        try
+        {
+            // The refresh's own list: its Changed may not have reached Conversations yet.
+            var listed = await _services.Library.RefreshAsync();
+            if (listed.All(c => c.Id != conversationId))
+            {
+                Debug.WriteLine("EchoDiar: an imported audio file's conversation is not listed");
+                FailUnlistedImport(item);
+                return;
+            }
+            var session = await Task.Run(() => ReadSession(folder));
+            if (_closing) return;
+            await CompressAndTranscribeAsync(folder, session);
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: could not finish the import {folder}: {e}");
+            FailUnlistedImport(item);
+        }
+    }
+
+    /// <summary>An imported card whose conversation the library did not list: failed, so it can be removed. Not once
+    /// adopted.</summary>
+    private void FailUnlistedImport(AudioImport item)
+    {
+        if (_closing || !_audioImports.Contains(item) || item.State != AudioImportState.Imported) return;
+        item.State = AudioImportState.Failed;
+        item.ConversationId = null;
+        item.Failure = Loc.T("The audio could not be imported.");
+        OnPropertyChanged(nameof(AudioImports));
+    }
+
+    private static void DeleteImportedFolder(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"EchoDiar: could not delete the cancelled import {folder}: {e.GetType().Name}");
+        }
+    }
+
+    /// <summary>
+    /// macOS <c>importFailureMessage</c>: the importer throws <see cref="InvalidDataException"/> both for a file Media
+    /// Foundation cannot read (wrapping its error) and for one with no audio, told apart by what the decoder returned;
+    /// any other error (a file system one too, whose text may hold paths) shares one text.
+    /// </summary>
+    private static string ImportFailureMessage(Exception error, bool noAudio) => error switch
+    {
+        InvalidDataException when noAudio => Loc.T("This file contains no audio."),
+        InvalidDataException { InnerException: not null } => Loc.T("This file could not be read as audio."),
+        _ => Loc.T("The audio could not be imported."),
+    };
+
+    /// <summary>
+    /// One import's decoder: Media Foundation at <paramref name="priority"/> on the importer's thread (put back after each
+    /// call, as it is a pool thread), noting whether the file had no audio (no channel, or no samples in any).
+    /// </summary>
+    private sealed class ImportDecoder(IAudioDecoder decoder, ThreadPriority priority) : IAudioDecoder
+    {
+        private int? _channels;
+        private int _decoded;
+        private bool _samples;
+
+        /// <summary>The file has no channel, or every channel decoded to no samples. Read once the import has ended.</summary>
+        public bool FoundNoAudio => _channels <= 0 || (_decoded > 0 && _decoded == _channels && !_samples);
+
+        public int ChannelCount(string path)
+        {
+            var channels = Lowered(() => decoder.ChannelCount(path));
+            _channels = channels;
+            return channels;
+        }
+
+        public double Duration(string path) => Lowered(() => decoder.Duration(path));
+
+        public float[] DecodeToMono16k(string path, int channel)
+        {
+            var samples = Lowered(() => decoder.DecodeToMono16k(path, channel));
+            _decoded++;
+            _samples |= samples.Length > 0;
+            return samples;
+        }
+
+        private T Lowered<T>(Func<T> work)
+        {
+            var thread = Thread.CurrentThread;
+            var old = thread.Priority;
+            thread.Priority = priority;
+            try
+            {
+                return work();
+            }
+            finally
+            {
+                thread.Priority = old;
+            }
         }
     }
 

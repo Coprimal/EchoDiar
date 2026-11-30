@@ -293,9 +293,14 @@ extension AppModel {
             return plain
         }
         let limit = settings.chatContextMessages
-        // What the prompt holds besides the sources: its instructions (about 600 tokens), the history and the question.
+        // What the prompt holds besides the sources: its instructions (about 600 tokens), the vocabulary's spelling
+        // line (which `AIService.askLibrary` adds), the history and the question.
+        let spellingLine = Vocabulary(settings.vocabulary).spellingLine
+        let spellingTokens = spellingLine.isEmpty ? 0 : TranscriptChunker.estimateTokens("\n" + spellingLine)
         let promptTokens = (limit > 0 ? history.suffix(limit) : history[...])
-            .reduce(600 + TranscriptChunker.estimateTokens(question)) { $0 + TranscriptChunker.estimateTokens($1.text) }
+            .reduce(600 + spellingTokens + TranscriptChunker.estimateTokens(question)) {
+                $0 + TranscriptChunker.estimateTokens($1.text)
+            }
         let hits = await libraryIndex.search(question: question, vector: vector, limit: 40)
         let (sources, references) = librarySources(
             hits, budget: TranscriptChunker.budget(contextWindow: context, instructionTokens: promptTokens))

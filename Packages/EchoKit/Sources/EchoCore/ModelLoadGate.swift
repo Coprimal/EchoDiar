@@ -6,7 +6,8 @@ import Foundation
 /// Policy: the recording transcriber has priority. A waiting recording transcriber (owner `.liveTranscript`) is
 /// served before any waiting batch job, and a batch job waits for the gate while the recording transcriber holds it
 /// (the whole recording). A holder is never interrupted: a batch job already running finishes first, so a recording
-/// transcriber started during it waits for its end.
+/// transcriber started during it waits for its end. A holder that keeps its model loaded past its job (a chat model
+/// kept warm between questions) leaves as soon as another owner waits: `waitForContention()`.
 public actor ModelLoadGate {
     public enum Owner: String, Sendable {
         case liveTranscript, transcriptionJob, llm
@@ -22,6 +23,8 @@ public actor ModelLoadGate {
 
     private var holder: Owner?
     private var waiters: [Waiter] = []
+    /// The `waitForContention()` calls waiting for a waiter.
+    private var contentionWatchers: [UUID: CheckedContinuation<Void, Never>] = [:]
 
     public init() {}
 
@@ -33,6 +36,27 @@ public actor ModelLoadGate {
         defer { release() }
         try Task.checkCancellation()
         return try await body()
+    }
+
+    /// Whether an owner waits for the gate.
+    public var isContended: Bool { !waiters.isEmpty }
+
+    /// Returns once an owner waits for the gate (at once when one already does), or when the task is cancelled.
+    public func waitForContention() async {
+        guard waiters.isEmpty else { return }
+        let id = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                guard !Task.isCancelled, waiters.isEmpty else { return continuation.resume() }
+                contentionWatchers[id] = continuation
+            }
+        } onCancel: {
+            Task { await self.endContentionWatch(id) }
+        }
+    }
+
+    private func endContentionWatch(_ id: UUID) {
+        contentionWatchers.removeValue(forKey: id)?.resume()
     }
 
     private func acquire(_ owner: Owner) async throws {
@@ -50,6 +74,9 @@ public actor ModelLoadGate {
                 } else {
                     waiters.append(waiter)
                 }
+                let watchers = contentionWatchers.values
+                contentionWatchers = [:]
+                for watcher in watchers { watcher.resume() }
             }
         } onCancel: {
             Task { await self.cancelWaiter(id) }

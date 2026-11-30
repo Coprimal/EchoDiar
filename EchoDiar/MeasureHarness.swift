@@ -1,8 +1,11 @@
 #if DEBUG
 import AppKit
+import CryptoKit
+import EchoAI
 import EchoAudio
 import EchoTranscribe
 import Foundation
+import Synchronization
 
 /// What one `--measure` run records for `result.json` (see `AppModel.runMeasureHarness`). Times are seconds after
 /// Stop. Phases: `recording` until Stop (the feed with `--incremental on`), `finishing` while the recording
@@ -152,9 +155,9 @@ final class MeasureRun {
 
     // MARK: - System
 
-    private static func megabytes(_ bytes: UInt64) -> Double { (Double(bytes) / 1_048_576 * 10).rounded() / 10 }
+    nonisolated static func megabytes(_ bytes: UInt64) -> Double { (Double(bytes) / 1_048_576 * 10).rounded() / 10 }
 
-    private static func conditions() -> [String: Any] {
+    static func conditions() -> [String: Any] {
         let thermal = switch ProcessInfo.processInfo.thermalState {
         case .nominal: "nominal"
         case .fair: "fair"
@@ -165,7 +168,7 @@ final class MeasureRun {
         return ["thermalState": thermal, "lowPowerMode": ProcessInfo.processInfo.isLowPowerModeEnabled]
     }
 
-    private static func hardwareModel() -> String {
+    static func hardwareModel() -> String {
         var size = 0
         guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return "unknown" }
         var bytes = [CChar](repeating: 0, count: size)
@@ -183,7 +186,7 @@ final class MeasureRun {
     }
 
     /// `phys_footprint` (Activity Monitor's Memory), 0 when `task_info` fails.
-    private static func physFootprint() -> UInt64 {
+    nonisolated static func physFootprint() -> UInt64 {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
         let status = withUnsafeMutablePointer(to: &info) {
@@ -199,5 +202,116 @@ final class MeasureRun {
         NSRunningApplication.runningApplications(withBundleIdentifier: SessionRecovery.appBundleID)
             .filter { $0.processIdentifier != getpid() }.count
     }
+}
+
+// MARK: - --measure-chat
+
+/// The largest `phys_footprint` per phase of a `--measure-chat` run, sampled every 100 ms on a background task and at
+/// each `enter(_:)` and `sample()` (a question can take a few seconds only).
+final class FootprintPeaks: Sendable {
+    private struct State {
+        var phases: [(name: String, max: UInt64)] = [("start", 0)]
+    }
+
+    private let state = Mutex(State())
+    private let sampler = Mutex<Task<Void, Never>?>(nil)
+
+    init() {
+        sample()
+        let task = Task.detached(priority: .high) { [weak self] in
+            while !Task.isCancelled {
+                self?.sample()
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        sampler.withLock { $0 = task }
+    }
+
+    /// Samples, then counts the next samples for phase `name`.
+    func enter(_ name: String) {
+        sample()
+        state.withLock { $0.phases.append((name, 0)) }
+        sample()
+    }
+
+    func sample() {
+        let footprint = MeasureRun.physFootprint()
+        state.withLock { $0.phases[$0.phases.count - 1].max = max($0.phases[$0.phases.count - 1].max, footprint) }
+    }
+
+    /// Stops the sampler; `[{phase, maxFootprintMB}]` and the largest of them.
+    func finish() -> (phases: [[String: Any]], maxMB: Double) {
+        sampler.withLock { $0?.cancel() }
+        sample()
+        let phases = state.withLock { $0.phases }
+        return (phases.map { ["phase": $0.name, "maxFootprintMB": MeasureRun.megabytes($0.max)] },
+                MeasureRun.megabytes(phases.map(\.max).max() ?? 0))
+    }
+}
+
+/// The generator `--measure-chat` hands to `AIService`: the loaded model's, called with a fixed `temperature` (0 =
+/// greedy, comparable answers), recording per call when it started, when its first text came, and a hash of the
+/// prompt (and whether it has the cached context part, the KV reuse boundary of `PromptBuilder.questionMessages`).
+final class TimedGenerator: LocalLLMGenerator {
+    struct Call: Sendable {
+        var start: ContinuousClock.Instant
+        var firstText: ContinuousClock.Instant?
+        var promptSHA256: String
+        var cachedContext: Bool
+        var maxTokens: Int
+    }
+
+    private let base: any LocalLLMGenerator
+    private let temperature: Float
+    private let onFirstText: @Sendable () -> Void
+    private let state = Mutex<[Call]>([])
+
+    init(base: any LocalLLMGenerator, temperature: Float, onFirstText: @escaping @Sendable () -> Void) {
+        self.base = base
+        self.temperature = temperature
+        self.onFirstText = onFirstText
+    }
+
+    var calls: [Call] { state.withLock { $0 } }
+
+    func generate(
+        messages: [LLMMessage], maxTokens: Int, onText: @escaping @Sendable (String) -> Void
+    ) async throws -> String {
+        let prompt = messages.map { "\($0.role.rawValue)\n\($0.content)" }.joined(separator: "\n\u{1E}\n")
+        let hash = SHA256.hash(data: Data(prompt.utf8)).map { String(format: "%02x", $0) }.joined()
+        let cached = messages.contains { $0.parts.contains(where: \.cache) }
+        let index = state.withLock { calls in
+            calls.append(Call(
+                start: .now, firstText: nil, promptSHA256: hash, cachedContext: cached, maxTokens: maxTokens))
+            return calls.count - 1
+        }
+        let onFirstText = onFirstText
+        return try await base.generate(messages: messages, maxTokens: maxTokens, temperature: temperature) { text in
+            let first = self.state.withLock { calls in
+                guard calls[index].firstText == nil else { return false }
+                calls[index].firstText = .now
+                return true
+            }
+            if first { onFirstText() }
+            onText(text)
+        }
+    }
+}
+
+/// A model `--measure-chat` loaded once for all its questions: each `AIService` job's `withLoadedModel` runs on it
+/// (no load, no unload), so every question after the first finds the model warm, with `--kv-reuse` on or off.
+struct HeldLocalModel: LocalLLMProvider {
+    let base: any LocalLLMProvider
+    let generator: TimedGenerator
+
+    func withLoadedModel<T: Sendable>(
+        model: String, _ body: @Sendable (any LocalLLMGenerator) async throws -> T
+    ) async throws -> T {
+        try await body(generator)
+    }
+
+    func listModels() async throws -> [String] { try await base.listModels() }
+
+    func contextWindow(model: String) async -> Int { await base.contextWindow(model: model) }
 }
 #endif

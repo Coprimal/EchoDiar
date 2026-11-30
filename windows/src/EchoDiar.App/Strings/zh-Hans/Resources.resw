@@ -226,6 +226,10 @@
     <value>始终录制</value>
     <comment>Always record</comment>
   </data>
+  <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
+    <value>“始终录制”仅在浏览器最前面窗口的标题显示该服务的会议时适用。EchoDiar 读取的是该窗口，而不是正在使用麦克风的标签页，因此其他情况下会询问。</value>
+    <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>正在生成回答。</value>
     <comment>An answer is being written.</comment>
@@ -586,6 +590,10 @@
     <value>取消</value>
     <comment>Cancel</comment>
   </data>
+  <data name="CancelImport" xml:space="preserve">
+    <value>取消导入</value>
+    <comment>Cancel import</comment>
+  </data>
   <data name="CancelTheSelectionEsc" xml:space="preserve">
     <value>取消选择（Esc）</value>
     <comment>Cancel the selection (Esc)</comment>
@@ -725,6 +733,10 @@
   <data name="CloudAPIs" xml:space="preserve">
     <value>云端 API</value>
     <comment>Cloud APIs</comment>
+  </data>
+  <data name="CloudAndCLIProvidersAreUnavailableInOfflineMode" xml:space="preserve">
+    <value>离线模式下无法使用云端和 CLI 提供商。</value>
+    <comment>Cloud and CLI providers are unavailable in offline mode.</comment>
   </data>
   <data name="CloudDiarization" xml:space="preserve">
     <value>云端说话人分离</value>
@@ -1314,6 +1326,10 @@
     <value>EchoDiar 仅在运行时才会响应会议。请在“通用”中打开“登录时启动”。</value>
     <comment>EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.</comment>
   </data>
+  <data name="EchoDiarReadsTheBrowserSWindowTitleToTellWhichMeetingService" xml:space="preserve">
+    <value>EchoDiar 会读取浏览器的窗口标题，以判断正在使用哪种会议服务。这需要“无障碍”访问权限。</value>
+    <comment>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</comment>
+  </data>
   <data name="EchoDiarRecording" xml:space="preserve">
     <value>EchoDiar，正在录音</value>
     <comment>EchoDiar, recording</comment>
@@ -1641,6 +1657,18 @@
   <data name="Ignore" xml:space="preserve">
     <value>忽略</value>
     <comment>Ignore</comment>
+  </data>
+  <data name="ImportAudio" xml:space="preserve">
+    <value>导入音频…</value>
+    <comment>Import Audio…</comment>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>导入失败</value>
+    <comment>Import failed</comment>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>正在导入…</value>
+    <comment>Importing…</comment>
   </data>
   <data name="InAppModelsAreNotOfferedTheLiveTranscriptHoldsTheModelDuring" xml:space="preserve">
     <value>不提供应用内模型：录音期间实时转写会占用模型。</value>
@@ -2258,6 +2286,22 @@
     <value>“{0}”的名称</value>
     <comment>Name for %@</comment>
   </data>
+  <data name="NameOrTerm" xml:space="preserve">
+    <value>名称或术语</value>
+    <comment>Name or term</comment>
+  </data>
+  <data name="NameSpeakersFromZoomTeamsAndMeet" xml:space="preserve">
+    <value>从 Zoom、Teams 和 Meet 获取说话人姓名</value>
+    <comment>Name speakers from Zoom, Teams and Meet</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
+    <value>转写文本中需要正确拼写的名称和术语。供 Whisper 和 Apple Speech 使用，并用于在所有引擎上纠正拼写。</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndTo" xml:space="preserve">
+    <value>转写文本中需要正确拼写的名称和术语。供 Whisper 使用，并用于在所有引擎上纠正拼写。</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</comment>
+  </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} 需要你的账户开通付费或有可用额度。</value>
     <comment>%@ needs billing or credits on your account.</comment>
@@ -2309,6 +2353,10 @@
   <data name="NewEvent_2" xml:space="preserve">
     <value>新建日程…</value>
     <comment>New Event…</comment>
+  </data>
+  <data name="NewTerm" xml:space="preserve">
+    <value>新术语</value>
+    <comment>New term</comment>
   </data>
   <data name="NextMatch" xml:space="preserve">
     <value>下一个结果</value>
@@ -2561,6 +2609,30 @@
   <data name="OffersToRecordWhenAMeetingAppStartsUsingTheMicrophone" xml:space="preserve">
     <value>会议应用开始使用麦克风时提示录制。</value>
     <comment>Offers to record when a meeting app starts using the microphone.</comment>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>离线</value>
+    <comment>Offline</comment>
+  </data>
+  <data name="OfflineMode" xml:space="preserve">
+    <value>离线模式</value>
+    <comment>Offline mode</comment>
+  </data>
+  <data name="OfflineModeIsOnClickToChangeItInSettings" xml:space="preserve">
+    <value>离线模式已打开。点按可在“设置”中更改。</value>
+    <comment>Offline mode is on. Click to change it in Settings.</comment>
+  </data>
+  <data name="OfflineModeIsOnLiveCloudTranscriptionStoppedTheRecordingCont" xml:space="preserve">
+    <value>离线模式已打开：云端实时转写已停止。录音仍在继续。</value>
+    <comment>Offline mode is on: live cloud transcription stopped. The recording continues.</comment>
+  </data>
+  <data name="OfflineModeIsOnUpdateChecksAreOffUntilYouTurnItOffInSettings" xml:space="preserve">
+    <value>离线模式已打开。在“设置 › 通用”中将其关闭之前，不会检查更新。</value>
+    <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
+  </data>
+  <data name="OfflineModeIsOnWindowsAISModelIsNotInstalledYet" xml:space="preserve">
+    <value>离线模式已打开：Windows AI 的模型尚未安装。</value>
+    <comment>Offline mode is on: Windows AI's model is not installed yet.</comment>
   </data>
   <data name="Older" xml:space="preserve">
     <value>更早</value>
@@ -3738,6 +3810,14 @@
     <value>{0} 秒后停止</value>
     <comment>Stopping in %lld s</comment>
   </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
+    <value>停止下载模型、检查更新以及云端和 CLI 提供商。这台 Mac 上的设备端模型和本地服务器仍可正常使用。</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi_2" xml:space="preserve">
+    <value>停止下载模型、检查更新以及云端和 CLI 提供商。这台电脑上的设备端模型和本地服务器仍可正常使用。</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>存储空间</value>
     <comment>Storage</comment>
@@ -3909,6 +3989,10 @@
   <data name="TheAudioAndVideoOfTranscribedConversationsOlderThanLldDaysWi_2" xml:space="preserve">
     <value>超过 {0} 天的已转写对话的音频和视频将每天移到废纸篓一次。目前没有匹配项。</value>
     <comment>The audio and video of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now.</comment>
+  </data>
+  <data name="TheAudioCouldNotBeImported" xml:space="preserve">
+    <value>无法导入音频。</value>
+    <comment>The audio could not be imported.</comment>
   </data>
   <data name="TheAudioDeviceChangedWhileRecordingWasStartingTryAgain" xml:space="preserve">
     <value>开始录音时音频设备发生了变化。请再试一次。</value>
@@ -4246,6 +4330,14 @@
     <value>仅此日程</value>
     <comment>This Event Only</comment>
   </data>
+  <data name="ThisFileContainsNoAudio" xml:space="preserve">
+    <value>此文件不包含音频。</value>
+    <comment>This file contains no audio.</comment>
+  </data>
+  <data name="ThisFileCouldNotBeReadAsAudio" xml:space="preserve">
+    <value>无法将此文件读取为音频。</value>
+    <comment>This file could not be read as audio.</comment>
+  </data>
   <data name="ThisLink" xml:space="preserve">
     <value>此链接</value>
     <comment>this link</comment>
@@ -4510,6 +4602,10 @@
     <value>未命名</value>
     <comment>Untitled</comment>
   </data>
+  <data name="UpToLldTermsOfLldCharacters" xml:space="preserve">
+    <value>最多 {0} 个术语，每个最多 {1} 个字符。</value>
+    <comment>Up to %lld terms of %lld characters.</comment>
+  </data>
   <data name="Upcoming" xml:space="preserve">
     <value>即将到来</value>
     <comment>Upcoming</comment>
@@ -4662,6 +4758,10 @@
     <value>显示</value>
     <comment>View</comment>
   </data>
+  <data name="Vocabulary" xml:space="preserve">
+    <value>词汇表</value>
+    <comment>Vocabulary</comment>
+  </data>
   <data name="WaitForTheCall" xml:space="preserve">
     <value>等待通话</value>
     <comment>Wait for the call</comment>
@@ -4698,6 +4798,10 @@
     <value>关注的日历</value>
     <comment>Watched calendars</comment>
   </data>
+  <data name="WebMeetingsInABrowser" xml:space="preserve">
+    <value>浏览器中的网页会议</value>
+    <comment>Web meetings in a browser</comment>
+  </data>
   <data name="WeekdaysMonFri" xml:space="preserve">
     <value>工作日（周一至周五）</value>
     <comment>Weekdays (Mon–Fri)</comment>
@@ -4727,6 +4831,10 @@
     <comment>When the microphone disconnects</comment>
   </data>
   <data name="WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI" xml:space="preserve">
+    <value>录音暂停达到此时长时，将释放用于转写它的模型；继续录音时会重新载入。本地聊天模型在同一对话的两次提问之间会保持载入此时长，除非其他任务需要它。其他模型会在任务结束后立即释放。</value>
+    <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.</comment>
+  </data>
+  <data name="WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI_2" xml:space="preserve">
     <value>录音暂停达到此时长时，将释放用于转写它的模型；继续录音时会重新载入。其他模型会在任务结束后立即释放。</value>
     <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.</comment>
   </data>
@@ -4737,6 +4845,10 @@
   <data name="WhileRecording" xml:space="preserve">
     <value>录音时</value>
     <comment>While recording</comment>
+  </data>
+  <data name="WhileRecordingEchoDiarReadsTheCallAppSParticipantListOnThisM" xml:space="preserve">
+    <value>录制时，EchoDiar 会在这台 Mac 上通过“无障碍”功能读取通话应用的参与者列表，为其他说话人命名。</value>
+    <comment>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</comment>
   </data>
   <data name="WhisperTranscription" xml:space="preserve">
     <value>Whisper 转写</value>
@@ -4789,6 +4901,10 @@
   <data name="WindowsAISystem" xml:space="preserve">
     <value>Windows AI（系统）</value>
     <comment>Windows AI (system)</comment>
+  </data>
+  <data name="WindowsMayStillCheckForAppInstallerUpdatesAndDownloadPhiSili" xml:space="preserve">
+    <value>Windows 仍可能自行检查 App Installer 更新并下载 Phi Silica。</value>
+    <comment>Windows may still check for App Installer updates and download Phi Silica by itself.</comment>
   </data>
   <data name="WindowsShowsAWarningWhenYouInstallEchoDiarBecauseItIsNotYetS" xml:space="preserve">
     <value>安装 EchoDiar 时，Windows 会显示警告，因为它尚未使用公共证书颁发机构的证书签名。EchoDiar 是开源软件，由 GitHub Actions 构建；每个版本都会列出其 SHA-256 校验和。EchoDiar 自己的证书已在这台电脑上受信任，以便安装更新。</value>

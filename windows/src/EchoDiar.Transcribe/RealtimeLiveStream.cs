@@ -265,7 +265,8 @@ public sealed class RealtimeLiveStream
 
         /// <summary>
         /// Stopped for this recording: "auth", "payment", "plan_limit" (a concurrency refusal), "config" (no key,
-        /// unsupported language, e.g. Speechmatics without one), "http_&lt;code&gt;", or a provider's error kind.
+        /// unsupported language, e.g. Speechmatics without one), "offline" (<see cref="OfflineKind"/>, Offline mode),
+        /// "http_&lt;code&gt;", or a provider's error kind.
         /// </summary>
         public sealed record Failed(string Kind) : State;
     }
@@ -310,6 +311,8 @@ public sealed class RealtimeLiveStream
         public string Kind { get; } = kind;
     }
 
+    /// <summary>The failure kind of a channel stopped by Offline mode (<see cref="NetworkPolicy.Offline"/>).</summary>
+    public const string OfflineKind = "offline";
     internal const int CaptureRate = SpeechChunker.SampleRate;
     /// <summary>100 ms; a remainder at a close goes out from 20 ms.</summary>
     internal const int FrameSamples = CaptureRate / 10;
@@ -883,6 +886,12 @@ public sealed class RealtimeLiveStream
     private List<RealtimeMessage>? StepFor(int id)
     {
         if (!_sessions.TryGetValue(id, out var current)) return null;
+        // Offline mode was turned on: nothing more is sent, the socket closes now and the channel stops.
+        if (NetworkPolicy.Offline)
+        {
+            Fail(id, OfflineKind, permanent: true);
+            return null;
+        }
         var now = Now();
         var wasLive = current.Phase == Phase.Live;
         var old = current.SuccessorOf;
@@ -1143,6 +1152,7 @@ public sealed class RealtimeLiveStream
             var code => ("http_" + code.ToString(CultureInfo.InvariantCulture), code is >= 400 and < 500 && code != 408),
         },
         LLMException => ("config", true),
+        NetworkPolicyException => (OfflineKind, true),
         // Transport failures, and aborts the runner did not cause (another operation's cancellation, the oversize
         // abort, a disposed socket): Swift URLError.
         WebSocketException or HttpRequestException or IOException or TimeoutException or OperationCanceledException

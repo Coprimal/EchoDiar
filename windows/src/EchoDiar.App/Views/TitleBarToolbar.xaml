@@ -3,8 +3,8 @@
     The window's header (macOS MainView.swift toolbar) in two rows on the window's Mica, like Paint. The title row is
     the window's title bar (MainWindow.SetTitleBar): the logo, the page's or the conversation's title and, for a
     conversation, its date and duration; all of it drags the window, the caption buttons sit at its right. The toolbar
-    row below, from the left: the sidebar button (library pages), Back, the record group, Reveal and Delete, Settings
-    and Calendar, Stack Panes or Side by Side (on a conversation and the recording), Update; at the right edge a Settings section's inner tabs (a conversation's Summary | Chat tabs are in
+    row below, from the left: the sidebar button (library pages), Back, the record group, Import Audio…, Reveal and Delete, Settings
+    and Calendar, Stack Panes or Side by Side (on a conversation and the recording), Update, Offline; at the right edge a Settings section's inner tabs (a conversation's Summary | Chat tabs are in
     its AI panel, the library chat is the library sidebar's Chat tab). Icon buttons are 32 x 32 subtle buttons with 16 px Segoe Fluent Icons;
     4 px between the buttons of a group, 8 px between groups.
 -->
@@ -263,8 +263,21 @@
                 Orientation="Horizontal"
                 Spacing="8"
                 VerticalAlignment="Center">
-                <!-- Always shown, so the buttons after them never move; enabled on a conversation. -->
+                <!--
+                    Always shown, so the buttons after them never move: Import Audio… (macOS File › Import Audio…), then
+                    Reveal and Delete, enabled on a conversation.
+                -->
                 <StackPanel x:Name="FileGroup" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button
+                        x:Name="ImportButton"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        AutomationProperties.Name="{local:T Text='Import Audio…'}"
+                        ToolTipService.ToolTip="{local:T Text='Import Audio…'}">
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE8B5;" />
+                    </Button>
                     <Button
                         x:Name="RevealButton"
                         Width="32"
@@ -338,7 +351,7 @@
 
                 <!--
                     Shown while an update is available and nothing runs that installing would cut off; while it installs,
-                    a ring shows how far (code-behind). Last, so showing it moves no other button.
+                    a ring shows how far (code-behind). After the others but Offline, so showing it moves none of them.
                 -->
                 <Button
                     x:Name="UpdateButton"
@@ -364,6 +377,24 @@
                             Maximum="100"
                             Visibility="Collapsed" />
                     </Grid>
+                </Button>
+
+                <!--
+                    Shown while Offline mode is on (macOS offlineItem): its icon and title; opens Settings › General,
+                    where it is turned off. Last, so showing it moves no other button.
+                -->
+                <Button
+                    x:Name="OfflineButton"
+                    Height="32"
+                    Padding="8,0"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    AutomationProperties.Name="{local:T Text='Offline'}"
+                    ToolTipService.ToolTip="{local:T Text='Offline mode is on. Click to change it in Settings.'}"
+                    Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE709;" />
+                        <TextBlock VerticalAlignment="Center" Text="{local:T Text='Offline'}" />
+                    </StackPanel>
                 </Button>
             </StackPanel>
 

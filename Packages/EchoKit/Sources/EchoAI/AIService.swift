@@ -10,7 +10,8 @@ import Synchronization
 /// job's `jobID` must be unique among the running jobs. A title job names an archived chat and saves nothing. A
 /// catch-up appends to the recording's `catchups.json` and never runs on an in-app model. In-app models
 /// (`LocalLLMProvider`: Foundation Models, MLX) run the whole job inside `ModelLoadGate` (owner `.llm`), loaded once
-/// and unloaded before the gate is released.
+/// and unloaded before the gate is released; except the questions of `ask` on a model that `keepsWarm`, which a
+/// `WarmModel` keeps loaded (holding the gate) between the questions of one conversation.
 public actor AIService {
     public enum Update: Equatable, Sendable {
         /// What a long job is doing ("Reading part 2 of 5…"), before the answer starts.
@@ -41,9 +42,35 @@ public actor AIService {
 
     private let gate: ModelLoadGate
     private nonisolated let jobs = Jobs()
+    /// The in-app chat model kept loaded between the questions of one conversation.
+    private nonisolated let warm = WarmModels()
+    /// The custom vocabulary whose spelling line ends the system message of every summary, question and catch-up.
+    private nonisolated let vocabulary = Mutex(Vocabulary([]))
 
     public init(gate: ModelLoadGate) {
         self.gate = gate
+    }
+
+    /// The custom vocabulary terms (the setting, cleaned by `Vocabulary`); jobs started afterwards spell them.
+    public nonisolated func setSpellingTerms(_ terms: [String]) {
+        let vocabulary = Vocabulary(terms)
+        self.vocabulary.withLock { $0 = vocabulary }
+    }
+
+    /// How long a chat model kept warm between questions stays loaded without a question (the "free unused models
+    /// after" setting); holders started afterwards use it.
+    public nonisolated func setModelIdleMinutes(_ minutes: Int) {
+        warm.setIdle(.seconds(minutes * 60))
+    }
+
+    /// Unloads the chat model kept warm between questions, once no question uses it (app quit).
+    public nonisolated func releaseWarmModel() {
+        warm.quit()
+    }
+
+    /// Unloads the chat model kept warm for `conversation`, if any, once no question uses it (conversation deleted).
+    public nonisolated func releaseWarmModel(conversation: UUID) {
+        warm.quit(conversation: conversation)
     }
 
     /// Ends every running job, saving what each has streamed; their streams then finish without an error.
@@ -84,13 +111,14 @@ public actor AIService {
         conversation: Conversation, transcript: Transcript, provider: any LLMProvider, providerID: String,
         model: String, language: String, length: AnswerLength = .full, jobID: UUID = UUID()
     ) -> AsyncThrowingStream<Update, Error> {
-        job(id: jobID, provider: provider, model: model) { backend, yield, isStopped in
+        let vocabulary = vocabulary.withLock { $0 }
+        return job(id: jobID, provider: provider, model: model) { backend, yield, isStopped in
             let summary: String
             var cut = false
             do {
                 summary = try await Self.summary(
                     conversation: conversation, transcript: transcript, provider: provider, backend: backend,
-                    model: model, language: language, length: length, yield: yield)
+                    model: model, language: language, length: length, vocabulary: vocabulary, yield: yield)
             } catch let interrupted as Interrupted where isStopped() && !interrupted.text.isEmpty {
                 (summary, cut) = (interrupted.text, true)
             }
@@ -109,16 +137,19 @@ public actor AIService {
         language: String, length: AnswerLength = .full, jobID: UUID = UUID()
     ) -> AsyncThrowingStream<Update, Error> {
         let asked = Date()
-        return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
+        let vocabulary = vocabulary.withLock { $0 }
+        let warmKey = WarmModel.Key(conversation: conversation.id, providerID: providerID, model: model)
+        return job(id: jobID, provider: provider, model: model, warmKey: warmKey) { [self] backend, yield, isStopped in
             let turns = Self.turns(history, limit: historyLimit)
             let language = Self.answerLanguage(setting: language, provider: provider)
             let context = await provider.contextWindow(model: model)
             let excerpts = TranscriptChunker.questionExcerpts(
                 conversation: conversation, transcript: transcript, question: question, summary: summary,
-                contextWindow: context, history: turns, language: language, length: length)
-            let messages = PromptBuilder.questionMessages(
+                contextWindow: Self.planningContext(context, vocabulary), history: turns, language: language,
+                length: length)
+            let messages = PromptBuilder.withSpellingLine(PromptBuilder.questionMessages(
                 conversation: conversation, transcript: transcript, excerpts: excerpts, summary: summary,
-                question: question, history: turns, language: language, length: length)
+                question: question, history: turns, language: language, length: length), vocabulary)
             let answer: String
             do {
                 answer = try await Self.answer(messages, backend: backend, model: model, context: context, yield: yield)
@@ -142,10 +173,11 @@ public actor AIService {
         language: String, length: AnswerLength = .full, folder: URL, jobID: UUID = UUID()
     ) -> AsyncThrowingStream<Update, Error> {
         let asked = Date()
+        let vocabulary = vocabulary.withLock { $0 }
         return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
-            let messages = PromptBuilder.libraryQuestionMessages(
+            let messages = PromptBuilder.withSpellingLine(PromptBuilder.libraryQuestionMessages(
                 question: question, sources: sources, history: Self.turns(history, limit: historyLimit),
-                language: Self.answerLanguage(setting: language, provider: provider), length: length)
+                language: Self.answerLanguage(setting: language, provider: provider), length: length), vocabulary)
             let context = await provider.contextWindow(model: model)
             let answer: String
             do {
@@ -179,6 +211,7 @@ public actor AIService {
             }
         }
         let asked = Date()
+        let messages = PromptBuilder.withSpellingLine(messages, vocabulary.withLock { $0 })
         return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
             let context = await provider.contextWindow(model: model)
             let text: String
@@ -210,6 +243,7 @@ public actor AIService {
             }
         }
         let asked = Date()
+        let messages = PromptBuilder.withSpellingLine(messages, vocabulary.withLock { $0 })
         return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
             let context = await provider.contextWindow(model: model)
             let answer: String
@@ -278,13 +312,14 @@ public actor AIService {
 
     /// Runs `work` as job `id` in a task that the stream's end cancels, and `stop()` or `stop(id)` too (`work`'s
     /// `isStopped` then says so and the stream finishes without an error). An in-app model is loaded inside the gate
-    /// for the whole job and unloaded before the gate is released, also on error and cancellation.
+    /// for the whole job and unloaded before the gate is released, also on error and cancellation; with `warmKey`, a
+    /// model that `keepsWarm` is lent by `warm` instead and stays loaded after the job.
     private nonisolated func job(
-        id: UUID, provider: any LLMProvider, model: String,
+        id: UUID, provider: any LLMProvider, model: String, warmKey: WarmModel.Key? = nil,
         _ work: @escaping @Sendable (Backend, @escaping @Sendable (Update) -> Void, @escaping @Sendable () -> Bool)
             async throws -> Void
     ) -> AsyncThrowingStream<Update, Error> {
-        let (gate, jobs) = (gate, jobs)
+        let (gate, jobs, warm) = (gate, jobs, warm)
         let isStopped: @Sendable () -> Bool = { jobs.stopped.withLock { $0.contains(id) } }
         return AsyncThrowingStream { continuation in
             // Registered under the lock: the task's own removal waits for it, also when the job ends at once.
@@ -296,7 +331,14 @@ public actor AIService {
                     }
                     do {
                         let yield: @Sendable (Update) -> Void = { continuation.yield($0) }
-                        if let local = provider as? any LocalLLMProvider {
+                        if let local = provider as? any LocalLLMProvider, local.keepsWarm, let warmKey {
+                            let lease = try await warm.lend(
+                                warmKey, provider: local, gate: gate,
+                                waiting: { yield(.status(Self.waitingStatus)) },
+                                loading: { yield(.status(Self.loadingStatus)) })
+                            defer { lease.holder.giveBack() }
+                            try await work(.local(lease.generator), yield, isStopped)
+                        } else if let local = provider as? any LocalLLMProvider {
                             // A recording transcriber holds the gate for the whole recording; a transcription for its run.
                             yield(.status(Self.waitingStatus))
                             try await gate.withExclusiveModel(owner: .llm) {
@@ -326,7 +368,8 @@ public actor AIService {
 
     private static func summary(
         conversation: Conversation, transcript: Transcript, provider: any LLMProvider, backend: Backend, model: String,
-        language setting: String, length: AnswerLength, yield: @escaping @Sendable (Update) -> Void
+        language setting: String, length: AnswerLength, vocabulary: Vocabulary,
+        yield: @escaping @Sendable (Update) -> Void
     ) async throws -> String {
         guard !transcript.segments.isEmpty else { throw LLMError.provider("The transcript is empty.") }
         var language = OutputLanguage.resolve(setting: setting, transcript: transcript)
@@ -335,42 +378,50 @@ public actor AIService {
             language = language.englishFallback()
         }
         let context = await provider.contextWindow(model: model)
+        let planning = planningContext(context, vocabulary)
         let plan = TranscriptChunker.summaryPlan(
             conversation: conversation, transcript: transcript, language: language, length: length,
-            contextWindow: context)
+            contextWindow: planning)
         guard case .mapReduce(let chunks) = plan else {
-            let messages = PromptBuilder.summaryMessages(
-                conversation: conversation, transcript: transcript, language: language, length: length)
+            let messages = PromptBuilder.withSpellingLine(PromptBuilder.summaryMessages(
+                conversation: conversation, transcript: transcript, language: language, length: length), vocabulary)
             return try await answer(messages, backend: backend, model: model, context: context, yield: yield)
         }
         var notes: [String] = []
         for (index, chunk) in chunks.enumerated() {
             yield(.status("Reading part \(index + 1) of \(chunks.count)…"))
-            let messages = PromptBuilder.mapMessages(
+            let messages = PromptBuilder.withSpellingLine(PromptBuilder.mapMessages(
                 conversation: conversation, transcript: transcript, chunk: chunk, part: index + 1, count: chunks.count,
-                previousSummary: notes.last.map(summaryLine), language: language)
+                previousSummary: notes.last.map(summaryLine), language: language), vocabulary)
             notes.append(try await answer(messages, backend: backend, model: model, context: context))
         }
         while true {
             let groups = TranscriptChunker.reduceGroups(
                 notes: notes, conversation: conversation, transcript: transcript, language: language, length: length,
-                contextWindow: context)
+                contextWindow: planning)
             if groups.count <= 1 {
                 yield(.status("Writing the summary…"))
-                let messages = PromptBuilder.reduceMessages(
+                let messages = PromptBuilder.withSpellingLine(PromptBuilder.reduceMessages(
                     conversation: conversation, transcript: transcript, notes: groups.first ?? [], language: language,
-                    length: length)
+                    length: length), vocabulary)
                 return try await answer(messages, backend: backend, model: model, context: context, yield: yield)
             }
             var merged: [String] = []
             for (index, group) in groups.enumerated() {
                 yield(.status("Merging notes \(index + 1) of \(groups.count)…"))
-                let messages = PromptBuilder.reduceMessages(
-                    conversation: conversation, transcript: transcript, notes: group, language: language)
+                let messages = PromptBuilder.withSpellingLine(PromptBuilder.reduceMessages(
+                    conversation: conversation, transcript: transcript, notes: group, language: language), vocabulary)
                 merged.append(try await answer(messages, backend: backend, model: model, context: context))
             }
             notes = merged
         }
+    }
+
+    /// The context window `TranscriptChunker` plans with: `context` less the tokens of `vocabulary`'s spelling line,
+    /// which `PromptBuilder.withSpellingLine` adds to the prompts it sizes.
+    private static func planningContext(_ context: Int, _ vocabulary: Vocabulary) -> Int {
+        let line = vocabulary.spellingLine
+        return line.isEmpty ? context : context - TranscriptChunker.estimateTokens("\n" + line)
     }
 
     /// The map note's "Summary:" line (the next chunk's context), the text after it when the line has nothing else

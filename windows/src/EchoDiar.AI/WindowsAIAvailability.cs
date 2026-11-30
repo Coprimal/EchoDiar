@@ -24,7 +24,9 @@ public static class WindowsAIAvailability
 {
     /// <summary>
     /// Why Phi Silica cannot run now (nil when it can), and whether pickers hide it because this PC can never run it.
-    /// <see cref="WindowsAIReadyState.NotReady"/> is usable: the first job runs <c>EnsureReadyAsync</c>, which installs the model.
+    /// <see cref="WindowsAIReadyState.NotReady"/> is usable: the first job runs <c>EnsureReadyAsync</c>, which installs the model,
+    /// except while Offline mode is on (<c>WindowsAIProvider.RunAsync</c> refuses the download;
+    /// <c>ProvidersViewModel.AIProviders</c> leaves it out).
     /// </summary>
     public static (string? Reason, bool Hidden) Describe(WindowsAIReadyState state) => state switch
     {

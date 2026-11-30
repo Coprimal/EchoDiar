@@ -28,6 +28,12 @@ public enum ModelStoreError: Error, LocalizedError {
     case sizeMismatch(String)
     case checksumMismatch(String)
     case insufficientSpace(needed: Int64, available: Int64)
+    /// A file kept stalling or failing on the network for all its tries; the partial download is kept.
+    case stalled(String)
+    /// `ModelStore.interrupt` stopped the download (e.g. Offline mode turned on); the partial download is kept.
+    case interrupted(String)
+    /// The entry is already downloading through this store.
+    case alreadyDownloading(String)
 
     public var errorDescription: String? {
         switch self {
@@ -45,6 +51,11 @@ public enum ModelStoreError: Error, LocalizedError {
         case .checksumMismatch(let path): "SHA-256 mismatch for \(path)."
         case .insufficientSpace(let needed, let available):
             "Not enough disk space: \(needed / 1_048_576) MiB needed, \(available / 1_048_576) MiB available."
+        case .stalled(let path):
+            "The download of \(path) kept stopping. Download again to continue where it stopped."
+        case .interrupted:
+            "Download paused. Download again to continue where it stopped."
+        case .alreadyDownloading(let id): "\(id) is already downloading."
         }
     }
 }
@@ -62,6 +73,8 @@ public final class ModelStore: Sendable {
     /// Runs after a successful download at `.utility` QoS (e.g. a CoreML compile); nil = no prewarm.
     private let prewarm: (@Sendable (String) async -> Void)?
     private let session = URLSession(configuration: .ephemeral)
+    /// Running downloads by catalog id; true once `interrupt` asked it to stop.
+    private let running = OSAllocatedUnfairLock<[String: Bool]>(initialState: [:])
 
     public init(root: URL = ModelStore.defaultRoot, prewarm: (@Sendable (String) async -> Void)? = nil) {
         // FluidAudio must never download on its own; ModelStore is the only downloader.
@@ -124,11 +137,14 @@ public final class ModelStore: Sendable {
         return relative.isEmpty && layout.base.isEmpty ? nil : layout.base + relative
     }
 
-    /// Whole-component path split; nil for empty, `.`, `..` components or absolute paths.
+    /// Whole-component path split; nil for empty, `.`, `..` or trailing-dot/space components (Windows would rewrite
+    /// those; refused here too for parity) or absolute paths.
     private func components(_ path: String) -> [String]? {
         guard !path.isEmpty, !path.hasPrefix("/") else { return nil }
         let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("\0") }) else { return nil }
+        guard parts.allSatisfy({
+            !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("\0") && !$0.hasSuffix(".") && !$0.hasSuffix(" ")
+        }) else { return nil }
         return parts
     }
 
@@ -251,6 +267,21 @@ public final class ModelStore: Sendable {
         root.appendingPathComponent(".partial-\(entryID)", isDirectory: true)
     }
 
+    /// Stops a running download of `entryID` for a network-type reason (e.g. Offline mode turned on): it throws
+    /// `ModelStoreError.interrupted` and keeps its partial download, so the next `download` resumes. A user Cancel
+    /// cancels the download's task instead, which removes the partial. Does nothing when `entryID` is not downloading.
+    public func interrupt(_ entryID: String) {
+        running.withLock { if $0[entryID] != nil { $0[entryID] = true } }
+    }
+
+    private func isInterrupted(_ entryID: String) -> Bool {
+        running.withLock { $0[entryID] == true }
+    }
+
+    private func checkInterrupt(_ entryID: String) throws {
+        if isInterrupted(entryID) { throw ModelStoreError.interrupted(entryID) }
+    }
+
     // MARK: - Download
 
     private struct RemoteFile: Sendable {
@@ -271,8 +302,9 @@ public final class ModelStore: Sendable {
     }
 
     /// Downloads a catalog entry at its pinned revision into `.partial-<id>`, verifies it, then moves it to
-    /// `Models/<id>/`. On failure or cancellation the partial folder is removed and the error rethrown
-    /// (`CancellationError` when cancelled).
+    /// `Models/<id>/`. The partial folder survives a failure, an `interrupt` and an app quit, so the next download
+    /// resumes it (its `.revision` marker must match the pinned revisions, otherwise it starts fresh); cancelling the
+    /// task (a user Cancel) removes it and throws `CancellationError`.
     public func download(
         _ entryID: String, progress: @escaping @Sendable (ModelDownloadProgress) -> Void = { _ in }
     ) async throws {
@@ -286,9 +318,22 @@ public final class ModelStore: Sendable {
         let fm = FileManager.default
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         let partial = partialFolder(entryID)
-        try? fm.removeItem(at: partial)
         let staging = partial.appendingPathComponent(entryID, isDirectory: true)
+        let marker = partial.appendingPathComponent(".revision")
+        let pin = revision + "\n" + (entry.tokenizerRevision ?? "")
+        // A second download of the same entry would share its `.partial-<id>` folder.
+        let started = running.withLock { state in
+            guard state[entryID] == nil else { return false }
+            state[entryID] = false
+            return true
+        }
+        guard started else { throw ModelStoreError.alreadyDownloading(entryID) }
+        defer { running.withLock { $0[entryID] = nil } }
         do {
+            // Files of another pinned revision are never resumed.
+            if (try? String(contentsOf: marker, encoding: .utf8)) != pin { try? fm.removeItem(at: partial) }
+            try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+            try Data(pin.utf8).write(to: marker, options: .atomic)
             let allowed = allowlist(entry)
             var files = try await list(repo: repo, revision: revision, path: entry.subfolder).compactMap { item in
                 try remoteFile(item, repo: repo, revision: revision, allowlist: allowed, layout: entryLayout)
@@ -297,22 +342,26 @@ public final class ModelStore: Sendable {
                 files += try await tokenizerFiles(repo: tokenizerRepo, revision: tokenizerRevision)
             }
             guard !files.isEmpty else { throw ModelStoreError.noFiles(entryID) }
+            // A listed file named like another one's download in progress would be resumed from it.
+            if let named = files.first(where: { $0.destination.last?.lowercased().hasSuffix(".part") == true }) {
+                throw ModelStoreError.unsafePath(named.path)
+            }
             let total = files.reduce(0) { $0 + $1.size }
-            try checkSpace(needed: total + total / 10)
-            try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+            // Bytes already downloaded need no new space.
+            try checkSpace(needed: max(0, total + total / 10 - Self.size(of: partial)))
 
             var done: Int64 = 0
             for file in files {
                 try Task.checkCancellation()
+                try checkInterrupt(entryID)
                 guard let url = safeURL(file.destination, in: staging) else {
                     throw ModelStoreError.unsafePath(file.path)
                 }
                 progress(ModelDownloadProgress(completedBytes: done, totalBytes: total, file: file.path))
                 let before = done
-                try await fetch(file, to: url) { bytes in
+                try await fetch(file, entryID: entryID, to: url) { bytes in
                     progress(ModelDownloadProgress(completedBytes: before + bytes, totalBytes: total, file: file.path))
                 }
-                try verify(file, at: url)
                 done += file.size
             }
             progress(ModelDownloadProgress(completedBytes: done, totalBytes: total, file: ""))
@@ -328,8 +377,9 @@ public final class ModelStore: Sendable {
             try fm.moveItem(at: staging, to: final)
             try? fm.removeItem(at: partial)
         } catch {
-            try? fm.removeItem(at: partial)
-            if error is CancellationError || (error as? URLError)?.code == .cancelled || Task.isCancelled {
+            // Only a user Cancel discards the partial; any other failure or stop keeps it for the next download.
+            if error is CancellationError || Task.isCancelled {
+                try? fm.removeItem(at: partial)
                 throw CancellationError()
             }
             throw error
@@ -370,7 +420,10 @@ public final class ModelStore: Sendable {
         var next = URL(string: urlString + "?recursive=1")
         var items: [TreeEntry] = []
         while let url = next {
-            let (data, response) = try await session.data(from: url)
+            try Self.checkPolicy(url)
+            let redirects = RedirectGuard()
+            let (data, response) = try await session.data(from: url, delegate: redirects)
+            if let host = redirects.refusedHost { throw NetworkPolicyError.offline(host: host) }
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 throw ModelStoreError.listingFailed("HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0) for \(repo)")
             }
@@ -378,6 +431,12 @@ public final class ModelStore: Sendable {
             next = Self.nextPage(http.value(forHTTPHeaderField: "Link"))
         }
         return items
+    }
+
+    /// Throws `NetworkPolicyError.offline` when Offline mode refuses `url`'s host; called before every request.
+    private static func checkPolicy(_ url: URL) throws {
+        guard !NetworkPolicy.allows(url, offline: NetworkPolicy.offline) else { return }
+        throw NetworkPolicyError.offline(host: url.host ?? url.absoluteString)
     }
 
     /// The `rel="next"` URL of an HF `Link` header (paginated tree listings).
@@ -403,49 +462,165 @@ public final class ModelStore: Sendable {
         guard available >= needed else { throw ModelStoreError.insufficientSpace(needed: needed, available: available) }
     }
 
-    /// One file via a URLSession download task; progress is polled every 250 ms while it runs.
-    private func fetch(_ file: RemoteFile, to destination: URL, onBytes: @escaping @Sendable (Int64) -> Void) async throws {
+    // MARK: - Resumable fetch
+
+    /// A try with no new byte for this long is restarted.
+    private static let stallTimeout: Duration = .seconds(45)
+    /// Requests per file before it fails (stalls and network errors count; a full re-download after a bad checksum
+    /// starts the count again).
+    private static let maxTries = 5
+
+    /// What a response to a ranged request means for a file whose `.part` holds `partialBytes` of `expected` bytes.
+    enum ResumeStep: Equatable, Sendable {
+        /// 206: the body continues the `.part`.
+        case append
+        /// 200: the body is the whole file; the `.part` starts again from zero.
+        case restart
+        /// 416 on a `.part` of the expected size: nothing is left to fetch, the file goes to verification.
+        case complete
+        /// Anything else: no byte of the body is written.
+        case fail
+    }
+
+    /// Pure resume decision, taken before any byte of the body is written.
+    static func resumeStep(status: Int, partialBytes: Int64, expected: Int64) -> ResumeStep {
+        switch status {
+        case 206 where partialBytes < expected: .append
+        case 200: .restart
+        case 416 where partialBytes == expected: .complete
+        default: .fail
+        }
+    }
+
+    /// Stops of one try that the next try can recover from.
+    fileprivate enum RetryableStop: Error {
+        case stalled, rangeMismatch, short
+    }
+
+    /// One file into `<name>.part` next to `destination`, resumed with `Range: bytes=<n>-` (n = the `.part` size),
+    /// verified, then renamed to `destination`; a file already under its final name is skipped once it passes `verify`
+    /// again (the staging folder outlives a run). Every try
+    /// starts from the canonical `resolve/<revision>` URL (HF redirects to signed CDN URLs that expire) and goes
+    /// through `checkPolicy`. A try with no new byte for `stallTimeout` is restarted and a network error retried, at
+    /// most `maxTries` tries; a size or SHA-256 mismatch deletes the `.part` and allows one full re-download.
+    private func fetch(
+        _ file: RemoteFile, entryID: String, to destination: URL, onBytes: @escaping @Sendable (Int64) -> Void
+    ) async throws {
+        let fm = FileManager.default
+        if Self.fileSize(destination) == file.size {
+            // A mismatch deletes the file, which is then downloaded again.
+            do {
+                try verify(file, at: destination)
+                return
+            } catch ModelStoreError.sizeMismatch(_), ModelStoreError.checksumMismatch(_) {}
+        }
+        if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
         guard let url = URL(string: "https://huggingface.co/\(file.repo)/resolve/\(file.revision)/\(encoded(file.path))") else {
             throw ModelStoreError.unsafePath(file.path)
         }
-        try FileManager.default.createDirectory(
-            at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let current = OSAllocatedUnfairLock<URLSessionDownloadTask?>(initialState: nil)
-        let poller = Task {
+        try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let part = destination.appendingPathExtension("part")
+        var failures = 0
+        var mayRedownload = true
+        while true {
+            try Task.checkCancellation()
+            try checkInterrupt(entryID)
+            try Self.checkPolicy(url)
+            var present = Self.fileSize(part) ?? 0
+            if present > file.size {
+                try fm.removeItem(at: part)
+                present = 0
+            }
+            do {
+                try await transfer(url, to: part, from: present, file: file, entryID: entryID, onBytes: onBytes)
+                if (Self.fileSize(part) ?? 0) < file.size { throw RetryableStop.short }
+            } catch where Self.isRetryable(error) {
+                failures += 1
+                guard failures < Self.maxTries else {
+                    throw error is RetryableStop ? ModelStoreError.stalled(file.path) : error
+                }
+                // In 250 ms steps, so an `interrupt` stops the wait at once.
+                for _ in 0..<(8 * failures) {
+                    try await Task.sleep(for: .milliseconds(250))
+                    try checkInterrupt(entryID)
+                }
+                continue
+            } catch ModelStoreError.sizeMismatch(_) where mayRedownload {
+                // A body past the listed size (its `.part` is deleted).
+                mayRedownload = false
+                failures = 0
+                continue
+            }
+            do {
+                try verify(file, at: part)
+            } catch ModelStoreError.sizeMismatch(_) where mayRedownload {
+                mayRedownload = false
+                failures = 0
+                continue
+            } catch ModelStoreError.checksumMismatch(_) where mayRedownload {
+                mayRedownload = false
+                failures = 0
+                continue
+            }
+            try fm.moveItem(at: part, to: destination)
+            return
+        }
+    }
+
+    /// One request into `part`, chunks written by `PartWriter`; the 250 ms poller reports bytes and stops the request
+    /// after `stallTimeout` without a new byte or once `interrupt` asked for it.
+    private func transfer(
+        _ url: URL, to part: URL, from offset: Int64, file: RemoteFile, entryID: String,
+        onBytes: @escaping @Sendable (Int64) -> Void
+    ) async throws {
+        var request = URLRequest(url: url)
+        // Offsets count bytes of the file itself, never of a compressed body.
+        request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+        if offset > 0 { request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range") }
+        let writer = PartWriter(part: part, offset: offset, expected: file.size, path: file.path)
+        onBytes(offset)
+        let poller = Task { [running] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
-                if let task = current.withLock({ $0 }) { onBytes(task.countOfBytesReceived) }
+                onBytes(writer.bytesInPart)
+                if running.withLock({ $0[entryID] == true }) {
+                    writer.stop(.interrupted(entryID))
+                } else if writer.idle > Self.stallTimeout {
+                    writer.stop(.stalled)
+                }
             }
         }
         defer { poller.cancel() }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                let task = session.downloadTask(with: url) { location, response, error in
-                    if let error { return continuation.resume(throwing: error) }
-                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                    guard status == 200, let location else {
-                        return continuation.resume(throwing: ModelStoreError.httpStatus(status, file.path))
-                    }
-                    // The temporary file is deleted when this handler returns.
-                    do {
-                        try FileManager.default.moveItem(at: location, to: destination)
-                        continuation.resume()
-                    } catch {
-                        continuation.resume(throwing: error)
-                    }
-                }
-                current.withLock { $0 = task }
-                task.resume()
-                if Task.isCancelled { task.cancel() }
+                writer.start(session.dataTask(with: request), continuation: continuation)
+                if Task.isCancelled { writer.stop(.cancelled) }
             }
         } onCancel: {
-            current.withLock { $0 }?.cancel()
+            writer.stop(.cancelled)
         }
+    }
+
+    /// Stalls, cut connections and server errors; a refusal (4xx, offline, a cancel) is not retried.
+    private static func isRetryable(_ error: any Error) -> Bool {
+        if error is RetryableStop { return true }
+        if case ModelStoreError.httpStatus(let code, _) = error { return code >= 500 || code == 408 || code == 429 }
+        guard let code = (error as? URLError)?.code else { return false }
+        let transient: Set<URLError.Code> = [
+            .timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost,
+            .dnsLookupFailed, .secureConnectionFailed,
+        ]
+        return transient.contains(code)
+    }
+
+    /// Size on disk, read fresh (no cached resource values); nil when there is no file.
+    private static func fileSize(_ url: URL) -> Int64? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value
     }
 
     /// Size always; SHA-256 when the tree listing gives an LFS oid. A mismatching file is deleted.
     private func verify(_ file: RemoteFile, at url: URL) throws {
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init) ?? -1
+        let size = Self.fileSize(url) ?? -1
         guard size == file.size else {
             try? FileManager.default.removeItem(at: url)
             throw ModelStoreError.sizeMismatch(file.path)
@@ -462,5 +637,213 @@ public final class ModelStore: Sendable {
             try? FileManager.default.removeItem(at: url)
             throw ModelStoreError.checksumMismatch(file.path)
         }
+    }
+}
+
+/// Refuses a redirect whose target Offline mode refuses (`NetworkPolicy`); the request then ends on the redirect
+/// response and `refusedHost` names the target.
+private final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
+    private let refused = OSAllocatedUnfairLock<String?>(initialState: nil)
+
+    var refusedHost: String? { refused.withLock { $0 } }
+
+    /// Only https redirect targets are followed; any other ends the request on the redirect response (an HTTP error).
+    static func isHTTPS(_ request: URLRequest) -> Bool {
+        request.url?.scheme?.lowercased() == "https"
+    }
+
+    /// The host of `request` when Offline mode refuses it; nil when it may go out.
+    static func refusal(_ request: URLRequest) -> String? {
+        guard let url = request.url else { return "" }
+        return NetworkPolicy.allows(url, offline: NetworkPolicy.offline) ? nil : url.host ?? url.absoluteString
+    }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        guard Self.isHTTPS(request) else { return completionHandler(nil) }
+        guard let host = Self.refusal(request) else { return completionHandler(request) }
+        refused.withLock { $0 = host }
+        completionHandler(nil)
+    }
+}
+
+/// The delegate of one ranged request into a `.part` file. `ModelStore.resumeStep` decides from the response, before
+/// any byte is written, whether the body appends, restarts the file or is dropped; each chunk is written as it
+/// arrives. The continuation resumes once, when the task completes, after the file handle is closed.
+private final class PartWriter: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    enum Stop {
+        case stalled
+        case interrupted(String)
+        case cancelled
+        case refusedRedirect(String)
+        case rangeMismatch
+        /// The body went past the listed size; the `.part` is deleted.
+        case tooLong
+        case writeFailed(any Error)
+    }
+
+    private let part: URL
+    private let offset: Int64
+    private let expected: Int64
+    private let path: String
+    /// Guards every property below; delegate callbacks come in order on the session's queue.
+    private let lock = NSLock()
+    private var task: URLSessionDataTask?
+    private var continuation: CheckedContinuation<Void, any Error>?
+    private var handle: FileHandle?
+    private var step: ModelStore.ResumeStep?
+    private var status = 0
+    private var base: Int64
+    private var written: Int64 = 0
+    private var lastByte = ContinuousClock.now
+    private var stopReason: Stop?
+
+    init(part: URL, offset: Int64, expected: Int64, path: String) {
+        self.part = part
+        self.offset = offset
+        self.expected = expected
+        self.path = path
+        base = offset
+    }
+
+    /// Bytes of the file in the `.part` so far.
+    var bytesInPart: Int64 { lock.withLock { base + written } }
+
+    /// Time since the request started or last wrote a byte.
+    var idle: Duration { lock.withLock { ContinuousClock.now - lastByte } }
+
+    func start(_ task: URLSessionDataTask, continuation: CheckedContinuation<Void, any Error>) {
+        task.delegate = self
+        let stopped = lock.withLock {
+            self.task = task
+            self.continuation = continuation
+            lastByte = .now
+            return stopReason != nil
+        }
+        task.resume()
+        if stopped { task.cancel() }
+    }
+
+    /// Ends the request for `reason` (the first reason wins).
+    func stop(_ reason: Stop) {
+        let task = lock.withLock {
+            if stopReason == nil { stopReason = reason }
+            return self.task
+        }
+        task?.cancel()
+    }
+
+    func urlSession(
+        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
+    ) {
+        let http = response as? HTTPURLResponse
+        let status = http?.statusCode ?? 0
+        var step = ModelStore.resumeStep(status: status, partialBytes: offset, expected: expected)
+        var opened: FileHandle?
+        var failure: Stop?
+        if step == .append, Self.rangeStart(http) != offset {
+            // The body would land at the wrong offset: drop it, and the next try starts from zero.
+            try? FileManager.default.removeItem(at: part)
+            failure = .rangeMismatch
+            step = .fail
+        } else if step == .append || step == .restart {
+            do {
+                let fm = FileManager.default
+                if step == .restart || !fm.fileExists(atPath: part.path) {
+                    guard fm.createFile(atPath: part.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+                }
+                let handle = try FileHandle(forWritingTo: part)
+                try handle.seekToEnd()
+                opened = handle
+            } catch {
+                failure = .writeFailed(error)
+                step = .fail
+            }
+        }
+        lock.withLock {
+            self.step = step
+            self.status = status
+            handle = opened
+            if step == .restart { base = 0 }
+            lastByte = .now
+            if let failure, stopReason == nil { stopReason = failure }
+        }
+        completionHandler(opened != nil ? .allow : .cancel)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        let failed = lock.withLock { () -> Bool in
+            guard let handle, stopReason == nil else { return false }
+            if base + written + Int64(data.count) > expected {
+                stopReason = .tooLong
+                try? handle.close()
+                self.handle = nil
+                try? FileManager.default.removeItem(at: part)
+                return true
+            }
+            do {
+                try handle.write(contentsOf: data)
+                written += Int64(data.count)
+                lastByte = .now
+                return false
+            } catch {
+                stopReason = .writeFailed(error)
+                return true
+            }
+        }
+        if failed { dataTask.cancel() }
+    }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        guard RedirectGuard.isHTTPS(request) else { return completionHandler(nil) }
+        guard let host = RedirectGuard.refusal(request) else { return completionHandler(request) }
+        lock.withLock { if stopReason == nil { stopReason = .refusedRedirect(host) } }
+        completionHandler(nil)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        let (continuation, result) = lock.withLock { () -> (CheckedContinuation<Void, any Error>?, Result<Void, any Error>) in
+            try? handle?.close()
+            handle = nil
+            defer { self.continuation = nil }
+            return (self.continuation, outcome(error))
+        }
+        continuation?.resume(with: result)
+    }
+
+    /// Called under `lock`.
+    private func outcome(_ error: (any Error)?) -> Result<Void, any Error> {
+        switch stopReason {
+        case .stalled: return .failure(ModelStore.RetryableStop.stalled)
+        case .rangeMismatch: return .failure(ModelStore.RetryableStop.rangeMismatch)
+        case .tooLong: return .failure(ModelStoreError.sizeMismatch(path))
+        case .interrupted(let id): return .failure(ModelStoreError.interrupted(id))
+        case .cancelled: return .failure(CancellationError())
+        case .refusedRedirect(let host): return .failure(NetworkPolicyError.offline(host: host))
+        case .writeFailed(let error): return .failure(error)
+        case nil: break
+        }
+        switch step {
+        case .complete: return .success(())
+        case .fail:
+            // A 416 on a `.part` of another size: the next download starts the file again.
+            if status == 416 { try? FileManager.default.removeItem(at: part) }
+            return .failure(ModelStoreError.httpStatus(status, path))
+        default:
+            if let error { return .failure(error) }
+            return .success(())
+        }
+    }
+
+    /// The first byte of a 206 body (`Content-Range: bytes <start>-<end>/<total>`).
+    private static func rangeStart(_ http: HTTPURLResponse?) -> Int64? {
+        guard let value = http?.value(forHTTPHeaderField: "Content-Range"), value.hasPrefix("bytes ") else { return nil }
+        return Int64(value.dropFirst(6).prefix { $0 != "-" })
     }
 }

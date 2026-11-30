@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using EchoDiar.AI;
 using EchoDiar.App.Views;
+using EchoDiar.Core;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 using EchoDiar.Transcribe;
@@ -218,6 +219,8 @@ public sealed partial class AppViewModel
             }
             var question = run.Question;
             List<LLMMessage> messages;
+            // The spelling line AIService.AskLiveAsync adds to the system message.
+            var vocabulary = new Vocabulary(Settings.Vocabulary ?? []);
             try
             {
                 messages = await Task.Run(async () =>
@@ -229,7 +232,7 @@ public sealed partial class AppViewModel
                     var startedAt = RecordingSession.Read(folder).StartedAt;
                     var context = await client.ContextWindowAsync(model);
                     var maxCharacters = LiveChatPlan.CharacterBudget(
-                        context, lines, title, startedAt, elapsed, question, history, language, length);
+                        context, lines, title, startedAt, elapsed, question, history, language, length, vocabulary);
                     var plan = LiveChatPlan.Make(lines, catchUps, maxCharacters);
                     return PromptBuilder.LiveQuestionMessages(
                         plan, title, startedAt, elapsed, question, history, language, length);

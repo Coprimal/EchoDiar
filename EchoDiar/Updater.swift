@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import os
+import EchoCore
 import Sparkle
 
 /// Sparkle updater, started only when `SUPublicEDKey` is a base64 Ed25519 public key (32 bytes); an empty or
@@ -60,19 +61,58 @@ final class Updater: NSObject {
         if controller.updater.automaticallyChecksForUpdates { controller.updater.checkForUpdatesInBackground() }
     }
 
-    /// Installs a downloaded update without any dialog, else Sparkle's check. Callers keep it from running while
-    /// recording: the install quits and relaunches the app.
+    /// Installs a downloaded update without any dialog, else Sparkle's check; while Offline mode is on, an alert with
+    /// the reason instead: Sparkle would bring back an update dialog it already shows, or defers, without asking
+    /// `mayPerform`, and its Install button downloads. Callers keep it from running while recording: the install quits
+    /// and relaunches the app.
     func checkForUpdates() {
         if let installNow {
             installNow()
             return
         }
         NSApp.activate(ignoringOtherApps: true)
+        guard !NetworkPolicy.offline else {
+            NSAlert(error: Self.offlineError).runModal()
+            return
+        }
         controller.checkForUpdates(nil)
+    }
+
+    /// Offline mode turned on: closes Sparkle's update dialog, shown or deferred, as its close button does ("Remind Me
+    /// Later"), which ends the session before Install can download anything. Sparkle has no public call that aborts a
+    /// session (`resetUpdateCycle` does nothing while one runs), so an archive download already under way finishes;
+    /// an appcast fetch under way stops at `shouldProceedWithUpdate`. A silently downloaded update stays installable.
+    func stopForOffline() {
+        let alerts = NSApp.windows.filter {
+            $0.windowController.map { String(describing: type(of: $0)) } == "SUUpdateAlert"
+        }
+        for window in alerts { _ = window.delegate?.windowShouldClose?(window) }
+        if !alerts.isEmpty, installNow == nil, availableUpdateVersion != nil { availableUpdateVersion = nil }
+    }
+
+    /// Why Offline mode refuses a check, in Sparkle's error alert or ours.
+    private static var offlineError: NSError {
+        NSError(domain: "dinh.thi.EchoDiar.Updater", code: 1, userInfo: [
+            NSLocalizedDescriptionKey: String(localized: "Offline mode is on. Update checks are off until you turn it off in Settings › General."),
+        ])
     }
 }
 
 extension Updater: SPUUpdaterDelegate {
+    /// Offline mode refuses every check, background and manual, and so the silent download and install that follow
+    /// one. The menus and the Update button stop earlier, in `checkForUpdates`, with the same reason.
+    func updater(_ updater: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {
+        guard NetworkPolicy.offline else { return }
+        throw Self.offlineError
+    }
+
+    /// A check whose appcast arrives after Offline mode was turned on ends there, before any download or dialog.
+    func updater(_ updater: SPUUpdater, shouldProceedWithUpdate updateItem: SUAppcastItem,
+                 updateCheck: SPUUpdateCheck) throws {
+        guard NetworkPolicy.offline else { return }
+        throw Self.offlineError
+    }
+
     /// Taking the install stalls Sparkle's update cycle until the app relaunches, so no later check runs.
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
                  immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {

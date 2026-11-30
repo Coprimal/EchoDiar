@@ -46,6 +46,9 @@ struct SettingsStoreTests {
             #expect(!store.load().screenRecordingEnabled)
             #expect(store.load().screenCameraBlur)
             #expect(store.load().menuBarRecordingInfo == .fileSize)
+            #expect(!store.load().offlineMode)
+            #expect(store.load().vocabulary.isEmpty)
+            #expect(!store.load().callSpeakerNames)
             #expect(FileManager.default.fileExists(atPath: store.fileURL.path))
         }
     }

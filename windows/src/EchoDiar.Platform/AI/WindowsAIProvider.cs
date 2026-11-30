@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using EchoDiar.AI;
+using EchoDiar.Core;
 using Microsoft.Windows.AI;
 using Microsoft.Windows.AI.Text;
 using Windows.ApplicationModel;
@@ -57,7 +58,10 @@ public sealed class WindowsAIProvider(LimitedAccessFeatureToken? unlock = null) 
     /// <summary>Why Phi Silica cannot run now, and whether pickers hide it (<see cref="WindowsAIAvailability.Describe"/>).</summary>
     public (string? Reason, bool Hidden) Availability() => WindowsAIAvailability.Describe(ReadyState());
 
-    /// <summary>The system loads and unloads the model; a not-ready model is installed first (<c>EnsureReadyAsync</c>).</summary>
+    /// <summary>
+    /// The system loads and unloads the model; a not-ready model is installed first (<c>EnsureReadyAsync</c>), which
+    /// Offline mode refuses (<see cref="NetworkPolicyException"/>): Windows downloads it. A ready model is local.
+    /// </summary>
     public Task<T> WithLoadedModelAsync<T>(
         string model, Func<ILocalLLMGenerator, Task<T>> body, CancellationToken cancellationToken = default)
     {
@@ -71,6 +75,7 @@ public sealed class WindowsAIProvider(LimitedAccessFeatureToken? unlock = null) 
     {
         if (ensureReady)
         {
+            if (NetworkPolicy.Offline) throw new NetworkPolicyException("the Windows AI model download");
             var ready = await LanguageModel.EnsureReadyAsync().AsTask(cancellationToken);
             if (ready.Status != AIFeatureReadyResultState.Success)
             {

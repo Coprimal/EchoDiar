@@ -91,6 +91,17 @@ public sealed record ProviderConfig
         return hasKey;
     }
 
+    /// <summary>
+    /// Whether Offline mode leaves the provider usable (macOS <c>worksOffline</c>): never a CLI or a speech-to-text vendor
+    /// (their models run in the cloud); any other kind only when its base URL's host is on this PC
+    /// (<see cref="NetworkPolicy.Allows"/> offline), so a cloud API, a custom endpoint on the internet and a local server
+    /// on the LAN are unavailable.
+    /// </summary>
+    public bool WorksOffline =>
+        Kind is not (ProviderKind.Cli or ProviderKind.SpeechToText)
+        && Uri.TryCreate(BaseURL.Trim(), UriKind.Absolute, out var uri)
+        && NetworkPolicy.Allows(uri, offline: true);
+
     /// <summary>A new custom OpenAI-compatible endpoint with its own UUID id.</summary>
     public static ProviderConfig Custom(string displayName = "Custom", string baseURL = "") => new()
     {

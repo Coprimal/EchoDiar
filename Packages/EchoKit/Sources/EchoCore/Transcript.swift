@@ -83,7 +83,8 @@ public struct Transcript: Codable, Equatable, Sendable {
 
     public var version = 1
     public var segments: [Segment]
-    /// Display names chosen by the user, by speaker id. Only overrides; see `displayName(for:)`.
+    /// Display names by speaker id, set by the user or, at transcription time, from the call app (`CallNames`). Only
+    /// overrides; see `displayName(for:)`.
     public var speakerNames: [String: String]
     /// Catalog id of the engine that produced the segments.
     public var engineID: String?

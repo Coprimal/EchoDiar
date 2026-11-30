@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
+using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
@@ -10,6 +11,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Storage.Pickers;
 using Windows.UI.ViewManagement;
 
 namespace EchoDiar.App.Views;
@@ -20,10 +22,12 @@ namespace EchoDiar.App.Views;
 /// recording, else EchoDiar). The toolbar row: the sidebar button on the library pages (list, conversation, recording),
 /// which hides or shows the library sidebar; Back, always shown and enabled off the list only (the library chat is the
 /// sidebar's Chat tab, not a page to go back from); Record with its options, target and language (Stop, blinking, and
-/// Pause or Resume while recording); Reveal and Delete, always shown and enabled on a conversation; Settings (opens the
+/// Pause or Resume while recording); Import Audio… (a file picker of mp3, m4a and wav files, several at once); Reveal
+/// and Delete, always shown and enabled on a conversation; Settings (opens the
 /// Settings page, or goes back from it), Calendar (the same for the Calendar page); Stack Panes or Side by Side on a
 /// conversation and the live recording (<see cref="AppSettings.StackedPanes"/>); Update while an App Installer update
-/// is available and nothing runs that installing would cut off (macOS hides it while recording). At the right edge: a
+/// is available and nothing runs that installing would cut off (macOS hides it while recording); Offline while Offline
+/// mode is on (opens Settings › General). At the right edge: a
 /// Settings section's inner tabs (a conversation's tabs are in its AI panel). It also
 /// hosts the window's dialogs (it lives as long as the window): the delete confirmations (of this conversation, and of
 /// the library's cards and selection), "Recording problem", the cloud confirmations (audio for transcription,
@@ -112,9 +116,11 @@ public sealed partial class TitleBarToolbar : UserControl
             if (_model is not null) _model.SettingsModel.ScreenShowsClicks = ScreenClicksCheckBox.IsChecked == true;
         };
         PauseButton.Click += (_, _) => _ = _model?.TogglePauseAsync();
+        ImportButton.Click += (_, _) => _ = ImportAudioAsync();
         RevealButton.Click += (_, _) => Reveal();
         LayoutButton.Click += (_, _) => _model?.ToggleStackedPanes();
         UpdateButton.Click += (_, _) => _ = ConfirmUpdateAsync();
+        OfflineButton.Click += (_, _) => _model?.OpenSettings(SettingsSearch.General);
         DeleteMenu.Opening += (_, _) => UpdateDeleteMenu();
         DeleteAudioItem.Click += async (_, _) => await DeleteShownAsync(audioOnly: true);
         DeleteConversationItem.Click += async (_, _) => await DeleteShownAsync(audioOnly: false);
@@ -138,6 +144,7 @@ public sealed partial class TitleBarToolbar : UserControl
         _blinkTimer.Tick += (_, _) => Blink();
         UpdateSidebarButton();
         UpdateLayoutButton();
+        UpdateOfflineButton();
         Update();
     }
 
@@ -152,6 +159,33 @@ public sealed partial class TitleBarToolbar : UserControl
         _model = null;
         _blinkTimer?.Stop();
         _blinkTimer = null;
+    }
+
+    /// <summary>The window's handle, which owns Import Audio…'s file picker; set by <see cref="MainWindow"/>.</summary>
+    internal nint WindowHandle { get; set; }
+
+    /// <summary>
+    /// macOS File › Import Audio…: mp3, m4a or wav files, several at once, each imported as a new conversation
+    /// (<see cref="AppViewModel.ImportAudioAsync"/>, which selects the first at once).
+    /// </summary>
+    internal async Task ImportAudioAsync()
+    {
+        if (_model is null || WindowHandle == 0) return;
+        var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.MusicLibrary };
+        foreach (var extension in AppViewModel.ImportExtensions) picker.FileTypeFilter.Add(extension);
+        IReadOnlyList<global::Windows.Storage.StorageFile> files;
+        try
+        {
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WindowHandle);
+            files = await picker.PickMultipleFilesAsync();
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: could not show the audio file picker: {e.GetType().Name} 0x{e.HResult:X8}");
+            return;
+        }
+        if (_model is null || files.Count == 0) return;
+        _ = _model.ImportAudioAsync(files.Select(f => f.Path).Where(AppViewModel.AcceptsImport));
     }
 
     /// <summary>The title row, the window's title bar (<c>MainWindow.SetTitleBar</c>): all of it drags the window.</summary>
@@ -218,6 +252,7 @@ public sealed partial class TitleBarToolbar : UserControl
                 UpdateLayoutButton();
                 UpdateCameraButton();
                 SyncScreenOptions();
+                UpdateOfflineButton();
                 break;
             case nameof(AppViewModel.RecordTargets):
                 // Apps that started playing since the options opened show up in them.
@@ -358,6 +393,13 @@ public sealed partial class TitleBarToolbar : UserControl
             Loc.T(stacked ? "Show the transcript beside the panel" : "Show the transcript above the panel"));
     }
 
+    /// <summary>macOS <c>offlineItem</c>: shown while Offline mode is on.</summary>
+    private void UpdateOfflineButton()
+    {
+        if (_model is null) return;
+        OfflineButton.Visibility = Shown(_model.Settings.OfflineMode);
+    }
+
     // Update
 
     private void OnUpdaterChanged(object? sender, PropertyChangedEventArgs e)
@@ -388,10 +430,16 @@ public sealed partial class TitleBarToolbar : UserControl
     /// <summary>
     /// Update: asks first, then installs (Windows closes EchoDiar and opens the new version). A Store update asks in the
     /// Store's own dialog, so it installs without this one. Work that started meanwhile is not cut off: it is said instead.
+    /// Offline mode refuses at once: the updater's refusal (its <see cref="Updater.Report"/>) shows why, without asking first.
     /// </summary>
     private async Task ConfirmUpdateAsync()
     {
         if (_model is not { } model || _dialog is not null || XamlRoot is null || model.Updater.IsInstalling) return;
+        if (NetworkPolicy.Offline)
+        {
+            await model.Updater.InstallAsync();
+            return;
+        }
         if (model.UpdateBlocked)
         {
             await ShowUpdateBlockedAsync();

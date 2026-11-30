@@ -221,6 +221,10 @@ public sealed partial class AppViewModel : ObservableObject
             // Turning "wait" off releases a job waiting for energy saver.
             _services.Deferral.Enabled = value.DeferTranscriptionWhenConstrained;
             var old = _settings;
+            // Before anything follows the change; the launch load sets it before the updater starts.
+            ApplyOfflineMode(value.OfflineMode, turnedOn: value.OfflineMode && !old.OfflineMode);
+            // The launch load included: AI jobs started afterwards spell the terms (macOS setSpellingTerms).
+            _services.AI.SetSpellingTerms(value.Vocabulary);
             if (!SetProperty(ref _settings, value)) return;
             OnPropertyChanged(nameof(RecordingLanguage));
             // "No system audio" counts only with "Record the screen too" on (macOS updateSettings).
@@ -370,6 +374,8 @@ public sealed partial class AppViewModel : ObservableObject
             {
                 StartupTrace.Write($"begin Conversations = {list.Count}");
                 Conversations = list;
+                // An imported file's placeholder gives way to its listed conversation in the same update.
+                AdoptImportedConversations();
                 StartupTrace.Write("end Conversations");
                 OnLibraryListed();
             });
@@ -478,7 +484,8 @@ public sealed partial class AppViewModel : ObservableObject
         var titleWrite = _titleWrite;
         // A run under way asks before each deletion, and is told every conversation is busy now.
         _retention?.Stop();
-        foreach (var token in _downloadTokens.Values) token.Cancel();
+        // Downloads pause, keeping their partial files: the next download resumes them (a Cancel would delete them).
+        foreach (var id in _downloadTokens.Keys) _services.Models.Interrupt(id);
         // Queued compressions never start; one under way is cut off by the exit and redone at the next launch.
         _compressionCancel.Cancel();
         // A settings change still waiting for its debounce is written now, and waited for with the stop.
@@ -1294,6 +1301,8 @@ public sealed partial class AppViewModel : ObservableObject
             DiarizerID = Settings.DefaultDiarizerModelID,
             Diarize = Settings.Diarization,
             Prior = prior,
+            // A copy: the job keeps the terms it was queued with.
+            Vocabulary = [.. Settings.Vocabulary ?? []],
         };
         TranscriptionErrors = Without(TranscriptionErrors, id);
         // Set now so the screens show the job before the pipeline's first event arrives.

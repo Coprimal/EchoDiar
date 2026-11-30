@@ -250,6 +250,10 @@
     <value>Toujours enregistrer</value>
     <comment>Always record</comment>
   </data>
+  <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
+    <value>"Toujours enregistrer" ne s’applique que si le titre de la fenêtre du navigateur au premier plan montre une réunion de ce service. EchoDiar lit cette fenêtre, pas l’onglet qui utilise le micro : dans les autres cas, il demande.</value>
+    <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>Une réponse est en cours de rédaction.</value>
     <comment>An answer is being written.</comment>
@@ -610,6 +614,10 @@
     <value>Annuler</value>
     <comment>Cancel</comment>
   </data>
+  <data name="CancelImport" xml:space="preserve">
+    <value>Annuler l’importation</value>
+    <comment>Cancel import</comment>
+  </data>
   <data name="CancelTheSelectionEsc" xml:space="preserve">
     <value>Annuler la sélection (Esc)</value>
     <comment>Cancel the selection (Esc)</comment>
@@ -749,6 +757,10 @@
   <data name="CloudAPIs" xml:space="preserve">
     <value>API cloud</value>
     <comment>Cloud APIs</comment>
+  </data>
+  <data name="CloudAndCLIProvidersAreUnavailableInOfflineMode" xml:space="preserve">
+    <value>Les fournisseurs cloud et CLI ne sont pas disponibles en mode hors ligne.</value>
+    <comment>Cloud and CLI providers are unavailable in offline mode.</comment>
   </data>
   <data name="CloudDiarization" xml:space="preserve">
     <value>Diarisation cloud</value>
@@ -1366,6 +1378,10 @@
     <value>EchoDiar ne réagit aux réunions que lorsqu’il est ouvert. Activez Ouvrir à la connexion dans Général.</value>
     <comment>EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.</comment>
   </data>
+  <data name="EchoDiarReadsTheBrowserSWindowTitleToTellWhichMeetingService" xml:space="preserve">
+    <value>EchoDiar lit le titre de la fenêtre du navigateur pour savoir quel service de réunion est utilisé. Cela nécessite l’accès Accessibilité.</value>
+    <comment>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</comment>
+  </data>
   <data name="EchoDiarRecording" xml:space="preserve">
     <value>EchoDiar, enregistrement en cours</value>
     <comment>EchoDiar, recording</comment>
@@ -1693,6 +1709,18 @@
   <data name="Ignore" xml:space="preserve">
     <value>Ignorer</value>
     <comment>Ignore</comment>
+  </data>
+  <data name="ImportAudio" xml:space="preserve">
+    <value>Importer de l’audio…</value>
+    <comment>Import Audio…</comment>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>Échec de l’importation</value>
+    <comment>Import failed</comment>
+  </data>
+  <data name="Importing" xml:space="preserve">
+    <value>Importation…</value>
+    <comment>Importing…</comment>
   </data>
   <data name="InAppModelsAreNotOfferedTheLiveTranscriptHoldsTheModelDuring" xml:space="preserve">
     <value>Les modèles intégrés à l’app ne sont pas proposés : la transcription en direct occupe le modèle pendant un enregistrement.</value>
@@ -2358,6 +2386,22 @@
     <value>Nom pour {0}</value>
     <comment>Name for %@</comment>
   </data>
+  <data name="NameOrTerm" xml:space="preserve">
+    <value>Nom ou terme</value>
+    <comment>Name or term</comment>
+  </data>
+  <data name="NameSpeakersFromZoomTeamsAndMeet" xml:space="preserve">
+    <value>Nommer les intervenants depuis Zoom, Teams et Meet</value>
+    <comment>Name speakers from Zoom, Teams and Meet</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndAp" xml:space="preserve">
+    <value>Noms et termes que la transcription doit bien orthographier. Utilisés par Whisper et Apple Speech, et pour corriger l’orthographe avec tous les moteurs.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.</comment>
+  </data>
+  <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndTo" xml:space="preserve">
+    <value>Noms et termes que la transcription doit bien orthographier. Utilisés par Whisper, et pour corriger l’orthographe avec tous les moteurs.</value>
+    <comment>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</comment>
+  </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} exige un moyen de paiement ou des crédits sur votre compte.</value>
     <comment>%@ needs billing or credits on your account.</comment>
@@ -2409,6 +2453,10 @@
   <data name="NewEvent_2" xml:space="preserve">
     <value>Nouvel événement…</value>
     <comment>New Event…</comment>
+  </data>
+  <data name="NewTerm" xml:space="preserve">
+    <value>Nouveau terme</value>
+    <comment>New term</comment>
   </data>
   <data name="NextMatch" xml:space="preserve">
     <value>Résultat suivant</value>
@@ -2665,6 +2713,30 @@
   <data name="OffersToRecordWhenAMeetingAppStartsUsingTheMicrophone" xml:space="preserve">
     <value>Propose d’enregistrer quand une app de réunion commence à utiliser le microphone.</value>
     <comment>Offers to record when a meeting app starts using the microphone.</comment>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>Hors ligne</value>
+    <comment>Offline</comment>
+  </data>
+  <data name="OfflineMode" xml:space="preserve">
+    <value>Mode hors ligne</value>
+    <comment>Offline mode</comment>
+  </data>
+  <data name="OfflineModeIsOnClickToChangeItInSettings" xml:space="preserve">
+    <value>Le mode hors ligne est activé. Cliquez pour le modifier dans Réglages.</value>
+    <comment>Offline mode is on. Click to change it in Settings.</comment>
+  </data>
+  <data name="OfflineModeIsOnLiveCloudTranscriptionStoppedTheRecordingCont" xml:space="preserve">
+    <value>Le mode hors ligne est activé : la transcription cloud en direct est arrêtée. L’enregistrement continue.</value>
+    <comment>Offline mode is on: live cloud transcription stopped. The recording continues.</comment>
+  </data>
+  <data name="OfflineModeIsOnUpdateChecksAreOffUntilYouTurnItOffInSettings" xml:space="preserve">
+    <value>Le mode hors ligne est activé. La recherche de mises à jour est désactivée jusqu’à ce que vous le désactiviez dans Réglages › Général.</value>
+    <comment>Offline mode is on. Update checks are off until you turn it off in Settings › General.</comment>
+  </data>
+  <data name="OfflineModeIsOnWindowsAISModelIsNotInstalledYet" xml:space="preserve">
+    <value>Le mode hors ligne est activé : le modèle de Windows AI n’est pas encore installé.</value>
+    <comment>Offline mode is on: Windows AI's model is not installed yet.</comment>
   </data>
   <data name="Older" xml:space="preserve">
     <value>Plus anciennes</value>
@@ -3842,6 +3914,14 @@
     <value>Arrêt dans {0} s</value>
     <comment>Stopping in %lld s</comment>
   </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi" xml:space="preserve">
+    <value>Arrête le téléchargement des modèles, la recherche de mises à jour et les fournisseurs cloud et CLI. Les modèles sur l’appareil et les serveurs locaux de ce Mac continuent de fonctionner.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.</comment>
+  </data>
+  <data name="StopsModelDownloadsUpdateChecksAndCloudAndCLIProvidersOnDevi_2" xml:space="preserve">
+    <value>Arrête le téléchargement des modèles, la recherche de mises à jour et les fournisseurs cloud et CLI. Les modèles sur l’appareil et les serveurs locaux de ce PC continuent de fonctionner.</value>
+    <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>Stockage</value>
     <comment>Storage</comment>
@@ -4037,6 +4117,10 @@
   <data name="TheAudioAndVideoOfTranscribedConversationsOlderThanLldDaysWi__One" xml:space="preserve">
     <value>L’audio et la vidéo des conversations transcrites de plus de {0} jour seront placés dans la Corbeille une fois par jour. Rien ne correspond pour l’instant.</value>
     <comment>The audio and video of transcribed conversations older than %lld days will be moved to the Recycle Bin once a day. Nothing matches now.</comment>
+  </data>
+  <data name="TheAudioCouldNotBeImported" xml:space="preserve">
+    <value>L’audio n’a pas pu être importé.</value>
+    <comment>The audio could not be imported.</comment>
   </data>
   <data name="TheAudioDeviceChangedWhileRecordingWasStartingTryAgain" xml:space="preserve">
     <value>Le périphérique audio a changé pendant le démarrage de l’enregistrement. Réessayez.</value>
@@ -4410,6 +4494,14 @@
     <value>Uniquement cet événement</value>
     <comment>This Event Only</comment>
   </data>
+  <data name="ThisFileContainsNoAudio" xml:space="preserve">
+    <value>Ce fichier ne contient pas d’audio.</value>
+    <comment>This file contains no audio.</comment>
+  </data>
+  <data name="ThisFileCouldNotBeReadAsAudio" xml:space="preserve">
+    <value>Ce fichier n’a pas pu être lu comme audio.</value>
+    <comment>This file could not be read as audio.</comment>
+  </data>
   <data name="ThisLink" xml:space="preserve">
     <value>ce lien</value>
     <comment>this link</comment>
@@ -4678,6 +4770,10 @@
     <value>Sans titre</value>
     <comment>Untitled</comment>
   </data>
+  <data name="UpToLldTermsOfLldCharacters" xml:space="preserve">
+    <value>Jusqu’à {0} termes de {1} caractères au plus.</value>
+    <comment>Up to %lld terms of %lld characters.</comment>
+  </data>
   <data name="Upcoming" xml:space="preserve">
     <value>À venir</value>
     <comment>Upcoming</comment>
@@ -4830,6 +4926,10 @@
     <value>Présentation</value>
     <comment>View</comment>
   </data>
+  <data name="Vocabulary" xml:space="preserve">
+    <value>Vocabulaire</value>
+    <comment>Vocabulary</comment>
+  </data>
   <data name="WaitForTheCall" xml:space="preserve">
     <value>Attendre l’appel</value>
     <comment>Wait for the call</comment>
@@ -4866,6 +4966,10 @@
     <value>Calendriers suivis</value>
     <comment>Watched calendars</comment>
   </data>
+  <data name="WebMeetingsInABrowser" xml:space="preserve">
+    <value>Réunions web dans un navigateur</value>
+    <comment>Web meetings in a browser</comment>
+  </data>
   <data name="WeekdaysMonFri" xml:space="preserve">
     <value>En semaine (lun.–ven.)</value>
     <comment>Weekdays (Mon–Fri)</comment>
@@ -4895,6 +4999,10 @@
     <comment>When the microphone disconnects</comment>
   </data>
   <data name="WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI" xml:space="preserve">
+    <value>Quand un enregistrement reste en pause aussi longtemps, le modèle qui le transcrit est libéré ; il se recharge quand vous reprenez. Un modèle de discussion local reste chargé aussi longtemps entre les questions d’une conversation, sauf si une autre tâche en a besoin. Les autres modèles sont libérés dès que leur tâche se termine.</value>
+    <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.</comment>
+  </data>
+  <data name="WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI_2" xml:space="preserve">
     <value>Quand un enregistrement reste en pause aussi longtemps, le modèle qui le transcrit est libéré ; il se recharge quand vous reprenez. Les autres modèles sont libérés dès que leur tâche se termine.</value>
     <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.</comment>
   </data>
@@ -4905,6 +5013,10 @@
   <data name="WhileRecording" xml:space="preserve">
     <value>Pendant l’enregistrement</value>
     <comment>While recording</comment>
+  </data>
+  <data name="WhileRecordingEchoDiarReadsTheCallAppSParticipantListOnThisM" xml:space="preserve">
+    <value>Pendant l’enregistrement, EchoDiar lit sur ce Mac la liste des participants de l’app d’appel, via l’Accessibilité, pour nommer les autres intervenants.</value>
+    <comment>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</comment>
   </data>
   <data name="WhisperTranscription" xml:space="preserve">
     <value>Transcription Whisper</value>
@@ -4957,6 +5069,10 @@
   <data name="WindowsAISystem" xml:space="preserve">
     <value>Windows AI (système)</value>
     <comment>Windows AI (system)</comment>
+  </data>
+  <data name="WindowsMayStillCheckForAppInstallerUpdatesAndDownloadPhiSili" xml:space="preserve">
+    <value>Windows peut encore rechercher de lui-même les mises à jour d’App Installer et télécharger Phi Silica.</value>
+    <comment>Windows may still check for App Installer updates and download Phi Silica by itself.</comment>
   </data>
   <data name="WindowsShowsAWarningWhenYouInstallEchoDiarBecauseItIsNotYetS" xml:space="preserve">
     <value>Windows affiche un avertissement lorsque vous installez EchoDiar, car il n’est pas encore signé avec un certificat d’une autorité publique. EchoDiar est open source et compilé par GitHub Actions ; chaque version indique ses sommes de contrôle SHA-256. Le certificat propre à EchoDiar est approuvé sur ce PC pour que les mises à jour s’installent.</value>

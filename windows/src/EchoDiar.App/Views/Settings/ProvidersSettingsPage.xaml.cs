@@ -160,6 +160,7 @@ public sealed partial class ProvidersSettingsPage : UserControl
             Refresh();
             ShowTab();
             UpdateScan();
+            UpdateOfflineNote();
             UpdateCliStatus();
             UpdateModelRows();
             _localRows.Update();
@@ -206,8 +207,16 @@ public sealed partial class ProvidersSettingsPage : UserControl
             case nameof(ProvidersViewModel.WindowsAI):
                 UpdateWindowsAI();
                 break;
+            case nameof(ProvidersViewModel.OfflineMode):
+                UpdateOfflineNote();
+                UpdateWindowsAI();
+                break;
         }
     }
+
+    /// <summary>The Cloud and CLIs tabs' note while Offline mode is on (macOS: under "Data sent … leaves this Mac.").</summary>
+    private void UpdateOfflineNote() =>
+        CloudOfflineNote.Visibility = CliOfflineNote.Visibility = Show(_providers.OfflineMode);
 
     /// <summary>The picked tab's panel, with Local AI's group tabs above it and its picked group.</summary>
     private void ShowTab()
@@ -297,11 +306,14 @@ public sealed partial class ProvidersSettingsPage : UserControl
             WindowsAICard.Visibility = Visibility.Collapsed;
             return;
         }
+        // Offline, a model not installed yet cannot be downloaded: the pickers leave Windows AI out, so this says why.
+        var why = state.Reason ?? (_providers.OfflineMode && _providers.WindowsAINotReady
+            ? "Offline mode is on: Windows AI's model is not installed yet." : null);
         WindowsAICard.Visibility = Visibility.Visible;
-        WindowsAIIcon.Visibility = Show(state.Reason is null);
-        WindowsAICheckButton.Visibility = Show(state.Reason is not null);
-        WindowsAIText.Text = state.Reason is { } reason ? Loc.T(reason) : Loc.T("Available");
-        WindowsAIText.Style = state.Reason is null ? (Style)Resources["SuccessNoteStyle"] : (Style)Resources["NoteStyle"];
+        WindowsAIIcon.Visibility = Show(why is null);
+        WindowsAICheckButton.Visibility = Show(why is not null);
+        WindowsAIText.Text = why is { } reason ? Loc.T(reason) : Loc.T("Available");
+        WindowsAIText.Style = why is null ? (Style)Resources["SuccessNoteStyle"] : (Style)Resources["NoteStyle"];
     }
 
     /// <summary>The parts of a GGUF model's row that change with its state.</summary>

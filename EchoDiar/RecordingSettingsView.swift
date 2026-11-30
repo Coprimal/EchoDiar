@@ -110,7 +110,7 @@ struct RecordingSettingsView: View {
                 Text("Offers to record when a meeting app starts using the microphone.")
             }
             ForEach(Self.meetingApps, id: \.appBundleID) { app in
-                Picker(app.name, selection: behavior(app)) {
+                Picker(app.name, selection: behavior(app.appBundleID)) {
                     Text("Ask").tag(MeetingBehavior.ask)
                     if !app.isBrowser { Text("Always record").tag(MeetingBehavior.always) }
                     Text("Ignore").tag(MeetingBehavior.ignore)
@@ -118,6 +118,44 @@ struct RecordingSettingsView: View {
             }
             .disabled(!model.settings.meetingDetection)
         }
+        webMeetingsSection
+        // No "Grant Accessibility…" row of its own: the web meetings section right above shows one while untrusted.
+        if CallAppMarkers.anyShipped {
+            Section {
+                Toggle(isOn: model.setting(\.callSpeakerNames)) {
+                    Text("Name speakers from Zoom, Teams and Meet")
+                    Text("While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.")
+                }
+            }
+        }
+    }
+
+    /// The web services a browser's window title names (`AppModel+WebMeetings`), beside the apps; brand names are not
+    /// localized. Reading the title needs Accessibility.
+    private var webMeetingsSection: some View {
+        Section {
+            ForEach(WebMeetingService.allCases, id: \.self) { service in
+                Picker(service.displayName, selection: webBehavior(service)) {
+                    Text("Ask").tag(MeetingBehavior.ask)
+                    Text("Always record").tag(MeetingBehavior.always)
+                }
+            }
+            .disabled(!model.settings.meetingDetection)
+            if !accessibilityTrusted {
+                LabeledContent {
+                    Button("Grant Accessibility…", action: WindowAnchor.openAccessibilitySettings)
+                } label: {
+                    Text("EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.")
+                }
+                .foregroundStyle(.secondary)
+            }
+        } header: {
+            SectionHeader(
+                title: "Web meetings in a browser",
+                description: "\"Always record\" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.")
+        }
+        // Granted while another page was shown; back from System Settings is `didBecomeActiveNotification`.
+        .onAppear { accessibilityTrusted = WindowAnchor.isTrusted }
     }
 
     @ViewBuilder private var autoStopSection: some View {
@@ -342,11 +380,21 @@ struct RecordingSettingsView: View {
         keyAccess = KeyStrokeHUDController.access
     }
 
-    /// "Ask" is stored as no entry, the default.
-    private func behavior(_ app: MeetingApp) -> Binding<MeetingBehavior> {
+    /// A web service's behavior: Ask or Always record only, as a title match never suppresses a detection; a stored
+    /// "Ignore" shows as Ask (and acts as it).
+    private func webBehavior(_ service: WebMeetingService) -> Binding<MeetingBehavior> {
+        let stored = behavior(service.settingsKey)
+        return Binding(
+            get: { stored.wrappedValue == .ignore ? .ask : stored.wrappedValue },
+            set: { stored.wrappedValue = $0 })
+    }
+
+    /// The behavior stored under `key` (an app's bundle ID or a web service's `settingsKey`); "Ask" is stored as no
+    /// entry, the default.
+    private func behavior(_ key: String) -> Binding<MeetingBehavior> {
         Binding(
-            get: { model.settings.perAppBehavior[app.appBundleID] ?? .ask },
-            set: { value in model.updateSettings { $0.perAppBehavior[app.appBundleID] = value == .ask ? nil : value } })
+            get: { model.settings.perAppBehavior[key] ?? .ask },
+            set: { value in model.updateSettings { $0.perAppBehavior[key] = value == .ask ? nil : value } })
     }
 }
 

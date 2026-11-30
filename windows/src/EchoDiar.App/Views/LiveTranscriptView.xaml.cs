@@ -178,6 +178,8 @@ public sealed partial class LiveTranscriptView : UserControl
         "payment" => Loc.Format("%@ needs billing or credits on your account.", name),
         "plan_limit" => Loc.Format("Your %@ plan's limit on live sessions was reached.", name),
         "config" => Loc.Format("%@ doesn't support these settings or this language live.", name),
+        RealtimeLiveStream.OfflineKind =>
+            Loc.T("Offline mode is on: live cloud transcription stopped. The recording continues."),
         _ => Loc.Format("The connection to %@ was lost.", name),
     };
 

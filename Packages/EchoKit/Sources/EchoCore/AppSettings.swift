@@ -173,6 +173,13 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var screenCameraBlur: Bool
     /// What the menu bar item shows next to its icon while a recording runs.
     public var menuBarRecordingInfo: MenuBarRecordingInfo
+    /// Offline mode: nothing leaves the machine, only loopback hosts are reached (`NetworkPolicy`).
+    public var offlineMode: Bool
+    /// Custom vocabulary: names and terms used as a transcription prompt, to respell transcripts and as a spelling
+    /// line in AI prompts (`Vocabulary`).
+    public var vocabulary: [String]
+    /// Name the system channel's diarized speakers from the call app's window (Zoom, Meet, Teams) while recording.
+    public var callSpeakerNames: Bool
 
     public static let defaultEmbeddingModelID = "mlx-qwen3-embedding-0.6b"
 
@@ -257,7 +264,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
         screenAllKeys: Bool = false,
         screenRecordingEnabled: Bool = false,
         screenCameraBlur: Bool = true,
-        menuBarRecordingInfo: MenuBarRecordingInfo = .fileSize
+        menuBarRecordingInfo: MenuBarRecordingInfo = .fileSize,
+        offlineMode: Bool = false,
+        vocabulary: [String] = [],
+        callSpeakerNames: Bool = false
     ) {
         self.launchAtLogin = launchAtLogin
         self.defaultLanguage = defaultLanguage
@@ -340,6 +350,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.screenRecordingEnabled = screenRecordingEnabled
         self.screenCameraBlur = screenCameraBlur
         self.menuBarRecordingInfo = menuBarRecordingInfo
+        self.offlineMode = offlineMode
+        self.vocabulary = vocabulary
+        self.callSpeakerNames = callSpeakerNames
     }
 
     public static let autoDeleteDaysRange = 1...3650
@@ -374,7 +387,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case screenFPS, screenQuality, screenShowsCursor, screenShowsClicks, screenTranscribes, screenSource
         case transcriptVideoLayout
         case screenCamera, screenKeyStrokes, screenAllKeys, screenRecordingEnabled
-        case screenCameraBlur
+        case screenCameraBlur, offlineMode, vocabulary, callSpeakerNames
         // Stored under a new name: development builds wrote "menuBarRecordingInfo": "iconOnly" before the default
         // became the file size, and that stale value must not stick.
         case menuBarRecordingInfo = "menuBarRecordingDetail"
@@ -482,6 +495,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         screenCameraBlur = try container.decodeIfPresent(Bool.self, forKey: .screenCameraBlur) ?? true
         menuBarRecordingInfo =
             try container.decodeIfPresent(MenuBarRecordingInfo.self, forKey: .menuBarRecordingInfo) ?? .fileSize
+        offlineMode = try container.decodeIfPresent(Bool.self, forKey: .offlineMode) ?? false
+        vocabulary = try container.decodeIfPresent([String].self, forKey: .vocabulary) ?? []
+        callSpeakerNames = try container.decodeIfPresent(Bool.self, forKey: .callSpeakerNames) ?? false
     }
 
     /// One-time move to "key saved = available" for cloud providers (settings only, no Keychain read). Every cloud

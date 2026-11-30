@@ -16,6 +16,7 @@ public struct AppleTextEmbedder: TextEmbedder {
             throw LLMError.provider("Apple's text embedding model is not available on this Mac.")
         }
         if !embedding.hasAvailableAssets {
+            if NetworkPolicy.offline { throw NetworkPolicyError.offline(host: "Apple text embedding assets") }
             let result = try await embedding.requestAssets()
             guard result == .available else {
                 throw LLMError.provider(

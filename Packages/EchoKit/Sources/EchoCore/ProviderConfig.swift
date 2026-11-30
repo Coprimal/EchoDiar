@@ -115,6 +115,16 @@ public struct ProviderConfig: Codable, Equatable, Sendable, Identifiable {
         return hasKey
     }
 
+    /// Whether Offline mode leaves the provider usable: never a CLI or a speech-to-text vendor (their models run in the
+    /// cloud); any other kind only when its base URL's host is on this Mac (`NetworkPolicy.allows(_:offline: true)`),
+    /// so a cloud API, a custom endpoint on the internet and a local server on the LAN are unavailable.
+    public var worksOffline: Bool {
+        guard kind != .cli, kind != .speechToText,
+              let url = URL(string: baseURL.trimmingCharacters(in: .whitespacesAndNewlines))
+        else { return false }
+        return NetworkPolicy.allows(url, offline: true)
+    }
+
     /// A new custom OpenAI-compatible endpoint with its own UUID id.
     public static func custom(displayName: String = "Custom", baseURL: String = "") -> ProviderConfig {
         ProviderConfig(

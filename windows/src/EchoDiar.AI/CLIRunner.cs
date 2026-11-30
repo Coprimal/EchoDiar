@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
+using EchoDiar.Core;
 
 namespace EchoDiar.AI;
 
@@ -363,6 +364,8 @@ public sealed class CLIRunner : ILLMProvider
     private async Task RunAsync((IReadOnlyList<string> Arguments, string Input) command, ProcessControl control, Action<string> yield)
     {
         var name = Preset.ExecutableName();
+        // Offline mode refuses every CLI (each one talks to its own cloud), before the lookup, the temp folder and the process.
+        if (NetworkPolicy.Offline) throw new NetworkPolicyException($"{name} CLI");
         var executable = _shell.Executable(name, _executableOverride)
                          ?? throw LLMException.Provider($"{name} was not found. Install it or set its path in Settings.");
         var workDirectory = ShellEnvironment.CreateWorkDirectory();

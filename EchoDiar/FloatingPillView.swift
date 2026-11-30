@@ -171,20 +171,22 @@ struct FloatingPillView: View {
 
     // MARK: - Prompts
 
+    /// A browser shows its web service's name once the browser's front window title matched (`AppModel+WebMeetings`).
     private func detectedPrompt(_ meeting: DetectedMeeting) -> some View {
-        HStack(spacing: 10) {
+        let name = model.detectedMeetingName(meeting)
+        return HStack(spacing: 10) {
             PillLogo(size: 32)
             VStack(alignment: .leading, spacing: 8) {
-                Text("\(meeting.name) call detected — Record?")
+                Text("\(name) call detected — Record?")
                     .font(.callout.weight(.semibold))
                 HStack(spacing: 8) {
                     Button("Record") { model.recordDetectedMeeting() }
                         .buttonStyle(.borderedProminent)
                         .tint(.red)
                     Button("Not now", action: model.dismissMeetingPrompt)
-                    // Not for browsers: any web page using the mic would start a recording.
-                    if !meeting.app.isBrowser {
-                        Button("Always for \(meeting.name)") { model.recordDetectedMeeting(always: true) }
+                    // A browser only on a strict web service match: any web page using the mic would record.
+                    if model.alwaysBehaviorKey(for: meeting) != nil {
+                        Button("Always for \(name)") { model.recordDetectedMeeting(always: true) }
                     }
                 }
                 .controlSize(.small)

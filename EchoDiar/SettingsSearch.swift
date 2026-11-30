@@ -10,6 +10,8 @@ struct SettingsSearchItem: Identifiable {
     var subTab: String?
     /// The group of AI Providers › Local AI the row is in.
     var localAIGroup: LocalAIGroup?
+    /// False for a row its section hides for now: never matched.
+    var isShown = true
 
     var id: String { "\(tab)/\(subTab ?? "-")/\(title.key)" }
 
@@ -17,7 +19,7 @@ struct SettingsSearchItem: Identifiable {
     /// each of its words is, in any order (`SearchText.matches`); a word may be a typo away when `typos`.
     func matches(_ term: String, typos: Bool = false) -> Bool {
         let term = term.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return false }
+        guard isShown, !term.isEmpty else { return false }
         let texts = [String(localized: title), String(localized: tab.label.title), subTabTitle].compactMap { $0 } + keywords
         return SearchText.matches(term, in: texts, typos: typos)
     }
@@ -48,6 +50,8 @@ struct SettingsSearchItem: Identifiable {
         // General
         .init(title: "Launch at login", keywords: ["startup", "login item", "open at login"], tab: .general),
         .init(title: "App language", keywords: ["language", "locale", "interface", "relaunch"], tab: .general),
+        .init(title: "Offline mode", keywords: ["offline", "network", "internet", "airplane", "no connection", "privacy"],
+              tab: .general),
         .init(title: "Show floating indicator while recording", keywords: ["pill", "overlay", "floating"], tab: .general),
         .init(title: "Hide it while an EchoDiar window is in front",
               keywords: ["floating indicator", "pill", "hide"], tab: .general),
@@ -69,6 +73,13 @@ struct SettingsSearchItem: Identifiable {
               tab: .recording, subTab: "meetings"),
         .init(title: "Attach the indicator to the meeting window", keywords: ["pill", "anchor", "accessibility"],
               tab: .recording, subTab: "meetings"),
+        .init(title: "Web meetings in a browser",
+              keywords: ["meet", "teams", "zoom", "browser", "web", "accessibility"]
+              + WebMeetingService.allCases.map(\.displayName),
+              tab: .recording, subTab: "meetings"),
+        .init(title: "Name speakers from Zoom, Teams and Meet",
+              keywords: ["speaker names", "participants", "call", "accessibility"],
+              tab: .recording, subTab: "meetings", isShown: CallAppMarkers.anyShipped),
         .init(title: "Stop when the app is quiet for", keywords: ["auto-stop", "inactive", "idle"],
               tab: .recording, subTab: "autoStop"),
         .init(title: "Stop when the call seems over for", keywords: ["auto-stop", "call ended", "hang up"],
@@ -162,6 +173,9 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Use the realtime result as the transcript",
               keywords: ["use as final", "realtime", "streaming", "live transcript", "gap fill", "no upload"]
               + realtimeNames, tab: .transcription),
+        .init(title: "Vocabulary",
+              keywords: ["vocabulary", "terms", "names", "spelling", "glossary", "custom words"],
+              tab: .transcription),
         .init(title: "Tell speakers apart", keywords: ["diarization", "speakers", "who spoke"], tab: .transcription),
         .init(title: "Number of other speakers", keywords: ["speaker count", "diarization", "people"],
               tab: .transcription),

@@ -500,6 +500,7 @@ public sealed class RealtimeConnection : IDisposable
         IRealtimeAdapter adapter, Uri url, HttpMessageInvoker? invoker = null, CancellationToken cancellationToken = default)
     {
         if (!CloudRealtime.AllowsSocket(url, adapter)) throw LLMException.Provider("Unexpected realtime host.");
+        ProviderHttp.CheckPolicy(url);
         var start = adapter.StartMessages();
         var socket = new ClientWebSocket();
         try
