@@ -15,6 +15,9 @@ struct AppURLTests {
          AppURL.open(UUID(uuidString: "6f1c2b3a-0000-4000-8000-000000000001")!)),
         ("echodiar://open?id=6F1C2B3A-0000-4000-8000-000000000001",
          AppURL.open(UUID(uuidString: "6f1c2b3a-0000-4000-8000-000000000001")!)),
+        // Windows protocol activation hands the app an empty path as "/".
+        ("echodiar://open/?id=6f1c2b3a-0000-4000-8000-000000000001",
+         AppURL.open(UUID(uuidString: "6f1c2b3a-0000-4000-8000-000000000001")!)),
     ])
     func validRoutes(url: String, expected: AppURL) throws {
         #expect(AppURL(url: try #require(URL(string: url))) == expected)
@@ -24,7 +27,8 @@ struct AppURLTests {
         "echodiar://Record/start", "echodiar:record/start", "echodiar://record/start/x", "echodiar://record/start/",
         "echodiar://record", "echodiar://record/pause", "echodiar://record/start?x=1", "echodiar://open",
         "echodiar://open?id=../x", "echodiar://open?id=6f1c2b3a",
-        "echodiar://open/?id=6f1c2b3a-0000-4000-8000-000000000001",
+        "echodiar://record/toggle/", "echodiar://open//?id=6f1c2b3a-0000-4000-8000-000000000001",
+        "echodiar://open/x?id=6f1c2b3a-0000-4000-8000-000000000001",
         "echodiar://open?id=6f1c2b3a-0000-4000-8000-000000000001&id=6f1c2b3a-0000-4000-8000-000000000002",
         "echodiar://open?id=6f1c2b3a-0000-4000-8000-000000000001&x=1", "https://record/start", "echodiar://",
     ])

@@ -6,7 +6,8 @@ namespace EchoDiar.Core;
 /// <list type="bullet">
 /// <item><c>echodiar://record/start</c>, <c>echodiar://record/stop</c>, <c>echodiar://record/toggle</c>: no query, no fragment.</item>
 /// <item><c>echodiar://open?id=&lt;uuid&gt;</c>: exactly one query item, <c>id</c>, holding a UUID in its 36-character
-/// form (any case); no path (not even <c>/</c>), no fragment.</item>
+/// form (any case); no path, or the path <c>/</c> alone (<c>echodiar://open/?id=&lt;uuid&gt;</c>: Windows protocol
+/// activation canonicalizes an empty path to <c>/</c>, so both apps take that form too), no fragment.</item>
 /// </list>
 /// The scheme is matched case-insensitively (RFC 3986); the host and path are compared exactly, as written
 /// (percent-encoded, case-sensitive). No user, password or port (an empty port, <c>record:</c>, is none, as on macOS).
@@ -50,7 +51,7 @@ public abstract record AppUrl
                     "/toggle" => new ToggleRecording(),
                     _ => null,
                 };
-            case "open" when path.Length == 0 && query is not null:
+            case "open" when (path is "" or "/") && query is not null:
                 var items = query.Split('&');
                 if (items.Length != 1 || !items[0].StartsWith("id=", StringComparison.Ordinal)) return null;
                 return ParseUuid(items[0][3..]) is { } id ? new Open(id) : null;

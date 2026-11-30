@@ -630,12 +630,14 @@ public sealed partial class AppViewModel : ObservableObject
         catch (Exception e)
         {
             Debug.WriteLine($"EchoDiar: launch failed, {url} ignored: {e.GetType().Name}");
+            UrlLog.Write(App.DataRoot, $"launch failed, {UrlLog.Route(url)} ignored: {e.GetType().Name}");
             return;
         }
         if (_closing) return;
         if (!Settings.UrlRecordingCommandsEnabled)
         {
             Debug.WriteLine($"EchoDiar: URL recording commands are off, {url} ignored");
+            UrlLog.Write(App.DataRoot, $"recording commands are off, {UrlLog.Route(url)} ignored");
             return;
         }
         switch (url)
@@ -655,6 +657,7 @@ public sealed partial class AppViewModel : ObservableObject
         if (Conversations.All(c => c.Id != id))
         {
             Debug.WriteLine($"EchoDiar: no conversation {id} for the URL");
+            UrlLog.Write(App.DataRoot, $"no conversation {id} ({Conversations.Count} listed)");
             return;
         }
         Open(id, DetailTab.Summary);

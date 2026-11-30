@@ -270,11 +270,13 @@ public partial class App : Application
     /// <summary>
     /// An <c>echodiar://</c> activation, on the UI thread, once the model exists: routed by <see cref="AppUrl.Parse"/>,
     /// anything else ignored. The URL text is <c>Uri.OriginalString</c>: the projection builds the <see cref="Uri"/> from
-    /// the WinRT URI's <c>RawUri</c>, the text as it was opened, while its normalized forms lowercase the host.
+    /// the WinRT URI's <c>RawUri</c>, whose normalized forms lowercase the host. It is not always the text as it was
+    /// opened: Windows canonicalizes an empty path to <c>/</c> (<c>echodiar://open/?id=</c>), which the parser takes.
+    /// Every activation and its outcome go to <see cref="UrlLog"/>.
     /// </summary>
     private void HandleProtocolActivation(AppActivationArguments args)
     {
-        if (args.Kind != ExtendedActivationKind.Protocol || _model is null) return;
+        if (args.Kind != ExtendedActivationKind.Protocol) return;
         string? text = null;
         try
         {
@@ -285,7 +287,14 @@ public partial class App : Application
             Debug.WriteLine($"EchoDiar: could not read the activation URL: {e.GetType().Name}");
         }
         StartupTrace.Write("protocol activation");
-        if (text is not null && AppUrl.Parse(text) is { } url) _model.HandleUrl(url);
+        var url = text is null ? null : AppUrl.Parse(text);
+        UrlLog.Received(Paths.Root, text, url);
+        if (_model is null)
+        {
+            UrlLog.Write(Paths.Root, "no model yet, ignored");
+            return;
+        }
+        if (url is not null) _model.HandleUrl(url);
         else Debug.WriteLine($"EchoDiar: ignored URL {text}");
     }
 

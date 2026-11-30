@@ -17,6 +17,8 @@ public sealed class AppUrlTests
         { "ECHODIAR://record/start", new AppUrl.StartRecording() },
         { "echodiar://open?id=6f1c2b3a-0000-4000-8000-000000000001", new AppUrl.Open(Id) },
         { "echodiar://open?id=6F1C2B3A-0000-4000-8000-000000000001", new AppUrl.Open(Id) },
+        // Windows protocol activation hands the app an empty path as "/".
+        { "echodiar://open/?id=6f1c2b3a-0000-4000-8000-000000000001", new AppUrl.Open(Id) },
     };
 
     [Theory]
@@ -34,7 +36,9 @@ public sealed class AppUrlTests
     [InlineData("echodiar://open")]
     [InlineData("echodiar://open?id=../x")]
     [InlineData("echodiar://open?id=6f1c2b3a")]
-    [InlineData("echodiar://open/?id=6f1c2b3a-0000-4000-8000-000000000001")]
+    [InlineData("echodiar://record/toggle/")]
+    [InlineData("echodiar://open//?id=6f1c2b3a-0000-4000-8000-000000000001")]
+    [InlineData("echodiar://open/x?id=6f1c2b3a-0000-4000-8000-000000000001")]
     [InlineData("echodiar://open?id=6f1c2b3a-0000-4000-8000-000000000001&id=6f1c2b3a-0000-4000-8000-000000000002")]
     [InlineData("echodiar://open?id=6f1c2b3a-0000-4000-8000-000000000001&x=1")]
     [InlineData("https://record/start")]
