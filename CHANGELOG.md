@@ -7,8 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-11-30
+
 ### Added
 
+- Offline mode (macOS and Windows): one switch that blocks every network use except the local machine. Cloud and CLI AI providers are unavailable while it is on, and the toolbar shows an "Offline" badge you can click to change it in Settings.
+- Model downloads resume where they stopped after an interruption or a restart (macOS and Windows).
+- Vocabulary in Settings > Transcription: names and terms the transcription should spell correctly, used by Whisper, by the respelling pass and by the AI summaries (macOS and Windows).
+- Import Audio…: transcribe an existing audio file as a new conversation (macOS and Windows).
+- Search is typo-tolerant, with a find bar in the transcript and a search field in the AI panel (macOS); the AI panel has a search button on Windows.
+- Meeting detection reads the title of a browser tab, so Google Meet, Teams and Zoom calls in a browser are recognised by name (macOS and Windows).
+- Speaker names from call apps: when the call app shows who is speaking, those names label the speakers (macOS).
+- Faster local chat: the local model reuses the start of the conversation between questions instead of reading it again (macOS).
+- Notes can sit in a panel instead of a tab: a Notes button in the AI panel header shows it under the Summary/Chat panel (beside it when the panes are stacked). It is resizable, the size and state are remembered, and Settings > General > Notes position switches back to the tab (macOS and Windows).
+- Moments show as chips above the live transcript while recording: click one to scroll the captions to it, right-click to rename or delete (macOS and Windows).
+- Install with Homebrew: `brew install --cask coprimal/tap/echodiar` (macOS).
 - Screen recording, in Beta (Windows). Turn on "Record the screen too (Beta)" in the menu next to Record (off by default), and Record (Ctrl+R) first asks what to record, right on the screen: Entire screen, Window or Portion of the screen; Esc cancels. Windows draws its yellow border around what is captured, and an outline marks a portion. During a recording, the screen button in the toolbar, the floating indicator and the tray menu turn the screen on and off, with a black "Screen recording off" picture in the video where it was off. "No system audio" and "Transcribe this recording" work as on macOS. Key presses are not available on Windows.
 - A camera bubble and click highlights for screen recordings (Windows): a round camera picture you can drag, drawn into the video and hidden from other apps' screen captures and shares, with "Blur background" (on by default) done on the PC by a bundled model, so nothing leaves the device. "Highlight clicks" marks mouse clicks.
 - Settings > Recording > Screen: frame rate (15, 20, 30 or 60 fps; 60 asks first), quality (Smaller, Balanced or Sharper), cursor, clicks, camera bubble, blur and "Transcribe screen recordings"; and Settings > Recording > Microphone > "Tray icon while recording": the icon only, the elapsed time or the file size (the default), as the tray icon's tooltip and the first line of its menu (Windows).
@@ -32,6 +45,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Panel headers sit inside the cards, and the video, transcript and controls share one card. Header menus and buttons are as tall as the tabs track, and the panel header and bar controls are smaller (Windows).
 - New General summaries write action items as `- [ ]` task lines.
 - Summaries include your notes, and summaries and the conversation's chat (also Copy as prompt) include the calendar invitees' names, so both reach the AI provider you choose, also a cloud provider.
+- The recording panel's header keeps Catch-up | Chat and its extra buttons in an overflow menu when it gets narrow (Windows).
+- Settings sidebar uses the same flat panel and search field as the conversations sidebar, and permission descriptions use the small secondary style (macOS).
+- A slightly larger, sharper EchoDiar logo at the start of the toolbar (macOS).
+
+### Fixed
+
+- Whisper's invented subtitle-credit lines (such as "Subtitles by ...") are dropped in more languages (macOS and Windows).
+- You can select text across several lines in summaries, catch-ups and chat answers (macOS).
+- At its narrowest, the AI panel header moves New chat, language and history into a ⋮ menu (macOS and Windows).
+- Catch-up headings are written in the language of the answer.
+- Settings > Transcription and Diarization models list the System tier first (macOS).
+- The calendar permission text now says that attendee names reach summaries and chat (macOS).
+- Settings pages no longer run past a maximized window (Windows).
 
 ## [1.7.1] - 2026-11-25
 
