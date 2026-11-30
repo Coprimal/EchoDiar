@@ -456,8 +456,9 @@ private struct CloudLiveOptions: View {
     let config: ProviderConfig
     let model: AppModel
 
-    /// The realtime destination's one-time consent, asked before the source switches to realtime.
-    @State private var confirmingRealtime = false
+    /// The live realtime's one-time consent (the stream, and the upload after Stop with its diarizer) shown while its
+    /// alert is up, asked before the source switches to realtime.
+    @State private var shownConsent: AppModel.LiveRealtimeConsent?
 
     /// Billing basis of each realtime API (`stt-protocols.md`); not stated for xAI, Speechmatics and Gladia.
     private enum Billing { case connection, audio }
@@ -532,14 +533,16 @@ private struct CloudLiveOptions: View {
             Text("Live with \(config.displayName) realtime")
             Text(realtimeCopy)
         }
-        .alert("Send audio to \(config.displayName)?", isPresented: $confirmingRealtime) {
+        .alert(Text("Send audio to \(shownConsent?.providerName ?? "")?"),
+               isPresented: Binding(get: { shownConsent != nil }, set: { if !$0 { shownConsent = nil } }),
+               presenting: shownConsent) { consent in
             Button("Send") {
-                model.confirmRealtimeDestination(for: config)
-                model.setCloudLiveSource(.realtime)
+                // Realtime only once what the alert shows is confirmed, unchanged since (`confirmLiveRealtime`).
+                if model.confirmLiveRealtime(consent) { model.setCloudLiveSource(.realtime) }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Audio leaves this Mac: while recording, the mic and system channels are streamed live to \(config.displayName) (\(model.realtimeHost(for: config) ?? "")) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination.")
+        } message: { consent in
+            Text(consent.message)
         }
         if source == .realtime {
             VStack(alignment: .leading, spacing: 4) {
@@ -560,11 +563,11 @@ private struct CloudLiveOptions: View {
         .disabled(source != .realtime)
     }
 
-    /// Turning realtime on asks the destination's consent first when it is not confirmed; the source stays as it is
-    /// until Send.
+    /// Turning realtime on asks the live realtime's consent first when one is missing (`liveRealtimeConsent`, the
+    /// same as the recording panel's); the source stays as it is until Send.
     private func setRealtime(_ on: Bool) {
-        if on, !model.realtimeDestinationConfirmed(for: config) {
-            confirmingRealtime = true
+        if on, let consent = model.liveRealtimeConsent(for: config), !consent.missingKeys.isEmpty {
+            shownConsent = consent
         } else {
             model.setCloudLiveSource(on ? .realtime : .off)
         }

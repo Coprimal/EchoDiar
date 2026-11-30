@@ -138,6 +138,16 @@ struct RecordingTranscriberBufferTests {
         #expect(!buffer.keepsTentative(channel: Self.mic, startSample: start))
     }
 
+    /// Guards the late realtime start: a buffer seeded with the writer's `framesWritten` at attach (16 kHz frames, one
+    /// sample per channel, the buffer's own unit) places its first block there on the file timeline, not at 0, and
+    /// the next block right after it.
+    @Test func aRealtimeBufferSeededAtTheAttachStartsItsBlocksThere() {
+        let framesWritten = 95 * Self.rate + 123
+        var buffer = Buffer(maxChunkSeconds: 30, startSample: framesWritten)
+        #expect(buffer.appendRealtime(Self.half)?.startSample == framesWritten)
+        #expect(buffer.appendRealtime(Self.half)?.startSample == framesWritten + Self.half)
+    }
+
     private static let rate = RecordingTranscriber.sampleRate
     private static let mic = RecordingSession.Channel.mic
     private static let system = RecordingSession.Channel.system

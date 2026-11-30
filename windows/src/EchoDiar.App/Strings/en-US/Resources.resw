@@ -466,6 +466,14 @@
     <value>Audio leaves this Mac: while recording, the mic and system channels are streamed live to {0} ({1}) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination.</value>
     <comment>Audio leaves this Mac: while recording, the mic and system channels are streamed live to %@ (%@) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
   </data>
+  <data name="AudioLeavesThisMacWhileRecordingTheMicAndSystemChannelsAreSt_2" xml:space="preserve">
+    <value>Audio leaves this Mac: while recording, the mic and system channels are streamed live to {0} ({1}); after Stop, the recording is uploaded to {2} ({3}) for the transcript and to {4} ({5}) to tell speakers apart. Each provider bills its part and may keep the audio under its own retention policy. You are asked once per provider and destination.</value>
+    <comment>Audio leaves this Mac: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript and to %@ (%@) to tell speakers apart. Each provider bills its part and may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
+  </data>
+  <data name="AudioLeavesThisMacWhileRecordingTheMicAndSystemChannelsAreSt_3" xml:space="preserve">
+    <value>Audio leaves this Mac: while recording, the mic and system channels are streamed live to {0} ({1}); after Stop, the recording is uploaded to {2} ({3}) for the transcript. Both are billed by the provider, which may keep the audio under its own retention policy. You are asked once per provider and destination.</value>
+    <comment>Audio leaves this Mac: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript. Both are billed by the provider, which may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
+  </data>
   <data name="AudioLeavesThisPCCloudEnginesUploadTheRecordingToTheProvider" xml:space="preserve">
     <value>Audio leaves this PC: cloud engines upload the recording to the provider.</value>
     <comment>Audio leaves this PC: cloud engines upload the recording to the provider.</comment>
@@ -4877,6 +4885,10 @@
   <data name="Transcribed" xml:space="preserve">
     <value>Transcribed</value>
     <comment>Transcribed</comment>
+  </data>
+  <data name="TranscribesAfterStopShowALiveTranscriptNowWithRealtimeOrWith" xml:space="preserve">
+    <value>{0} transcribes after Stop. Show a live transcript now with {1} realtime, or with a local model in Settings.</value>
+    <comment>%@ transcribes after Stop. Show a live transcript now with %@ realtime, or with a local model in Settings.</comment>
   </data>
   <data name="TranscribesAfterStopYouCanShowALiveTranscriptWithALocalModel" xml:space="preserve">
     <value>{0} transcribes after Stop. You can show a live transcript with a local model in Settings.</value>

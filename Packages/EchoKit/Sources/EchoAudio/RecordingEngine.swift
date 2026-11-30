@@ -117,7 +117,9 @@ public final class RecordingEngine: @unchecked Sendable {
     /// Published on state changes and flag flips only; single consumer.
     public let snapshots: AsyncStream<Snapshot>
 
-    /// Read at `start`, so set it before; nil (the default) costs nothing.
+    /// Read at `start`, so set it before; nil (the default) costs nothing. Set while recording, it does not reach the
+    /// writer: `attachLiveSink` does. Clearing it once `.idle` is published is bookkeeping, also for an attached sink:
+    /// `stop` drains the writer through its sink and leaves it stopped (no more blocks) before publishing `.idle`.
     public var liveSink: LiveSink? {
         get { shared.withLock { $0.liveSink } }
         set { shared.withLock { $0.liveSink = newValue } }
@@ -295,6 +297,26 @@ public final class RecordingEngine: @unchecked Sendable {
     /// `mach_absolute_time()` ticks; nil when idle or paused. Lock-only.
     public func fileTime(atHostTime hostTime: UInt64) -> Double? {
         shared.withLock { $0.writer }?.fileTime(atHostTime: hostTime)
+    }
+
+    /// Attaches a sink to the recording in progress (running or paused), e.g. a live transcript started mid-recording:
+    /// `makeSink` runs once on the writer queue with the writer's `framesWritten` (16 kHz frames of the audio file,
+    /// paused spans removed: where the sink's first block starts) and its sink takes every later block; it is also kept
+    /// as `liveSink` (unless the recording stopped meanwhile, so the next `start` cannot reuse it). Returns false,
+    /// without calling `makeSink`, when idle. Waits for the writer queue's current turn; `makeSink` must be cheap and
+    /// must not call the engine or the writer.
+    @discardableResult
+    public func attachLiveSink(_ makeSink: (Int64) -> LiveSink) -> Bool {
+        guard let writer = shared.withLock({ $0.writer }) else { return false }
+        var attached: LiveSink?
+        let done = writer.attachLiveSink { offset in
+            let sink = makeSink(offset)
+            attached = sink
+            return sink
+        }
+        guard done, let attached else { return false }
+        shared.withLock { if $0.writer === writer { $0.liveSink = attached } }
+        return true
     }
 
     // MARK: - Engine queue
