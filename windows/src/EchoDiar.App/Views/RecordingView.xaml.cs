@@ -118,6 +118,9 @@ public sealed partial class RecordingView : UserControl
     /// </summary>
     private (double Width, string Model, string Language, bool NotesButton)? _headerFitted;
 
+    /// <summary>The header is at its narrowest step: the language and the catch-up search are in the "⋮" menu.</summary>
+    private bool _overflow;
+
     /// <summary>"Catch up"'s tooltip as last set: one set again while shown closes under the pointer (the captions change it often).</summary>
     private string? _catchUpTip;
 
@@ -207,6 +210,7 @@ public sealed partial class RecordingView : UserControl
             () => _model.OpenSettings(SettingsSearch.Providers, ProvidersSettingsPage.CloudTab));
         PanelLanguageMenu.Opening += (_, _) =>
             AIMenus.FillLanguageMenu(PanelLanguageMenu, _model.ProvidersModel, _model.Settings.SummaryLanguage);
+        PanelMoreMenu.Opening += (_, _) => BuildMoreMenu();
         Loaded += (_, _) =>
         {
             _model.PropertyChanged += OnModelChanged;
@@ -420,7 +424,7 @@ public sealed partial class RecordingView : UserControl
         var catchUp = tab == RecordingTab.CatchUp;
         var catchUpsShown = CatchUpPanel.Visibility == Visibility.Visible;
         CatchUpPanel.Visibility = Shown(catchUp);
-        CatchUpSearchButton.Visibility = Shown(catchUp);
+        CatchUpSearchButton.Visibility = Shown(catchUp && !_overflow);
         if (catchUp && !catchUpsShown) ScrollCatchUpsToTop();
         if (tab != RecordingTab.Chat) ChatHost.Child = null;
         else if (ChatHost.Child is null) ChatHost.Child = new LiveChatView(_model) { Framed = false };
@@ -588,7 +592,8 @@ public sealed partial class RecordingView : UserControl
     /// <summary>
     /// The right panel's header on one row, never wrapped (macOS <c>sidePanel</c>'s ViewThatFits): with both names when
     /// everything fits, else the language as its globe only, then the model as its chip only too, then the tabs as
-    /// their icons too, the names in the tooltips, then with narrower menus and buttons (<see cref="ApplyHeaderStep"/>).
+    /// their icons too, the names in the tooltips, then with narrower menus and buttons, then with the language and the
+    /// catch-up search in the "⋮" menu (<see cref="ApplyHeaderStep"/>).
     /// Chosen as if the Catch-up tab's Search showed, so a switch of tabs never changes the step. Decided from the
     /// natural widths, outside the layout pass (the header's SizeChanged or a name that changed). In Panel mode the Notes
     /// button after the tabs counts at every step. Too narrow even then, the menus are clipped at the trailing edge.
@@ -601,8 +606,8 @@ public sealed partial class RecordingView : UserControl
         if (_headerFitted == key) return;
         _headerFitted = key;
         CatchUpSearchButton.Visibility = Visibility.Visible;
-        AIMenus.FitRow(width, PanelHeader, PanelTabsTrack, PanelHeaderMenus, 5, ApplyHeaderStep, afterTabs: NotesToggleButton);
-        CatchUpSearchButton.Visibility = Shown(ShownTab == RecordingTab.CatchUp);
+        AIMenus.FitRow(width, PanelHeader, PanelTabsTrack, PanelHeaderMenus, 6, ApplyHeaderStep, afterTabs: NotesToggleButton);
+        CatchUpSearchButton.Visibility = Shown(ShownTab == RecordingTab.CatchUp && !_overflow);
         // Measured at their natural width above: the next layout pass measures them with the header's width again.
         PanelHeader.InvalidateMeasure();
     }
@@ -610,27 +615,52 @@ public sealed partial class RecordingView : UserControl
     /// <summary>
     /// One of <see cref="FitHeader"/>'s steps: 0 everything named, 1 the globe alone, 2 the chip alone too, 3 the tabs'
     /// icons too, 4 also 4 px less side padding in the tabs, the menus and the buttons and 6 px between the row's items
-    /// instead of 8, as the AI panel's (<c>AIPanelView.ApplyHeaderStep</c>), so the collapse button fits the panel's
-    /// minimum width too.
+    /// instead of 8, as the AI panel's (<c>AIPanelView.ApplyHeaderStep</c>) (macOS <c>tight</c>); 5 also the language and
+    /// the catch-up search in the "⋮" menu (macOS <c>overflow</c>), so the collapse button fits the panel's minimum width.
     /// </summary>
     private void ApplyHeaderStep(int step)
     {
+        _overflow = step >= 5;
+        PanelLanguageButton.Visibility = Shown(!_overflow);
+        CatchUpSearchButton.Visibility = Shown(!_overflow);
+        PanelMoreButton.Visibility = Shown(_overflow);
         ShowHeaderLabels(model: step < 2, language: step < 1);
         AIMenus.ShowTabLabel(CatchUpPanelTab, Loc.T("Catch-up"), CatchUpTabGlyph, label: step < 3);
         AIMenus.ShowTabLabel(ChatPanelTab, Loc.T("Chat"), ChatTabGlyph, label: step < 3);
         AIMenus.ShowTabLabel(NotesPanelTab, Loc.T("Notes"), NotesTabGlyph, label: step < 3);
         var compact = step >= 4;
-        foreach (var control in new Control[] { CatchUpPanelTab, ChatPanelTab, NotesPanelTab, NotesToggleButton, PanelModelButton, PanelLanguageButton, CatchUpSearchButton, CollapseButton })
+        foreach (var control in new Control[] { CatchUpPanelTab, ChatPanelTab, NotesPanelTab, NotesToggleButton, PanelModelButton, PanelLanguageButton, CatchUpSearchButton, PanelMoreButton, CollapseButton })
         {
             AIMenus.CompactPadding(control, compact);
         }
         var spacing = compact ? 6 : 8;
         PanelHeader.ColumnSpacing = spacing;
         // The menus' margins space them (a collapsed one keeps none).
-        foreach (var control in new FrameworkElement[] { PanelLanguageButton, CatchUpSearchButton, CollapseButton })
+        foreach (var control in new FrameworkElement[] { PanelLanguageButton, CatchUpSearchButton, PanelMoreButton, CollapseButton })
         {
             control.Margin = new Thickness(spacing, 0, 0, 0);
         }
+    }
+
+    /// <summary>
+    /// The narrowest header's "⋮" (macOS <c>moreMenu</c>), as the conversation's AI panel's: the summary and answer
+    /// languages in a submenu and, on Catch-up, Search, checked while its field shows.
+    /// </summary>
+    private void BuildMoreMenu()
+    {
+        PanelMoreMenu.Items.Clear();
+        var language = new MenuFlyoutSubItem { Text = Loc.T("Language"), Icon = new FontIcon { Glyph = "\uE774" } };
+        AIMenus.FillLanguageMenu(language.Items, _model.ProvidersModel, _model.Settings.SummaryLanguage);
+        PanelMoreMenu.Items.Add(language);
+        if (ShownTab != RecordingTab.CatchUp) return;
+        var search = new ToggleMenuFlyoutItem
+        {
+            Text = Loc.T("Search catch-ups"),
+            Icon = new FontIcon { Glyph = "\uE721" },
+            IsChecked = CatchUpSearchBox.Visibility == Visibility.Visible,
+        };
+        search.Click += (_, _) => SetCatchUpSearch(search.IsChecked);
+        PanelMoreMenu.Items.Add(search);
     }
 
     /// <summary>The model's and the language's names beside their icons, or only in their tooltips.</summary>

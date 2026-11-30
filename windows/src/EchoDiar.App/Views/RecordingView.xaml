@@ -508,6 +508,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <!-- The catch-up provider and model (AIMenus, AIPurpose.CatchUp); never an in-app model. -->
                                 <DropDownButton
@@ -563,10 +564,35 @@
                                     ToolTipService.ToolTip="{local:T Text='Search catch-ups'}">
                                     <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE721;" />
                                 </ToggleButton>
+                                <!--
+                                    The narrowest header's "⋮" (macOS moreMenu), in place of the language and the catch-up
+                                    search: the language in a submenu, on Catch-up Search (built as it opens).
+                                -->
+                                <Button
+                                    x:Name="PanelMoreButton"
+                                    Grid.Column="3"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed"
+                                    AutomationProperties.Name="{local:T Text='More'}"
+                                    ToolTipService.ToolTip="{local:T Text='More'}">
+                                    <FontIcon
+                                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                        FontSize="14"
+                                        Glyph="&#xE712;"
+                                        RenderTransformOrigin="0.5,0.5">
+                                        <FontIcon.RenderTransform>
+                                            <RotateTransform Angle="90" />
+                                        </FontIcon.RenderTransform>
+                                    </FontIcon>
+                                    <Button.Flyout>
+                                        <MenuFlyout x:Name="PanelMoreMenu" Placement="BottomEdgeAlignedRight" />
+                                    </Button.Flyout>
+                                </Button>
                                 <!-- The last one, as the AI panel's: folds the panel toward the trailing edge, down when stacked (set in code). -->
                                 <Button
                                     x:Name="CollapseButton"
-                                    Grid.Column="3"
+                                    Grid.Column="4"
                                     Margin="8,0,0,0"
                                     VerticalAlignment="Center"
                                     AutomationProperties.Name="{local:T Text='Collapse panel'}"
