@@ -1642,6 +1642,10 @@
     <value>全局录制快捷键</value>
     <comment>Global record shortcut</comment>
   </data>
+  <data name="GoToThisMoment" xml:space="preserve">
+    <value>转到此时刻</value>
+    <comment>Go to this moment</comment>
+  </data>
   <data name="GrantAccess" xml:space="preserve">
     <value>授予权限</value>
     <comment>Grant Access</comment>

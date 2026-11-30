@@ -753,8 +753,8 @@ func readOnlyMenu(_ menu: NSMenu?) -> NSMenu? {
 /// The live captions as one read-only text, so a drag selects across lines and ⌘C copies them as plain text. Each
 /// line is a paragraph "Name: text" (the name bold in the speaker's color), then the open chunks' tentative text in
 /// the secondary color. Updates edit the text in place (new lines appended, dropped lines removed from the front, the
-/// tentative tail replaced), so a selection survives the stream. The text follows its end until the user scrolls up;
-/// scrolling back to the bottom follows again.
+/// tentative tail replaced), so a selection survives the stream. The text follows its end until the user scrolls up
+/// or a `jump` scrolls it; scrolling back to the bottom follows again.
 struct LiveCaptionsTextView: View {
     let lines: [RecordingTranscriber.Line]
     let tentative: [RecordingTranscriber.Tentative]
@@ -762,11 +762,18 @@ struct LiveCaptionsTextView: View {
     let color: (RecordingTranscriber.Speaker) -> NSColor
     /// The text's distance from the scroll view's sides (the scroller sits over the trailing one).
     var horizontalInset: CGFloat = 0
+    var jump: LiveCaptionsJump?
 
     var body: some View {
         LiveCaptionsRepresentable(lines: lines, tentative: tentative, name: name, color: color,
-                                  horizontalInset: horizontalInset)
+                                  horizontalInset: horizontalInset, jump: jump)
     }
+}
+
+/// Scrolls the live captions to the line at `time` (a moment's chip); each `serial` is applied once.
+struct LiveCaptionsJump: Equatable {
+    let time: TimeInterval
+    let serial: Int
 }
 
 /// The TextKit 2 text view in its scroll view; `LiveCaptionsCoordinator` does the work.
@@ -776,15 +783,20 @@ private struct LiveCaptionsRepresentable: NSViewRepresentable {
     let name: (RecordingTranscriber.Speaker) -> String
     let color: (RecordingTranscriber.Speaker) -> NSColor
     let horizontalInset: CGFloat
+    let jump: LiveCaptionsJump?
 
     func makeCoordinator() -> LiveCaptionsCoordinator { LiveCaptionsCoordinator() }
 
+    /// A jump made before this view was is not applied to it.
     func makeNSView(context: Context) -> NSScrollView {
-        context.coordinator.makeScrollView(horizontalInset: horizontalInset)
+        context.coordinator.jumpSerial = jump?.serial
+        return context.coordinator.makeScrollView(horizontalInset: horizontalInset)
     }
 
+    /// The snapshot first, so a jump finds the lines it brought.
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.update(lines: lines, tentative: tentative, name: name, color: color)
+        context.coordinator.jump(jump)
     }
 
     static func dismantleNSView(_ scrollView: NSScrollView, coordinator: LiveCaptionsCoordinator) {
@@ -804,9 +816,12 @@ private final class LiveCaptionsCoordinator: NSObject {
     /// The tentative text in the tail and the tail's UTF-16 length, its leading "\n" included.
     private var shownTentative: [RecordingTranscriber.Tentative] = []
     private var tailLength = 0
-    /// The text scrolls to its end on each update; off while the user is scrolled away from the bottom.
+    /// The text scrolls to its end on each update; off while the user is scrolled away from the bottom or after a
+    /// jump that left it above the bottom.
     private var following = true
     private var scrollPending = false
+    /// The last jump applied, or the one there when the view was made.
+    var jumpSerial: Int?
     private var observers: [any NSObjectProtocol] = []
 
     private static let nameFont = NSFont.boldSystemFont(ofSize: TranscriptTextStyle.bodyFont.pointSize)
@@ -882,7 +897,8 @@ private final class LiveCaptionsCoordinator: NSObject {
 
     /// Applies a snapshot: rebuilds the text when its lines don't continue the shown ones (another transcriber), else
     /// drops the lines that left the snapshot from the front, appends the new ones and replaces the tentative tail,
-    /// keeping the selection where it was.
+    /// keeping the selection where it was. While not following, the view moves up by the height of the dropped lines,
+    /// so the lines in it stay where they are.
     func update(lines: [RecordingTranscriber.Line], tentative: [RecordingTranscriber.Tentative],
                 name: (RecordingTranscriber.Speaker) -> String, color: (RecordingTranscriber.Speaker) -> NSColor) {
         guard let textView, let storage = textView.textStorage else { return }
@@ -894,6 +910,12 @@ private final class LiveCaptionsCoordinator: NSObject {
         let added = lines.drop { $0.id <= (shown.last?.id ?? .min) }
         guard dropped > 0 || !added.isEmpty || tentative != shownTentative else { return }
         var selection = textView.selectedRange()
+        // Not following: where the first line that stays starts, and the view's top, before the lines above it go.
+        var anchor: (line: CGFloat, view: CGFloat)?
+        if !following, dropped > 0, dropped < shown.count, let clip = scrollView?.contentView,
+           let line = top(ofLine: dropped) {
+            anchor = (line, clip.bounds.minY)
+        }
         storage.beginEditing()
         if dropped > 0 {
             // Each dropped line and the separator after it; all of the lines when every one is dropped.
@@ -920,6 +942,9 @@ private final class LiveCaptionsCoordinator: NSObject {
         let length = storage.length
         let location = min(selection.location, length)
         textView.setSelectedRange(NSRange(location: location, length: min(selection.length, length - location)))
+        if let anchor, let line = top(ofLine: 0) {
+            scroll(to: anchor.view - (anchor.line - line))
+        }
         scrollToBottomLater()
     }
 
@@ -1006,6 +1031,52 @@ private final class LiveCaptionsCoordinator: NSObject {
     }
 
     // MARK: - Scrolling
+
+    /// Once per serial: scrolls the line at `jump.time` (`RecordingTranscriber.lineIndex`) to the top of the view, as
+    /// far as the text goes. Unless that is the bottom, it stops following, so new lines no longer move it, until the
+    /// user scrolls back to the bottom.
+    func jump(_ jump: LiveCaptionsJump?) {
+        guard let jump, jump.serial != jumpSerial else { return }
+        jumpSerial = jump.serial
+        guard let index = RecordingTranscriber.lineIndex(at: jump.time, in: shown), let top = top(ofLine: index),
+              let y = scroll(to: top)
+        else { return }
+        following = y >= bottomOffset
+    }
+
+    /// The top of line `index` in the text view. Lays out the whole text first (at most 200 lines), as
+    /// `scrollToBottom` does, so the line's frame is exact.
+    private func top(ofLine index: Int) -> CGFloat? {
+        guard let textView, let layout = textView.textLayoutManager, let storage = textView.textContentStorage,
+              // Each line before it and the "\n" after each.
+              let location = storage.location(storage.documentRange.location,
+                                              offsetBy: lengths.prefix(index).reduce(0, +) + index)
+        else { return nil }
+        layout.ensureLayout(for: layout.documentRange)
+        guard let fragment = layout.textLayoutFragment(for: location) else { return nil }
+        return fragment.layoutFragmentFrame.minY + textView.textContainerOrigin.y
+    }
+
+    /// The view's top at `y`, clamped to the text, at once. Moves no `following`: only the user's scrolls and jumps
+    /// do. Returns the clamped top.
+    @discardableResult
+    private func scroll(to y: CGFloat) -> CGFloat? {
+        guard let textView, let scrollView else { return nil }
+        textView.sizeToFit()
+        let clip = scrollView.contentView
+        let y = min(max(0, y), bottomOffset)
+        if clip.bounds.minY != y {
+            clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y))
+            scrollView.reflectScrolledClipView(clip)
+        }
+        return y
+    }
+
+    /// The view's top when it shows the end of the text.
+    private var bottomOffset: CGFloat {
+        guard let textView, let clip = scrollView?.contentView else { return 0 }
+        return max(0, textView.frame.height - clip.bounds.height)
+    }
 
     /// A wheel, trackpad or scroller scroll: away from the bottom stops following, back at the bottom follows again.
     private func userScrolled() {

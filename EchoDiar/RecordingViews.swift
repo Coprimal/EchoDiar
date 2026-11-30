@@ -191,6 +191,8 @@ struct RecordingDetailView: View {
     @State private var searchingCatchUps = false
     @State private var catchUpQuery = ""
     @State private var catchUpSearchFocus = false
+    /// The live captions' last jump to a moment (its chip); a new serial each click, so the same moment jumps again.
+    @State private var jump: LiveCaptionsJump?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The right panel's tabs, in order.
@@ -355,24 +357,41 @@ struct RecordingDetailView: View {
         }
     }
 
-    /// The live transcript, or the wave and why there is none.
+    /// The live transcript, or the wave and why there is none; the moments' chips above either. A chip scrolls the
+    /// captions to its moment; without captions it does nothing, and its context menu still renames or deletes it.
     @ViewBuilder private var transcript: some View {
         if let captions = model.recordingCaptions {
-            LiveTranscriptView(snapshot: captions, providerName: model.defaultCloudConfig?.displayName)
+            LiveTranscriptView(
+                snapshot: captions, providerName: model.defaultCloudConfig?.displayName, jump: jump,
+                accessory: momentsBar(topPadding: 6) { moment in
+                    jump = LiveCaptionsJump(time: moment.time, serial: (jump?.serial ?? 0) + 1)
+                })
         } else {
-            VStack(spacing: 16) {
-                RecordingWave(model: model)
-                Text(Self.noCaptionsReason(model: model))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                if !model.currentRecordingSkipsTranscription {
-                    Button("Open Settings") { openReasonSettings() }
-                        .buttonStyle(.link)
+            VStack(spacing: 0) {
+                momentsBar(topPadding: 0) { _ in }
+                VStack(spacing: 16) {
+                    RecordingWave(model: model)
+                    Text(Self.noCaptionsReason(model: model))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    if !model.currentRecordingSkipsTranscription {
+                        Button("Open Settings") { openReasonSettings() }
+                            .buttonStyle(.link)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    /// The recording's moments. `recordingMomentsFolder` is not observed: reading `bookmarksRevision` here builds the
+    /// bar again with the folder after each moment written, the first one into a folder made after the page appeared
+    /// included.
+    private func momentsBar(topPadding: CGFloat, onSelect: @escaping (Bookmark) -> Void) -> MomentsBar {
+        _ = model.bookmarksRevision
+        return MomentsBar(folder: model.recordingMomentsFolder, model: model, help: "Go to this moment",
+                          topPadding: topPadding, onSelect: onSelect)
     }
 
     /// Offers the calendar event the recording likely belongs to: "Rename" links it and takes its title, "Not now"

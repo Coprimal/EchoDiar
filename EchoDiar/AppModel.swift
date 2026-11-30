@@ -407,6 +407,9 @@ final class AppModel {
     @ObservationIgnored private var recovery: Task<[RecoveredResult], Never>?
     /// Folder of the session being recorded; compressed when the engine reports the end.
     @ObservationIgnored private var activeFolder: URL?
+    /// The folder of the recording, for its moments; nil until it exists and after it ended. Not observed: readers also
+    /// read `bookmarksRevision`, bumped after each moment written there (those marked before it existed included).
+    var recordingMomentsFolder: URL? { activeFolder }
     /// Reads `liveRecordingBytes` for `liveSizeFolder`, one read at a time; nil when idle.
     @ObservationIgnored private var liveSizeTask: Task<Void, Never>?
     @ObservationIgnored private var liveSizeFolder: URL?

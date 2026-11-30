@@ -3,35 +3,42 @@ import SwiftUI
 
 /// Live captions on the recording page, under its header (setting "Transcribe while recording"): the transcriber's
 /// state (how far behind decoding is when it falls behind), then the newest lines and the open chunks' greyed
-/// tentative text as one selectable text (`LiveCaptionsTextView`), scrolled to the bottom as they arrive, filling the
-/// page. Cloud realtime says when it connects, reconnects or a connection stopped (a short message per failure kind);
-/// a display-only transcript says the saved one is made after Stop.
-struct LiveTranscriptView: View {
+/// tentative text as one selectable text (`LiveCaptionsTextView`), scrolled to the bottom as they arrive (or to
+/// `jump`), filling the page. Cloud realtime says when it connects, reconnects or a connection stopped (a short message
+/// per failure kind); a display-only transcript says the saved one is made after Stop. `accessory` sits under the
+/// state, edge to edge.
+struct LiveTranscriptView<Accessory: View>: View {
     let snapshot: RecordingTranscriber.Snapshot
     /// The default cloud provider's name, for the cloud realtime status.
     var providerName: String?
+    var jump: LiveCaptionsJump?
+    let accessory: Accessory
 
-    /// The card's side padding, also the captions' inside their scroll view.
-    private static let inset: CGFloat = 14
+    /// The card's side padding, also the captions' inside their scroll view; computed, as a generic type stores none.
+    private static var inset: CGFloat { 14 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Group {
-                if snapshot.source == .cloudRealtime {
-                    Label(realtimeStatusText, systemImage: "captions.bubble")
-                } else {
-                    Label(statusText, systemImage: "captions.bubble")
+            // No spacing of their own: an empty accessory adds no gap.
+            VStack(alignment: .leading, spacing: 0) {
+                Group {
+                    if snapshot.source == .cloudRealtime {
+                        Label(realtimeStatusText, systemImage: "captions.bubble")
+                    } else {
+                        Label(statusText, systemImage: "captions.bubble")
+                    }
                 }
+                .font(.caption)
+                .foregroundStyle(statusIsError ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .help(failureMessage ?? "")
+                .padding(.horizontal, Self.inset)
+                accessory
             }
-            .font(.caption)
-            .foregroundStyle(statusIsError ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-            .help(failureMessage ?? "")
-            .padding(.horizontal, Self.inset)
             // Edge to edge, so its scroller sits on the card's trailing edge; the text keeps `inset` inside.
             if !snapshot.lines.isEmpty || !snapshot.tentative.isEmpty {
                 LiveCaptionsTextView(
                     lines: snapshot.lines, tentative: snapshot.tentative, name: Self.name,
-                    color: { NSColor(Self.color($0)) }, horizontalInset: Self.inset)
+                    color: { NSColor(Self.color($0)) }, horizontalInset: Self.inset, jump: jump)
             }
             if snapshot.displayOnly {
                 Text("The saved transcript is made after Stop and can differ.")

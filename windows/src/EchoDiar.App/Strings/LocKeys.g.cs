@@ -449,6 +449,7 @@ public static partial class Loc
         "Global mark moment shortcut",
         "Global pause shortcut",
         "Global record shortcut",
+        "Go to this moment",
         "Grant Access",
         "Grant Accessibility…",
         "Heads up: I'm recording this call to take notes. The recording stays on my Mac.",

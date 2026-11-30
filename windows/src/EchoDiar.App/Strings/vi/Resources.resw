@@ -1642,6 +1642,10 @@
     <value>Phím tắt ghi âm toàn cục</value>
     <comment>Global record shortcut</comment>
   </data>
+  <data name="GoToThisMoment" xml:space="preserve">
+    <value>Đi tới thời điểm này</value>
+    <comment>Go to this moment</comment>
+  </data>
   <data name="GrantAccess" xml:space="preserve">
     <value>Cấp quyền</value>
     <comment>Grant Access</comment>

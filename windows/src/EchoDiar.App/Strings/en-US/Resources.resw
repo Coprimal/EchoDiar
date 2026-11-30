@@ -1694,6 +1694,10 @@
     <value>Global record shortcut</value>
     <comment>Global record shortcut</comment>
   </data>
+  <data name="GoToThisMoment" xml:space="preserve">
+    <value>Go to this moment</value>
+    <comment>Go to this moment</comment>
+  </data>
   <data name="GrantAccess" xml:space="preserve">
     <value>Grant Access</value>
     <comment>Grant Access</comment>
