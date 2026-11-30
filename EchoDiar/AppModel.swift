@@ -722,13 +722,14 @@ final class AppModel {
             }
             do {
                 let (folder, resolved) = try await Task.detached(priority: .userInitiated) {
-                    [engine, uid = settings.micDeviceUID, title = event?.title] in
+                    [engine, uid = settings.micDeviceUID, title = event?.title, attendees = event?.attendees ?? []] in
                     let resolved = Self.resolved(target)
                     return (
                         try engine.start(
                             target: resolved, language: language, micDeviceUID: uid,
                             root: harnessRoot ?? RecordingSession.conversationsRoot, probe: harnessRoot != nil,
-                            title: title, skipsTranscription: skipsTranscription, systemAudio: systemAudio),
+                            title: title, attendees: attendees, skipsTranscription: skipsTranscription,
+                            systemAudio: systemAudio),
                         resolved)
                 }.value
                 activeFolder = folder
@@ -3242,8 +3243,15 @@ extension AppModel {
     /// Mark moment (its global shortcut, the recording page's button, the pill's): a bookmark at the recording's
     /// current time, paused too; kept in memory until the recording's folder exists. Nothing when no recording runs.
     func markMoment() {
+        markMomentIfRecording()
+    }
+
+    /// `markMoment()`, saying whether a moment was marked: the engine's own state decides, not the cached snapshot
+    /// (the Mark moment intent's dialog).
+    @discardableResult
+    func markMomentIfRecording() -> Bool {
         let current = engine.currentSnapshot()
-        guard current.state != .idle else { return }
+        guard current.state != .idle else { return false }
         if let folder = activeFolder {
             writeMoment(at: current.elapsed, in: folder)
         } else {
@@ -3256,6 +3264,7 @@ extension AppModel {
             guard !Task.isCancelled else { return }
             self?.momentMarked = false
         }
+        return true
     }
 
     /// The moments of the conversation in `folder`, read off the main thread after every change handed over before.
@@ -4095,12 +4104,13 @@ extension AppModel {
     }
 
     /// Links the suggested event to the recording, as the Calendar page's Record does (its end prompts a stop with
-    /// "Stop at event end"), and names the recording after it.
+    /// "Stop at event end"), and names the recording after it and stores its invitees.
     func acceptCalendarSuggestion() {
         guard let event = calendarSuggestion, endWatch != nil else { return }
         recordingEvent = event
         feedEventEnd()
         setRecordingTitle(event.title)
+        engine.setAttendees(event.attendees)
         calendarSuggestion = nil
     }
 

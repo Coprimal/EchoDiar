@@ -35,6 +35,24 @@ public struct CalendarEvent: Sendable, Hashable, Identifiable {
         self.confirmed = confirmed
         self.attendees = attendees
     }
+
+    /// Most invitees kept.
+    public static let maxAttendees = 20
+
+    /// Longest invitee name kept, in Unicode scalars: whoever sends the invite sets it.
+    public static let maxAttendeeNameLength = 100
+
+    /// Invitees' names as stored and shown: each on one line and trimmed; blank names and any name with an `@` (an
+    /// email; checked on the whole name) are left out; the rest are cut to their first `maxAttendeeNameLength` Unicode
+    /// scalars (nothing appended), at most `maxAttendees` kept, in order.
+    public static func cleanAttendees(_ names: [String]) -> [String] {
+        let cleaned = names
+            .map { $0.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.contains("@") }
+            .map { String($0.unicodeScalars.prefix(maxAttendeeNameLength)) }
+            .prefix(maxAttendees)
+        return Array(cleaned)
+    }
 }
 
 /// Decides when a calendar event should start a recording. Pure: the caller feeds events with `update` and asks

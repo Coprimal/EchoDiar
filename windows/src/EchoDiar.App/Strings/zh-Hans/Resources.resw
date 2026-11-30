@@ -78,6 +78,10 @@
     <value>AI 回答语言</value>
     <comment>AI answer language</comment>
   </data>
+  <data name="AIApps" xml:space="preserve">
+    <value>AI 应用</value>
+    <comment>AI apps</comment>
+  </data>
   <data name="AIModelsSummariesAndChat" xml:space="preserve">
     <value>AI 模型（摘要和聊天）</value>
     <comment>AI models (summaries and chat)</comment>
@@ -142,6 +146,10 @@
     <value>添加端点</value>
     <comment>Add Endpoint</comment>
   </data>
+  <data name="AddItToClaudeDesktopSConfigFileThenRestartClaudeDesktop" xml:space="preserve">
+    <value>将其添加到 Claude Desktop 的配置文件中，然后重新启动 Claude Desktop。</value>
+    <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
+  </data>
   <data name="AddPrompt" xml:space="preserve">
     <value>添加提示词</value>
     <comment>Add Prompt</comment>
@@ -198,6 +206,10 @@
     <value>允许…</value>
     <comment>Allow…</comment>
   </data>
+  <data name="AllowAIAppsToReadYourLibraryMCP" xml:space="preserve">
+    <value>允许 AI 应用读取你的资料库（MCP）</value>
+    <comment>Allow AI apps to read your library (MCP)</comment>
+  </data>
   <data name="AllowCamera" xml:space="preserve">
     <value>允许使用摄像头</value>
     <comment>Allow Camera</comment>
@@ -237,6 +249,14 @@
   <data name="AlwaysRecord" xml:space="preserve">
     <value>始终录制</value>
     <comment>Always record</comment>
+  </data>
+  <data name="AlwaysWorksEvenWithURLCommandsOff" xml:space="preserve">
+    <value>始终有效，即使 URL 命令已关闭。</value>
+    <comment>Always works, even with URL commands off.</comment>
+  </data>
+  <data name="AnAIAppYouConnectCanListSearchAndReadYourTranscriptsSummarie" xml:space="preserve">
+    <value>你连接的 AI 应用可以列出、搜索和读取你的转写文本、摘要和笔记。只读：它永远无法录制、更改或删除任何内容。</value>
+    <comment>An AI app you connect can list, search and read your transcripts, summaries and notes. Read only: it can never record, change or delete anything.</comment>
   </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>正在生成回答。</value>
@@ -289,6 +309,10 @@
   <data name="AnswersQuestionsAboutAllYourTranscribedConversationsCitingTh_2" xml:space="preserve">
     <value>回答关于你所有已转写对话的问题，并注明出处对话和时间点。除非你选择 API 嵌入服务，否则索引会保留在这台电脑上。</value>
     <comment>Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this PC unless you pick an API embedder.</comment>
+  </data>
+  <data name="AnyAppOrWebPageCanOpenTheseLinksSoTheyAreOffByDefault" xml:space="preserve">
+    <value>任何应用或网页都可以打开这些链接，因此它们默认关闭。</value>
+    <comment>Any app or web page can open these links, so they are off by default.</comment>
   </data>
   <data name="ApiKeyHeader" xml:space="preserve">
     <value>api-key 标头</value>
@@ -702,6 +726,10 @@
     <value>选择要录制的内容和语言</value>
     <comment>Choose what to record and the language</comment>
   </data>
+  <data name="ClaudeDesktop" xml:space="preserve">
+    <value>Claude Desktop</value>
+    <comment>Claude Desktop</comment>
+  </data>
   <data name="ClearSearch" xml:space="preserve">
     <value>清除搜索</value>
     <comment>Clear search</comment>
@@ -857,6 +885,10 @@
   <data name="CopyAsPrompt" xml:space="preserve">
     <value>拷贝为提示词</value>
     <comment>Copy as prompt</comment>
+  </data>
+  <data name="CopyConfigForClaudeDesktop" xml:space="preserve">
+    <value>拷贝 Claude Desktop 配置</value>
+    <comment>Copy config for Claude Desktop</comment>
   </data>
   <data name="CopyConsentMessage" xml:space="preserve">
     <value>拷贝告知消息</value>
@@ -1493,6 +1525,10 @@
   <data name="Exporting" xml:space="preserve">
     <value>正在导出…</value>
     <comment>Exporting…</comment>
+  </data>
+  <data name="ExternalAccess" xml:space="preserve">
+    <value>外部访问</value>
+    <comment>External access</comment>
   </data>
   <data name="ExtraHeaders" xml:space="preserve">
     <value>额外标头</value>
@@ -2170,6 +2206,10 @@
     <value>在任意应用中标记录音的当前时间点。</value>
     <comment>Marks the current moment of the recording from any app.</comment>
   </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingInEchoDiar" xml:space="preserve">
+    <value>在 EchoDiar 中标记录音的当前时间点。</value>
+    <comment>Marks the current moment of the recording in EchoDiar.</comment>
+  </data>
   <data name="Me" xml:space="preserve">
     <value>我</value>
     <comment>Me</comment>
@@ -2301,6 +2341,10 @@
   <data name="MomentMarked" xml:space="preserve">
     <value>已标记时间点</value>
     <comment>Moment marked</comment>
+  </data>
+  <data name="MomentMarked_2" xml:space="preserve">
+    <value>已标记时间点。</value>
+    <comment>Moment marked.</comment>
   </data>
   <data name="Moments" xml:space="preserve">
     <value>时间点</value>
@@ -2646,6 +2690,10 @@
     <value>无需下载。排序比上方的模型粗略。</value>
     <comment>Nothing to download. Rougher ranking than the models above.</comment>
   </data>
+  <data name="NothingWasMarkedNoRecordingIsRunning" xml:space="preserve">
+    <value>未标记任何内容：当前没有正在进行的录音。</value>
+    <comment>Nothing was marked: no recording is running.</comment>
+  </data>
   <data name="NotificationsAreOffForEchoDiarInSystemSettings" xml:space="preserve">
     <value>EchoDiar 的通知已在“系统设置”中关闭。</value>
     <comment>Notifications are off for EchoDiar in System Settings.</comment>
@@ -2669,6 +2717,10 @@
   <data name="Off" xml:space="preserve">
     <value>关闭</value>
     <comment>Off</comment>
+  </data>
+  <data name="OffByDefaultAIAppsReachEchoDiarThroughItsMCPServer" xml:space="preserve">
+    <value>默认关闭。AI 应用通过 EchoDiar 的 MCP 服务器访问它。</value>
+    <comment>Off by default. AI apps reach EchoDiar through its MCP server.</comment>
   </data>
   <data name="OffEachCatchUpAddsWhatWasSaidSinceThePreviousOneOnEachOneRea" xml:space="preserve">
     <value>关闭：每次回顾只补充上次之后说的内容。打开：每次都重新读取整段录音。</value>
@@ -2749,6 +2801,10 @@
   <data name="Open" xml:space="preserve">
     <value>打开</value>
     <comment>Open</comment>
+  </data>
+  <data name="OpenAConversation" xml:space="preserve">
+    <value>打开一个对话</value>
+    <comment>Open a conversation</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode 会拒绝所有工具，但你的 OpenCode 配置中的 MCP 服务器仍会启动（其工具会被拒绝）。</value>
@@ -3478,6 +3534,10 @@
     <value>会议应用中的屏幕共享也会显示它。</value>
     <comment>Screen sharing in meeting apps shows it too.</comment>
   </data>
+  <data name="ScriptsAndOtherAppsCanOpenEchodiarLinksTheRecordingLinksWork" xml:space="preserve">
+    <value>脚本和其他应用可以打开 echodiar:// 链接。录音链接仅在此选项开启时有效。</value>
+    <comment>Scripts and other apps can open echodiar:// links. The recording links work only while this is on.</comment>
+  </data>
   <data name="Search" xml:space="preserve">
     <value>搜索</value>
     <comment>Search</comment>
@@ -3782,6 +3842,10 @@
     <value>开始新聊天</value>
     <comment>Start a fresh chat</comment>
   </data>
+  <data name="StartOrStopRecording" xml:space="preserve">
+    <value>开始或停止录音</value>
+    <comment>Start or stop recording</comment>
+  </data>
   <data name="StartRecording" xml:space="preserve">
     <value>开始录音</value>
     <comment>Start Recording</comment>
@@ -3797,6 +3861,10 @@
   <data name="StartsOrStopsRecordingFromAnyApp" xml:space="preserve">
     <value>在任意应用中开始或停止录音。</value>
     <comment>Starts or stops recording from any app.</comment>
+  </data>
+  <data name="StartsRecordingInEchoDiarAsRecordDoes" xml:space="preserve">
+    <value>在 EchoDiar 中开始录音，与“录制”相同。</value>
+    <comment>Starts recording in EchoDiar, as Record does.</comment>
   </data>
   <data name="StepLldOfLld" xml:space="preserve">
     <value>第 {0} 步，共 {1} 步</value>
@@ -3897,6 +3965,10 @@
   <data name="StoppingInLldS" xml:space="preserve">
     <value>{0} 秒后停止</value>
     <comment>Stopping in %lld s</comment>
+  </data>
+  <data name="StopsTheRecordingInEchoDiar" xml:space="preserve">
+    <value>停止 EchoDiar 中的录音。</value>
+    <comment>Stops the recording in EchoDiar.</comment>
   </data>
   <data name="Storage" xml:space="preserve">
     <value>存储空间</value>
@@ -4658,6 +4730,14 @@
     <value>输入模型 ID 并按下回车键，或载入模型以从中选择。</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
   </data>
+  <data name="URLCommands" xml:space="preserve">
+    <value>URL 命令</value>
+    <comment>URL commands</comment>
+  </data>
+  <data name="URLCommandsCanStartAndStopRecording" xml:space="preserve">
+    <value>URL 命令可以开始和停止录音</value>
+    <comment>URL commands can start and stop recording</comment>
+  </data>
   <data name="UnavailableDevice" xml:space="preserve">
     <value>不可用的设备</value>
     <comment>Unavailable device</comment>
@@ -4893,6 +4973,10 @@
   <data name="WelcomeToEchoDiar" xml:space="preserve">
     <value>欢迎使用 EchoDiar</value>
     <comment>Welcome to EchoDiar</comment>
+  </data>
+  <data name="WhatAConnectedAIAppReadsMayBeSentToThatAppSOwnAIProviderTran" xml:space="preserve">
+    <value>已连接的 AI 应用读取的内容可能会发送给该应用自己的 AI 提供商。转写文本包含他人说的话：请告知你录制的对象。</value>
+    <comment>What a connected AI app reads may be sent to that app's own AI provider. Transcripts hold other people's words: tell the people you record.</comment>
   </data>
   <data name="WhatAreMyOpenActionItems" xml:space="preserve">
     <value>我还有哪些未完成的待办事项？</value>

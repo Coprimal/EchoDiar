@@ -267,6 +267,15 @@ struct SettingsSearchItem: Identifiable {
               + ShortcutsSettingsView.inAppShortcuts.flatMap { [$0.action.key, String(localized: $0.action)] },
               tab: .shortcuts),
 
+        // External access
+        .init(title: "Allow AI apps to read your library (MCP)",
+              keywords: ["MCP", "Model Context Protocol", "AI apps", "Claude Desktop", "external access", "read only",
+                         "integration", "config"],
+              tab: .externalAccess),
+        .init(title: "URL commands can start and stop recording",
+              keywords: ["URL", "URL scheme", "echodiar://", "deep link", "link", "automation", "script", "record"],
+              tab: .externalAccess),
+
         // About
         .init(title: "Version", keywords: ["about", "build", "update"], tab: .about),
         .init(title: "Licensed under AGPL-3.0", keywords: ["license", "open source"], tab: .about),

@@ -78,6 +78,10 @@
     <value>Ngôn ngữ trả lời của AI</value>
     <comment>AI answer language</comment>
   </data>
+  <data name="AIApps" xml:space="preserve">
+    <value>Ứng dụng AI</value>
+    <comment>AI apps</comment>
+  </data>
   <data name="AIModelsSummariesAndChat" xml:space="preserve">
     <value>Mô hình AI (tóm tắt và trò chuyện)</value>
     <comment>AI models (summaries and chat)</comment>
@@ -142,6 +146,10 @@
     <value>Thêm endpoint</value>
     <comment>Add Endpoint</comment>
   </data>
+  <data name="AddItToClaudeDesktopSConfigFileThenRestartClaudeDesktop" xml:space="preserve">
+    <value>Thêm cấu hình này vào tệp cấu hình của Claude Desktop, rồi khởi động lại Claude Desktop.</value>
+    <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
+  </data>
   <data name="AddPrompt" xml:space="preserve">
     <value>Thêm lời nhắc</value>
     <comment>Add Prompt</comment>
@@ -198,6 +206,10 @@
     <value>Cho phép…</value>
     <comment>Allow…</comment>
   </data>
+  <data name="AllowAIAppsToReadYourLibraryMCP" xml:space="preserve">
+    <value>Cho phép ứng dụng AI đọc thư viện của bạn (MCP)</value>
+    <comment>Allow AI apps to read your library (MCP)</comment>
+  </data>
   <data name="AllowCamera" xml:space="preserve">
     <value>Cho phép camera</value>
     <comment>Allow Camera</comment>
@@ -237,6 +249,14 @@
   <data name="AlwaysRecord" xml:space="preserve">
     <value>Luôn ghi âm</value>
     <comment>Always record</comment>
+  </data>
+  <data name="AlwaysWorksEvenWithURLCommandsOff" xml:space="preserve">
+    <value>Luôn hoạt động, kể cả khi lệnh URL bị tắt.</value>
+    <comment>Always works, even with URL commands off.</comment>
+  </data>
+  <data name="AnAIAppYouConnectCanListSearchAndReadYourTranscriptsSummarie" xml:space="preserve">
+    <value>Ứng dụng AI bạn kết nối có thể liệt kê, tìm kiếm và đọc các bản chép lời, bản tóm tắt và ghi chú của bạn. Chỉ đọc: ứng dụng đó không bao giờ có thể ghi âm, thay đổi hay xoá bất cứ thứ gì.</value>
+    <comment>An AI app you connect can list, search and read your transcripts, summaries and notes. Read only: it can never record, change or delete anything.</comment>
   </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>Đang viết câu trả lời.</value>
@@ -289,6 +309,10 @@
   <data name="AnswersQuestionsAboutAllYourTranscribedConversationsCitingTh_2" xml:space="preserve">
     <value>Trả lời câu hỏi về mọi cuộc hội thoại đã chép lời của bạn, kèm trích dẫn cuộc hội thoại và thời điểm. Chỉ mục được giữ trên máy tính này, trừ khi bạn chọn một trình nhúng qua API.</value>
     <comment>Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this PC unless you pick an API embedder.</comment>
+  </data>
+  <data name="AnyAppOrWebPageCanOpenTheseLinksSoTheyAreOffByDefault" xml:space="preserve">
+    <value>Bất kỳ ứng dụng hay trang web nào cũng có thể mở các liên kết này, nên chúng mặc định bị tắt.</value>
+    <comment>Any app or web page can open these links, so they are off by default.</comment>
   </data>
   <data name="ApiKeyHeader" xml:space="preserve">
     <value>Header api-key</value>
@@ -702,6 +726,10 @@
     <value>Chọn nội dung cần ghi âm và ngôn ngữ</value>
     <comment>Choose what to record and the language</comment>
   </data>
+  <data name="ClaudeDesktop" xml:space="preserve">
+    <value>Claude Desktop</value>
+    <comment>Claude Desktop</comment>
+  </data>
   <data name="ClearSearch" xml:space="preserve">
     <value>Xoá tìm kiếm</value>
     <comment>Clear search</comment>
@@ -857,6 +885,10 @@
   <data name="CopyAsPrompt" xml:space="preserve">
     <value>Sao chép thành lời nhắc</value>
     <comment>Copy as prompt</comment>
+  </data>
+  <data name="CopyConfigForClaudeDesktop" xml:space="preserve">
+    <value>Sao chép cấu hình cho Claude Desktop</value>
+    <comment>Copy config for Claude Desktop</comment>
   </data>
   <data name="CopyConsentMessage" xml:space="preserve">
     <value>Sao chép lời xin đồng ý</value>
@@ -1493,6 +1525,10 @@
   <data name="Exporting" xml:space="preserve">
     <value>Đang xuất…</value>
     <comment>Exporting…</comment>
+  </data>
+  <data name="ExternalAccess" xml:space="preserve">
+    <value>Truy cập từ bên ngoài</value>
+    <comment>External access</comment>
   </data>
   <data name="ExtraHeaders" xml:space="preserve">
     <value>Header bổ sung</value>
@@ -2170,6 +2206,10 @@
     <value>Đánh dấu thời điểm hiện tại của bản ghi âm từ bất kỳ ứng dụng nào.</value>
     <comment>Marks the current moment of the recording from any app.</comment>
   </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingInEchoDiar" xml:space="preserve">
+    <value>Đánh dấu thời điểm hiện tại của bản ghi âm trong EchoDiar.</value>
+    <comment>Marks the current moment of the recording in EchoDiar.</comment>
+  </data>
   <data name="Me" xml:space="preserve">
     <value>Tôi</value>
     <comment>Me</comment>
@@ -2301,6 +2341,10 @@
   <data name="MomentMarked" xml:space="preserve">
     <value>Đã đánh dấu thời điểm</value>
     <comment>Moment marked</comment>
+  </data>
+  <data name="MomentMarked_2" xml:space="preserve">
+    <value>Đã đánh dấu thời điểm.</value>
+    <comment>Moment marked.</comment>
   </data>
   <data name="Moments" xml:space="preserve">
     <value>Các thời điểm</value>
@@ -2646,6 +2690,10 @@
     <value>Không cần tải về. Xếp hạng kém chính xác hơn các mô hình ở trên.</value>
     <comment>Nothing to download. Rougher ranking than the models above.</comment>
   </data>
+  <data name="NothingWasMarkedNoRecordingIsRunning" xml:space="preserve">
+    <value>Chưa đánh dấu gì: không có bản ghi âm nào đang diễn ra.</value>
+    <comment>Nothing was marked: no recording is running.</comment>
+  </data>
   <data name="NotificationsAreOffForEchoDiarInSystemSettings" xml:space="preserve">
     <value>Thông báo của EchoDiar đang tắt trong Cài đặt hệ thống.</value>
     <comment>Notifications are off for EchoDiar in System Settings.</comment>
@@ -2669,6 +2717,10 @@
   <data name="Off" xml:space="preserve">
     <value>Tắt</value>
     <comment>Off</comment>
+  </data>
+  <data name="OffByDefaultAIAppsReachEchoDiarThroughItsMCPServer" xml:space="preserve">
+    <value>Mặc định tắt. Ứng dụng AI truy cập EchoDiar qua máy chủ MCP của EchoDiar.</value>
+    <comment>Off by default. AI apps reach EchoDiar through its MCP server.</comment>
   </data>
   <data name="OffEachCatchUpAddsWhatWasSaidSinceThePreviousOneOnEachOneRea" xml:space="preserve">
     <value>Tắt: mỗi bản tóm tắt nhanh chỉ thêm những gì được nói kể từ bản trước. Bật: mỗi bản đọc lại toàn bộ bản ghi âm.</value>
@@ -2749,6 +2801,10 @@
   <data name="Open" xml:space="preserve">
     <value>Mở</value>
     <comment>Open</comment>
+  </data>
+  <data name="OpenAConversation" xml:space="preserve">
+    <value>Mở một cuộc hội thoại</value>
+    <comment>Open a conversation</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode từ chối mọi công cụ, nhưng các máy chủ MCP trong cấu hình OpenCode của bạn vẫn khởi động (các công cụ của chúng bị từ chối).</value>
@@ -3478,6 +3534,10 @@
     <value>Chia sẻ màn hình trong ứng dụng họp cũng sẽ hiển thị chỉ báo.</value>
     <comment>Screen sharing in meeting apps shows it too.</comment>
   </data>
+  <data name="ScriptsAndOtherAppsCanOpenEchodiarLinksTheRecordingLinksWork" xml:space="preserve">
+    <value>Tập lệnh và các ứng dụng khác có thể mở liên kết echodiar://. Các liên kết ghi âm chỉ hoạt động khi tuỳ chọn này được bật.</value>
+    <comment>Scripts and other apps can open echodiar:// links. The recording links work only while this is on.</comment>
+  </data>
   <data name="Search" xml:space="preserve">
     <value>Tìm kiếm</value>
     <comment>Search</comment>
@@ -3782,6 +3842,10 @@
     <value>Bắt đầu cuộc trò chuyện mới</value>
     <comment>Start a fresh chat</comment>
   </data>
+  <data name="StartOrStopRecording" xml:space="preserve">
+    <value>Bắt đầu hoặc dừng ghi âm</value>
+    <comment>Start or stop recording</comment>
+  </data>
   <data name="StartRecording" xml:space="preserve">
     <value>Bắt đầu ghi âm</value>
     <comment>Start Recording</comment>
@@ -3797,6 +3861,10 @@
   <data name="StartsOrStopsRecordingFromAnyApp" xml:space="preserve">
     <value>Bắt đầu hoặc dừng ghi âm từ bất kỳ ứng dụng nào.</value>
     <comment>Starts or stops recording from any app.</comment>
+  </data>
+  <data name="StartsRecordingInEchoDiarAsRecordDoes" xml:space="preserve">
+    <value>Bắt đầu ghi âm trong EchoDiar, như nút Ghi âm.</value>
+    <comment>Starts recording in EchoDiar, as Record does.</comment>
   </data>
   <data name="StepLldOfLld" xml:space="preserve">
     <value>Bước {0} trên {1}</value>
@@ -3897,6 +3965,10 @@
   <data name="StoppingInLldS" xml:space="preserve">
     <value>Dừng sau {0} giây</value>
     <comment>Stopping in %lld s</comment>
+  </data>
+  <data name="StopsTheRecordingInEchoDiar" xml:space="preserve">
+    <value>Dừng ghi âm trong EchoDiar.</value>
+    <comment>Stops the recording in EchoDiar.</comment>
   </data>
   <data name="Storage" xml:space="preserve">
     <value>Dung lượng</value>
@@ -4658,6 +4730,14 @@
     <value>Nhập ID mô hình rồi nhấn Return, hoặc tải danh sách mô hình để chọn.</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
   </data>
+  <data name="URLCommands" xml:space="preserve">
+    <value>Lệnh URL</value>
+    <comment>URL commands</comment>
+  </data>
+  <data name="URLCommandsCanStartAndStopRecording" xml:space="preserve">
+    <value>Lệnh URL có thể bắt đầu và dừng ghi âm</value>
+    <comment>URL commands can start and stop recording</comment>
+  </data>
   <data name="UnavailableDevice" xml:space="preserve">
     <value>Thiết bị không khả dụng</value>
     <comment>Unavailable device</comment>
@@ -4893,6 +4973,10 @@
   <data name="WelcomeToEchoDiar" xml:space="preserve">
     <value>Chào mừng bạn đến với EchoDiar</value>
     <comment>Welcome to EchoDiar</comment>
+  </data>
+  <data name="WhatAConnectedAIAppReadsMayBeSentToThatAppSOwnAIProviderTran" xml:space="preserve">
+    <value>Những gì ứng dụng AI đã kết nối đọc được có thể được gửi đến nhà cung cấp AI riêng của ứng dụng đó. Bản chép lời chứa lời nói của người khác: hãy báo cho những người bạn ghi âm.</value>
+    <comment>What a connected AI app reads may be sent to that app's own AI provider. Transcripts hold other people's words: tell the people you record.</comment>
   </data>
   <data name="WhatAreMyOpenActionItems" xml:space="preserve">
     <value>Tôi còn những đầu việc nào chưa xong?</value>

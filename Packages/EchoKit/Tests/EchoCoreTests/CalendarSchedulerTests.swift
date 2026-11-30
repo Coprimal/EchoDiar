@@ -99,4 +99,22 @@ struct CalendarSchedulerTests {
         #expect(configuration.stopAtEventEnd)
         #expect(CalendarScheduler.Configuration(stopAfterEndMinutes: 999).effectiveStopAfterEndMinutes == 120)
     }
+
+    /// Invite names are untrusted: no emails, no blank or multi-line names stored in `session.json`.
+    @Test func attendeesKeepDisplayNamesOnly() {
+        let names = [
+            "  Nguyễn Thị Hương ", "", " \n ", "anna@example.com", "Bob <bob@example.com>", "Line\none", "Anna Berg",
+        ]
+        #expect(CalendarEvent.cleanAttendees(names) == ["Nguyễn Thị Hương", "Line one", "Anna Berg"])
+    }
+
+    @Test func attendeesAreCappedInCountAndLength() {
+        // 99 ASCII scalars then a four-byte emoji on the boundary: it is kept whole, the scalar after it is cut.
+        let long = String(repeating: "a", count: 99) + "😀" + "b"
+        let cleaned = CalendarEvent.cleanAttendees([long] + (1...25).map { "Person \($0)" })
+        #expect(cleaned.count == 20)
+        #expect(cleaned[0] == String(repeating: "a", count: 99) + "😀")
+        #expect(cleaned[0].unicodeScalars.count == 100)
+        #expect(cleaned.last == "Person 19")
+    }
 }

@@ -78,6 +78,10 @@
     <value>Idioma de las respuestas de la IA</value>
     <comment>AI answer language</comment>
   </data>
+  <data name="AIApps" xml:space="preserve">
+    <value>Apps de IA</value>
+    <comment>AI apps</comment>
+  </data>
   <data name="AIModelsSummariesAndChat" xml:space="preserve">
     <value>Modelos de IA (resúmenes y chat)</value>
     <comment>AI models (summaries and chat)</comment>
@@ -141,6 +145,10 @@
   <data name="AddEndpoint" xml:space="preserve">
     <value>Añadir endpoint</value>
     <comment>Add Endpoint</comment>
+  </data>
+  <data name="AddItToClaudeDesktopSConfigFileThenRestartClaudeDesktop" xml:space="preserve">
+    <value>Añádela al archivo de configuración de Claude Desktop y reinicia Claude Desktop.</value>
+    <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
   </data>
   <data name="AddPrompt" xml:space="preserve">
     <value>Añadir prompt</value>
@@ -222,6 +230,10 @@
     <value>Permitir…</value>
     <comment>Allow…</comment>
   </data>
+  <data name="AllowAIAppsToReadYourLibraryMCP" xml:space="preserve">
+    <value>Permitir que las apps de IA lean tu biblioteca (MCP)</value>
+    <comment>Allow AI apps to read your library (MCP)</comment>
+  </data>
   <data name="AllowCamera" xml:space="preserve">
     <value>Permitir cámara</value>
     <comment>Allow Camera</comment>
@@ -261,6 +273,14 @@
   <data name="AlwaysRecord" xml:space="preserve">
     <value>Grabar siempre</value>
     <comment>Always record</comment>
+  </data>
+  <data name="AlwaysWorksEvenWithURLCommandsOff" xml:space="preserve">
+    <value>Funciona siempre, incluso con los comandos URL desactivados.</value>
+    <comment>Always works, even with URL commands off.</comment>
+  </data>
+  <data name="AnAIAppYouConnectCanListSearchAndReadYourTranscriptsSummarie" xml:space="preserve">
+    <value>Una app de IA que conectes puede listar, buscar y leer tus transcripciones, resúmenes y notas. Solo lectura: nunca puede grabar, cambiar ni eliminar nada.</value>
+    <comment>An AI app you connect can list, search and read your transcripts, summaries and notes. Read only: it can never record, change or delete anything.</comment>
   </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>Se está escribiendo una respuesta.</value>
@@ -313,6 +333,10 @@
   <data name="AnswersQuestionsAboutAllYourTranscribedConversationsCitingTh_2" xml:space="preserve">
     <value>Responde a preguntas sobre todas tus conversaciones transcritas, citando la conversación y el momento. El índice se queda en este PC salvo que elijas un modelo de embeddings por API.</value>
     <comment>Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this PC unless you pick an API embedder.</comment>
+  </data>
+  <data name="AnyAppOrWebPageCanOpenTheseLinksSoTheyAreOffByDefault" xml:space="preserve">
+    <value>Cualquier app o página web puede abrir estos enlaces, así que están desactivados por omisión.</value>
+    <comment>Any app or web page can open these links, so they are off by default.</comment>
   </data>
   <data name="ApiKeyHeader" xml:space="preserve">
     <value>Encabezado api-key</value>
@@ -726,6 +750,10 @@
     <value>Elige qué grabar y el idioma</value>
     <comment>Choose what to record and the language</comment>
   </data>
+  <data name="ClaudeDesktop" xml:space="preserve">
+    <value>Claude Desktop</value>
+    <comment>Claude Desktop</comment>
+  </data>
   <data name="ClearSearch" xml:space="preserve">
     <value>Borrar la búsqueda</value>
     <comment>Clear search</comment>
@@ -881,6 +909,10 @@
   <data name="CopyAsPrompt" xml:space="preserve">
     <value>Copiar como prompt</value>
     <comment>Copy as prompt</comment>
+  </data>
+  <data name="CopyConfigForClaudeDesktop" xml:space="preserve">
+    <value>Copiar la configuración para Claude Desktop</value>
+    <comment>Copy config for Claude Desktop</comment>
   </data>
   <data name="CopyConsentMessage" xml:space="preserve">
     <value>Copiar mensaje de consentimiento</value>
@@ -1545,6 +1577,10 @@
   <data name="Exporting" xml:space="preserve">
     <value>Exportando…</value>
     <comment>Exporting…</comment>
+  </data>
+  <data name="ExternalAccess" xml:space="preserve">
+    <value>Acceso externo</value>
+    <comment>External access</comment>
   </data>
   <data name="ExtraHeaders" xml:space="preserve">
     <value>Encabezados adicionales</value>
@@ -2270,6 +2306,10 @@
     <value>Marca el momento actual de la grabación desde cualquier app.</value>
     <comment>Marks the current moment of the recording from any app.</comment>
   </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingInEchoDiar" xml:space="preserve">
+    <value>Marca el momento actual de la grabación en EchoDiar.</value>
+    <comment>Marks the current moment of the recording in EchoDiar.</comment>
+  </data>
   <data name="Me" xml:space="preserve">
     <value>Yo</value>
     <comment>Me</comment>
@@ -2401,6 +2441,10 @@
   <data name="MomentMarked" xml:space="preserve">
     <value>Momento marcado</value>
     <comment>Moment marked</comment>
+  </data>
+  <data name="MomentMarked_2" xml:space="preserve">
+    <value>Momento marcado.</value>
+    <comment>Moment marked.</comment>
   </data>
   <data name="Moments" xml:space="preserve">
     <value>Momentos</value>
@@ -2750,6 +2794,10 @@
     <value>Nada que descargar. Clasificación menos precisa que la de los modelos de arriba.</value>
     <comment>Nothing to download. Rougher ranking than the models above.</comment>
   </data>
+  <data name="NothingWasMarkedNoRecordingIsRunning" xml:space="preserve">
+    <value>No se marcó nada: no hay ninguna grabación en curso.</value>
+    <comment>Nothing was marked: no recording is running.</comment>
+  </data>
   <data name="NotificationsAreOffForEchoDiarInSystemSettings" xml:space="preserve">
     <value>Las notificaciones de EchoDiar están desactivadas en Ajustes del Sistema.</value>
     <comment>Notifications are off for EchoDiar in System Settings.</comment>
@@ -2773,6 +2821,10 @@
   <data name="Off" xml:space="preserve">
     <value>Desactivado</value>
     <comment>Off</comment>
+  </data>
+  <data name="OffByDefaultAIAppsReachEchoDiarThroughItsMCPServer" xml:space="preserve">
+    <value>Desactivado por omisión. Las apps de IA acceden a EchoDiar a través de su servidor MCP.</value>
+    <comment>Off by default. AI apps reach EchoDiar through its MCP server.</comment>
   </data>
   <data name="OffEachCatchUpAddsWhatWasSaidSinceThePreviousOneOnEachOneRea" xml:space="preserve">
     <value>Desactivado: cada puesta al día añade lo dicho desde la anterior. Activado: cada una vuelve a leer toda la grabación.</value>
@@ -2853,6 +2905,10 @@
   <data name="Open" xml:space="preserve">
     <value>Abrir</value>
     <comment>Open</comment>
+  </data>
+  <data name="OpenAConversation" xml:space="preserve">
+    <value>Abrir una conversación</value>
+    <comment>Open a conversation</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode deniega todas las herramientas, pero los servidores MCP de tu configuración de OpenCode se siguen iniciando (sus herramientas se deniegan).</value>
@@ -3582,6 +3638,10 @@
     <value>Compartir pantalla en apps de reuniones también lo muestra.</value>
     <comment>Screen sharing in meeting apps shows it too.</comment>
   </data>
+  <data name="ScriptsAndOtherAppsCanOpenEchodiarLinksTheRecordingLinksWork" xml:space="preserve">
+    <value>Los scripts y otras apps pueden abrir enlaces echodiar://. Los enlaces de grabación solo funcionan mientras esta opción está activada.</value>
+    <comment>Scripts and other apps can open echodiar:// links. The recording links work only while this is on.</comment>
+  </data>
   <data name="Search" xml:space="preserve">
     <value>Buscar</value>
     <comment>Search</comment>
@@ -3886,6 +3946,10 @@
     <value>Empezar un chat nuevo</value>
     <comment>Start a fresh chat</comment>
   </data>
+  <data name="StartOrStopRecording" xml:space="preserve">
+    <value>Iniciar o detener la grabación</value>
+    <comment>Start or stop recording</comment>
+  </data>
   <data name="StartRecording" xml:space="preserve">
     <value>Iniciar grabación</value>
     <comment>Start Recording</comment>
@@ -3901,6 +3965,10 @@
   <data name="StartsOrStopsRecordingFromAnyApp" xml:space="preserve">
     <value>Inicia o detiene la grabación desde cualquier app.</value>
     <comment>Starts or stops recording from any app.</comment>
+  </data>
+  <data name="StartsRecordingInEchoDiarAsRecordDoes" xml:space="preserve">
+    <value>Inicia la grabación en EchoDiar, como Grabar.</value>
+    <comment>Starts recording in EchoDiar, as Record does.</comment>
   </data>
   <data name="StepLldOfLld" xml:space="preserve">
     <value>Paso {0} de {1}</value>
@@ -4001,6 +4069,10 @@
   <data name="StoppingInLldS" xml:space="preserve">
     <value>Se detiene en {0} s</value>
     <comment>Stopping in %lld s</comment>
+  </data>
+  <data name="StopsTheRecordingInEchoDiar" xml:space="preserve">
+    <value>Detiene la grabación en EchoDiar.</value>
+    <comment>Stops the recording in EchoDiar.</comment>
   </data>
   <data name="Storage" xml:space="preserve">
     <value>Almacenamiento</value>
@@ -4826,6 +4898,14 @@
     <value>Escribe un ID de modelo y pulsa Retorno, o carga los modelos para elegir uno.</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
   </data>
+  <data name="URLCommands" xml:space="preserve">
+    <value>Comandos URL</value>
+    <comment>URL commands</comment>
+  </data>
+  <data name="URLCommandsCanStartAndStopRecording" xml:space="preserve">
+    <value>Los comandos URL pueden iniciar y detener la grabación</value>
+    <comment>URL commands can start and stop recording</comment>
+  </data>
   <data name="UnavailableDevice" xml:space="preserve">
     <value>Dispositivo no disponible</value>
     <comment>Unavailable device</comment>
@@ -5061,6 +5141,10 @@
   <data name="WelcomeToEchoDiar" xml:space="preserve">
     <value>Te damos la bienvenida a EchoDiar</value>
     <comment>Welcome to EchoDiar</comment>
+  </data>
+  <data name="WhatAConnectedAIAppReadsMayBeSentToThatAppSOwnAIProviderTran" xml:space="preserve">
+    <value>Lo que lee una app de IA conectada puede enviarse al proveedor de IA propio de esa app. Las transcripciones contienen palabras de otras personas: avisa a las personas que grabas.</value>
+    <comment>What a connected AI app reads may be sent to that app's own AI provider. Transcripts hold other people's words: tell the people you record.</comment>
   </data>
   <data name="WhatAreMyOpenActionItems" xml:space="preserve">
     <value>¿Qué tareas pendientes tengo?</value>

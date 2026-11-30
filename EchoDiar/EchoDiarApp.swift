@@ -36,6 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// `echodiar://` URLs that arrived before `model.start()` (a launch by a URL), handled in order after it. Dropped
     /// when the app does not start the model (XCTest, a harness, another EchoDiar already running).
     private var pendingURLs: [AppURL] = []
+    /// App Intents waiting for `model.start()` (`startedModel()`), resumed at the same point as `pendingURLs`.
+    private var startWaiters: [CheckedContinuation<Void, Never>] = []
 
     private var isTesting: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
@@ -97,6 +99,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         modelStarted = true
         for url in pendingURLs { model.handle(url) }
         pendingURLs = []
+        for waiter in startWaiters { waiter.resume() }
+        startWaiters = []
         if !measuring { updater.start() }
     }
 
@@ -110,6 +114,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
             if modelStarted { model.handle(route) } else { pendingURLs.append(route) }
         }
+    }
+
+    /// The model once `model.start()` ran (at once after it), for App Intents: an intent that launched the app acts at
+    /// the same point as a pending URL, after the settings load and with launch recovery known to the model. Never
+    /// returns when the app does not start the model (XCTest, a harness, another EchoDiar already running).
+    func startedModel() async -> AppModel {
+        if !modelStarted { await withCheckedContinuation { startWaiters.append($0) } }
+        return model
     }
 
     /// Another EchoDiar runs: opens it again, which shows its main window (`applicationShouldHandleReopen`) unless this

@@ -183,7 +183,8 @@ public final class RecordingEngine: @unchecked Sendable {
     /// Returns the session folder. Throws if the disk is nearly full or the tap cannot start; the folder is then removed.
     /// `micDeviceUID` nil (or a device that is gone) records the default input.
     /// `probe` marks the session as recorded by the DEBUG `--capture-probe` harness. `title` (e.g. the calendar
-    /// event's) goes into the first `session.json`, trimmed; blank or nil leaves the default title.
+    /// event's) goes into the first `session.json`, trimmed; blank or nil leaves the default title. `attendees` (the
+    /// calendar event's invitees, already cleaned by `CalendarEvent.cleanAttendees`) go into it too.
     /// `skipsTranscription` marks the recording "screen only" in the first `session.json`.
     /// `systemAudio` false records the microphone only: no tap is created (nor reopened at resume or on an output
     /// change), the system channel is written as silence and is never reported as a silent tap.
@@ -191,12 +192,13 @@ public final class RecordingEngine: @unchecked Sendable {
     public func start(
         target: CaptureTarget, language: String, micDeviceUID: String? = nil,
         root: URL = RecordingSession.conversationsRoot, probe: Bool = false, title: String? = nil,
-        skipsTranscription: Bool = false, systemAudio: Bool = true
+        attendees: [String] = [], skipsTranscription: Bool = false, systemAudio: Bool = true
     ) throws -> URL {
         try onQueue {
             try startLocked(
                 target: target, language: language, micDeviceUID: micDeviceUID, root: root, probe: probe,
-                title: Self.normalizedTitle(title), skipsTranscription: skipsTranscription, systemAudio: systemAudio)
+                title: Self.normalizedTitle(title), attendees: attendees, skipsTranscription: skipsTranscription,
+                systemAudio: systemAudio)
         }
     }
 
@@ -241,6 +243,16 @@ public final class RecordingEngine: @unchecked Sendable {
         queue.async { [self] in
             guard state != .idle, var session else { return }
             session.title = title
+            save(session)
+        }
+    }
+
+    /// Sets the recording's invitees in `session.json` (a calendar event linked after start; already cleaned by
+    /// `CalendarEvent.cleanAttendees`). No-op when idle.
+    public func setAttendees(_ attendees: [String]) {
+        queue.async { [self] in
+            guard state != .idle, var session else { return }
+            session.attendees = attendees
             save(session)
         }
     }
@@ -294,7 +306,7 @@ public final class RecordingEngine: @unchecked Sendable {
 
     private func startLocked(
         target: CaptureTarget, language: String, micDeviceUID: String?, root: URL, probe: Bool, title: String?,
-        skipsTranscription: Bool, systemAudio: Bool
+        attendees: [String], skipsTranscription: Bool, systemAudio: Bool
     ) throws -> URL {
         guard state == .idle else { throw RecordingEngineError.alreadyRecording }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -321,6 +333,7 @@ public final class RecordingEngine: @unchecked Sendable {
             title: title,
             skipsTranscription: skipsTranscription
         )
+        session.attendees = attendees
         let folder = session.folder(in: root)
         try session.write(to: folder)
 

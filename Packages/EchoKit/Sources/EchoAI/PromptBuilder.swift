@@ -506,23 +506,11 @@ public enum PromptBuilder {
             + escape(oneLine("Participants: \(names)")) + "\n\n"
     }
 
-    /// Most invitees named in the header.
-    private static let maxAttendees = 20
-
-    /// Longest invitee name in the header, in Unicode scalars: whoever sends the invite sets it.
-    private static let maxAttendeeNameLength = 100
-
-    /// `Invited: Anna Berg, Nguyễn Thị Hương` and a newline, or "" when no name is left. Each name on one line and
-    /// trimmed; blank names and any name with an `@` (an email; checked on the whole name) are left out; the rest are
-    /// cut to their first `maxAttendeeNameLength` Unicode scalars (nothing appended), at most `maxAttendees` kept and
-    /// escaped.
+    /// `Invited: Anna Berg, Nguyễn Thị Hương` and a newline, or "" when no name is left. The names are cleaned again
+    /// with the capture's rules (`CalendarEvent.cleanAttendees`: one line, trimmed, no blank or `@` name, cut to
+    /// `maxAttendeeNameLength` scalars, at most `maxAttendees`), since the file may be hand-edited, then escaped.
     private static func invitedLine(_ attendees: [String]) -> String {
-        let names = attendees
-            .map { oneLine($0).trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && !$0.contains("@") }
-            .map { String($0.unicodeScalars.prefix(maxAttendeeNameLength)) }
-            .prefix(maxAttendees)
-            .map(escape)
+        let names = CalendarEvent.cleanAttendees(attendees).map(escape)
         return names.isEmpty ? "" : "Invited: " + names.joined(separator: ", ") + "\n"
     }
 
