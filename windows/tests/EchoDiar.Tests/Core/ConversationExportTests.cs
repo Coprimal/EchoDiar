@@ -64,5 +64,22 @@ public sealed class ConversationExportTests
         Assert.Equal(expected, markdown);
     }
 
+    [Fact]
+    public void MarkdownMomentsKeepEachLabelOnOneLine()
+    {
+        // Shared input (same as macOS): hand-edited labels with CRLF, CR, LF, U+2028 and U+2029 line breaks.
+        Bookmark[] bookmarks =
+        [
+            new() { Id = Guid.NewGuid(), Time = 1.5, Label = "Agreed:\r\nship\rFriday\nnow\u2028a\u2029b", CreatedAt = CreatedAt },
+            new() { Id = Guid.NewGuid(), Time = 3661.5, Label = "\u2028Budget\u2029", CreatedAt = CreatedAt },
+        ];
+        var markdown = ConversationExport.Markdown("Weekly sync", CreatedAt, [], Name, null, null, TimeZoneInfo.Utc,
+            "Ask Anna.\n", bookmarks);
+        // Shared expected Markdown (same as macOS).
+        const string expected = "# Weekly sync\n\n2026-11-29 14:05\n\n## Notes\n\nAsk Anna.\n\n"
+            + "## Moments\n\n- [00:01] Agreed: ship Friday now a b\n- [1:01:01] Budget\n";
+        Assert.Equal(expected, markdown);
+    }
+
     private static string Name(string speaker) => Names.TryGetValue(speaker, out var name) ? name : speaker;
 }

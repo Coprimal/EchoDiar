@@ -11,6 +11,10 @@ struct CrossPlatformFixturesTests {
     private static let conversationID = UUID(uuidString: "6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B")!
     private static let chatID = UUID(uuidString: "0A1B2C3D-4E5F-4061-8273-94A5B6C7D8E9")!
     private static let catchUpID = UUID(uuidString: "5B0E3C1A-7D2F-4E8B-9A61-2C4D6E8F0A1B")!
+    private static let bookmarkIDs = [
+        UUID(uuidString: "9C8B7A6D-5E4F-4A3B-8C2D-1E0F9A8B7C6D")!,
+        UUID(uuidString: "D1E2F3A4-B5C6-4D7E-8F90-A1B2C3D4E5F6")!,
+    ]
     /// 2026-10-21T09:30:15.25Z: fractional, and exact as a double (and in .NET ticks).
     private static let at = Date(timeIntervalSinceReferenceDate: 814_267_815.25)
     /// The same instant as ISO 8601 stores it, truncated to whole seconds.
@@ -67,6 +71,11 @@ struct CrossPlatformFixturesTests {
                 id: Self.catchUpID, createdAt: Self.at, elapsed: 1234.5, throughLineID: 87, throughTime: 1220,
                 fullPass: true, text: "## Now\n- " + Self.vietnamese, provider: "openai", model: "gpt-5-mini",
                 stopped: true),
+        ]).encoded()
+        // Sorted by time; the second one has no label, so its key is omitted.
+        files[Conversation.bookmarksFileName] = try BookmarkList(bookmarks: [
+            Bookmark(id: Self.bookmarkIDs[0], time: 12.5, label: Self.vietnamese, createdAt: Self.at),
+            Bookmark(id: Self.bookmarkIDs[1], time: 3725.25, createdAt: Self.at.addingTimeInterval(60)),
         ]).encoded()
 
         // Spliced as text, not re-serialized, so the bytes stay the encoders' own.
@@ -197,6 +206,15 @@ struct CrossPlatformFixturesTests {
         #expect(catchUps.first?.text == "## Now\n- " + Self.vietnamese)
         #expect(catchUps.first?.stopped == true)
         Self.expectDate(try #require(catchUps.first?.createdAt), Self.atSeconds)
+
+        // Sorted by time; the second one has no label key.
+        let bookmarks = try BookmarkList.decode(entry(Conversation.bookmarksFileName)).bookmarks
+        try #require(bookmarks.count == 2)
+        #expect(bookmarks.map(\.id) == Self.bookmarkIDs)
+        #expect(bookmarks.map(\.time) == [12.5, 3725.25])
+        #expect(bookmarks.map(\.label) == [Self.vietnamese, nil])
+        Self.expectDate(bookmarks[0].createdAt, Self.atSeconds)
+        Self.expectDate(bookmarks[1].createdAt, Self.atSeconds.addingTimeInterval(60))
     }
 
     private static func expectDate(

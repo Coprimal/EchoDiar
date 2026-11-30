@@ -20,6 +20,10 @@ public sealed class FileFormatTests : IDisposable
     private static readonly Guid ConversationId = Guid.Parse("6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B");
     private static readonly Guid ChatId = Guid.Parse("0A1B2C3D-4E5F-4061-8273-94A5B6C7D8E9");
     private static readonly Guid CatchUpId = Guid.Parse("5B0E3C1A-7D2F-4E8B-9A61-2C4D6E8F0A1B");
+    private static readonly Guid[] BookmarkIds =
+    [
+        Guid.Parse("9C8B7A6D-5E4F-4A3B-8C2D-1E0F9A8B7C6D"), Guid.Parse("D1E2F3A4-B5C6-4D7E-8F90-A1B2C3D4E5F6"),
+    ];
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "EchoDiarTests-" + Guid.NewGuid().ToString("N"));
 
@@ -354,6 +358,7 @@ public sealed class FileFormatTests : IDisposable
                 Conversation.SummaryIndexFileName => SwiftJson.Serialize(SwiftJson.Deserialize<SummaryIndex>(bytes)),
                 Checklist.FileName => Checklist.Decode(bytes).Encoded(),
                 CatchUpLog.FileName => CatchUpLog.Decode(bytes).Encoded(),
+                Conversation.BookmarksFileName => BookmarkList.Decode(bytes).Encoded(),
                 _ => throw new InvalidDataException($"Unexpected file kind {name}"),
             };
 
@@ -436,6 +441,7 @@ public sealed class FileFormatTests : IDisposable
         // summaries/checklist.json in a conversation folder; keyed by its bare name here.
         [Checklist.FileName] = FullChecklist(),
         [CatchUpLog.FileName] = FullCatchUpLog(),
+        [Conversation.BookmarksFileName] = FullBookmarkList(),
     };
 
     private static Conversation FullConversation() => new()
@@ -525,6 +531,16 @@ public sealed class FileFormatTests : IDisposable
                 Id = CatchUpId, CreatedAt = At, Elapsed = 1234.5, ThroughLineID = 87, ThroughTime = 1220, FullPass = true,
                 Text = "## Now\n- " + Vietnamese, Provider = "openai", Model = "gpt-5-mini", Stopped = true,
             },
+        ],
+    };
+
+    // Sorted by time; the second one has no label, so its key is omitted.
+    private static BookmarkList FullBookmarkList() => new()
+    {
+        Bookmarks =
+        [
+            new Bookmark { Id = BookmarkIds[0], Time = 12.5, Label = Vietnamese, CreatedAt = At },
+            new Bookmark { Id = BookmarkIds[1], Time = 3725.25, CreatedAt = At.AddSeconds(60) },
         ],
     };
 

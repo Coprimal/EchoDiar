@@ -28,6 +28,13 @@ public static class TranscriptChunker
     internal const double Overlap = 0.1;
     /// <summary>Room kept in each map prompt for the previous chunk's summary.</summary>
     internal static readonly string PreviousSummaryAllowance = new('x', 800);
+    /// <summary>
+    /// Share of the budget (<see cref="Budget"/> with no instructions) the user's notes may take, so the single pass and
+    /// every reduce keep room for the transcript or at least two map notes.
+    /// </summary>
+    internal const double UserNotesShare = 0.25;
+    /// <summary>The line that ends notes cut to fit.</summary>
+    internal const string UserNotesMarker = "[Notes shortened to fit the model.]";
 
     /// <summary>
     /// Tokens of <paramref name="text"/>, estimated as UTF-8 bytes / 4, rounded up. English averages about 4 bytes per
@@ -40,21 +47,44 @@ public static class TranscriptChunker
     public static int Budget(int contextWindow, int instructionTokens) =>
         Math.Max(contextWindow - instructionTokens - (int)(contextWindow * AnswerReserve), 0);
 
+    /// <summary>
+    /// Swift <c>cappedUserNotes(_:contextWindow:)</c>: <paramref name="notes"/> as they are when their tokens fit
+    /// <see cref="UserNotesShare"/> of the budget; else cut after their last whole line that fits (after the last whole
+    /// Unicode scalar when no line break does, never inside a surrogate pair) and ended with a
+    /// <see cref="UserNotesMarker"/> line, the whole within the cap whenever the marker fits in it. Byte for byte the
+    /// same on macOS.
+    /// </summary>
+    public static string CappedUserNotes(string notes, int contextWindow)
+    {
+        var cap = (int)(Budget(contextWindow, 0) * UserNotesShare);
+        if (EstimateTokens(notes) <= cap) return notes;
+        var room = Math.Max(cap * 4 - Encoding.UTF8.GetByteCount("\n" + UserNotesMarker), 0);
+        int end = 0, bytes = 0, lineEnd = 0;
+        while (end < notes.Length)
+        {
+            Rune.DecodeFromUtf16(notes.AsSpan(end), out var rune, out var length);
+            if (rune.Value == '\n') lineEnd = end;
+            bytes += rune.Utf8SequenceLength;
+            if (bytes > room) break;
+            end += length;
+        }
+        return notes[..(lineEnd > 0 ? lineEnd : end)] + "\n" + UserNotesMarker;
+    }
+
     // Summary
 
     /// <summary>
     /// Swift <c>summaryPlan(conversation:transcript:language:length:template:userNotes:contextWindow:)</c>.
     /// <paramref name="template"/> is the one the prompt uses (null = General); <paramref name="userNotes"/>, the user's
-    /// own notes sent with the summary prompt (null = none). Both count toward the single pass and the reduce, not toward
-    /// the map prompts.
+    /// own notes sent with the summary prompt (null = none). Both are in the single pass and reduce prompts measured here,
+    /// not in the map prompts.
     /// </summary>
     public static SummaryPlan PlanSummary(
         Conversation conversation, Transcript transcript, OutputLanguage language, int contextWindow,
         AnswerLength length = AnswerLength.Full, SummaryTemplate? template = null, string? userNotes = null)
     {
-        var single = PromptBuilder.SummaryMessages(conversation, transcript, language, length, template);
-        var singleTokens = Tokens(single) + UserNotesTokens(userNotes);
-        if (singleTokens <= Budget(contextWindow, 0)) return new SummaryPlan.SinglePass();
+        var single = PromptBuilder.SummaryMessages(conversation, transcript, language, length, template, userNotes);
+        if (Tokens(single) <= Budget(contextWindow, 0)) return new SummaryPlan.SinglePass();
         var lines = LineTokens(transcript.Segments, transcript);
         var map = PromptBuilder.MapMessages(
             conversation, transcript, [], part: 99, count: 99, PreviousSummaryAllowance, language);
@@ -74,8 +104,8 @@ public static class TranscriptChunker
         int contextWindow, AnswerLength length = AnswerLength.Full, SummaryTemplate? template = null,
         string? userNotes = null)
     {
-        var instructions = PromptBuilder.ReduceMessages(conversation, transcript, [], language, length, template);
-        var limit = Budget(contextWindow, Tokens(instructions) + UserNotesTokens(userNotes));
+        var instructions = PromptBuilder.ReduceMessages(conversation, transcript, [], language, length, template, userNotes);
+        var limit = Budget(contextWindow, Tokens(instructions));
         var groups = new List<List<string>>();
         var group = new List<string>();
         var used = 0;
@@ -250,10 +280,4 @@ public static class TranscriptChunker
         segments.Select(s => EstimateTokens(PromptBuilder.Line(s, transcript)) + 1).ToList();
 
     private static int Tokens(IEnumerable<LLMMessage> messages) => messages.Sum(m => EstimateTokens(m.Content));
-
-    /// <summary>
-    /// The user's notes, counted on their own while <see cref="PromptBuilder"/>'s summary prompts do not carry them yet;
-    /// once they do, the notes are in the measured messages and this goes.
-    /// </summary>
-    private static int UserNotesTokens(string? userNotes) => userNotes is null ? 0 : EstimateTokens(userNotes);
 }

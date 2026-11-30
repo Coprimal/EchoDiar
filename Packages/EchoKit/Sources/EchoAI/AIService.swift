@@ -80,7 +80,8 @@ public actor AIService {
     /// Streams a new summary: one pass when the transcript fits, else map over the chunks and reduce the notes until
     /// one group is left; only the last reduce is streamed. `language` is the summary-language setting; `length`
     /// applies to the single pass and the last reduce. `template` gives the summary's structure (nil = General); its
-    /// id is saved with the summary, as is `providerID`.
+    /// id is saved with the summary, as is `providerID`. The conversation's `notes.md`, cut to fit
+    /// (`TranscriptChunker.cappedUserNotes`), goes with the single pass and every reduce.
     public nonisolated func summarize(
         conversation: Conversation, transcript: Transcript, provider: any LLMProvider, providerID: String,
         model: String, language: String, length: AnswerLength = .full, template: SummaryTemplate? = nil,
@@ -89,10 +90,12 @@ public actor AIService {
         job(id: jobID, provider: provider, model: model) { backend, yield, isStopped in
             let summary: String
             var cut = false
+            let userNotes = Conversation.readNotes(from: conversation.folder)
             do {
                 summary = try await Self.summary(
                     conversation: conversation, transcript: transcript, provider: provider, backend: backend,
-                    model: model, language: language, length: length, template: template, yield: yield)
+                    model: model, language: language, length: length, template: template, userNotes: userNotes,
+                    yield: yield)
             } catch let interrupted as Interrupted where isStopped() && !interrupted.text.isEmpty {
                 (summary, cut) = (interrupted.text, true)
             }
@@ -346,7 +349,7 @@ public actor AIService {
 
     private static func summary(
         conversation: Conversation, transcript: Transcript, provider: any LLMProvider, backend: Backend, model: String,
-        language setting: String, length: AnswerLength, template: SummaryTemplate?,
+        language setting: String, length: AnswerLength, template: SummaryTemplate?, userNotes: String,
         yield: @escaping @Sendable (Update) -> Void
     ) async throws -> String {
         guard !transcript.segments.isEmpty else { throw LLMError.provider("The transcript is empty.") }
@@ -356,13 +359,14 @@ public actor AIService {
             language = language.englishFallback()
         }
         let context = await provider.contextWindow(model: model)
+        let userNotes = TranscriptChunker.cappedUserNotes(userNotes, contextWindow: context)
         let plan = TranscriptChunker.summaryPlan(
             conversation: conversation, transcript: transcript, language: language, length: length, template: template,
-            contextWindow: context)
+            userNotes: userNotes, contextWindow: context)
         guard case .mapReduce(let chunks) = plan else {
             let messages = PromptBuilder.summaryMessages(
                 conversation: conversation, transcript: transcript, language: language, length: length,
-                template: template)
+                template: template, userNotes: userNotes)
             return try await answer(messages, backend: backend, model: model, context: context, yield: yield)
         }
         var notes: [String] = []
@@ -376,12 +380,12 @@ public actor AIService {
         while true {
             let groups = TranscriptChunker.reduceGroups(
                 notes: notes, conversation: conversation, transcript: transcript, language: language, length: length,
-                template: template, contextWindow: context)
+                template: template, userNotes: userNotes, contextWindow: context)
             if groups.count <= 1 {
                 yield(.status("Writing the summary…"))
                 let messages = PromptBuilder.reduceMessages(
                     conversation: conversation, transcript: transcript, notes: groups.first ?? [], language: language,
-                    length: length, template: template)
+                    length: length, template: template, userNotes: userNotes)
                 return try await answer(messages, backend: backend, model: model, context: context, yield: yield)
             }
             var merged: [String] = []
@@ -389,7 +393,7 @@ public actor AIService {
                 yield(.status("Merging notes \(index + 1) of \(groups.count)…"))
                 let messages = PromptBuilder.reduceMessages(
                     conversation: conversation, transcript: transcript, notes: group, language: language,
-                    template: template)
+                    template: template, userNotes: userNotes)
                 merged.append(try await answer(messages, backend: backend, model: model, context: context))
             }
             notes = merged

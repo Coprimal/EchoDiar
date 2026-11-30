@@ -14,23 +14,37 @@ namespace EchoDiar.Core;
 /// <item>The header date is <c>yyyy-MM-dd HH:mm</c> (invariant culture) in the given time zone.</item>
 /// <item>The summary is the newest summary's Markdown; with a checked set its task lines are marked from that set
 /// (<see cref="Checklist.Marked"/>), without one it is written as is. A blank summary is left out.</item>
+/// <item>Markdown only: the notes, trimmed, are written as is; blank notes are left out. Moments are the bookmarks in the
+/// given order, <c>- [mm:ss] label</c> (<c>[h:mm:ss]</c> from one hour on) or <c>- [mm:ss]</c> without a label (null or
+/// blank), the label on one line (each <c>\r\n</c>, <c>\r</c>, <c>\n</c>, U+2028 and U+2029 a space), then trimmed. No
+/// bookmarks, no section.</item>
 /// </list>
-/// The section headings ("Summary", "Transcript") are fixed English for now, not localized. Later sections (notes,
-/// moments) go into <c>sections</c> in <see cref="Markdown"/> and <c>body</c> in <see cref="Html"/>, after the summary.
+/// The section headings ("Summary", "Notes", "Moments", "Transcript") are fixed English for now, not localized. Later
+/// sections go into <c>sections</c> in <see cref="Markdown"/> and <c>body</c> in <see cref="Html"/>, after the summary.
 /// </summary>
 public static class ConversationExport
 {
     // Markdown
 
     /// <summary>
-    /// <c># &lt;title&gt;</c>, the date, <c>## Summary</c> (when there is one) and <c>## Transcript</c>, as
-    /// <c>[mm:ss] Name: text</c> lines (<c>[h:mm:ss]</c> from one hour on), separated by blank lines.
+    /// <c># &lt;title&gt;</c>, the date, <c>## Summary</c>, <c>## Notes</c> and <c>## Moments</c> (each when there is
+    /// one) and <c>## Transcript</c>, as <c>[mm:ss] Name: text</c> lines (<c>[h:mm:ss]</c> from one hour on), separated
+    /// by blank lines.
     /// </summary>
     public static string Markdown(string title, DateTimeOffset createdAt, IReadOnlyList<Transcript.Segment> segments,
-        Func<string, string> name, string? summary, IReadOnlySet<int>? checkedOrdinals, TimeZoneInfo timeZone)
+        Func<string, string> name, string? summary, IReadOnlySet<int>? checkedOrdinals, TimeZoneInfo timeZone,
+        string notes = "", IReadOnlyList<Bookmark>? bookmarks = null)
     {
         var sections = new List<string> { $"# {title}", Date(createdAt, timeZone) };
         if (SummaryText(summary, checkedOrdinals) is { } text) sections.Add($"## Summary\n\n{text}");
+        var trimmedNotes = Trimmed(notes);
+        if (trimmedNotes.Length > 0) sections.Add($"## Notes\n\n{trimmedNotes}");
+        var moments = (bookmarks ?? [])
+            .Select(b => Trimmed(OneLine(b.Label ?? "")) is { Length: > 0 } label
+                ? $"- [{Clock(b.Time)}] {label}"
+                : $"- [{Clock(b.Time)}]")
+            .ToList();
+        if (moments.Count > 0) sections.Add("## Moments\n\n" + string.Join("\n", moments));
         var lines = Spoken(segments).Select(s => $"[{Clock(s.Start)}] {name(s.Speaker)}: {s.Text}").ToList();
         if (lines.Count > 0) sections.Add("## Transcript\n\n" + string.Join("\n", lines));
         return string.Join("\n\n", sections) + "\n";
@@ -214,6 +228,13 @@ public static class ConversationExport
     private static readonly char[] Blanks = [' ', '\t', '\r', '\n'];
 
     private static string Trimmed(string text) => text.Trim(Blanks);
+
+    /// <summary>
+    /// <paramref name="text"/> with each line break (<c>\r\n</c>, <c>\r</c>, <c>\n</c>, U+2028, U+2029) turned into one
+    /// space (the same on macOS).
+    /// </summary>
+    private static string OneLine(string text) => text.Replace("\r\n", " ", StringComparison.Ordinal)
+        .Replace('\r', ' ').Replace('\n', ' ').Replace('\u2028', ' ').Replace('\u2029', ' ');
 
     private static string Date(DateTimeOffset date, TimeZoneInfo timeZone) =>
         TimeZoneInfo.ConvertTime(date, timeZone).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);

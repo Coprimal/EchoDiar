@@ -9,20 +9,36 @@ import Foundation
 /// - The header date is `yyyy-MM-dd HH:mm` (Gregorian, POSIX locale) in the given time zone.
 /// - The summary is the newest summary's Markdown; with a checked set its task lines are marked from that set
 ///   (`Checklist.marked`), without one it is written as is. A blank summary is left out.
+/// - Markdown only: the notes, trimmed, are written as is; blank notes are left out. Moments are the bookmarks in the
+///   given order, `- [mm:ss] label` (`[h:mm:ss]` from one hour on) or `- [mm:ss]` without a label (nil or blank),
+///   the label on one line (each `\r\n`, `\r`, `\n`, U+2028 and U+2029 a space), then trimmed. No bookmarks, no
+///   section.
 ///
-/// The section headings ("Summary", "Transcript") are fixed English for now, not localized. Later sections (notes,
-/// moments) go into `sections` in `markdown` and `body` in `html`, after the summary.
+/// The section headings ("Summary", "Notes", "Moments", "Transcript") are fixed English for now, not localized. Later
+/// sections go into `sections` in `markdown` and `body` in `html`, after the summary.
 public enum ConversationExport {
     // MARK: - Markdown
 
-    /// `# <title>`, the date, `## Summary` (when there is one) and `## Transcript`, as `[mm:ss] Name: text` lines
-    /// (`[h:mm:ss]` from one hour on), separated by blank lines.
+    /// `# <title>`, the date, `## Summary`, `## Notes` and `## Moments` (each when there is one) and `## Transcript`,
+    /// as `[mm:ss] Name: text` lines (`[h:mm:ss]` from one hour on), separated by blank lines.
     public static func markdown(title: String, createdAt: Date, segments: [Transcript.Segment],
                                 name: (String) -> String, summary: String?, checked: Set<Int>?,
+                                notes: String = "", bookmarks: [Bookmark] = [],
                                 timeZone: TimeZone = .current) -> String {
         var sections = ["# \(title)", date(createdAt, in: timeZone)]
         if let summary = summaryText(summary, checked: checked) {
             sections.append("## Summary\n\n\(summary)")
+        }
+        let notes = trimmed(notes)
+        if !notes.isEmpty {
+            sections.append("## Notes\n\n\(notes)")
+        }
+        let moments = bookmarks.map { bookmark in
+            let label = trimmed(oneLine(bookmark.label ?? ""))
+            return "- [\(clock(bookmark.time))]" + (label.isEmpty ? "" : " \(label)")
+        }
+        if !moments.isEmpty {
+            sections.append("## Moments\n\n" + moments.joined(separator: "\n"))
         }
         let lines = spoken(segments).map { "[\(clock($0.start))] \(name($0.speaker)): \($0.text)" }
         if !lines.isEmpty {
@@ -188,6 +204,19 @@ public enum ConversationExport {
         guard let first = scalars.firstIndex(where: { !blanks.contains($0) }),
               let last = scalars.lastIndex(where: { !blanks.contains($0) }) else { return "" }
         return string(scalars[first...last])
+    }
+
+    private static let lineBreaks: Set<Unicode.Scalar> = ["\r", "\n", "\u{2028}", "\u{2029}"]
+
+    /// `text` with each line break (`\r\n`, `\r`, `\n`, U+2028, U+2029) turned into one space (the same on Windows).
+    private static func oneLine(_ text: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        var afterCR = false
+        for scalar in text.unicodeScalars {
+            if !(scalar == "\n" && afterCR) { scalars.append(lineBreaks.contains(scalar) ? " " : scalar) }
+            afterCR = scalar == "\r"
+        }
+        return String(scalars)
     }
 
     private static func string(_ scalars: ArraySlice<Unicode.Scalar>) -> String {

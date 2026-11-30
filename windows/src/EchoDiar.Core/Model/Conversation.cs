@@ -193,6 +193,87 @@ public sealed record Conversation
         (stored with { HasSummary = true }).Write();
     }
 
+    // Notes and bookmarks: files of their own, not keys of conversation.json, so typing notes or marking a moment never
+    // races the library's rewrites of it. Writes are atomic and never create a missing conversation folder (they throw
+    // instead).
+
+    /// <summary>The user's own notes, plain UTF-8 text with <c>\n</c> line ends.</summary>
+    public const string NotesFileName = "notes.md";
+    public const string BookmarksFileName = "bookmarks.json";
+
+    /// <summary>The notes; empty when there are none or the file is unreadable.</summary>
+    public static string ReadNotes(string folder) => ReadText(Path.Combine(folder, NotesFileName)) ?? "";
+
+    /// <summary>
+    /// Writes <paramref name="notes"/> with every <c>\r\n</c> and lone <c>\r</c> turned into <c>\n</c> (the text box
+    /// breaks lines with <c>\r</c>).
+    /// </summary>
+    public static void WriteNotes(string notes, string folder)
+    {
+        var text = notes.Replace("\r\n", "\n").Replace('\r', '\n');
+        AtomicFile.Write(Path.Combine(folder, NotesFileName), Encoding.UTF8.GetBytes(text));
+    }
+
+    /// <summary>The bookmarks, sorted by time; empty when there are none or the file is unreadable.</summary>
+    public static List<Bookmark> ReadBookmarks(string folder)
+    {
+        try
+        {
+            return LoadBookmarks(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Adds a bookmark at <paramref name="time"/> (seconds on the transcript clock), after any other at the same time.
+    /// A blank <paramref name="label"/> is none.
+    /// </summary>
+    public static Bookmark AppendBookmark(double time, string? label, string folder)
+    {
+        var bookmarks = LoadBookmarks(folder);
+        var bookmark = new Bookmark
+        {
+            Id = Guid.NewGuid(), Time = time, Label = Bookmark.Normalized(label), CreatedAt = DateTimeOffset.UtcNow,
+        };
+        var index = bookmarks.FindIndex(b => b.Time > time);
+        bookmarks.Insert(index < 0 ? bookmarks.Count : index, bookmark);
+        SaveBookmarks(bookmarks, folder);
+        return bookmark;
+    }
+
+    /// <summary>Sets the label of bookmark <paramref name="id"/> (a blank <paramref name="label"/> removes it); nothing when there is no such bookmark.</summary>
+    public static void RenameBookmark(Guid id, string? label, string folder)
+    {
+        var bookmarks = LoadBookmarks(folder);
+        var index = bookmarks.FindIndex(b => b.Id == id);
+        if (index < 0) return;
+        bookmarks[index] = bookmarks[index] with { Label = Bookmark.Normalized(label) };
+        SaveBookmarks(bookmarks, folder);
+    }
+
+    /// <summary>Removes bookmark <paramref name="id"/>; nothing when there is no such bookmark.</summary>
+    public static void DeleteBookmark(Guid id, string folder)
+    {
+        var bookmarks = LoadBookmarks(folder);
+        var index = bookmarks.FindIndex(b => b.Id == id);
+        if (index < 0) return;
+        bookmarks.RemoveAt(index);
+        SaveBookmarks(bookmarks, folder);
+    }
+
+    private static void SaveBookmarks(List<Bookmark> bookmarks, string folder) =>
+        AtomicFile.Write(Path.Combine(folder, BookmarksFileName), new BookmarkList { Bookmarks = bookmarks }.Encoded());
+
+    /// <summary>Empty when the file is missing; throws when it is unreadable, so a change never drops the bookmarks it holds.</summary>
+    private static List<Bookmark> LoadBookmarks(string folder)
+    {
+        var path = Path.Combine(folder, BookmarksFileName);
+        return File.Exists(path) ? BookmarkList.Decode(File.ReadAllBytes(path)).Bookmarks : [];
+    }
+
     private static string? ReadText(string path)
     {
         try
@@ -204,6 +285,37 @@ public sealed record Conversation
             return null;
         }
     }
+}
+
+/// <summary>
+/// A marked moment of a conversation: <see cref="Time"/> in seconds on the transcript clock, an optional
+/// <see cref="Label"/> (omitted from the file when null), and when it was marked.
+/// </summary>
+public sealed record Bookmark
+{
+    [JsonPropertyName("id")] public required Guid Id { get; set; }
+    [JsonPropertyName("time")] public required double Time { get; set; }
+    [JsonPropertyName("label")] public string? Label { get; set; }
+    [JsonPropertyName("createdAt"), JsonConverter(typeof(Iso8601SecondsConverter))]
+    public required DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>A blank <paramref name="label"/> is null, any other trimmed.</summary>
+    internal static string? Normalized(string? label)
+    {
+        var trimmed = label?.Trim() ?? "";
+        return trimmed.Length == 0 ? null : trimmed;
+    }
+}
+
+/// <summary>The <c>bookmarks.json</c> file format, version 1: bookmarks sorted by time. Dates are ISO 8601 (whole seconds). Both keys are required (synthesized Codable).</summary>
+public sealed record BookmarkList
+{
+    [JsonPropertyName("version"), JsonRequired] public int Version { get; set; } = 1;
+    [JsonPropertyName("bookmarks")] public required List<Bookmark> Bookmarks { get; set; }
+
+    public byte[] Encoded() => SwiftJson.Serialize(this);
+
+    public static BookmarkList Decode(ReadOnlySpan<byte> utf8) => SwiftJson.Deserialize<BookmarkList>(utf8);
 }
 
 /// <summary>

@@ -55,5 +55,19 @@ struct ConversationExportTests {
         #expect(markdown == expected)
     }
 
+    @Test func markdownMomentsKeepEachLabelOnOneLine() {
+        // Shared input (same as Windows): hand-edited labels with CRLF, CR, LF, U+2028 and U+2029 line breaks.
+        var budget = Bookmark(time: 3661.5, label: "Budget")
+        budget.label = "\u{2028}Budget\u{2029}"
+        let bookmarks = [Bookmark(time: 1.5, label: "Agreed:\r\nship\rFriday\nnow\u{2028}a\u{2029}b"), budget]
+        let markdown = ConversationExport.markdown(title: "Weekly sync", createdAt: createdAt, segments: [],
+                                                   name: name, summary: nil, checked: nil, notes: "Ask Anna.\n",
+                                                   bookmarks: bookmarks, timeZone: utc)
+        // Shared expected Markdown (same as Windows).
+        let expected = "# Weekly sync\n\n2026-11-29 14:05\n\n## Notes\n\nAsk Anna.\n\n"
+            + "## Moments\n\n- [00:01] Agreed: ship Friday now a b\n- [1:01:01] Budget\n"
+        #expect(markdown == expected)
+    }
+
     private func name(_ speaker: String) -> String { names[speaker] ?? speaker }
 }
