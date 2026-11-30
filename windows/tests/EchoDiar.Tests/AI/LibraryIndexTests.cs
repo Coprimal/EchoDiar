@@ -140,8 +140,8 @@ public sealed class LibraryIndexTests : IDisposable
         var index = new LibraryIndex(Rag);
         await index.LoadAsync(Key, Token);
         await index.IndexAsync(conversation, transcript, null, new KeywordEmbedder(), Token);
-        // Copies of the shard give the load work to be cancelled in.
-        const int copies = 300;
+        // Copies of the shard give the load work to be cancelled in (enough that a fast CI runner still lands a cancel).
+        const int copies = 2000;
         var shard = Path.Combine(Rag, Key, LibraryIndex.ShardFileName(conversation.Id));
         for (var i = 0; i < copies; i++)
             File.Copy(shard, Path.Combine(Rag, Key, LibraryIndex.ShardFileName(Guid.NewGuid())));
@@ -151,7 +151,7 @@ public sealed class LibraryIndexTests : IDisposable
 
         // Retries until the cancel lands inside the loop: not before the load starts (the old shards stay), not after it ends.
         var midway = false;
-        for (var attempt = 0; attempt < 20 && !midway; attempt++)
+        for (var attempt = 0; attempt < 60 && !midway; attempt++)
         {
             await index.LoadAsync("other", Token);
             using var cancel = new CancellationTokenSource();

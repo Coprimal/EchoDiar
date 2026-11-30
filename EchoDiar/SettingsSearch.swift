@@ -59,6 +59,7 @@ struct SettingsSearchItem: Identifiable {
               tab: .general),
         .init(title: "Delete conversations without confirmation", keywords: ["confirm", "trash", "library"], tab: .general),
         .init(title: "Entries per page", keywords: ["page", "pagination", "sidebar", "list", "library"], tab: .general),
+        .init(title: "Notes position", keywords: ["notes", "panel", "tab", "layout"], tab: .general),
         .init(title: "Copy consent message", keywords: ["consent", "privacy", "tell people"], tab: .general),
         .init(title: "Show onboarding again", keywords: ["permissions", "welcome", "setup"], tab: .general),
 
@@ -225,6 +226,11 @@ struct SettingsSearchItem: Identifiable {
               tab: .aiSettings, subTab: "summary"),
         .init(title: "Summary length", keywords: ["summary", "concise", "full", "short", "detail", "verbose"],
               tab: .aiSettings, subTab: "summary"),
+        .init(title: "Default template", keywords: ["template", "templates", "summary", "sections", "meeting type"],
+              tab: .aiSettings, subTab: "summary"),
+        .init(title: "Your templates", keywords: ["template", "templates", "custom template", "add template",
+                                                  "edit template", "instructions", "summary"],
+              tab: .aiSettings, subTab: "summary"),
         .init(title: "AI answer language", keywords: ["language", "output language", "answers", "summaries"],
               tab: .aiSettings, subTab: "summary"),
         .init(title: "Catch-up", keywords: ["catch up", "live summary", "recording", "meeting so far"],
@@ -271,9 +277,19 @@ struct SettingsSearchItem: Identifiable {
         // Shortcuts
         .init(title: "Global record shortcut", keywords: ["hotkey", "keyboard", "record from any app"], tab: .shortcuts),
         .init(title: "Global pause shortcut", keywords: ["hotkey", "keyboard", "pause", "resume"], tab: .shortcuts),
+        .init(title: "Global mark moment shortcut", keywords: ["hotkey", "keyboard", "bookmark", "moment"], tab: .shortcuts),
         .init(title: "In EchoDiar", keywords: ["keyboard shortcuts", "keys"]
               + ShortcutsSettingsView.inAppShortcuts.flatMap { [$0.action.key, String(localized: $0.action)] },
               tab: .shortcuts),
+
+        // External access
+        .init(title: "Allow AI apps to read your library (MCP)",
+              keywords: ["MCP", "Model Context Protocol", "AI apps", "Claude Desktop", "external access", "read only",
+                         "integration", "config"],
+              tab: .externalAccess),
+        .init(title: "URL commands can start and stop recording",
+              keywords: ["URL", "URL scheme", "echodiar://", "deep link", "link", "automation", "script", "record"],
+              tab: .externalAccess),
 
         // About
         .init(title: "Version", keywords: ["about", "build", "update"], tab: .about),

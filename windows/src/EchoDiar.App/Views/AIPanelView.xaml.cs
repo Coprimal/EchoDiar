@@ -6,6 +6,7 @@ using EchoDiar.AI;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
 using EchoDiar.Core.Model;
+using EchoDiar.Core.Settings;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -20,14 +21,19 @@ using VirtualKey = Windows.System.VirtualKey;
 namespace EchoDiar.App.Views;
 
 /// <summary>
-/// The open conversation's AI panel beside its transcript, with its Summary | Chat tabs in the header inside its card,
+/// The open conversation's AI panel beside its transcript, with its Summary | Catch-up | Chat | Notes tabs in the header inside its card,
 /// above a line (macOS AIPanelView.swift, with its AIModelMenu, AILanguageMenu, AISetupHints and WebLinkConfirmation);
 /// the tab is <see cref="AppViewModel.DetailTab"/>. The state is <see cref="AIPanelViewModel"/>; the jobs run in
 /// <see cref="AppViewModel"/>, one per conversation, so one goes on when the page changes and the conversation's other
 /// tab shows it as busy, with Stop. Answers are Markdown rendered by <see cref="MarkdownView"/> (at most every 120 ms
 /// while streaming, as the model batches the text, and once more when saved); <c>[mm:ss]</c> citations call the seek
 /// action <see cref="ConversationView"/> passes, web links open once their destination is confirmed. The Catch-up
-/// tab, there only with catch-ups, shows those written while recording (<see cref="CatchUpCard"/>, read-only).
+/// tab, there only with catch-ups, shows those written while recording (<see cref="CatchUpCard"/>, read-only). The Notes
+/// tab, the last, is the user's own notes (<see cref="NotesView"/>), with no footer, menus or search. With Notes position
+/// Panel (<see cref="AppSettings.NotesPosition"/>), Notes is no tab: a Notes button after the tabs shows the notes in a
+/// card of their own below the panel, right of it when stacked (<see cref="NotesSplit"/>), one <see cref="NotesView"/>
+/// for both places.
+/// Chat's footer has the saved prompts (<see cref="AppSettings.SavedPrompts"/>, after the built-ins) as chips above the question.
 /// The header's Search finds the query in the shown tab's texts (macOS <c>FindBar</c>). Attach when the page shows,
 /// Detach when it goes.
 /// </summary>
@@ -40,11 +46,12 @@ public sealed partial class AIPanelView : UserControl
 
     /// <summary>
     /// The tabs' icons in a narrow header (macOS <c>tabIcon</c>): left-aligned lines, a bulleted list (as the
-    /// recording's Catch-up tab) and a chat bubble.
+    /// recording's Catch-up tab), a chat bubble and a note (QuickNote, macOS <c>note.text</c>).
     /// </summary>
     private const string SummaryTabGlyph = "\uE8E4";
     private const string CatchUpTabGlyph = "\uE8FD";
     private const string ChatTabGlyph = "\uE8BD";
+    private const string NotesTabGlyph = "\uE70B";
 
     /// <summary>The collapse button's chevron (macOS <c>PanelCollapseButton</c>): right beside the transcript, down under it.</summary>
     private const string CollapseGlyph = "\uE76C";
@@ -61,8 +68,11 @@ public sealed partial class AIPanelView : UserControl
     private Action<double>? _seek;
     private DetailTab _tab = DetailTab.Summary;
 
-    /// <summary>What was rendered last, so an update that changes nothing renders nothing.</summary>
-    private string? _summaryRendered;
+    /// <summary>
+    /// What was rendered last, so an update that changes nothing renders nothing: the summary's text with the version
+    /// and checks its glyphs toggle (none for a summary being written, or with unreadable checks).
+    /// </summary>
+    private (string Text, int? Version, IReadOnlySet<int>? Checks)? _summaryRendered;
     private (IReadOnlyList<ChatLog.Message> Chat, bool HasJob, string? Question)? _chatRendered;
     private string? _streamRendered;
     private string? _historyKey;
@@ -73,6 +83,9 @@ public sealed partial class AIPanelView : UserControl
 
     /// <summary>The streamed answer at the end of the messages: its status row, or its text once the first arrives.</summary>
     private StackPanel? _streamSlot;
+
+    /// <summary>The saved prompts the chips show (the built-ins then the user's own), rebuilt only when these change.</summary>
+    private List<SavedPrompt> _promptChips = [];
 
     /// <summary><see cref="HasLoaded"/> as last shown: the tab's pane and footer instead of the loading ring.</summary>
     private bool _loadedSeen;
@@ -91,6 +104,9 @@ public sealed partial class AIPanelView : UserControl
 
     /// <summary>Whether the rail's tabs as last set include Catch-up; null before they are set.</summary>
     private bool? _railCatchUp;
+
+    /// <summary>The Notes card's layout as last arranged (<see cref="NotesSplit"/>): shown, stacked; null before.</summary>
+    private (bool Shown, bool Stacked)? _notesLayout;
 
     /// <summary>The saved chat's messages as shown, by index in the chat: where the search marks its matches.</summary>
     private readonly List<RichTextBlock> _messageBlocks = [];
@@ -143,9 +159,11 @@ public sealed partial class AIPanelView : UserControl
         {
             foreach (var child in HeaderMenus.Children)
                 if (child is FrameworkElement element) element.Height = PanelTabsTrack.ActualHeight;
+            NotesToggleButton.Height = PanelTabsTrack.ActualHeight;
         };
         PanelTabsBar.SelectionChanged += (_, _) => OnPanelTabSelected();
         VersionMenu.Opening += (_, _) => BuildVersionMenu();
+        TemplateMenu.Opening += (_, _) => BuildTemplateMenu();
         ModelMenu.Opening += (_, _) => BuildModelMenu();
         LanguageMenu.Opening += (_, _) => BuildLanguageMenu();
         MoreMenu.Opening += (_, _) => BuildMoreMenu();
@@ -164,6 +182,14 @@ public sealed partial class AIPanelView : UserControl
         };
         CollapsedRail.TabInvoked += OnRailTabInvoked;
         CollapsedRail.ExpandInvoked += OnRailExpandInvoked;
+        NotesToggleButton.Click += (_, _) =>
+        {
+            if (_model is { IsClosing: false } model) model.SetNotesPanelShown(NotesToggleButton.IsChecked == true);
+        };
+        NotesSplitter.Resized += fraction =>
+        {
+            if (_model is { IsClosing: false } model) model.SetNotesPanelFraction(fraction);
+        };
         CloseHistoryButton.Click += (_, _) => ShowHistory(false);
         ClearHistoryButton.Click += (_, _) => _ = ClearHistoryAsync();
         HistorySearchButton.Click += (_, _) => SetHistorySearch(!SearchingHistory);
@@ -185,8 +211,9 @@ public sealed partial class AIPanelView : UserControl
 
     /// <summary>
     /// The rail in place of the card while <paramref name="collapsed"/> (the card only hides: the chat, the question and
-    /// the loads stay), a row along the bottom when <paramref name="stacked"/>; the collapse button's chevron toward
-    /// where the panel folds. Set by <see cref="ConversationView"/>, which folds the pane's column (row) too.
+    /// the loads stay), a row along the bottom when <paramref name="stacked"/>, the Notes card hidden too; the collapse
+    /// button's chevron toward where the panel folds. Set by <see cref="ConversationView"/>, which folds the pane's column
+    /// (row) too.
     /// </summary>
     public void ShowCollapsed(bool collapsed, bool stacked)
     {
@@ -194,14 +221,22 @@ public sealed partial class AIPanelView : UserControl
         CollapsedRail.Visibility = Shown(collapsed);
         CollapsedRail.Vertical = stacked;
         CollapseIcon.Glyph = stacked ? CollapseStackedGlyph : CollapseGlyph;
+        ApplyNotes();
     }
 
     /// <summary>
     /// A tab of the rail: the panel opens on it (macOS <c>expand</c>); Chat as Ctrl+I, with the cursor in the question.
+    /// Notes in Panel mode opens it on the tab it had, with the Notes card shown.
     /// </summary>
     private void OnRailTabInvoked(object tab)
     {
         if (_model is not { IsClosing: false } model || tab is not DetailTab picked) return;
+        if (picked == DetailTab.Notes && NotesInPanel(model))
+        {
+            model.SetNotesPanelShown(true);
+            model.AIPanelCollapsed = false;
+            return;
+        }
         if (picked == DetailTab.Chat)
         {
             model.RequestChat();
@@ -225,10 +260,11 @@ public sealed partial class AIPanelView : UserControl
         _model.PropertyChanged += OnModelChanged;
         _model.AIJobTextChanged += OnJobTextChanged;
         _panel.Attach();
-        _tab = model.DetailTab;
+        _tab = PaneTab(model);
         UpdateTab();
         ShowLoading(true);
         Update();
+        ApplyNotes();
     }
 
     public void Detach()
@@ -236,6 +272,8 @@ public sealed partial class AIPanelView : UserControl
         _toastTimer.Stop();
         _focusTimer.Stop();
         _spinnerTimer.Stop();
+        // Another conversation (or none): the notes typed here are written now, into this conversation's folder.
+        DetachNotes();
         if (_model is not null)
         {
             _model.PropertyChanged -= OnModelChanged;
@@ -268,19 +306,24 @@ public sealed partial class AIPanelView : UserControl
         _searchedQuery = "";
         _searchedTab = null;
         _searchedTexts = [];
+        _notesLayout = null;
     }
 
     /// <summary>
     /// A switch to Chat while the panel shows, or Ctrl+I on Chat (<see cref="AppViewModel.ChatFocusRequests"/>), puts the
     /// cursor in the question once the files are read (macOS: on a change of the tab only, never when it opens on Chat).
+    /// A change of the settings may show or hide the Notes card, or turn the split (<see cref="ApplyNotes"/>).
     /// </summary>
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_model is not { IsClosing: false } model) return;
         switch (e.PropertyName)
         {
-            case nameof(AppViewModel.DetailTab) when model.DetailTab != _tab:
-                _tab = model.DetailTab;
+            case nameof(AppViewModel.Settings):
+                ApplyNotes();
+                break;
+            case nameof(AppViewModel.DetailTab) when PaneTab(model) != _tab:
+                _tab = PaneTab(model);
                 UpdateTab();
                 if (_tab == DetailTab.Chat) FocusQuestionOnceLoaded();
                 Update();
@@ -301,30 +344,38 @@ public sealed partial class AIPanelView : UserControl
 
     /// <summary>
     /// The tab selected in the header, its pane and footer: Summary's actions, Catch-up's cards without a footer (the
-    /// header's menus hidden but keeping their room), or Chat's question row with a fresh chat and History in the
-    /// header. Leaving Chat closes the History panel.
+    /// header's menus hidden but keeping their room), Chat's question row with a fresh chat and History in the
+    /// header, or the notes without a footer (the menus and Search hidden but keeping their room, an open search
+    /// closed). Leaving Chat closes the History panel.
     /// </summary>
     private void UpdateTab()
     {
         var chat = _tab == DetailTab.Chat;
         var catchUp = _tab == DetailTab.CatchUp;
+        var notes = _tab == DetailTab.Notes;
         var item = _tab switch
         {
             DetailTab.Chat => ChatPanelTab,
             DetailTab.CatchUp => CatchUpPanelTab,
+            DetailTab.Notes => NotesPanelTab,
             _ => SummaryPanelTab,
         };
         if (PanelTabsBar.SelectedItem != item) PanelTabsBar.SelectedItem = item;
         SummaryPane.Visibility = Shown(_tab == DetailTab.Summary);
         CatchUpPane.Visibility = Shown(catchUp);
         ChatPane.Visibility = Shown(chat);
-        // The catch-ups are read-only: no footer.
-        Footer.Visibility = Shown(ContentHost.Visibility == Visibility.Visible && !catchUp);
+        NotesHost.Visibility = Shown(notes);
+        // The catch-ups are read-only and the notes have nothing to run: no footer.
+        Footer.Visibility = Shown(ContentHost.Visibility == Visibility.Visible && !catchUp && !notes);
         SummaryActions.Visibility = Shown(!chat);
         QuestionRow.Visibility = Shown(chat);
+        PromptChipsScroller.Visibility = Shown(chat);
         FreshChatButton.Visibility = Shown(chat && !_overflow);
         HistoryButton.Visibility = Shown(chat && !_overflow);
-        foreach (var control in new Control[] { ModelButton, LanguageButton, DataNotesButton, MoreButton }) Reserve(control, hidden: catchUp);
+        foreach (var control in new Control[] { ModelButton, LanguageButton, DataNotesButton, MoreButton }) Reserve(control, hidden: catchUp || notes);
+        // Notes have no search: its button keeps its room, and an open search closes.
+        Reserve(SearchButton, hidden: notes);
+        if (notes && Searching) SetSearch(false);
         var searchLabel = SearchLabel;
         AutomationProperties.SetName(SearchButton, searchLabel);
         ToolTipService.SetToolTip(SearchButton, searchLabel);
@@ -332,12 +383,92 @@ public sealed partial class AIPanelView : UserControl
         SearchBox.PlaceholderText = searchLabel;
         if (!chat) ShowHistory(false);
         UpdateCatchUps();
+        UpdateNotes();
         FitHeader();
     }
 
     /// <summary>
-    /// The rail's tabs, the header's: Summary, Catch-up with catch-ups, Chat. Set again only when that changes, as the
-    /// rail builds its buttons again.
+    /// The notes' editor while Notes shows (macOS: only the selected tab's view): in the Notes tab in Tab mode, in the
+    /// Notes card in Panel mode while it shows; never in both. Made for this conversation's folder when it shows (the
+    /// conversation known); detached, its notes written, when it hides or moves to the other place, where it shows them
+    /// again, read anew after that write.
+    /// </summary>
+    private void UpdateNotes()
+    {
+        Border? host = null;
+        if (_model is { IsClosing: false } model)
+        {
+            if (NotesInPanel(model)) host = NotesCardShown(model) ? NotesPanelHost : null;
+            else if (_tab == DetailTab.Notes) host = NotesHost;
+        }
+        var notes = NotesHost.Child as NotesView ?? NotesPanelHost.Child as NotesView;
+        if (notes?.Parent == host) return;
+        DetachNotes();
+        if (host is null || _model is not { } shownModel || _panel?.Conversation is not { } conversation) return;
+        notes ??= new NotesView();
+        host.Child = notes;
+        notes.ShowConversation(shownModel, conversation.Folder);
+    }
+
+    /// <summary>The notes' editor goes from the Notes tab or the Notes card, what was typed in it written now.</summary>
+    private void DetachNotes()
+    {
+        foreach (var host in new[] { NotesHost, NotesPanelHost })
+        {
+            if (host.Child is NotesView notes) notes.Detach();
+            host.Child = null;
+        }
+    }
+
+    /// <summary>Notes position Panel: Notes is no tab but a card of its own (<see cref="NotesSplit"/>).</summary>
+    private static bool NotesInPanel(AppViewModel model) => model.Settings.NotesPosition == NotesPosition.Panel;
+
+    /// <summary>The Notes card shows: Panel mode, its button on, the panel not collapsed to its rail.</summary>
+    private static bool NotesCardShown(AppViewModel model) =>
+        NotesInPanel(model) && model.Settings.NotesPanelShown && !model.AIPanelCollapsed;
+
+    /// <summary>
+    /// The pane shown (macOS <c>paneTab</c>): <see cref="AppViewModel.DetailTab"/>, but Summary for a Notes tab left over
+    /// in Panel mode, which has none.
+    /// </summary>
+    private static DetailTab PaneTab(AppViewModel model) =>
+        NotesInPanel(model) && model.DetailTab == DetailTab.Notes ? DetailTab.Summary : model.DetailTab;
+
+    /// <summary>
+    /// Notes as the settings and the panel say: in Panel mode the Notes tab hidden, the Notes button shown (checked
+    /// while the card shows), the card below the panel (right of it when stacked) while shown and the panel not collapsed;
+    /// in Tab mode the tab, as before. A stray Notes tab shows Summary, selected before the Notes tab hides. The cards
+    /// are arranged again only when shown or stacked changed, so the panel's card stays as it is (its chat's scroll and
+    /// question) and a dragged split stays; the header is fitted again.
+    /// </summary>
+    private void ApplyNotes()
+    {
+        if (_model is not { IsClosing: false } model) return;
+        var panel = NotesInPanel(model);
+        var tab = PaneTab(model);
+        if (tab != _tab)
+        {
+            _tab = tab;
+            UpdateTab();
+            Update();
+        }
+        NotesPanelTab.Visibility = Shown(!panel);
+        NotesToggleButton.Visibility = Shown(panel);
+        NotesToggleButton.IsChecked = model.Settings.NotesPanelShown;
+        var layout = (Shown: NotesCardShown(model), Stacked: model.Settings.StackedPanes);
+        if (layout != _notesLayout)
+        {
+            _notesLayout = layout;
+            NotesSplit.Arrange(NotesSplitGrid, PanelCard, NotesSplitter, NotesCard, layout.Shown, layout.Stacked,
+                model.Settings.NotesPanelFraction);
+        }
+        UpdateNotes();
+        FitHeader();
+    }
+
+    /// <summary>
+    /// The rail's tabs, the header's: Summary, Catch-up with catch-ups, Chat, Notes. Set again only when that changes, as
+    /// the rail builds its buttons again.
     /// </summary>
     private void UpdateRailTabs(bool catchUp)
     {
@@ -346,6 +477,7 @@ public sealed partial class AIPanelView : UserControl
         List<(object Tab, string Glyph, string Title)> tabs = [(DetailTab.Summary, SummaryTabGlyph, Loc.T("Summary"))];
         if (catchUp) tabs.Add((DetailTab.CatchUp, CatchUpTabGlyph, Loc.T("Catch-up")));
         tabs.Add((DetailTab.Chat, ChatTabGlyph, Loc.T("Chat")));
+        tabs.Add((DetailTab.Notes, NotesTabGlyph, Loc.T("Notes")));
         CollapsedRail.SetTabs(tabs);
     }
 
@@ -365,7 +497,10 @@ public sealed partial class AIPanelView : UserControl
     private void OnPanelTabSelected()
     {
         if (_model is not { IsClosing: false } model || PanelTabsBar.SelectedItem is not { } item) return;
-        var picked = item == ChatPanelTab ? DetailTab.Chat : item == CatchUpPanelTab ? DetailTab.CatchUp : DetailTab.Summary;
+        var picked = item == ChatPanelTab ? DetailTab.Chat
+            : item == CatchUpPanelTab ? DetailTab.CatchUp
+            : item == NotesPanelTab ? DetailTab.Notes
+            : DetailTab.Summary;
         if (picked != model.DetailTab) model.DetailTab = picked;
     }
 
@@ -380,7 +515,7 @@ public sealed partial class AIPanelView : UserControl
         LoadingRing.Opacity = 0;
         LoadingRing.Visibility = Shown(loading);
         ContentHost.Visibility = Shown(!loading);
-        Footer.Visibility = Shown(!loading && _tab != DetailTab.CatchUp);
+        Footer.Visibility = Shown(!loading && _tab is not (DetailTab.CatchUp or DetailTab.Notes));
         if (loading) _spinnerTimer.Start();
         Services.StartupTrace.Write($"conversation {_panel?.ConversationId} AI panel: {(loading ? "loading ring" : "content")} shown");
     }
@@ -413,6 +548,7 @@ public sealed partial class AIPanelView : UserControl
         UpdateCatchUps();
         UpdateChat();
         UpdateHistory();
+        UpdateNotes();
         var error = _panel.Error;
         ErrorText.Text = error ?? "";
         ToolTipService.SetToolTip(ErrorText, error);
@@ -447,10 +583,15 @@ public sealed partial class AIPanelView : UserControl
         SummaryStatusText.Text = _panel.JobStatus ?? Loc.T("Writing the summary…");
         var text = job is not null ? job.Text : shown?.Text ?? "";
         SummaryText.Visibility = Shown(!waiting && !none);
-        if (text != _summaryRendered)
+        // Only the saved summary's glyphs are links, for its version (macOS: the saved summary's MarkdownText).
+        var checklist = job is null && shown is not null && _panel.Checks.TryGetValue(shown.Number, out var checks)
+            ? new MarkdownChecklist(shown.Number, checks, (version, ordinal) => _panel?.ToggleCheck(version, ordinal))
+            : null;
+        var rendered = (text, checklist?.Version, checklist?.Checked);
+        if (rendered != _summaryRendered)
         {
-            _summaryRendered = text;
-            MarkdownView.Render(SummaryText, text, Links());
+            _summaryRendered = rendered;
+            MarkdownView.Render(SummaryText, text, Links(), checklist: checklist);
             MarkdownView.Mark(SummaryText, Marks(DetailTab.Summary, 0));
         }
     }
@@ -505,7 +646,7 @@ public sealed partial class AIPanelView : UserControl
         _catchUpOpenStates[id] = card.IsOpen;
     }
 
-    /// <summary>The kept summaries, newest first, each with its model, date and whether it was stopped.</summary>
+    /// <summary>The kept summaries, newest first, each with its template, model, date and whether it was stopped.</summary>
     private void BuildVersionMenu()
     {
         VersionMenu.Items.Clear();
@@ -679,6 +820,77 @@ public sealed partial class AIPanelView : UserControl
         if (_panel is not null && _panel.Ask(QuestionBox.Text)) QuestionBox.Text = "";
     }
 
+    /// <summary>
+    /// The chat chips always shown before the user's saved prompts (macOS <c>SavedPrompt.builtIns</c>); their names and
+    /// prompts follow the app's language.
+    /// </summary>
+    private static List<SavedPrompt> BuiltInPrompts() =>
+    [
+        new()
+        {
+            Id = "follow-up-email",
+            Name = Loc.T("Follow-up email"),
+            Prompt = Loc.T("Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps."),
+        },
+        new()
+        {
+            Id = "recap-for-absentees",
+            Name = Loc.T("Recap for absentees"),
+            Prompt = Loc.T("Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do."),
+        },
+        new()
+        {
+            Id = "next-meeting-agenda",
+            Name = Loc.T("Next meeting agenda"),
+            Prompt = Loc.T("Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished."),
+        },
+    ];
+
+    /// <summary>
+    /// A mouse wheel scrolls the chip row sideways: a horizontal ScrollViewer ignores the vertical wheel, so chips past the
+    /// panel's edge could not be reached with a mouse. A horizontal wheel or tilt keeps the ScrollViewer's own handling.
+    /// </summary>
+    private void OnPromptChipsWheel(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(PromptChipsScroller);
+        if (point.Properties.IsHorizontalMouseWheel || PromptChipsScroller.ScrollableWidth <= 0) return;
+        var offset = PromptChipsScroller.HorizontalOffset - point.Properties.MouseWheelDelta;
+        PromptChipsScroller.ChangeView(Math.Clamp(offset, 0, PromptChipsScroller.ScrollableWidth), null, null);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// The saved prompt chips (macOS <c>promptChips</c>): the built-ins then the user's own, each sending its prompt as a
+    /// question at once; off whenever Send would be (<paramref name="canRun"/>: an answer streams, no transcript or
+    /// provider). The chips are made again only when the prompts change.
+    /// </summary>
+    private void UpdatePromptChips(bool canRun)
+    {
+        if (_model is null) return;
+        List<SavedPrompt> prompts = [.. BuiltInPrompts(), .. _model.Settings.SavedPrompts];
+        if (!prompts.SequenceEqual(_promptChips))
+        {
+            _promptChips = prompts;
+            PromptChipsPanel.Children.Clear();
+            foreach (var prompt in prompts)
+            {
+                var chip = new Button
+                {
+                    Content = new TextBlock { Text = prompt.Name, MaxLines = 1, TextWrapping = TextWrapping.NoWrap },
+                };
+                AutomationProperties.SetName(chip, prompt.Name);
+                ToolTipService.SetToolTip(chip, prompt.Prompt);
+                chip.Click += (_, _) => SendPrompt(prompt);
+                PromptChipsPanel.Children.Add(chip);
+            }
+        }
+        foreach (var child in PromptChipsPanel.Children)
+            if (child is Button chip) chip.IsEnabled = canRun;
+    }
+
+    /// <summary>Sends a saved prompt as the question, through the same path as <see cref="Ask()"/>; the typed question stays as it is.</summary>
+    private void SendPrompt(SavedPrompt prompt) => _panel?.Ask(prompt.Prompt);
+
     // Search
 
     /// <summary>The search field shows under the tab.</summary>
@@ -689,6 +901,8 @@ public sealed partial class AIPanelView : UserControl
     {
         DetailTab.Summary => Loc.T("Search summary"),
         DetailTab.CatchUp => Loc.T("Search catch-ups"),
+        // No search on Notes: its button is hidden there.
+        DetailTab.Notes => "",
         _ => Loc.T("Search chat"),
     };
 
@@ -704,6 +918,7 @@ public sealed partial class AIPanelView : UserControl
         {
             DetailTab.Summary => _panel.SummaryJob is null && _panel.ShownSummary is { } shown ? [MarkdownParser.Plain(shown.Text)] : [],
             DetailTab.CatchUp => _panel.CatchUps.Reverse().Select(c => MarkdownParser.Plain(c.Text)).ToList(),
+            DetailTab.Notes => [],
             _ => _panel.Chat.Select(m => m.Role == ChatRole.User ? m.Text : MarkdownParser.Plain(m.Text)).ToList(),
         };
     }
@@ -835,6 +1050,8 @@ public sealed partial class AIPanelView : UserControl
             {
                 DetailTab.Summary => (SummaryText, SummaryScroller),
                 DetailTab.CatchUp => ((CatchUpCards.Children.ElementAtOrDefault(match.Text) as CatchUpCard)?.MarkdownBlock, CatchUpPane),
+                // No search on Notes (no texts, so no match): nothing to scroll.
+                DetailTab.Notes => (null, SummaryScroller),
                 _ => (_messageBlocks.ElementAtOrDefault(match.Text), ChatScroller),
             };
             if (target is not ({ } block, var scroller)) return;
@@ -1053,9 +1270,14 @@ public sealed partial class AIPanelView : UserControl
 
     /// <summary>
     /// The panel's tab (macOS <c>purpose</c>): Chat's questions use the chat default, the Summary tab the summary
-    /// default.
+    /// default; Catch-up and Notes (their menus hidden) the summary default, which the notes feed.
     /// </summary>
-    private AIPurpose Purpose => _tab == DetailTab.Chat ? AIPurpose.Chat : AIPurpose.Summary;
+    private AIPurpose Purpose => _tab switch
+    {
+        DetailTab.Chat => AIPurpose.Chat,
+        DetailTab.Notes => AIPurpose.Summary,
+        _ => AIPurpose.Summary,
+    };
 
     /// <summary>The model (of the tab's purpose) and language labels, the "i", the setup hints and the busy line.</summary>
     private void UpdateMenus()
@@ -1099,27 +1321,33 @@ public sealed partial class AIPanelView : UserControl
     /// <summary>The header is at its narrowest step: the language, a fresh chat and History are in the "⋮" menu.</summary>
     private bool _overflow;
 
-    /// <summary>What <see cref="FitHeader"/> last fitted: the width, the labels and whether the "i" shows.</summary>
-    private (double Width, string Model, string Language, bool Notes)? _headerFitted;
+    /// <summary>
+    /// What <see cref="FitHeader"/> last fitted: the width, the labels, whether the "i" shows, whether the Catch-up tab
+    /// does (it shows once the conversation's catch-ups are read) and whether the Notes button does in place of the
+    /// Notes tab (Panel mode).
+    /// </summary>
+    private (double Width, string Model, string Language, bool Notes, bool CatchUp, bool NotesButton)? _headerFitted;
 
     /// <summary>
     /// The header on one row, never wrapped (macOS <c>headerRow</c>): with both names when everything fits, else the
     /// language as its globe only, then the model as its chip only too, the names in their tooltips, then the tabs as
     /// their icons too, then also without the "i" and with narrower menus and buttons, then with the language, a fresh
     /// chat and History in the "⋮" menu (<see cref="ApplyHeaderStep"/>). Chosen as if Chat's fresh chat and History showed, so a switch of tabs never changes the step. Decided from the
-    /// natural widths, outside the layout pass (the header's SizeChanged, a name or a button that changed). Too narrow
-    /// even then, the menus are clipped at the trailing edge.
+    /// natural widths, outside the layout pass (the header's SizeChanged, a name or a button that changed). In Panel
+    /// mode the Notes button after the tabs counts at every step. Too narrow even then, the menus are clipped at the
+    /// trailing edge.
     /// </summary>
     private void FitHeader()
     {
         var width = HeaderRow.ActualWidth;
         if (width <= 0) return;
-        var key = (width, ModelText.Text, LanguageText.Text, _hasDataNotes);
+        var key = (width, ModelText.Text, LanguageText.Text, _hasDataNotes, CatchUpPanelTab.Visibility == Visibility.Visible,
+            NotesToggleButton.Visibility == Visibility.Visible);
         if (_headerFitted == key) return;
         _headerFitted = key;
         FreshChatButton.Visibility = Visibility.Visible;
         HistoryButton.Visibility = Visibility.Visible;
-        AIMenus.FitRow(width, HeaderRow, PanelTabsTrack, HeaderMenus, 6, ApplyHeaderStep);
+        AIMenus.FitRow(width, HeaderRow, PanelTabsTrack, HeaderMenus, 6, ApplyHeaderStep, afterTabs: NotesToggleButton);
         var chat = _tab == DetailTab.Chat;
         FreshChatButton.Visibility = Shown(chat && !_overflow);
         HistoryButton.Visibility = Shown(chat && !_overflow);
@@ -1130,7 +1358,7 @@ public sealed partial class AIPanelView : UserControl
     /// <summary>
     /// One of <see cref="FitHeader"/>'s steps: 0 everything named, 1 the globe alone, 2 the chip alone too, 3 the tabs'
     /// icons too, 4 also no "i", 4 px less side padding in the tabs, the menus and the buttons (macOS 12 → 8 pt) and
-    /// 6 px between the row's items instead of 8 (macOS <c>tight</c>), so the three tabs fit the panel's minimum width;
+    /// 6 px between the row's items instead of 8 (macOS <c>tight</c>), so the tabs fit the panel's minimum width;
     /// 5 also the language, a fresh chat and History in the "⋮" menu (macOS <c>overflow</c>), for the window's minimum width.
     /// </summary>
     private void ApplyHeaderStep(int step)
@@ -1144,9 +1372,10 @@ public sealed partial class AIPanelView : UserControl
         AIMenus.ShowTabLabel(SummaryPanelTab, Loc.T("Summary"), SummaryTabGlyph, label: step < 3);
         AIMenus.ShowTabLabel(CatchUpPanelTab, Loc.T("Catch-up"), CatchUpTabGlyph, label: step < 3);
         AIMenus.ShowTabLabel(ChatPanelTab, Loc.T("Chat"), ChatTabGlyph, label: step < 3);
+        AIMenus.ShowTabLabel(NotesPanelTab, Loc.T("Notes"), NotesTabGlyph, label: step < 3);
         var compact = step >= 4;
         DataNotesButton.Visibility = Shown(_hasDataNotes && !compact);
-        foreach (var control in new Control[] { SummaryPanelTab, CatchUpPanelTab, ChatPanelTab, ModelButton, LanguageButton, FreshChatButton, HistoryButton, MoreButton, SearchButton, CollapseButton })
+        foreach (var control in new Control[] { SummaryPanelTab, CatchUpPanelTab, ChatPanelTab, NotesPanelTab, NotesToggleButton, ModelButton, LanguageButton, FreshChatButton, HistoryButton, MoreButton, SearchButton, CollapseButton })
         {
             AIMenus.CompactPadding(control, compact);
         }
@@ -1173,7 +1402,10 @@ public sealed partial class AIPanelView : UserControl
         else AutomationProperties.SetName(LanguageButton, $"{Loc.T("Language")}: {LanguageText.Text}");
     }
 
-    /// <summary>Summarize, Re-summarize or Stop; Send or Stop; Copy as prompt (Summary), a fresh chat; each enabled when it can run.</summary>
+    /// <summary>
+    /// Summarize, Re-summarize or Stop; Send or Stop; Copy as prompt and the template's name (Summary), a fresh chat; each
+    /// enabled when it can run.
+    /// </summary>
     private void UpdateActions()
     {
         if (_panel is null || _model is null) return;
@@ -1189,9 +1421,42 @@ public sealed partial class AIPanelView : UserControl
         AskStopButton.Visibility = Shown(questionRunning);
         SendButton.Visibility = Shown(!questionRunning);
         SendButton.IsEnabled = _panel.CanRun(AIPurpose.Chat) && QuestionBox.Text.Trim().Length > 0;
+        UpdatePromptChips(_panel.CanRun(AIPurpose.Chat));
         FreshChatButton.IsEnabled = _panel.Chat.Count > 0 && !questionRunning && !_model.ChatChanging;
 
         SummaryCopyButton.IsEnabled = _panel.Transcript is not null;
+        var template = _panel.TemplateName;
+        TemplateText.Text = template;
+        AutomationProperties.SetName(TemplateButton, $"{Loc.T("Template of the summary")}: {template}");
+    }
+
+    /// <summary>
+    /// The summary templates (macOS <c>templateMenu</c>): the built-ins, then the user's own, the current one checked; a
+    /// pick is kept for this conversation.
+    /// </summary>
+    private void BuildTemplateMenu()
+    {
+        TemplateMenu.Items.Clear();
+        if (_panel is null) return;
+        var current = _panel.TemplateId;
+        foreach (var template in SummaryTemplate.BuiltIns) TemplateMenu.Items.Add(TemplateItem(template, current));
+        var userTemplates = _panel.UserTemplates;
+        if (userTemplates.Count == 0) return;
+        TemplateMenu.Items.Add(new MenuFlyoutSeparator());
+        foreach (var template in userTemplates) TemplateMenu.Items.Add(TemplateItem(template, current));
+    }
+
+    private RadioMenuFlyoutItem TemplateItem(SummaryTemplate template, string current)
+    {
+        var item = new RadioMenuFlyoutItem
+        {
+            Text = AppViewModel.SummaryTemplateName(template),
+            GroupName = "SummaryTemplate",
+            IsChecked = template.Id == current,
+        };
+        var id = template.Id;
+        item.Click += (_, _) => _panel?.PickTemplate(id);
+        return item;
     }
 
     /// <summary>
@@ -1283,15 +1548,32 @@ public sealed partial class AIPanelView : UserControl
     // Copy
 
     /// <summary>
-    /// Copy as prompt (macOS <c>copyPrompt</c>, Ctrl+Shift+C), on Summary only: the transcript as a summary prompt,
-    /// without a question; kept out of the clipboard history and the cloud clipboard (macOS: transient, this Mac only).
-    /// False off Summary or without a transcript.
+    /// Copy as prompt (macOS <c>copyPrompt</c>, Ctrl+Shift+C), on Summary only (not Catch-up, Chat or Notes): the
+    /// transcript as a summary prompt in the picked template's structure, without a question, with the conversation's
+    /// notes, read off the UI thread (after any save still queued); kept out of the clipboard history and the cloud
+    /// clipboard (macOS: transient, this Mac only). False off Summary or without a transcript.
     /// </summary>
     internal bool CopyPrompt()
     {
-        if (_tab != DetailTab.Summary || _panel?.CopyPrompt(null) is not { } prompt) return false;
-        CopyText(prompt, Loc.T("Copied — paste into any chat"), transient: true);
+        if (_tab != DetailTab.Summary || _model is not { IsClosing: false } model
+            || _panel is not { Conversation: { } conversation, Transcript: { } transcript } panel) return false;
+        var settings = model.Settings;
+        var template = SummaryTemplate.Resolve(panel.TemplateId, panel.UserTemplates);
+        _ = CopyPromptAsync(model, panel, conversation, transcript, settings, template);
         return true;
+    }
+
+    private async Task CopyPromptAsync(
+        AppViewModel model, AIPanelViewModel panel, Conversation conversation, Transcript transcript, AppSettings settings,
+        SummaryTemplate template)
+    {
+        var notes = await model.LoadNotesAsync(conversation.Folder) ?? "";
+        // Another conversation meanwhile: its panel copies its own.
+        if (!ReferenceEquals(panel, _panel) || model.IsClosing) return;
+        var prompt = PromptBuilder.CopyPrompt(
+            conversation, transcript, null, settings.SummaryLanguage, settings.SummaryLength, settings.ChatLength,
+            template, notes);
+        CopyText(prompt, Loc.T("Copied — paste into any chat"), transient: true);
     }
 
     private void CopyText(string text, string toast, bool transient = false)

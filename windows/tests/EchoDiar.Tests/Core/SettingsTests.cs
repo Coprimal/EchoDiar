@@ -29,14 +29,14 @@ public sealed class SettingsTests : IDisposable
         // The Carbon shortcuts are macOS-only and a newer build may add keys: a Windows write must keep both.
         const string unknown = """
             {"globalHotKey":{"keyCode":15,"modifiers":2304},"globalPauseHotKey":{"keyCode":35,"modifiers":2304},
-             "futureKey":[1,{"a":null,"b":"ü"}]}
+             "globalMarkHotKey":{"keyCode":40,"modifiers":2304},"futureKey":[1,{"a":null,"b":"ü"}]}
             """;
         File.WriteAllText(_store.FilePath, $$"""
             {"launchAtLogin":true,"defaultLanguage":"fr","defaultDiarizerModelID":"cloud:openai",
              "pillWindowOffset":{"x":-40,"y":-12},"perAppBehavior":{"zoom.exe":"always"},
              "globalHotKeyWindows":{"virtualKey":65,"modifiers":6},
              "globalHotKey":{"keyCode":15,"modifiers":2304},"globalPauseHotKey":{"keyCode":35,"modifiers":2304},
-             "futureKey":[1,{"a":null,"b":"ü"}]}
+             "globalMarkHotKey":{"keyCode":40,"modifiers":2304},"futureKey":[1,{"a":null,"b":"ü"}]}
             """);
 
         var loaded = _store.Load();
@@ -111,6 +111,8 @@ public sealed class SettingsTests : IDisposable
     [InlineData("""{"catchUpLength":"tiny"}""", "catchUpLength", "\"concise\"")]
     [InlineData("""{"chatLength":"full"}""", "chatLength", "\"full\"")]
     [InlineData("""{"transcriptVideoLayout":"sideBySide"}""", "transcriptVideoLayout", "\"stacked\"")]
+    [InlineData("""{"notesPosition":"sidebar"}""", "notesPosition", "\"panel\"")]
+    [InlineData("""{"notesPanelFraction":5}""", "notesPanelFraction", "0.8")]
     [InlineData("""{"perAppBehavior":null}""", "perAppBehavior", "{}")]
     [InlineData("""{"globalHotKeyWindows":{"virtualKey":65,"modifiers":4}}""", "globalHotKeyWindows",
         """{"virtualKey":82,"modifiers":3}""")]
@@ -122,6 +124,8 @@ public sealed class SettingsTests : IDisposable
         """{"virtualKey":82,"modifiers":3}""")] // Ctrl+C
     [InlineData("""{"globalPauseHotKeyWindows":{"virtualKey":115,"modifiers":1}}""", "globalPauseHotKeyWindows",
         """{"virtualKey":80,"modifiers":3}""")] // Alt+F4
+    [InlineData("""{"globalMarkHotKeyWindows":{"virtualKey":86,"modifiers":2}}""", "globalMarkHotKeyWindows",
+        """{"virtualKey":75,"modifiers":3}""")] // Ctrl+V
     [InlineData("""{"globalHotKeyWindows":{"virtualKey":0,"modifiers":3}}""", "globalHotKeyWindows",
         """{"virtualKey":82,"modifiers":3}""")]
     [InlineData("""{"globalHotKeyWindows":{"virtualKey":255,"modifiers":3}}""", "globalHotKeyWindows",
@@ -497,7 +501,8 @@ public sealed class SettingsTests : IDisposable
           "playbackChannels": "mixed",
           "onboardingCompleted": false, "modelIdleMinutes": 2, "providers": [], "cloudSTTConfirmed": [],
           "catchUpProviderID": "", "catchUpModel": "", "catchUpFromStart": false,
-          "summaryLength": "concise", "chatLength": "concise", "catchUpLength": "concise",
+          "summaryLength": "concise", "summaryTemplates": [], "defaultSummaryTemplateID": "general", "savedPrompts": [],
+          "chatLength": "concise", "catchUpLength": "concise",
           "summaryLanguage": "auto", "chatContextMessages": 10, "ragEnabled": false,
           "embeddingModelID": "gguf-qwen3-embedding-0.6b", "embeddingAPIModel": "", "cloudEmbeddingConfirmed": [],
           "meetingDetection": true, "perAppBehavior": {}, "pillPositions": {}, "showPill": true,
@@ -512,12 +517,15 @@ public sealed class SettingsTests : IDisposable
           "autoDeleteMode": "audioOnly", "deleteAudioAfterTranscription": false, "deleteWithoutConfirmation": false,
           "globalHotKeyWindows": {"virtualKey": 82, "modifiers": 3}, "globalHotKeyEnabled": true,
           "globalPauseHotKeyWindows": {"virtualKey": 80, "modifiers": 3}, "globalPauseHotKeyEnabled": true,
+          "globalMarkHotKeyWindows": {"virtualKey": 75, "modifiers": 3}, "globalMarkHotKeyEnabled": true,
           "autoExcludedProviderIDs": [], "providerAvailabilityMigrated": false, "aiSettingsMigrated": false,
           "cloudLiveSource": "off", "realtimeAsFinal": false, "libraryPageSize": 100,
-          "stackedPanes": false, "screenFPS": 15, "screenQuality": 0.75, "screenShowsCursor": true,
+          "stackedPanes": false, "notesPosition": "panel", "notesPanelShown": false, "notesPanelFraction": 0.6,
+          "screenFPS": 15, "screenQuality": 0.75, "screenShowsCursor": true,
           "screenShowsClicks": false, "screenTranscribes": true, "transcriptVideoLayout": "stacked",
           "screenCamera": false, "screenKeyStrokes": false, "screenAllKeys": false, "screenRecordingEnabled": false,
-          "screenCameraBlur": true, "menuBarRecordingDetail": "fileSize", "offlineMode": false, "vocabulary": []
+          "screenCameraBlur": true, "menuBarRecordingDetail": "fileSize", "offlineMode": false, "vocabulary": [],
+          "mcpServerEnabled": false, "urlRecordingCommandsEnabled": false
         }
         """;
 }

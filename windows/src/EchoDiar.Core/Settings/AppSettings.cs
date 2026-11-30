@@ -9,8 +9,9 @@ namespace EchoDiar.Core.Settings;
 /// <summary>
 /// The <c>settings.json</c> file format, version 1, shared with macOS. Every key is optional when read; property
 /// defaults are the read defaults of Swift's <c>init(from:)</c>, and the clamps and shortcut resets apply only when
-/// read (as in Swift). Keys this type does not model (the macOS-only Carbon <c>globalHotKey</c> and
-/// <c>globalPauseHotKey</c>, keys of newer builds) are kept in <see cref="Extra"/> and written back unchanged.
+/// read (as in Swift). Keys this type does not model (the macOS-only Carbon <c>globalHotKey</c>,
+/// <c>globalPauseHotKey</c> and <c>globalMarkHotKey</c>, keys of newer builds) are kept in <see cref="Extra"/> and
+/// written back unchanged.
 /// </summary>
 public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
 {
@@ -29,6 +30,7 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     /// <summary>Screen recording frame rates offered in Settings; a hand-edited other value reads as 15.</summary>
     public static readonly IReadOnlyList<int> ScreenFPSOptions = [15, 20, 30, 60];
     public static readonly (double Min, double Max) ScreenQualityRange = (0.4, 0.95);
+    public static readonly (double Min, double Max) NotesPanelFractionRange = (0.2, 0.8);
 
     [JsonPropertyName("version")] public int Version { get; set; } = 1;
     [JsonPropertyName("launchAtLogin")] public bool LaunchAtLogin { get; set; }
@@ -78,6 +80,12 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     [JsonPropertyName("catchUpFromStart")] public bool CatchUpFromStart { get; set; }
     /// <summary>Length of summaries.</summary>
     [JsonPropertyName("summaryLength")] public AnswerLength SummaryLength { get; set; } = AnswerLength.Concise;
+    /// <summary>The user's own summary templates (built-ins are in code, <see cref="SummaryTemplate.BuiltIns"/>).</summary>
+    [JsonPropertyName("summaryTemplates")] public List<SummaryTemplate> SummaryTemplates { get; set; } = [];
+    /// <summary>The template a summary is made with unless another is picked: a built-in or user template id.</summary>
+    [JsonPropertyName("defaultSummaryTemplateID")] public string DefaultSummaryTemplateID { get; set; } = SummaryTemplate.GeneralID;
+    /// <summary>The user's own saved prompts, shown as chips above the Chat tab's question (the built-ins are in the app).</summary>
+    [JsonPropertyName("savedPrompts")] public List<SavedPrompt> SavedPrompts { get; set; } = [];
     /// <summary>Length of answers in the Chat tab and Library chat.</summary>
     [JsonPropertyName("chatLength")] public AnswerLength ChatLength { get; set; } = AnswerLength.Concise;
     /// <summary>Length of catch-ups and of answers in the Chat tab while recording.</summary>
@@ -128,6 +136,9 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     /// <summary>Windows-only pause/resume shortcut.</summary>
     [JsonPropertyName("globalPauseHotKeyWindows")] public WindowsHotKey GlobalPauseHotKeyWindows { get; set; } = WindowsHotKey.DefaultPause;
     [JsonPropertyName("globalPauseHotKeyEnabled")] public bool GlobalPauseHotKeyEnabled { get; set; } = true;
+    /// <summary>Windows-only Mark moment shortcut (macOS keeps its Carbon <c>globalMarkHotKey</c> in <see cref="Extra"/>).</summary>
+    [JsonPropertyName("globalMarkHotKeyWindows")] public WindowsHotKey GlobalMarkHotKeyWindows { get; set; } = WindowsHotKey.DefaultMark;
+    [JsonPropertyName("globalMarkHotKeyEnabled")] public bool GlobalMarkHotKeyEnabled { get; set; } = true;
     /// <summary>
     /// Cloud provider ids that automatic picks (first usable AI provider, automatic catch-up, ...) skip; an explicit pick
     /// or a saved key removes the id. Filled by <see cref="MigratingProviderAvailability"/>. Compared case-insensitively,
@@ -155,6 +166,15 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     [JsonPropertyName("libraryPageSize")] public int LibraryPageSize { get; set; } = 100;
     /// <summary>The conversation's and the recording's two panes are stacked (the transcript on top) instead of side by side.</summary>
     [JsonPropertyName("stackedPanes")] public bool StackedPanes { get; set; }
+    /// <summary>Where Notes shows in the conversation's and the recording's AI panel: its own card next to the panel, or a tab.</summary>
+    [JsonPropertyName("notesPosition"), JsonConverter(typeof(LenientNotesPositionConverter))]
+    public NotesPosition NotesPosition { get; set; } = NotesPosition.Panel;
+    /// <summary>The Notes card is shown (<see cref="NotesPosition.Panel"/> only).</summary>
+    [JsonPropertyName("notesPanelShown"), JsonConverter(typeof(LenientFalseConverter))]
+    public bool NotesPanelShown { get; set; }
+    /// <summary>Summary/Chat's share of the split it has with the Notes card, in <see cref="NotesPanelFractionRange"/>.</summary>
+    [JsonPropertyName("notesPanelFraction"), JsonConverter(typeof(NotesPanelFractionConverter))]
+    public double NotesPanelFraction { get; set; } = 0.6;
     /// <summary>Screen recording frame rate, one of <see cref="ScreenFPSOptions"/>; any other value reads as 15.</summary>
     [JsonPropertyName("screenFPS"), JsonConverter(typeof(ScreenFPSConverter))] public int ScreenFPS { get; set; } = 15;
     /// <summary>Screen recording encoder quality, in <see cref="ScreenQualityRange"/>.</summary>
@@ -201,6 +221,10 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     /// AI prompts (<c>Vocabulary</c>).
     /// </summary>
     [JsonPropertyName("vocabulary")] public List<string> Vocabulary { get; set; } = [];
+    /// <summary>The MCP helper may answer tool calls (it re-reads only this key from the file on every call; off by default).</summary>
+    [JsonPropertyName("mcpServerEnabled")] public bool McpServerEnabled { get; set; }
+    /// <summary><c>echodiar://record/start|stop|toggle</c> may start and stop recordings (<c>echodiar://open</c> always works).</summary>
+    [JsonPropertyName("urlRecordingCommandsEnabled")] public bool UrlRecordingCommandsEnabled { get; set; }
 
     /// <summary>Keys not modeled here, written back as read.</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; } = [];
@@ -289,15 +313,29 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
         if (SpeakerCountHint is { } hint) SpeakerCountHint = Clamp(hint, SpeakerCountHintRange);
         if (!ScreenFPSOptions.Contains(ScreenFPS)) ScreenFPS = 15;
         ScreenQuality = Math.Clamp(ScreenQuality, ScreenQualityRange.Min, ScreenQualityRange.Max);
+        NotesPanelFraction = Math.Clamp(NotesPanelFraction, NotesPanelFractionRange.Min, NotesPanelFractionRange.Max);
         // A shortcut the recorder refuses (a hand-edited or synced file) would take keys away from every app.
         if (!GlobalHotKeyWindows.IsAllowedGlobal) GlobalHotKeyWindows = WindowsHotKey.DefaultRecord;
         if (!GlobalPauseHotKeyWindows.IsAllowedGlobal) GlobalPauseHotKeyWindows = WindowsHotKey.DefaultPause;
+        if (!GlobalMarkHotKeyWindows.IsAllowedGlobal) GlobalMarkHotKeyWindows = WindowsHotKey.DefaultMark;
         // Credential Manager names keys case-insensitively: ids differing only in case would share one API key and send
         // it to each other's host. The first wins, like Swift's uniquingKeysWith { first, _ in first }.
         Providers = Providers.DistinctBy(provider => provider.Id, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     internal static int Clamp(int value, (int Min, int Max) range) => Math.Clamp(value, range.Min, range.Max);
+}
+
+/// <summary>
+/// A prompt the user saved, sent as a Chat tab question with one click (Swift <c>SavedPrompt</c>). Kept in
+/// <see cref="AppSettings.SavedPrompts"/> as <c>{"id", "name", "prompt"}</c> (the same JSON names as macOS); ids are UUID
+/// strings, so they never collide with a built-in id.
+/// </summary>
+public sealed record SavedPrompt
+{
+    [JsonPropertyName("id")] public required string Id { get; set; }
+    [JsonPropertyName("name")] public required string Name { get; set; }
+    [JsonPropertyName("prompt")] public required string Prompt { get; set; }
 }
 
 /// <summary>Swift <c>MeetingEndMonitor.Configuration</c>: auto-stop thresholds, clamped when read.</summary>
@@ -341,6 +379,8 @@ public readonly record struct WindowsHotKey
     public static readonly WindowsHotKey DefaultRecord = new() { VirtualKey = 0x52, Modifiers = ModControl | ModAlt };
     /// <summary>Ctrl+Alt+P.</summary>
     public static readonly WindowsHotKey DefaultPause = new() { VirtualKey = 0x50, Modifiers = ModControl | ModAlt };
+    /// <summary>Ctrl+Alt+K.</summary>
+    public static readonly WindowsHotKey DefaultMark = new() { VirtualKey = 0x4B, Modifiers = ModControl | ModAlt };
 
     /// <summary>
     /// Standard edit and window shortcuts, by English title, that a global one would take from every app (the recorder
@@ -479,6 +519,18 @@ public enum TranscriptVideoLayout
 
 public sealed class TranscriptVideoLayoutConverter() : TolerantEnumConverter<TranscriptVideoLayout>(TranscriptVideoLayout.Stacked);
 
+/// <summary>Where Notes shows in the AI panel. An unknown value reads as <see cref="Panel"/>.</summary>
+[JsonConverter(typeof(NotesPositionConverter))]
+public enum NotesPosition
+{
+    /// <summary>Its own card next to Summary/Chat, shown with a toggle.</summary>
+    Panel,
+    /// <summary>A tab beside Summary and Chat.</summary>
+    Tab,
+}
+
+public sealed class NotesPositionConverter() : TolerantEnumConverter<NotesPosition>(NotesPosition.Panel);
+
 /// <summary>What the tray item shows while a recording runs. An unknown value reads as <see cref="FileSize"/>.</summary>
 [JsonConverter(typeof(MenuBarRecordingInfoConverter))]
 public enum MenuBarRecordingInfo
@@ -545,6 +597,8 @@ public sealed class ScreenFPSConverter() : LenientConverter<int>(15);
 
 public sealed class ScreenQualityConverter() : LenientConverter<double>(0.75);
 
+public sealed class NotesPanelFractionConverter() : LenientConverter<double>(0.6);
+
 public sealed class ScreenSourceConverter() : LenientConverter<RememberedScreenSource?>(null);
 
 public sealed class LenientTranscriptVideoLayoutConverter()
@@ -552,6 +606,8 @@ public sealed class LenientTranscriptVideoLayoutConverter()
 
 public sealed class LenientMenuBarRecordingInfoConverter()
     : LenientConverter<MenuBarRecordingInfo>(MenuBarRecordingInfo.FileSize);
+
+public sealed class LenientNotesPositionConverter() : LenientConverter<NotesPosition>(NotesPosition.Panel);
 
 /// <summary>A synthesized Swift <c>String</c> enum: camelCase raw values; an unknown value or a number throws.</summary>
 public sealed class StrictCamelCaseEnumConverter<T>() : JsonStringEnumConverter<T>(JsonNamingPolicy.CamelCase, allowIntegerValues: false)

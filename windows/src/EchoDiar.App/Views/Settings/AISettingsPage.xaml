@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Settings › AI Settings (macOS AISettingsView.swift), one panel per inner tab picked in the title bar:
-    - Chat: the chat model (macOS AIModelPicker, purpose chat), the chat context and the AI answer language.
-    - Summary: the summary model (purpose summary) and the AI answer language (the same setting as Chat's).
+    - Chat: the chat model (macOS AIModelPicker, purpose chat), the chat context and the AI answer language, then the
+      user's own saved prompts (rows and their editor made in code).
+    - Summary: the summary model (purpose summary), the default template, the AI answer language (the same setting as
+      Chat's), then the user's own templates (rows and their editor made in code).
     - Catch-up (macOS catchUpSection): where "Catch up" runs while recording; pickers filled in code.
     - Transcription (macOS AISettingsView transcription): the default transcription model and the default diarization
       model (DefaultEnginePicker, made in code), the same settings as Settings › Transcription's.
@@ -45,6 +47,12 @@
             <Setter Property="FontSize" Value="14" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+        </Style>
+        <!-- The default template picker's separator line (a disabled item), set in code; a theme brush follows Light/Dark. -->
+        <Style x:Key="TemplateSeparatorStyle" TargetType="Rectangle">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Fill" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
         </Style>
         <Style x:Key="NoticeIconStyle" TargetType="FontIcon">
             <Setter Property="FontSize" Value="14" />
@@ -104,6 +112,24 @@
                                 MinWidth="160"
                                 AutomationProperties.Name="{local:T Text='AI answer language'}" />
                         </controls:SettingsCard>
+                        <!--
+                            macOS savedPromptsSection: a row per saved prompt with Edit and Delete (made in code), then Add
+                            Prompt. Not searchable, as on macOS (no Tag).
+                        -->
+                        <StackPanel Margin="1,24,0,4" Spacing="2">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='Saved prompts'}" />
+                            <TextBlock Style="{StaticResource SectionDescriptionStyle}" Text="{local:T Text='Prompts shown as buttons above the chat. The built-in ones are always there.'}" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="NoPromptsText"
+                            Margin="1,4,0,4"
+                            Style="{StaticResource SectionDescriptionStyle}"
+                            Text="{local:T Text='No saved prompts yet.'}" />
+                        <StackPanel x:Name="PromptsList" Spacing="4" />
+                        <Button
+                            x:Name="AddPromptButton"
+                            Margin="0,4,0,0"
+                            Content="{local:T Text='Add Prompt'}" />
                     </StackPanel>
 
                     <!-- Summary (macOS summarySection) -->
@@ -131,6 +157,17 @@
                                 MinWidth="160"
                                 AutomationProperties.Name="{local:T Text='Summary length'}" />
                         </controls:SettingsCard>
+                        <!-- macOS defaultTemplatePicker: the built-ins, a separator, then the user's own (filled in code). -->
+                        <controls:SettingsCard
+                            Description="{local:T Text='Used for new summaries. The template menu in the Summary tab picks another for one conversation.'}"
+                            Header="{local:T Text='Default template'}"
+                            Tag="Default template">
+                            <ComboBox
+                                x:Name="DefaultTemplateCombo"
+                                MinWidth="160"
+                                MaxWidth="420"
+                                AutomationProperties.Name="{local:T Text='Default template'}" />
+                        </controls:SettingsCard>
                         <!-- The description has apostrophes: set in code. -->
                         <controls:SettingsCard
                             x:Name="SummaryLanguageCard"
@@ -141,6 +178,24 @@
                                 MinWidth="160"
                                 AutomationProperties.Name="{local:T Text='AI answer language'}" />
                         </controls:SettingsCard>
+                        <!-- macOS userTemplatesSection: a row per user template with Edit and Delete (made in code), then Add Template. -->
+                        <StackPanel
+                            Margin="1,24,0,4"
+                            Spacing="2"
+                            Tag="Your templates">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='Your templates'}" />
+                            <TextBlock Style="{StaticResource SectionDescriptionStyle}" Text="{local:T Text='A template shapes the sections of new summaries. The output format rules always apply.'}" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="NoTemplatesText"
+                            Margin="1,4,0,4"
+                            Style="{StaticResource SectionDescriptionStyle}"
+                            Text="{local:T Text='No templates yet.'}" />
+                        <StackPanel x:Name="TemplatesList" Spacing="4" />
+                        <Button
+                            x:Name="AddTemplateButton"
+                            Margin="0,4,0,0"
+                            Content="{local:T Text='Add Template'}" />
                     </StackPanel>
 
                     <!-- Catch-up (macOS catchUpSection): where "Catch up" runs while recording; pickers filled in code. -->

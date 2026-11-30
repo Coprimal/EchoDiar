@@ -4,10 +4,16 @@ using EchoDiar.Core;
 namespace EchoDiar.Tests.Core;
 
 // Guards what the Store's unvirtualizedResources justification promises: file write virtualization stays on everywhere
-// except the one library folder (AppPaths.DefaultRoot), and registry writes stay virtualized.
+// except the one library folder (AppPaths.DefaultRoot), and registry writes stay virtualized. Also guards the names
+// that the copied MCP client config and the URL scheme depend on: the echodiar-mcp.exe console alias and the echodiar
+// protocol.
 public sealed class PackageManifestTests
 {
+    private static readonly XNamespace Foundation = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
+    private static readonly XNamespace Uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
+    private static readonly XNamespace Uap5 = "http://schemas.microsoft.com/appx/manifest/uap/windows10/5";
     private static readonly XNamespace Virtualization = "http://schemas.microsoft.com/appx/manifest/virtualization/windows10";
+    private static readonly XNamespace Desktop4 = "http://schemas.microsoft.com/appx/manifest/desktop/windows10/4";
     private static readonly XNamespace Desktop6 = "http://schemas.microsoft.com/appx/manifest/desktop/windows10/6";
 
     private static readonly XDocument Manifest =
@@ -27,4 +33,36 @@ public sealed class PackageManifestTests
         Assert.Empty(Manifest.Descendants(Desktop6 + "RegistryWriteVirtualization"));
         Assert.Empty(Manifest.Descendants(Virtualization + "RegistryWriteVirtualization"));
     }
+
+    [Fact]
+    public void McpHelperIsAConsoleExecutionAlias()
+    {
+        var application = Application("Mcp");
+        Assert.Equal("EchoDiar.Mcp.exe", (string?)application.Attribute("Executable"));
+        Assert.Equal("console", (string?)application.Attribute(Desktop4 + "Subsystem"));
+        // MakeAppx refuses a console Application without it (error 80080204): each client runs its own helper.
+        Assert.Equal("true", (string?)application.Attribute(Desktop4 + "SupportsMultipleInstances"));
+        Assert.Equal("none", (string?)application.Element(Uap + "VisualElements")?.Attribute("AppListEntry"));
+
+        var alias = Assert.Single(Manifest.Descendants(Uap5 + "ExecutionAlias"),
+            a => (string?)a.Attribute("Alias") == "echodiar-mcp.exe");
+        var aliases = alias.Parent!;
+        Assert.Equal("console", (string?)aliases.Attribute(Desktop4 + "Subsystem"));
+        var extension = aliases.Parent!;
+        Assert.Equal("windows.appExecutionAlias", (string?)extension.Attribute("Category"));
+        Assert.Equal("EchoDiar.Mcp.exe", (string?)extension.Attribute("Executable"));
+        Assert.Same(application, extension.Ancestors(Foundation + "Application").Single());
+        Assert.Contains("desktop4", ((string?)Manifest.Root!.Attribute("IgnorableNamespaces") ?? "").Split(' '));
+    }
+
+    [Fact]
+    public void MainApplicationHandlesTheEchodiarProtocol()
+    {
+        var protocol = Assert.Single(Manifest.Descendants(Uap + "Protocol"));
+        Assert.Equal("echodiar", (string?)protocol.Attribute("Name"));
+        Assert.Same(Application("App"), protocol.Ancestors(Foundation + "Application").Single());
+    }
+
+    private static XElement Application(string id) =>
+        Assert.Single(Manifest.Descendants(Foundation + "Application"), a => (string?)a.Attribute("Id") == id);
 }

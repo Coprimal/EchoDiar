@@ -10,7 +10,8 @@ final class PillHover {
 }
 
 /// The pill's content: the recording indicator (dot, elapsed time, level meter, a muted mic's glyph, a recorded
-/// screen's glyph; Pause/Resume, Mute/Unmute, the screen toggle, Stop and Language on hover) or a prompt. Created each time the pill shows, so its clock and meter run
+/// screen's glyph, a just marked moment's glyph; Pause/Resume, Mark moment, Mute/Unmute, the screen toggle, Stop and
+/// Language on hover) or a prompt. Created each time the pill shows, so its clock and meter run
 /// only while it is visible.
 struct FloatingPillView: View {
     let model: AppModel
@@ -91,6 +92,13 @@ struct FloatingPillView: View {
                     .foregroundStyle(Palette.screenRecording)
                     .accessibilityLabel("Screen recorded")
             }
+            // A moment just marked (the global shortcut): confirmed here too; expanded, the Mark moment button shows it.
+            if model.momentMarked && !expanded {
+                Image(systemName: "bookmark.fill")
+                    .font(.system(size: 11 * scale))
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityLabel("Moment marked")
+            }
             if expanded {
                 controls(paused: paused)
                     .transition(.opacity)
@@ -113,6 +121,11 @@ struct FloatingPillView: View {
                 Label(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill")
             }
             .help(paused ? "Resume recording" : "Pause recording")
+            Button(action: model.markMoment) {
+                Label("Mark moment", systemImage: "bookmark.fill")
+            }
+            .foregroundStyle(model.momentMarked ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.foreground))
+            .help("Mark this moment")
             Button(action: model.toggleMicMute) {
                 Label(model.micMuted ? "Unmute microphone" : "Mute microphone",
                       systemImage: muted ? "mic.slash.fill" : "mic.fill")

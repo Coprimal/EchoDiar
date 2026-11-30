@@ -1,5 +1,6 @@
 using System.Globalization;
 using EchoDiar.AI;
+using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Screen;
@@ -52,9 +53,14 @@ public sealed partial class ConversationCard : UserControl
         RevealItem.Text = Loc.T("Reveal in Explorer");
         RevealItem.Click += (_, _) => AppViewModel.RevealInExplorer(Conversation);
         RenameItem.Click += (_, _) => _renameAfterMenu = true;
+        ExportMarkdownItem.Click += OnExportMarkdown;
+        ExportPdfItem.Click += OnExportPdf;
+        ExportSrtItem.Click += OnExportSrt;
+        ShareItem.Click += OnShare;
         CardMenu.Opening += (_, _) =>
         {
             StopTranscriptionItem.Visibility = Shown(_model.CanStopTranscription(Conversation.Id));
+            UpdateExportItems();
             UpdateDeleteItems();
         };
         StopTranscriptionItem.Click += (_, _) => _model.StopTranscription(Conversation.Id);
@@ -319,6 +325,23 @@ public sealed partial class ConversationCard : UserControl
             EngineMenu.Items.Add(item);
         }
     }
+
+    /// <summary>macOS: the PDF and the subtitles are made of the transcript, so they need one.</summary>
+    private void UpdateExportItems()
+    {
+        ExportPdfItem.IsEnabled = Conversation.HasTranscript;
+        ExportSrtItem.IsEnabled = Conversation.HasTranscript;
+    }
+
+    // Export and Share: the save dialog or share sheet opens at once, the files are read off the UI thread.
+
+    private void OnExportMarkdown(object sender, RoutedEventArgs e) => _ = ConversationExporter.ExportMarkdownAsync(Conversation, XamlRoot);
+
+    private void OnExportPdf(object sender, RoutedEventArgs e) => _ = ConversationExporter.ExportPdfAsync(Conversation, XamlRoot);
+
+    private void OnExportSrt(object sender, RoutedEventArgs e) => _ = ConversationExporter.ExportSrtAsync(Conversation, XamlRoot);
+
+    private void OnShare(object sender, RoutedEventArgs e) => _ = ConversationExporter.ShareAsync(Conversation, XamlRoot);
 
     /// <summary>
     /// macOS DeleteMenuItems: the audio only (or "Audio has been removed", disabled) and the whole conversation, each

@@ -78,6 +78,10 @@
     <value>Idioma de las respuestas de la IA</value>
     <comment>AI answer language</comment>
   </data>
+  <data name="AIApps" xml:space="preserve">
+    <value>Apps de IA</value>
+    <comment>AI apps</comment>
+  </data>
   <data name="AIModelsSummariesAndChat" xml:space="preserve">
     <value>Modelos de IA (resúmenes y chat)</value>
     <comment>AI models (summaries and chat)</comment>
@@ -97,6 +101,10 @@
   <data name="APIKeys" xml:space="preserve">
     <value>Claves de API</value>
     <comment>API Keys</comment>
+  </data>
+  <data name="ATemplateShapesTheSectionsOfNewSummariesTheOutputFormatRules" xml:space="preserve">
+    <value>Una plantilla define las secciones de los resúmenes nuevos. Las reglas de formato de salida se aplican siempre.</value>
+    <comment>A template shapes the sections of new summaries. The output format rules always apply.</comment>
   </data>
   <data name="About" xml:space="preserve">
     <value>Acerca de</value>
@@ -137,6 +145,18 @@
   <data name="AddEndpoint" xml:space="preserve">
     <value>Añadir endpoint</value>
     <comment>Add Endpoint</comment>
+  </data>
+  <data name="AddItToClaudeDesktopSConfigFileThenRestartClaudeDesktop" xml:space="preserve">
+    <value>Añádela al archivo de configuración de Claude Desktop y reinicia Claude Desktop.</value>
+    <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
+  </data>
+  <data name="AddPrompt" xml:space="preserve">
+    <value>Añadir prompt</value>
+    <comment>Add Prompt</comment>
+  </data>
+  <data name="AddTemplate" xml:space="preserve">
+    <value>Añadir plantilla</value>
+    <comment>Add Template</comment>
   </data>
   <data name="Added" xml:space="preserve">
     <value>Añadido</value>
@@ -210,6 +230,10 @@
     <value>Permitir…</value>
     <comment>Allow…</comment>
   </data>
+  <data name="AllowAIAppsToReadYourLibraryMCP" xml:space="preserve">
+    <value>Permitir que las apps de IA lean tu biblioteca (MCP)</value>
+    <comment>Allow AI apps to read your library (MCP)</comment>
+  </data>
   <data name="AllowCamera" xml:space="preserve">
     <value>Permitir cámara</value>
     <comment>Allow Camera</comment>
@@ -253,6 +277,14 @@
   <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
     <value>"Grabar siempre" solo se aplica cuando el título de la ventana del navegador que está delante muestra una reunión de ese servicio. Se lee esa ventana, no la pestaña que usa el micrófono, así que en otros casos EchoDiar pregunta.</value>
     <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
+  <data name="AlwaysWorksEvenWithURLCommandsOff" xml:space="preserve">
+    <value>Funciona siempre, incluso con los comandos URL desactivados.</value>
+    <comment>Always works, even with URL commands off.</comment>
+  </data>
+  <data name="AnAIAppYouConnectCanListSearchAndReadYourTranscriptsSummarie" xml:space="preserve">
+    <value>Una app de IA que conectes puede listar, buscar y leer tus transcripciones, resúmenes y notas. Solo lectura: nunca puede grabar, cambiar ni eliminar nada.</value>
+    <comment>An AI app you connect can list, search and read your transcripts, summaries and notes. Read only: it can never record, change or delete anything.</comment>
   </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>Se está escribiendo una respuesta.</value>
@@ -305,6 +337,10 @@
   <data name="AnswersQuestionsAboutAllYourTranscribedConversationsCitingTh_2" xml:space="preserve">
     <value>Responde a preguntas sobre todas tus conversaciones transcritas, citando la conversación y el momento. El índice se queda en este PC salvo que elijas un modelo de embeddings por API.</value>
     <comment>Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this PC unless you pick an API embedder.</comment>
+  </data>
+  <data name="AnyAppOrWebPageCanOpenTheseLinksSoTheyAreOffByDefault" xml:space="preserve">
+    <value>Cualquier app o página web puede abrir estos enlaces, así que están desactivados por omisión.</value>
+    <comment>Any app or web page can open these links, so they are off by default.</comment>
   </data>
   <data name="ApiKeyHeader" xml:space="preserve">
     <value>Encabezado api-key</value>
@@ -722,6 +758,10 @@
     <value>Elige qué grabar y el idioma</value>
     <comment>Choose what to record and the language</comment>
   </data>
+  <data name="ClaudeDesktop" xml:space="preserve">
+    <value>Claude Desktop</value>
+    <comment>Claude Desktop</comment>
+  </data>
   <data name="ClearSearch" xml:space="preserve">
     <value>Borrar la búsqueda</value>
     <comment>Clear search</comment>
@@ -882,6 +922,10 @@
     <value>Copiar como prompt</value>
     <comment>Copy as prompt</comment>
   </data>
+  <data name="CopyConfigForClaudeDesktop" xml:space="preserve">
+    <value>Copiar la configuración para Claude Desktop</value>
+    <comment>Copy config for Claude Desktop</comment>
+  </data>
   <data name="CopyConsentMessage" xml:space="preserve">
     <value>Copiar mensaje de consentimiento</value>
     <comment>Copy consent message</comment>
@@ -917,6 +961,10 @@
   <data name="CouldNotCheckForUpdates" xml:space="preserve">
     <value>No se han podido buscar actualizaciones</value>
     <comment>Could not check for updates</comment>
+  </data>
+  <data name="CouldNotExportTheConversation" xml:space="preserve">
+    <value>No se ha podido exportar la conversación.</value>
+    <comment>Could not export the conversation.</comment>
   </data>
   <data name="CouldNotInstallTheUpdate" xml:space="preserve">
     <value>No se ha podido instalar la actualización</value>
@@ -1005,6 +1053,10 @@
   <data name="DefaultLanguage" xml:space="preserve">
     <value>Idioma predeterminado</value>
     <comment>Default language</comment>
+  </data>
+  <data name="DefaultTemplate" xml:space="preserve">
+    <value>Plantilla predeterminada</value>
+    <comment>Default template</comment>
   </data>
   <data name="DefaultTranscriptionModel" xml:space="preserve">
     <value>Modelo de transcripción predeterminado</value>
@@ -1278,6 +1330,10 @@
     <value>Descargar…</value>
     <comment>Download…</comment>
   </data>
+  <data name="DraftTheAgendaForTheNextMeetingFromTheOpenQuestionsTheAction" xml:space="preserve">
+    <value>Redacta el orden del día de la próxima reunión a partir de las preguntas abiertas, las tareas pendientes y los temas que quedaron sin terminar.</value>
+    <comment>Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.</comment>
+  </data>
   <data name="EarlierChatsAcrossConversations" xml:space="preserve">
     <value>Chats anteriores de todas las conversaciones</value>
     <comment>Earlier chats across conversations</comment>
@@ -1426,6 +1482,14 @@
     <value>Editar evento</value>
     <comment>Edit Event</comment>
   </data>
+  <data name="EditPrompt" xml:space="preserve">
+    <value>Editar prompt</value>
+    <comment>Edit Prompt</comment>
+  </data>
+  <data name="EditTemplate" xml:space="preserve">
+    <value>Editar plantilla</value>
+    <comment>Edit Template</comment>
+  </data>
   <data name="Edit_2" xml:space="preserve">
     <value>Editar…</value>
     <comment>Edit…</comment>
@@ -1511,8 +1575,8 @@
     <comment>Expanded</comment>
   </data>
   <data name="Export" xml:space="preserve">
-    <value>Exportar…</value>
-    <comment>Export…</comment>
+    <value>Exportar</value>
+    <comment>Export</comment>
   </data>
   <data name="ExportVideo" xml:space="preserve">
     <value>Exportar vídeo</value>
@@ -1522,9 +1586,17 @@
     <value>Exportar vídeo…</value>
     <comment>Export video…</comment>
   </data>
+  <data name="Export_2" xml:space="preserve">
+    <value>Exportar…</value>
+    <comment>Export…</comment>
+  </data>
   <data name="Exporting" xml:space="preserve">
     <value>Exportando…</value>
     <comment>Exporting…</comment>
+  </data>
+  <data name="ExternalAccess" xml:space="preserve">
+    <value>Acceso externo</value>
+    <comment>External access</comment>
   </data>
   <data name="ExtraHeaders" xml:space="preserve">
     <value>Encabezados adicionales</value>
@@ -1574,6 +1646,10 @@
     <value>Indicador flotante</value>
     <comment>Floating indicator</comment>
   </data>
+  <data name="FollowUpEmail" xml:space="preserve">
+    <value>Correo de seguimiento</value>
+    <comment>Follow-up email</comment>
+  </data>
   <data name="ForExample" xml:space="preserve">
     <value>Por ejemplo:</value>
     <comment>For example:</comment>
@@ -1622,6 +1698,10 @@
     <value>Chat global</value>
     <comment>Global Chat</comment>
   </data>
+  <data name="GlobalMarkMomentShortcut" xml:space="preserve">
+    <value>Atajo global para marcar un momento</value>
+    <comment>Global mark moment shortcut</comment>
+  </data>
   <data name="GlobalPauseShortcut" xml:space="preserve">
     <value>Atajo global de pausa</value>
     <comment>Global pause shortcut</comment>
@@ -1629,6 +1709,10 @@
   <data name="GlobalRecordShortcut" xml:space="preserve">
     <value>Atajo global de grabación</value>
     <comment>Global record shortcut</comment>
+  </data>
+  <data name="GoToThisMoment" xml:space="preserve">
+    <value>Ir a este momento</value>
+    <comment>Go to this moment</comment>
   </data>
   <data name="GrantAccess" xml:space="preserve">
     <value>Conceder acceso</value>
@@ -1814,6 +1898,14 @@
     <value>Instalando la actualización… {0}%</value>
     <comment>Installing the update… %lld%%</comment>
   </data>
+  <data name="Instructions" xml:space="preserve">
+    <value>Instrucciones</value>
+    <comment>Instructions</comment>
+  </data>
+  <data name="Interview" xml:space="preserve">
+    <value>Entrevista</value>
+    <comment>Interview</comment>
+  </data>
   <data name="IsAlreadyUsedByAnotherAppPickAnotherShortcut" xml:space="preserve">
     <value>Otra app ya usa {0}. Elige otro atajo.</value>
     <comment>%@ is already used by another app. Pick another shortcut.</comment>
@@ -1825,6 +1917,10 @@
   <data name="IsStarting" xml:space="preserve">
     <value>{0} está empezando</value>
     <comment>%@ is starting</comment>
+  </data>
+  <data name="IsTheGlobalMarkMomentShortcut" xml:space="preserve">
+    <value>{0} es el atajo global para marcar un momento.</value>
+    <comment>%@ is the global mark moment shortcut.</comment>
   </data>
   <data name="IsTheGlobalPauseShortcut" xml:space="preserve">
     <value>{0} es el atajo global de pausa.</value>
@@ -1893,6 +1989,14 @@
   <data name="LLMTranscriptionTimestampsApproximate" xml:space="preserve">
     <value>Transcripción por LLM — marcas de tiempo aproximadas.</value>
     <comment>LLM transcription — timestamps approximate.</comment>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>Etiqueta</value>
+    <comment>Label</comment>
+  </data>
+  <data name="LabelForTheMomentAt" xml:space="preserve">
+    <value>Etiqueta del momento en {0}</value>
+    <comment>Label for the moment at %@</comment>
   </data>
   <data name="LabelsEachVoiceInTheMeetingAudioSpeaker12OffTheMeetingAudioI" xml:space="preserve">
     <value>Etiqueta cada voz del audio de la reunión: Hablante 1, 2, … Desactivado: el audio de la reunión es un solo hablante.</value>
@@ -1965,6 +2069,10 @@
   <data name="LeavesThisPC_2" xml:space="preserve">
     <value>Sale de este PC</value>
     <comment>Leaves this PC</comment>
+  </data>
+  <data name="Lecture" xml:space="preserve">
+    <value>Clase</value>
+    <comment>Lecture</comment>
   </data>
   <data name="Library" xml:space="preserve">
     <value>Biblioteca</value>
@@ -2210,6 +2318,30 @@
     <value>Crear un nuevo resumen; los anteriores se quedan en el menú de versiones</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
   </data>
+  <data name="MarkMoment" xml:space="preserve">
+    <value>Marcar momento</value>
+    <comment>Mark moment</comment>
+  </data>
+  <data name="MarkThisMoment" xml:space="preserve">
+    <value>Marcar este momento</value>
+    <comment>Mark this moment</comment>
+  </data>
+  <data name="MarkThisMoment_2" xml:space="preserve">
+    <value>Marcar este momento ({0})</value>
+    <comment>Mark this moment (%@)</comment>
+  </data>
+  <data name="Markdown" xml:space="preserve">
+    <value>Markdown…</value>
+    <comment>Markdown…</comment>
+  </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingFromAnyApp" xml:space="preserve">
+    <value>Marca el momento actual de la grabación desde cualquier app.</value>
+    <comment>Marks the current moment of the recording from any app.</comment>
+  </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingInEchoDiar" xml:space="preserve">
+    <value>Marca el momento actual de la grabación en EchoDiar.</value>
+    <comment>Marks the current moment of the recording in EchoDiar.</comment>
+  </data>
   <data name="Me" xml:space="preserve">
     <value>Yo</value>
     <comment>Me</comment>
@@ -2338,6 +2470,18 @@
     <value>Modelos que se ejecutan en este PC, para resúmenes y chat.</value>
     <comment>Models that run on this PC, for summaries and chat.</comment>
   </data>
+  <data name="MomentMarked" xml:space="preserve">
+    <value>Momento marcado</value>
+    <comment>Moment marked</comment>
+  </data>
+  <data name="MomentMarked_2" xml:space="preserve">
+    <value>Momento marcado.</value>
+    <comment>Moment marked.</comment>
+  </data>
+  <data name="Moments" xml:space="preserve">
+    <value>Momentos</value>
+    <comment>Moments</comment>
+  </data>
   <data name="Monthly" xml:space="preserve">
     <value>Cada mes</value>
     <comment>Monthly</comment>
@@ -2454,6 +2598,14 @@
     <value>Nuevo evento…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewPrompt" xml:space="preserve">
+    <value>Nuevo prompt</value>
+    <comment>New Prompt</comment>
+  </data>
+  <data name="NewTemplate" xml:space="preserve">
+    <value>Nueva plantilla</value>
+    <comment>New Template</comment>
+  </data>
   <data name="NewTerm" xml:space="preserve">
     <value>Término nuevo</value>
     <comment>New term</comment>
@@ -2461,6 +2613,10 @@
   <data name="NextMatch" xml:space="preserve">
     <value>Resultado siguiente</value>
     <comment>Next match</comment>
+  </data>
+  <data name="NextMeetingAgenda" xml:space="preserve">
+    <value>Orden del día de la próxima reunión</value>
+    <comment>Next meeting agenda</comment>
   </data>
   <data name="NextPage" xml:space="preserve">
     <value>Página siguiente</value>
@@ -2566,6 +2722,10 @@
     <value>Sin resultados</value>
     <comment>No results</comment>
   </data>
+  <data name="NoSavedPromptsYet" xml:space="preserve">
+    <value>Aún no hay prompts guardados.</value>
+    <comment>No saved prompts yet.</comment>
+  </data>
   <data name="NoScreenRecordingAtThisPoint" xml:space="preserve">
     <value>No hay grabación de pantalla en este punto</value>
     <comment>No screen recording at this point</comment>
@@ -2589,6 +2749,10 @@
   <data name="NoSystemAudio" xml:space="preserve">
     <value>Sin audio del sistema</value>
     <comment>No system audio</comment>
+  </data>
+  <data name="NoTemplatesYet" xml:space="preserve">
+    <value>Aún no hay plantillas.</value>
+    <comment>No templates yet.</comment>
   </data>
   <data name="NoTranscriptYet" xml:space="preserve">
     <value>Aún no hay transcripción.</value>
@@ -2654,6 +2818,14 @@
     <value>Sin transcribir</value>
     <comment>Not transcribed</comment>
   </data>
+  <data name="Notes" xml:space="preserve">
+    <value>Notas</value>
+    <comment>Notes</comment>
+  </data>
+  <data name="NotesPosition" xml:space="preserve">
+    <value>Posición de las notas</value>
+    <comment>Notes position</comment>
+  </data>
   <data name="NothingIsSentToUntilYouConfirm" xml:space="preserve">
     <value>No se envía nada a {0} hasta que confirmes.</value>
     <comment>Nothing is sent to %@ until you confirm.</comment>
@@ -2678,6 +2850,10 @@
     <value>Nada que descargar. Clasificación menos precisa que la de los modelos de arriba.</value>
     <comment>Nothing to download. Rougher ranking than the models above.</comment>
   </data>
+  <data name="NothingWasMarkedNoRecordingIsRunning" xml:space="preserve">
+    <value>No se marcó nada: no hay ninguna grabación en curso.</value>
+    <comment>Nothing was marked: no recording is running.</comment>
+  </data>
   <data name="NotificationsAreOffForEchoDiarInSystemSettings" xml:space="preserve">
     <value>Las notificaciones de EchoDiar están desactivadas en Ajustes del Sistema.</value>
     <comment>Notifications are off for EchoDiar in System Settings.</comment>
@@ -2701,6 +2877,10 @@
   <data name="Off" xml:space="preserve">
     <value>Desactivado</value>
     <comment>Off</comment>
+  </data>
+  <data name="OffByDefaultAIAppsReachEchoDiarThroughItsMCPServer" xml:space="preserve">
+    <value>Desactivado por omisión. Las apps de IA acceden a EchoDiar a través de su servidor MCP.</value>
+    <comment>Off by default. AI apps reach EchoDiar through its MCP server.</comment>
   </data>
   <data name="OffEachCatchUpAddsWhatWasSaidSinceThePreviousOneOnEachOneRea" xml:space="preserve">
     <value>Desactivado: cada puesta al día añade lo dicho desde la anterior. Activado: cada una vuelve a leer toda la grabación.</value>
@@ -2770,6 +2950,10 @@
     <value>Una vez al día, traslada a la Papelera las conversaciones transcritas con más antigüedad que la indicada abajo.</value>
     <comment>Once a day, moves transcribed conversations older than the age below to the Trash.</comment>
   </data>
+  <data name="OneOnOne" xml:space="preserve">
+    <value>Reunión individual</value>
+    <comment>One-on-one</comment>
+  </data>
   <data name="OnePerLineNameValueSavedInTheSettingsFilePutAPIKeysInTheAPIK" xml:space="preserve">
     <value>Uno por línea, Nombre: valor. Se guardan en el archivo de ajustes: pon las claves de API en el campo Clave de API.</value>
     <comment>One per line, Name: value. Saved in the settings file: put API keys in the API key field.</comment>
@@ -2801,6 +2985,10 @@
   <data name="Open" xml:space="preserve">
     <value>Abrir</value>
     <comment>Open</comment>
+  </data>
+  <data name="OpenAConversation" xml:space="preserve">
+    <value>Abrir una conversación</value>
+    <comment>Open a conversation</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode deniega todas las herramientas, pero los servidores MCP de tu configuración de OpenCode se siguen iniciando (sus herramientas se deniegan).</value>
@@ -2885,6 +3073,18 @@
   <data name="OutputApprox" xml:space="preserve">
     <value>{0} + salida (aprox.)</value>
     <comment>%@ + output (approx.)</comment>
+  </data>
+  <data name="PDF" xml:space="preserve">
+    <value>PDF…</value>
+    <comment>PDF…</comment>
+  </data>
+  <data name="Panel" xml:space="preserve">
+    <value>Panel</value>
+    <comment>Panel</comment>
+  </data>
+  <data name="PanelShowsNotesBesideSummaryAndChatWithAButtonTabShowsNotesA" xml:space="preserve">
+    <value>Panel muestra las notas junto a Resumen y Chat, con un botón; Pestaña muestra las notas como una pestaña.</value>
+    <comment>Panel shows Notes beside Summary and Chat, with a button; Tab shows Notes as a tab.</comment>
   </data>
   <data name="ParakeetTranscription" xml:space="preserve">
     <value>Transcripción con Parakeet</value>
@@ -2994,6 +3194,10 @@
     <value>Reproducir desde aquí</value>
     <comment>Play from here</comment>
   </data>
+  <data name="PlayFromThisMoment" xml:space="preserve">
+    <value>Reproducir desde este momento</value>
+    <comment>Play from this moment</comment>
+  </data>
   <data name="PlayPauseTheTranscriptAudio" xml:space="preserve">
     <value>Reproducir / Pausar el audio de la transcripción</value>
     <comment>Play / Pause the transcript audio</comment>
@@ -3061,6 +3265,14 @@
   <data name="PricesAreApproximateListPricesPerAudioHourTheMicAndSystemCha" xml:space="preserve">
     <value>Los precios son precios de lista aproximados por hora de audio; los canales del micrófono y del sistema se envían y se facturan por separado.</value>
     <comment>Prices are approximate list prices per audio hour; the mic and system channels are sent and billed separately.</comment>
+  </data>
+  <data name="Prompt" xml:space="preserve">
+    <value>Prompt</value>
+    <comment>Prompt</comment>
+  </data>
+  <data name="PromptsShownAsButtonsAboveTheChatTheBuiltInOnesAreAlwaysTher" xml:space="preserve">
+    <value>Prompts que se muestran como botones encima del chat. Los integrados siempre están ahí.</value>
+    <comment>Prompts shown as buttons above the chat. The built-in ones are always there.</comment>
   </data>
   <data name="ProviderModel" xml:space="preserve">
     <value>proveedor/modelo</value>
@@ -3149,6 +3361,10 @@
   <data name="RebuildIndex" xml:space="preserve">
     <value>Reconstruir el índice</value>
     <comment>Rebuild index</comment>
+  </data>
+  <data name="RecapForAbsentees" xml:space="preserve">
+    <value>Recapitulación para ausentes</value>
+    <comment>Recap for absentees</comment>
   </data>
   <data name="Reconnecting" xml:space="preserve">
     <value>Reconectando…</value>
@@ -3418,6 +3634,10 @@
     <value>{0}: {1}</value>
     <comment>%@: %@</comment>
   </data>
+  <data name="SalesCall" xml:space="preserve">
+    <value>Llamada de ventas</value>
+    <comment>Sales call</comment>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>Guardar</value>
     <comment>Save</comment>
@@ -3441,6 +3661,10 @@
   <data name="Saved" xml:space="preserve">
     <value>Guardada</value>
     <comment>Saved</comment>
+  </data>
+  <data name="SavedPrompts" xml:space="preserve">
+    <value>Prompts guardados</value>
+    <comment>Saved prompts</comment>
   </data>
   <data name="SavesTheStreamedTranscriptInsteadOfUploadingTheRecordingAgai" xml:space="preserve">
     <value>Guarda la transcripción transmitida en lugar de volver a subir la grabación después de Detener, así que solo pagas la transmisión. Las partes perdidas mientras la conexión estaba caída se envían a {0} después de Detener, con unos 30 s de audio a cada lado, y alrededor de cada pausa, para que los hablantes conserven sus etiquetas. Un diarizador en la nube se factura aparte. Los modelos en tiempo real pueden ser menos precisos que {1}.</value>
@@ -3501,6 +3725,10 @@
   <data name="ScreenSharingInMeetingAppsShowsItToo" xml:space="preserve">
     <value>Compartir pantalla en apps de reuniones también lo muestra.</value>
     <comment>Screen sharing in meeting apps shows it too.</comment>
+  </data>
+  <data name="ScriptsAndOtherAppsCanOpenEchodiarLinksTheRecordingLinksWork" xml:space="preserve">
+    <value>Los scripts y otras apps pueden abrir enlaces echodiar://. Los enlaces de grabación solo funcionan mientras esta opción está activada.</value>
+    <comment>Scripts and other apps can open echodiar:// links. The recording links work only while this is on.</comment>
   </data>
   <data name="Search" xml:space="preserve">
     <value>Buscar</value>
@@ -3593,6 +3821,10 @@
   <data name="Settings_2" xml:space="preserve">
     <value>Ajustes…</value>
     <comment>Settings…</comment>
+  </data>
+  <data name="Share" xml:space="preserve">
+    <value>Compartir…</value>
+    <comment>Share…</comment>
   </data>
   <data name="Sharper" xml:space="preserve">
     <value>Más nítido</value>
@@ -3790,6 +4022,10 @@
     <value>Apilar paneles</value>
     <comment>Stack Panes</comment>
   </data>
+  <data name="Standup" xml:space="preserve">
+    <value>Reunión diaria</value>
+    <comment>Standup</comment>
+  </data>
   <data name="Start" xml:space="preserve">
     <value>Inicio</value>
     <comment>Start</comment>
@@ -3797,6 +4033,10 @@
   <data name="StartAFreshChat" xml:space="preserve">
     <value>Empezar un chat nuevo</value>
     <comment>Start a fresh chat</comment>
+  </data>
+  <data name="StartOrStopRecording" xml:space="preserve">
+    <value>Iniciar o detener la grabación</value>
+    <comment>Start or stop recording</comment>
   </data>
   <data name="StartRecording" xml:space="preserve">
     <value>Iniciar grabación</value>
@@ -3813,6 +4053,10 @@
   <data name="StartsOrStopsRecordingFromAnyApp" xml:space="preserve">
     <value>Inicia o detiene la grabación desde cualquier app.</value>
     <comment>Starts or stops recording from any app.</comment>
+  </data>
+  <data name="StartsRecordingInEchoDiarAsRecordDoes" xml:space="preserve">
+    <value>Inicia la grabación en EchoDiar, como Grabar.</value>
+    <comment>Starts recording in EchoDiar, as Record does.</comment>
   </data>
   <data name="StepLldOfLld" xml:space="preserve">
     <value>Paso {0} de {1}</value>
@@ -3922,6 +4166,10 @@
     <value>Detiene las descargas de modelos, la búsqueda de actualizaciones y los proveedores en la nube y CLI. Los modelos en el dispositivo y los servidores locales de este PC siguen funcionando.</value>
     <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
   </data>
+  <data name="StopsTheRecordingInEchoDiar" xml:space="preserve">
+    <value>Detiene la grabación en EchoDiar.</value>
+    <comment>Stops the recording in EchoDiar.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>Almacenamiento</value>
     <comment>Storage</comment>
@@ -3937,6 +4185,10 @@
   <data name="StreamsTo" xml:space="preserve">
     <value>Transmite a {0}</value>
     <comment>Streams to %@</comment>
+  </data>
+  <data name="SubtitlesSRT" xml:space="preserve">
+    <value>Subtítulos (SRT)…</value>
+    <comment>Subtitles (SRT)…</comment>
   </data>
   <data name="Summarize" xml:space="preserve">
     <value>Resumir</value>
@@ -4010,6 +4262,10 @@
     <value>Modelo del sistema — recursos de idioma instalados cuando hacen falta. Automático usa el idioma predeterminado (sin detección de idioma).</value>
     <comment>System model — language assets installed on demand. Auto uses the default language (no language detection).</comment>
   </data>
+  <data name="Tab" xml:space="preserve">
+    <value>Pestaña</value>
+    <comment>Tab</comment>
+  </data>
   <data name="TellSpeakersApart" xml:space="preserve">
     <value>Distinguir hablantes</value>
     <comment>Tell speakers apart</comment>
@@ -4021,6 +4277,10 @@
   <data name="TellThePeopleYouRecordYouAreResponsibleForTheirConsent" xml:space="preserve">
     <value>Avisa a las personas que grabas. Eres responsable de su consentimiento.</value>
     <comment>Tell the people you record. You are responsible for their consent.</comment>
+  </data>
+  <data name="TemplateOfTheSummary" xml:space="preserve">
+    <value>Plantilla del resumen</value>
+    <comment>Template of the summary</comment>
   </data>
   <data name="Test" xml:space="preserve">
     <value>Probar</value>
@@ -4318,6 +4578,10 @@
     <value>La pantalla se grabó hasta que se detuvo</value>
     <comment>The screen was recorded until it stopped</comment>
   </data>
+  <data name="TheSectionsTheSummaryHasAndWhatGoesInEach" xml:space="preserve">
+    <value>Las secciones del resumen y lo que va en cada una.</value>
+    <comment>The sections the summary has and what goes in each.</comment>
+  </data>
   <data name="TheSelectedAppStoppedPlayingAudioBeforeRecordingCouldResume" xml:space="preserve">
     <value>La app seleccionada ha dejado de reproducir audio antes de que la grabación pudiera reanudarse.</value>
     <comment>The selected app stopped playing audio before recording could resume.</comment>
@@ -4425,6 +4689,10 @@
   <data name="ThereIsNotEnoughFreeDiskSpaceToRecord" xml:space="preserve">
     <value>No hay suficiente espacio libre en el disco para grabar.</value>
     <comment>There is not enough free disk space to record.</comment>
+  </data>
+  <data name="TheseNotesCanTBeReadSoTheyCanTBeEdited" xml:space="preserve">
+    <value>Estas notas no se pueden leer, así que no se pueden editar.</value>
+    <comment>These notes can’t be read, so they can’t be edited.</comment>
   </data>
   <data name="TheyAreMovedToTheRecycleBinTheAudioStaysSoTheConversationsCa" xml:space="preserve">
     <value>Se trasladan a la Papelera de reciclaje. El audio se conserva, así que las conversaciones se pueden volver a transcribir.</value>
@@ -4742,6 +5010,14 @@
     <value>Escribe un ID de modelo y pulsa Retorno, o carga los modelos para elegir uno.</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
   </data>
+  <data name="URLCommands" xml:space="preserve">
+    <value>Comandos URL</value>
+    <comment>URL commands</comment>
+  </data>
+  <data name="URLCommandsCanStartAndStopRecording" xml:space="preserve">
+    <value>Los comandos URL pueden iniciar y detener la grabación</value>
+    <comment>URL commands can start and stop recording</comment>
+  </data>
   <data name="UnavailableDevice" xml:space="preserve">
     <value>Dispositivo no disponible</value>
     <comment>Unavailable device</comment>
@@ -4870,6 +5146,10 @@
     <value>Se usa para los resúmenes nuevos. El menú de modelos de la pestaña Resumen también lo cambia.</value>
     <comment>Used for new summaries. The model menu in the Summary tab changes it too.</comment>
   </data>
+  <data name="UsedForNewSummariesTheTemplateMenuInTheSummaryTabPicksAnothe" xml:space="preserve">
+    <value>Se usa para los resúmenes nuevos. El menú de plantillas de la pestaña Resumen elige otra para una conversación.</value>
+    <comment>Used for new summaries. The template menu in the Summary tab picks another for one conversation.</comment>
+  </data>
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>Se usa para las preguntas de la pestaña Chat y del Chat de la biblioteca. El menú de modelos de la pestaña Chat también lo cambia.</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
@@ -4978,9 +5258,17 @@
     <value>Cada semana</value>
     <comment>Weekly</comment>
   </data>
+  <data name="WeeklyReview" xml:space="preserve">
+    <value>Revisión semanal</value>
+    <comment>Weekly review</comment>
+  </data>
   <data name="WelcomeToEchoDiar" xml:space="preserve">
     <value>Te damos la bienvenida a EchoDiar</value>
     <comment>Welcome to EchoDiar</comment>
+  </data>
+  <data name="WhatAConnectedAIAppReadsMayBeSentToThatAppSOwnAIProviderTran" xml:space="preserve">
+    <value>Lo que lee una app de IA conectada puede enviarse al proveedor de IA propio de esa app. Las transcripciones contienen palabras de otras personas: avisa a las personas que grabas.</value>
+    <comment>What a connected AI app reads may be sent to that app's own AI provider. Transcripts hold other people's words: tell the people you record.</comment>
   </data>
   <data name="WhatAreMyOpenActionItems" xml:space="preserve">
     <value>¿Qué tareas pendientes tengo?</value>
@@ -5086,6 +5374,14 @@
     <value>Se eliminaría ahora: {0} conversación</value>
     <comment>Would delete now: %lld conversations</comment>
   </data>
+  <data name="WriteAShortFollowUpEmailToTheParticipantsThankThemListTheDec" xml:space="preserve">
+    <value>Escribe un correo de seguimiento breve para los participantes: dales las gracias y enumera las decisiones, las tareas pendientes con sus responsables y fechas, y los próximos pasos.</value>
+    <comment>Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps.</comment>
+  </data>
+  <data name="WriteAShortRecapOfThisMeetingForSomeoneWhoMissedItWhatWasDis" xml:space="preserve">
+    <value>Escribe un resumen breve de esta reunión para alguien que no asistió: qué se trató, qué se decidió y qué tiene que hacer.</value>
+    <comment>Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do.</comment>
+  </data>
   <data name="WritingTheCatchUp" xml:space="preserve">
     <value>Escribiendo la puesta al día…</value>
     <comment>Writing the catch-up…</comment>
@@ -5110,9 +5406,17 @@
     <value>Tus conversaciones aún no están indexadas.</value>
     <comment>Your conversations are not indexed yet.</comment>
   </data>
+  <data name="YourNotesTheNextSummaryTakesThemIntoAccount" xml:space="preserve">
+    <value>Tus notas. El próximo resumen las tendrá en cuenta.</value>
+    <comment>Your notes. The next summary takes them into account.</comment>
+  </data>
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>Se alcanzó el límite de sesiones en directo de tu plan de {0}.</value>
     <comment>Your %@ plan's limit on live sessions was reached.</comment>
+  </data>
+  <data name="YourTemplates" xml:space="preserve">
+    <value>Tus plantillas</value>
+    <comment>Your templates</comment>
   </data>
   <data name="ZoomGoogleMeetMicrosoftTeamsOrWebexLinkInTheEvent" xml:space="preserve">
     <value>Enlace de Zoom, Google Meet, Microsoft Teams o Webex en el evento.</value>

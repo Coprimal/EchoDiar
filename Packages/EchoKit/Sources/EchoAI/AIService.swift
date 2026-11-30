@@ -106,24 +106,30 @@ public actor AIService {
 
     /// Streams a new summary: one pass when the transcript fits, else map over the chunks and reduce the notes until
     /// one group is left; only the last reduce is streamed. `language` is the summary-language setting; `length`
-    /// applies to the single pass and the last reduce. `providerID` is saved with the summary.
+    /// applies to the single pass and the last reduce. `template` gives the summary's structure (nil = General); its
+    /// id is saved with the summary, as is `providerID`. The conversation's `notes.md`, cut to fit
+    /// (`TranscriptChunker.cappedUserNotes`), goes with the single pass and every reduce.
     public nonisolated func summarize(
         conversation: Conversation, transcript: Transcript, provider: any LLMProvider, providerID: String,
-        model: String, language: String, length: AnswerLength = .full, jobID: UUID = UUID()
+        model: String, language: String, length: AnswerLength = .full, template: SummaryTemplate? = nil,
+        jobID: UUID = UUID()
     ) -> AsyncThrowingStream<Update, Error> {
         let vocabulary = vocabulary.withLock { $0 }
         return job(id: jobID, provider: provider, model: model) { backend, yield, isStopped in
             let summary: String
             var cut = false
+            let userNotes = Conversation.readNotes(from: conversation.folder)
             do {
                 summary = try await Self.summary(
                     conversation: conversation, transcript: transcript, provider: provider, backend: backend,
-                    model: model, language: language, length: length, vocabulary: vocabulary, yield: yield)
+                    model: model, language: language, length: length, vocabulary: vocabulary, template: template,
+                    userNotes: userNotes, yield: yield)
             } catch let interrupted as Interrupted where isStopped() && !interrupted.text.isEmpty {
                 (summary, cut) = (interrupted.text, true)
             }
             if Task.isCancelled && !isStopped() { throw CancellationError() }
-            try conversation.writeSummary(summary, provider: providerID, model: model, stopped: cut)
+            try conversation.writeSummary(
+                summary, provider: providerID, model: model, stopped: cut, template: (template ?? .general).id)
         }
     }
 
@@ -288,6 +294,23 @@ public actor AIService {
         }
     }
 
+    /// A short title for a conversation, from its `summary`, in the summary-language setting `language` (`"auto"` =
+    /// the summary's language): one `.text` update with the whole cleaned title (none when the model gave nothing
+    /// usable), no text streamed before it.
+    public nonisolated func conversationTitle(
+        summary: String, provider: any LLMProvider, model: String, language: String, jobID: UUID = UUID()
+    ) -> AsyncThrowingStream<Update, Error> {
+        job(id: jobID, provider: provider, model: model) { backend, yield, _ in
+            let language = Self.answerLanguage(setting: language, provider: provider)
+            let context = await provider.contextWindow(model: model)
+            let answer = try await Self.answer(
+                PromptBuilder.conversationTitleMessages(summary: summary, language: language), backend: backend,
+                model: model, context: context)
+            let title = Self.titleLine(answer)
+            if !title.isEmpty { yield(.text(title)) }
+        }
+    }
+
     /// The first non-empty line of a title answer, without surrounding quotes or Markdown marks; at most 60 characters.
     static func titleLine(_ answer: String) -> String {
         let marks = CharacterSet(charactersIn: "*#\"'“”‘’").union(.whitespacesAndNewlines)
@@ -368,7 +391,8 @@ public actor AIService {
 
     private static func summary(
         conversation: Conversation, transcript: Transcript, provider: any LLMProvider, backend: Backend, model: String,
-        language setting: String, length: AnswerLength, vocabulary: Vocabulary,
+        language setting: String, length: AnswerLength, vocabulary: Vocabulary, template: SummaryTemplate?,
+        userNotes: String,
         yield: @escaping @Sendable (Update) -> Void
     ) async throws -> String {
         guard !transcript.segments.isEmpty else { throw LLMError.provider("The transcript is empty.") }
@@ -379,12 +403,14 @@ public actor AIService {
         }
         let context = await provider.contextWindow(model: model)
         let planning = planningContext(context, vocabulary)
+        let userNotes = TranscriptChunker.cappedUserNotes(userNotes, contextWindow: planning)
         let plan = TranscriptChunker.summaryPlan(
-            conversation: conversation, transcript: transcript, language: language, length: length,
-            contextWindow: planning)
+            conversation: conversation, transcript: transcript, language: language, length: length, template: template,
+            userNotes: userNotes, contextWindow: planning)
         guard case .mapReduce(let chunks) = plan else {
             let messages = PromptBuilder.withSpellingLine(PromptBuilder.summaryMessages(
-                conversation: conversation, transcript: transcript, language: language, length: length), vocabulary)
+                conversation: conversation, transcript: transcript, language: language, length: length,
+                template: template, userNotes: userNotes), vocabulary)
             return try await answer(messages, backend: backend, model: model, context: context, yield: yield)
         }
         var notes: [String] = []
@@ -398,19 +424,20 @@ public actor AIService {
         while true {
             let groups = TranscriptChunker.reduceGroups(
                 notes: notes, conversation: conversation, transcript: transcript, language: language, length: length,
-                contextWindow: planning)
+                template: template, userNotes: userNotes, contextWindow: planning)
             if groups.count <= 1 {
                 yield(.status("Writing the summary…"))
                 let messages = PromptBuilder.withSpellingLine(PromptBuilder.reduceMessages(
                     conversation: conversation, transcript: transcript, notes: groups.first ?? [], language: language,
-                    length: length), vocabulary)
+                    length: length, template: template, userNotes: userNotes), vocabulary)
                 return try await answer(messages, backend: backend, model: model, context: context, yield: yield)
             }
             var merged: [String] = []
             for (index, group) in groups.enumerated() {
                 yield(.status("Merging notes \(index + 1) of \(groups.count)…"))
                 let messages = PromptBuilder.withSpellingLine(PromptBuilder.reduceMessages(
-                    conversation: conversation, transcript: transcript, notes: group, language: language), vocabulary)
+                    conversation: conversation, transcript: transcript, notes: group, language: language,
+                    template: template, userNotes: userNotes), vocabulary)
                 merged.append(try await answer(messages, backend: backend, model: model, context: context))
             }
             notes = merged

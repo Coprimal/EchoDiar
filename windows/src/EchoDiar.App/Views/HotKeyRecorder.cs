@@ -10,9 +10,12 @@ using Windows.System;
 
 namespace EchoDiar.App.Views;
 
+/// <summary>The global shortcuts Settings › Shortcuts records (macOS <c>GlobalShortcut</c>).</summary>
+public enum GlobalShortcut { Record, Pause, Mark }
+
 /// <summary>
-/// Click, then press the new global record or pause shortcut; Esc cancels (macOS ShortcutsSettingsView.swift
-/// <c>HotKeyRecorder</c>). The shortcut needs Ctrl or Alt, may not be the other global shortcut, a standard edit or
+/// Click, then press the new global record, pause or Mark moment shortcut; Esc cancels (macOS ShortcutsSettingsView.swift
+/// <c>HotKeyRecorder</c>). The shortcut needs Ctrl or Alt, may not be another global shortcut, a standard edit or
 /// window shortcut or an in-app one, and is saved at once. "Reset" shows while it is not the default. The registered
 /// shortcuts are off while it records (<see cref="AppViewModel.SetHotKeyCapture"/>), so pressing one lands here instead
 /// of toggling a recording; one recorder records at a time. Recording stops when the button loses the focus, the page
@@ -33,8 +36,7 @@ public sealed partial class HotKeyRecorder : UserControl
 
     private readonly AppViewModel _model;
 
-    /// <summary>The pause shortcut; else the record shortcut.</summary>
-    private readonly bool _pause;
+    private readonly GlobalShortcut _shortcut;
 
     private readonly Button _keys = new() { MinWidth = 120 };
     private readonly TextBlock _keysText = new();
@@ -44,14 +46,19 @@ public sealed partial class HotKeyRecorder : UserControl
     /// <summary>This recorder is waiting for a shortcut.</summary>
     private bool _capturing;
 
-    /// <param name="pause">Records the global pause shortcut; else the global record shortcut.</param>
+    /// <param name="shortcut">The global shortcut it records.</param>
     /// <param name="noteStyle">The style of the note under the button (why a shortcut was refused).</param>
-    public HotKeyRecorder(AppViewModel model, bool pause, Style noteStyle)
+    public HotKeyRecorder(AppViewModel model, GlobalShortcut shortcut, Style noteStyle)
     {
         _model = model;
-        _pause = pause;
+        _shortcut = shortcut;
         _keys.Content = _keysText;
-        AutomationProperties.SetName(_keys, Loc.T(pause ? "Global pause shortcut" : "Global record shortcut"));
+        AutomationProperties.SetName(_keys, Loc.T(shortcut switch
+        {
+            GlobalShortcut.Pause => "Global pause shortcut",
+            GlobalShortcut.Mark => "Global mark moment shortcut",
+            _ => "Global record shortcut",
+        }));
         _reset.Content = Loc.T("Reset");
         _note = new TextBlock
         {
@@ -86,15 +93,40 @@ public sealed partial class HotKeyRecorder : UserControl
         };
     }
 
-    private WindowsHotKey DefaultKey => _pause ? WindowsHotKey.DefaultPause : WindowsHotKey.DefaultRecord;
+    private WindowsHotKey DefaultKey => _shortcut switch
+    {
+        GlobalShortcut.Pause => WindowsHotKey.DefaultPause,
+        GlobalShortcut.Mark => WindowsHotKey.DefaultMark,
+        _ => WindowsHotKey.DefaultRecord,
+    };
 
-    private WindowsHotKey Key => _pause ? _model.Settings.GlobalPauseHotKeyWindows : _model.Settings.GlobalHotKeyWindows;
+    private WindowsHotKey Key => KeyOf(_shortcut);
 
-    /// <summary>The other global shortcut, which this one may not equal.</summary>
-    private WindowsHotKey Other => _pause ? _model.Settings.GlobalHotKeyWindows : _model.Settings.GlobalPauseHotKeyWindows;
+    private WindowsHotKey KeyOf(GlobalShortcut shortcut) => shortcut switch
+    {
+        GlobalShortcut.Pause => _model.Settings.GlobalPauseHotKeyWindows,
+        GlobalShortcut.Mark => _model.Settings.GlobalMarkHotKeyWindows,
+        _ => _model.Settings.GlobalHotKeyWindows,
+    };
 
-    /// <summary>"%@ is the global … shortcut." for the other global shortcut (the macOS texts).</summary>
-    private string OtherNote => _pause ? "%@ is the global record shortcut." : "%@ is the global pause shortcut.";
+    /// <summary>
+    /// "%@ is the global … shortcut." (the macOS texts) when another global shortcut is <paramref name="key"/>, which this
+    /// one may not equal; else null (macOS <c>takenByOther</c>).
+    /// </summary>
+    private string? TakenByOther(WindowsHotKey key)
+    {
+        foreach (var other in Enum.GetValues<GlobalShortcut>())
+        {
+            if (other == _shortcut || KeyOf(other) != key) continue;
+            return Loc.Format(other switch
+            {
+                GlobalShortcut.Pause => "%@ is the global pause shortcut.",
+                GlobalShortcut.Mark => "%@ is the global mark moment shortcut.",
+                _ => "%@ is the global record shortcut.",
+            }, GlobalHotKeys.Describe(key));
+        }
+        return null;
+    }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -115,7 +147,7 @@ public sealed partial class HotKeyRecorder : UserControl
         }
     }
 
-    /// <summary>The shortcut or "Press a shortcut…", the hint, Reset; the button is off while the other recorder records.</summary>
+    /// <summary>The shortcut or "Press a shortcut…", the hint, Reset; the button is off while another recorder records.</summary>
     private void Refresh()
     {
         var key = Key;
@@ -161,9 +193,9 @@ public sealed partial class HotKeyRecorder : UserControl
             ShowNote(Loc.Format("%@ is the \"%@\" shortcut.", GlobalHotKeys.Describe(pressed), Loc.T(taken)));
             return;
         }
-        if (pressed == Other)
+        if (TakenByOther(pressed) is { } note)
         {
-            ShowNote(Loc.Format(OtherNote, GlobalHotKeys.Describe(pressed)));
+            ShowNote(note);
             return;
         }
         // Saved while still recording, so only the new shortcut is registered when the recording ends.
@@ -171,20 +203,24 @@ public sealed partial class HotKeyRecorder : UserControl
         Stop();
     }
 
-    /// <summary>Back to the default, unless the other shortcut has taken it.</summary>
+    /// <summary>Back to the default, unless another shortcut has taken it.</summary>
     private void Reset()
     {
-        if (DefaultKey == Other)
+        if (TakenByOther(DefaultKey) is { } note)
         {
-            ShowNote(Loc.Format(OtherNote, GlobalHotKeys.Describe(DefaultKey)));
+            ShowNote(note);
             return;
         }
         ShowNote(null);
         Save(DefaultKey);
     }
 
-    private void Save(WindowsHotKey key) => _model.SettingsModel.Update(s =>
-        _pause ? s with { GlobalPauseHotKeyWindows = key } : s with { GlobalHotKeyWindows = key });
+    private void Save(WindowsHotKey key) => _model.SettingsModel.Update(s => _shortcut switch
+    {
+        GlobalShortcut.Pause => s with { GlobalPauseHotKeyWindows = key },
+        GlobalShortcut.Mark => s with { GlobalMarkHotKeyWindows = key },
+        _ => s with { GlobalHotKeyWindows = key },
+    });
 
     private void Stop()
     {

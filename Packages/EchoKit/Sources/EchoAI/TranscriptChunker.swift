@@ -15,6 +15,11 @@ public enum TranscriptChunker {
     static let overlap = 0.1
     /// Room kept in each map prompt for the previous chunk's summary.
     static let previousSummaryAllowance = String(repeating: "x", count: 800)
+    /// Share of the budget (`budget(contextWindow:instructionTokens: 0)`) the user's notes may take, so the single pass
+    /// and every reduce keep room for the transcript or at least two map notes.
+    static let userNotesShare = 0.25
+    /// The line that ends notes cut to fit.
+    static let userNotesMarker = "[Notes shortened to fit the model.]"
 
     /// Tokens of `text`, estimated as UTF-8 bytes / 4, rounded up. English averages ~4 bytes per token; accented
     /// French and Vietnamese letters take 2-3 bytes and also split into more tokens, so the estimate grows with
@@ -28,14 +33,37 @@ public enum TranscriptChunker {
         max(contextWindow - instructionTokens - Int(Double(contextWindow) * answerReserve), 0)
     }
 
+    /// `notes` as they are when their tokens fit `userNotesShare` of the budget; else cut after their last whole line
+    /// that fits (after the last whole Unicode scalar when no line break does) and ended with a `userNotesMarker`
+    /// line, the whole within the cap whenever the marker fits in it. Byte for byte the same on Windows.
+    public static func cappedUserNotes(_ notes: String, contextWindow: Int) -> String {
+        let cap = Int(Double(budget(contextWindow: contextWindow, instructionTokens: 0)) * userNotesShare)
+        guard estimateTokens(notes) > cap else { return notes }
+        let room = max(cap * 4 - ("\n" + userNotesMarker).utf8.count, 0)
+        var kept: [Unicode.Scalar] = []
+        var bytes = 0
+        var lineEnd = 0
+        for scalar in notes.unicodeScalars {
+            if scalar == "\n" { lineEnd = kept.count }
+            bytes += UTF8.width(scalar)
+            if bytes > room { break }
+            kept.append(scalar)
+        }
+        if lineEnd > 0 { kept.removeSubrange(lineEnd...) }
+        return String(String.UnicodeScalarView(kept)) + "\n" + userNotesMarker
+    }
+
     // MARK: Summary
 
+    /// `template` is the one the prompt uses (nil = General); `userNotes`, the user's own notes sent with the summary
+    /// prompt (nil = none). Both are in the single pass and reduce prompts measured here, not in the map prompts.
     public static func summaryPlan(
         conversation: Conversation, transcript: Transcript, language: OutputLanguage, length: AnswerLength = .full,
-        contextWindow: Int
+        template: SummaryTemplate? = nil, userNotes: String? = nil, contextWindow: Int
     ) -> SummaryPlan {
         let single = PromptBuilder.summaryMessages(
-            conversation: conversation, transcript: transcript, language: language, length: length)
+            conversation: conversation, transcript: transcript, language: language, length: length, template: template,
+            userNotes: userNotes)
         if tokens(single) <= budget(contextWindow: contextWindow, instructionTokens: 0) { return .singlePass }
         let lines = lineTokens(transcript.segments, transcript: transcript)
         let map = PromptBuilder.mapMessages(
@@ -47,13 +75,14 @@ public enum TranscriptChunker {
 
     /// Consecutive groups of notes to reduce together, each fitting the budget when it can. A group holds at
     /// least two notes (one when only one is left), so each round shrinks the list; repeat until one group is left,
-    /// whose reduce is the summary.
+    /// whose reduce is the summary. `template` and `userNotes` as in `summaryPlan`.
     public static func reduceGroups(
         notes: [String], conversation: Conversation, transcript: Transcript, language: OutputLanguage,
-        length: AnswerLength = .full, contextWindow: Int
+        length: AnswerLength = .full, template: SummaryTemplate? = nil, userNotes: String? = nil, contextWindow: Int
     ) -> [[String]] {
         let instructions = PromptBuilder.reduceMessages(
-            conversation: conversation, transcript: transcript, notes: [], language: language, length: length)
+            conversation: conversation, transcript: transcript, notes: [], language: language, length: length,
+            template: template, userNotes: userNotes)
         let limit = budget(contextWindow: contextWindow, instructionTokens: tokens(instructions))
         var groups: [[String]] = []
         var group: [String] = []

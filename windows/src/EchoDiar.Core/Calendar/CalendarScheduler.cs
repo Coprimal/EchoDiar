@@ -13,7 +13,61 @@ namespace EchoDiar.Core.Calendar;
 /// recording without asking.</param>
 public sealed record CalendarEvent(
     string Id, string Title, DateTimeOffset Start, DateTimeOffset End, bool IsAllDay, string CalendarID,
-    MeetingLink? Link, bool Declined, bool Canceled, bool Confirmed);
+    MeetingLink? Link, bool Declined, bool Canceled, bool Confirmed)
+{
+    /// <summary>
+    /// Invitees' display names joined by newlines ("" = none), for the recording made from this event, which splits
+    /// them into <see cref="EchoDiar.Core.Model.RecordingSession.Attendees"/>. A string, not a list, so the record
+    /// keeps its value equality (an unchanged calendar sync is skipped by comparing events).
+    /// </summary>
+    public string Attendees { get; init; } = "";
+
+    /// <summary><see cref="Attendees"/> as a list: empty when there are none.</summary>
+    public IReadOnlyList<string> AttendeeNames => Attendees.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Most invitees kept.</summary>
+    public const int MaxAttendees = 20;
+
+    /// <summary>Longest invitee name kept, in Unicode scalars: whoever sends the invite sets it.</summary>
+    public const int MaxAttendeeNameLength = 100;
+
+    /// <summary>
+    /// Invitees' names as stored and shown (port of Swift <c>cleanAttendees</c>): each on one line (every newline
+    /// character one space) and trimmed of Foundation whitespace; blank names and any name with an <c>@</c> (an email;
+    /// checked on the whole name) are left out; the rest are cut to their first <see cref="MaxAttendeeNameLength"/>
+    /// Unicode scalars (nothing appended), at most <see cref="MaxAttendees"/> kept, in order.
+    /// </summary>
+    public static IReadOnlyList<string> CleanAttendees(IEnumerable<string?> names) =>
+        names
+            .Select(name => TrimmedName(string.Join(" ", (name ?? "").Split(FoundationCharacters.Newlines))))
+            .Where(name => name.Length > 0 && !name.Contains('@'))
+            .Select(name => FirstScalars(name, MaxAttendeeNameLength))
+            .Take(MaxAttendees)
+            .ToList();
+
+    /// <summary>Swift <c>trimmingCharacters(in: .whitespaces)</c>, not newlines.</summary>
+    private static string TrimmedName(string name)
+    {
+        int start = 0, end = name.Length;
+        while (start < end && FoundationCharacters.IsWhitespace(name[start])) start++;
+        while (end > start && FoundationCharacters.IsWhitespace(name[end - 1])) end--;
+        return name[start..end];
+    }
+
+    /// <summary>
+    /// Swift <c>String(text.unicodeScalars.prefix(count))</c>: the first <paramref name="count"/> Unicode scalars; a
+    /// surrogate pair counts as one and is never split.
+    /// </summary>
+    private static string FirstScalars(string text, int count)
+    {
+        var end = 0;
+        for (var scalars = 0; scalars < count && end < text.Length; scalars++)
+        {
+            end += char.IsSurrogatePair(text, end) ? 2 : 1;
+        }
+        return text[..end];
+    }
+}
 
 /// <summary>The current user's answer to an invitation (Windows <c>AppointmentParticipantResponse</c>; Unknown maps to
 /// <see cref="None"/>).</summary>

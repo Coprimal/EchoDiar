@@ -1,5 +1,6 @@
 import AppKit
 import EchoAudio
+import EchoCore
 import SwiftUI
 
 /// AppKit entry point: no SwiftUI `App`, so SwiftUI is only loaded inside the windows.
@@ -30,6 +31,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var sigtermSource: DispatchSourceSignal?
     /// Crash recovery of interrupted sessions; capture must not start before it finishes.
     private(set) var recovery: Task<[RecoveredResult], Never>?
+    /// `model.start()` ran: `echodiar://` URLs go to the model at once.
+    private var modelStarted = false
+    /// `echodiar://` URLs that arrived before `model.start()` (a launch by a URL), handled in order after it. Dropped
+    /// when the app does not start the model (XCTest, a harness, another EchoDiar already running).
+    private var pendingURLs: [AppURL] = []
+    /// App Intents waiting for `model.start()` (`startedModel()`), resumed at the same point as `pendingURLs`.
+    private var startWaiters: [CheckedContinuation<Void, Never>] = []
 
     private var isTesting: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
@@ -91,8 +99,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // Before `start`: the end prompt's notification buttons reach the model through it.
         model.endPromptNotifier.install(model: model)
         model.start()
+        modelStarted = true
+        for url in pendingURLs { model.handle(url) }
+        pendingURLs = []
+        for waiter in startWaiters { waiter.resume() }
+        startWaiters = []
         // After `model.start()`, which applies Offline mode (`NetworkPolicy.offline`) first: the first check sees it.
         if !measuring { updater.start() }
+    }
+
+    /// The `echodiar://` scheme (Info.plist). Anything `AppURL` does not route is ignored; nothing is ever opened.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            guard let route = AppURL(url: url) else {
+                // The URL as an argument, never in the format string: it is any web page's text.
+                NSLog("EchoDiar: ignored URL %@", url.absoluteString)
+                continue
+            }
+            if modelStarted { model.handle(route) } else { pendingURLs.append(route) }
+        }
+    }
+
+    /// The model once `model.start()` ran (at once after it), for App Intents: an intent that launched the app acts at
+    /// the same point as a pending URL, after the settings load and with launch recovery known to the model. Never
+    /// returns when the app does not start the model (XCTest, a harness, another EchoDiar already running).
+    func startedModel() async -> AppModel {
+        if !modelStarted { await withCheckedContinuation { startWaiters.append($0) } }
+        return model
     }
 
     /// Another EchoDiar runs: opens it again, which shows its main window (`applicationShouldHandleReopen`) unless this

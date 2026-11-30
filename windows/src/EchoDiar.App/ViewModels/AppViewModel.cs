@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EchoDiar.AI.Cloud;
 using EchoDiar.App.Services;
+using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Calendar;
 using EchoDiar.Core.Model;
@@ -23,10 +24,10 @@ public enum RouteKind { List, Conversation, Recording, Settings, Calendar }
 /// The tab of the conversation's AI panel, beside its transcript (macOS <c>AppModel.DetailTab</c>); Catch-up only for a
 /// conversation with catch-ups.
 /// </summary>
-public enum DetailTab { Summary, CatchUp, Chat }
+public enum DetailTab { Summary, CatchUp, Chat, Notes }
 
-/// <summary>The recording page's right panel tab (macOS <c>AppModel.RecordingTab</c>): Catch-up | Chat.</summary>
-public enum RecordingTab { CatchUp, Chat }
+/// <summary>The recording page's right panel tab (macOS <c>AppModel.RecordingTab</c>): Catch-up | Chat | Notes.</summary>
+public enum RecordingTab { CatchUp, Chat, Notes }
 
 /// <summary>What the main window shows: the library list, one conversation, the recording page, Settings or the Calendar page.</summary>
 public sealed record Route(RouteKind Kind, Guid? ConversationId = null)
@@ -378,6 +379,11 @@ public sealed partial class AppViewModel : ObservableObject
                 AdoptImportedConversations();
                 StartupTrace.Write("end Conversations");
                 OnLibraryListed();
+                if (_pendingUrlOpen is { } id)
+                {
+                    _pendingUrlOpen = null;
+                    OpenFromUrl(id);
+                }
             });
         };
         _services.Pipeline.Progress += progress => Post(() => ApplyProgress(progress));
@@ -458,7 +464,8 @@ public sealed partial class AppViewModel : ObservableObject
     /// <summary>
     /// Stops a running recording before the app quits, so its audio file is finished; a start under way is waited for
     /// and stops itself. The last settings write is waited for too, then the live transcribers' unload (which does not
-    /// decide the result). All run off the UI thread, waited for at most 10 s without pumping its messages: a managed
+    /// decide the result). Every notes draft is written first, waited for at most 2 s on its own. All run off the UI
+    /// thread, waited for at most 10 s without pumping its messages: a managed
     /// wait on this STA thread would run queued XAML work while the window closes. False when the wait timed out (a
     /// device open that hangs holds the engine): the engine must then not be touched again, and launch recovery
     /// finishes the session next time.
@@ -482,6 +489,9 @@ public sealed partial class AppViewModel : ObservableObject
         // A title edit still waiting for its delay is written now, and waited for before the stop.
         FlushRecordingTitle();
         var titleWrite = _titleWrite;
+        // Every notes draft not saved yet is written now (macOS flushAllNotes), waited for below at most 2 s.
+        FlushAllNotes();
+        var notesWrite = _notesQueue;
         // A run under way asks before each deletion, and is told every conversation is busy now.
         _retention?.Stop();
         // Downloads pause, keeping their partial files: the next download resumes them (a Cancel would delete them).
@@ -520,6 +530,12 @@ public sealed partial class AppViewModel : ObservableObject
             }
             videoEnded?.Wait(); // Never faults; at once when already finished.
         });
+        // Before the stop's wait, which may give up: a stalled volume cannot keep the app from quitting either.
+        var notesHandle = ((IAsyncResult)notesWrite).AsyncWaitHandle.SafeWaitHandle;
+        if (WaitForSingleObject(notesHandle, NotesShutdownWaitMilliseconds) != WaitObject0)
+        {
+            Debug.WriteLine("EchoDiar: the notes were not saved in time on quit.");
+        }
         var handle = ((IAsyncResult)Task.WhenAll(stop, settingsWrite)).AsyncWaitHandle.SafeWaitHandle;
         if (WaitForSingleObject(handle, ShutdownWaitMilliseconds) != WaitObject0)
         {
@@ -586,6 +602,73 @@ public sealed partial class AppViewModel : ObservableObject
     {
         if (Route.Kind == RouteKind.List) DetailTab = DetailTab.Summary;
         Route = Route.ForConversation(id);
+    }
+
+    /// <summary>The conversation an <c>echodiar://open</c> URL asked for before the library was first listed; the last one wins.</summary>
+    private Guid? _pendingUrlOpen;
+
+    /// <summary>
+    /// An <c>echodiar://</c> URL (App, on the UI thread, once <see cref="StartAsync"/> has begun) (macOS AppModel
+    /// <c>handle</c>). <c>open</c> selects the conversation at once (its page loads as from a card), or once the library
+    /// is first listed, and brings the main window forward (from the tray too); an id not in the library selects and
+    /// shows nothing (a launch by the URL shows the window anyway). The recording commands act only while Settings
+    /// allows them, as Record does (<see cref="RequestRecording"/>); a start while a recording runs or starts, and a stop
+    /// while idle, do nothing.
+    /// </summary>
+    public void HandleUrl(AppUrl url)
+    {
+        if (_closing) return;
+        if (url is AppUrl.Open open)
+        {
+            if (_libraryLoaded) OpenFromUrl(open.Id);
+            else _pendingUrlOpen = open.Id;
+            return;
+        }
+        _ = RunUrlRecordingCommandAsync(url);
+    }
+
+    /// <summary>After the settings load and recovery, so the switch read is the saved one (a launch by the URL).</summary>
+    private async Task RunUrlRecordingCommandAsync(AppUrl url)
+    {
+        try
+        {
+            await _recovery;
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: launch failed, {url} ignored: {e.GetType().Name}");
+            UrlLog.Write(App.DataRoot, $"launch failed, {UrlLog.Route(url)} ignored: {e.GetType().Name}");
+            return;
+        }
+        if (_closing) return;
+        if (!Settings.UrlRecordingCommandsEnabled)
+        {
+            Debug.WriteLine($"EchoDiar: URL recording commands are off, {url} ignored");
+            UrlLog.Write(App.DataRoot, $"recording commands are off, {UrlLog.Route(url)} ignored");
+            return;
+        }
+        switch (url)
+        {
+            case AppUrl.StartRecording when !IsRecording:
+            case AppUrl.ToggleRecording:
+                RequestRecording();
+                break;
+            case AppUrl.StopRecording when IsRecording:
+                _ = StopRecordingAsync();
+                break;
+        }
+    }
+
+    private void OpenFromUrl(Guid id)
+    {
+        if (Conversations.All(c => c.Id != id))
+        {
+            Debug.WriteLine($"EchoDiar: no conversation {id} for the URL");
+            UrlLog.Write(App.DataRoot, $"no conversation {id} ({Conversations.Count} listed)");
+            return;
+        }
+        Open(id, DetailTab.Summary);
+        MainWindowRequested?.Invoke();
     }
 
     /// <summary>Ctrl+I: the open conversation's Chat tab, with the cursor in its question (macOS <c>requestChat</c>).</summary>
@@ -786,10 +869,12 @@ public sealed partial class AppViewModel : ObservableObject
         RecordingSkipsTranscription = skipsTranscription;
         // Before the page shows, so the recording page and card show it from their first frame.
         var eventTitle = TrimmedTitle(calendarEvent?.Title);
+        var eventAttendees = calendarEvent?.AttendeeNames ?? [];
         RecordingTitle = eventTitle;
         // A catch-up still writing for the previous recording finishes and saves in its folder, out of sight.
         ResetCatchUps();
         ResetRecordingPage();
+        RecordingNotes = "";
         if (bringForward)
         {
             ShowRecording();
@@ -823,7 +908,8 @@ public sealed partial class AppViewModel : ObservableObject
             {
                 if (_closing) return null;
                 target = Resolved(app);
-                var folder = _services.Engine.Start(target, language, micEndpointId, root, eventTitle, systemAudio, skipsTranscription);
+                var folder = _services.Engine.Start(
+                    target, language, micEndpointId, root, eventTitle, systemAudio, skipsTranscription, eventAttendees);
                 if (!_closing) return folder;
                 // The window closed while the devices opened: nothing else would stop this recording.
                 _services.Engine.Stop();
@@ -835,6 +921,12 @@ public sealed partial class AppViewModel : ObservableObject
             _activeFolder = folder;
             SyncLiveSize();
             if (_activeFolder is null) return;
+            // Notes typed while it started, now that their folder exists.
+            if (RecordingNotes.Length > 0)
+            {
+                EditNotes(RecordingNotes, _activeFolder);
+                FlushNotes(_activeFolder);
+            }
             if (screen is { } source) _screen.Start(source, _activeFolder, Settings, skipsTranscription);
             _ = LoadLiveChatAsync(_activeFolder);
             _pollTimer.Start();
@@ -852,6 +944,7 @@ public sealed partial class AppViewModel : ObservableObject
             RecordingSourceRootPid = null;
             AutoStartedAppName = null;
             RecordingTitle = null;
+            RecordingNotes = "";
             RecordingError = e is RecordingDiskFullException
                 ? Loc.T("There is not enough free disk space to record.")
                 : $"{Loc.T("The recording could not start.")} ({e.Message})";
@@ -1141,6 +1234,8 @@ public sealed partial class AppViewModel : ObservableObject
         }
         if (StopMessage(reason) is { } message) RecordingError = message;
         var folder = _activeFolder;
+        // The notes typed since their last save go into this recording's folder before it is let go.
+        if (folder is not null) FlushNotes(folder);
         _activeFolder = null;
         SyncLiveSize();
         // Taken at once (a next recording starts its own video); it ends at the time read before a stop from EchoDiar
@@ -1167,8 +1262,13 @@ public sealed partial class AppViewModel : ObservableObject
     {
         // The recording page's tab at Stop, before a new recording can reset it: the same tab, the recording's
         // catch-ups in Catch-up (Summary when it has none, see AIPanelView); a chat going on during the recording
-        // carries on in Chat.
-        var openTab = RecordingTab == RecordingTab.Chat ? DetailTab.Chat : DetailTab.CatchUp;
+        // carries on in Chat, the notes in Notes (Summary in Panel mode, where Notes is no tab).
+        var openTab = RecordingTab switch
+        {
+            RecordingTab.Chat => DetailTab.Chat,
+            RecordingTab.Notes => Settings.NotesPosition == NotesPosition.Panel ? DetailTab.Summary : DetailTab.Notes,
+            _ => DetailTab.CatchUp,
+        };
         var prior = transcriber is null ? null : FinishRecordingTranscriberAsync(transcriber);
         if (_closing) return;
         try
@@ -1211,6 +1311,177 @@ public sealed partial class AppViewModel : ObservableObject
     /// <summary>A peak level (0...1) on a -60...0 dBFS scale.</summary>
     private static double Fraction(float level) =>
         level > 0 ? Math.Clamp((20 * Math.Log10(level) + 60) / 60, 0, 1) : 0;
+
+    // Notes
+
+    /// <summary>How long a notes edit waits for the next keystroke before it is saved (macOS: 1 s).</summary>
+    private static readonly TimeSpan NotesSaveDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long <see cref="Shutdown"/> waits for the notes writes: a stalled volume must not keep the app from quitting.</summary>
+    private const uint NotesShutdownWaitMilliseconds = 2_000;
+
+    /// <summary>
+    /// Notes typed after their <c>notes.md</c> was read and not handed to <see cref="_notesQueue"/> yet, by the folder
+    /// they were typed for (<see cref="NotesKey"/>), never the one shown when they are written (macOS <c>notesDrafts</c>).
+    /// On the UI thread.
+    /// </summary>
+    private readonly Dictionary<string, string> _notesDrafts = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Each draft's save, <see cref="NotesSaveDelay"/> after its last edit.</summary>
+    private readonly Dictionary<string, DispatcherQueueTimer> _notesSaveTimers = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Folders whose <c>notes.md</c> exists but could not be read: their notes are never saved over it.</summary>
+    private readonly HashSet<string> _unreadableNotesFolders = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Every <c>notes.md</c> read and write, one after the other off the UI thread (the serial writer): a read after a
+    /// save sees it, and two saves never land out of order. Never faults: each step catches its own error.
+    /// </summary>
+    private Task _notesQueue = Task.CompletedTask;
+
+    private string _recordingNotes = "";
+
+    /// <summary>
+    /// The current recording's notes as its Notes tab shows them, with <c>\n</c> line breaks: kept here, not in the page,
+    /// so they outlive it and wait in memory for the recording's folder while it starts (<see cref="EditRecordingNotes"/>;
+    /// macOS <c>recordingNotes</c>). Cleared at each start and when a start fails.
+    /// </summary>
+    public string RecordingNotes
+    {
+        get => _recordingNotes;
+        private set => SetProperty(ref _recordingNotes, value);
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with every <c>\r\n</c> and lone <c>\r</c> turned into <c>\n</c>, as <c>notes.md</c> keeps
+    /// them (the TextBox breaks lines with <c>\r</c>): drafts and the texts compared with them are kept this way.
+    /// </summary>
+    internal static string NormalizedNotes(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+
+    /// <summary>The key of <paramref name="folder"/>'s notes: its full path without a trailing separator.</summary>
+    private static string NotesKey(string folder) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+
+    /// <summary>
+    /// The notes of the conversation in <paramref name="folder"/>: its draft not saved yet, else its <c>notes.md</c>, read
+    /// off the UI thread after every write handed over before; "" when there is none. Null when <c>notes.md</c> exists
+    /// but cannot be read (permissions, a cloud file not downloaded); <paramref name="forEditing"/> (the Notes tab) then
+    /// marks the folder, so <see cref="EditNotes"/> ignores it and nothing overwrites the file (macOS <c>loadNotes</c>).
+    /// Copy as prompt reads without it, so it never turns an open editor's folder unreadable.
+    /// </summary>
+    internal async Task<string?> LoadNotesAsync(string folder, bool forEditing = false)
+    {
+        var key = NotesKey(folder);
+        if (_notesDrafts.TryGetValue(key, out var draft)) return draft;
+        var read = _notesQueue.ContinueWith(_ => ReadNotesFile(key), TaskScheduler.Default);
+        _notesQueue = read;
+        var notes = await read;
+        if (forEditing && !_closing)
+        {
+            if (notes is null) _unreadableNotesFolders.Add(key);
+            else _unreadableNotesFolders.Remove(key);
+        }
+        return notes;
+    }
+
+    /// <summary>
+    /// Notes typed for the conversation in <paramref name="folder"/>: kept as its draft, saved <see cref="NotesSaveDelay"/>
+    /// after the last edit (macOS <c>editNotes</c>). Ignored for a folder whose <c>notes.md</c> could not be read, and
+    /// once the window closed.
+    /// </summary>
+    internal void EditNotes(string text, string folder)
+    {
+        var key = NotesKey(folder);
+        if (_closing || _unreadableNotesFolders.Contains(key)) return;
+        _notesDrafts[key] = NormalizedNotes(text);
+        if (!_notesSaveTimers.TryGetValue(key, out var timer))
+        {
+            timer = _dispatcher.CreateTimer();
+            timer.Interval = NotesSaveDelay;
+            timer.IsRepeating = false;
+            timer.Tick += (_, _) => FlushNotes(key);
+            _notesSaveTimers[key] = timer;
+        }
+        timer.Stop();
+        timer.Start();
+    }
+
+    /// <summary>
+    /// Hands the draft of <paramref name="folder"/>, if any, to the writer now (the tab, the conversation or the page goes
+    /// away, Stop, a summary, quit; macOS <c>flushNotes</c>).
+    /// </summary>
+    internal void FlushNotes(string folder)
+    {
+        var key = NotesKey(folder);
+        if (_notesSaveTimers.Remove(key, out var timer)) timer.Stop();
+        if (!_notesDrafts.Remove(key, out var text)) return;
+        _notesQueue = _notesQueue.ContinueWith(_ => WriteNotesFile(text, key), TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// Hands the draft of <paramref name="folder"/> to the writer and returns the writer's tail, done once every notes
+    /// write handed over so far has run: a summary waits for it before <c>AIService</c> reads <c>notes.md</c>.
+    /// </summary>
+    private Task FlushedNotes(string folder)
+    {
+        FlushNotes(folder);
+        return _notesQueue;
+    }
+
+    /// <summary>At quit: every draft to the writer, which <see cref="Shutdown"/> waits for.</summary>
+    private void FlushAllNotes()
+    {
+        foreach (var key in _notesDrafts.Keys.ToList()) FlushNotes(key);
+    }
+
+    /// <summary>
+    /// The recording page's Notes tab typed <paramref name="text"/>: saved into the recording's folder like a
+    /// conversation's notes once that exists, kept in <see cref="RecordingNotes"/> until then. Ignored once the recording
+    /// has ended (macOS <c>editRecordingNotes</c>).
+    /// </summary>
+    internal void EditRecordingNotes(string text)
+    {
+        text = NormalizedNotes(text);
+        if (_closing || (!IsRecording && !IsStarting && _activeFolder is null) || text == RecordingNotes) return;
+        RecordingNotes = text;
+        if (_activeFolder is { } folder) EditNotes(text, folder);
+    }
+
+    /// <summary>The recording page's Notes tab goes away: the draft of the recording's folder, if any, is written now.</summary>
+    internal void FlushRecordingNotes()
+    {
+        if (_activeFolder is { } folder) FlushNotes(folder);
+    }
+
+    /// <summary>The text of <c>notes.md</c> in <paramref name="folder"/>; "" when there is none, null when it exists but cannot be read.</summary>
+    private static string? ReadNotesFile(string folder)
+    {
+        try
+        {
+            return File.ReadAllText(Path.Combine(folder, Conversation.NotesFileName));
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return "";
+        }
+        catch (Exception e)
+        {
+            // Permissions, a cloud file not downloaded, a sharing violation...: never a fault, which would stop the queue.
+            Debug.WriteLine($"EchoDiar: could not read the notes of {Path.GetFileName(folder)}: {e.GetType().Name}");
+            return null;
+        }
+    }
+
+    private static void WriteNotesFile(string text, string folder)
+    {
+        try
+        {
+            Conversation.WriteNotes(text, folder);
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: could not save the notes of {Path.GetFileName(folder)}: {e.GetType().Name}");
+        }
+    }
 
     // Transcription
 

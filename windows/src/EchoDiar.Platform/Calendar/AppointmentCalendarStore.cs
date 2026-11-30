@@ -201,7 +201,12 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
             Confirmed: CalendarScheduler.IsConfirmed(
                 appointment.IsOrganizedByUser, AppointmentMapping.Response(appointment.UserResponse),
                 hasInvitees: appointment.Invitees.Count > 0,
-                isOwnCalendar: ownCalendarId is not null && calendarId == ownCalendarId));
+                isOwnCalendar: ownCalendarId is not null && calendarId == ownCalendarId))
+        {
+            // Invitees' display names only: never Address (the email). The API has no current-user flag on invitees,
+            // so the user's own name may be among them.
+            Attendees = string.Join("\n", CalendarEvent.CleanAttendees(appointment.Invitees.Select(i => i.DisplayName))),
+        };
     }
 
     // EchoDiar's own calendar

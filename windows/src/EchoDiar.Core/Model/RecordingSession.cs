@@ -82,6 +82,29 @@ public sealed class LenientSessionVideoConverter : JsonConverter<SessionVideo>
 }
 
 /// <summary>
+/// A list of names read leniently (<c>attendees</c> of the session and conversation files), as macOS's
+/// <c>LenientNames</c>: a malformed list never fails the whole file. A value that is not a list reads as no names, and
+/// null or non-string names are skipped.
+/// </summary>
+public sealed class LenientNameListConverter : JsonConverter<List<string>>
+{
+    public override List<string> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var element = JsonElement.ParseValue(ref reader);
+        if (element.ValueKind != JsonValueKind.Array) return [];
+        return
+        [
+            .. element.EnumerateArray()
+                .Where(item => item.ValueKind == JsonValueKind.String)
+                .Select(item => item.GetString()!),
+        ];
+    }
+
+    public override void Write(Utf8JsonWriter writer, List<string> value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
+}
+
+/// <summary>
 /// The <c>session.json</c> file format, version 1, written next to the audio file of every recording.
 /// <c>id</c>, <c>pid</c> and <c>startedAt</c> are required; every other key is optional when read. Property defaults
 /// are the read defaults of Swift's <c>init(from:)</c> (<c>state</c> and <c>tapMode</c> are unknown), so set
@@ -168,6 +191,23 @@ public sealed record RecordingSession
     /// transcription still works. See <see cref="AutoTranscribes(AppSettings)"/>.
     /// </summary>
     [JsonPropertyName("skipsTranscription")] public bool SkipsTranscription { get; set; }
+    /// <summary>
+    /// Display names of the calendar event's invitees (no emails), in order; empty = none. Stored as <c>attendees</c>,
+    /// omitted when empty. The conversation built from this session copies them.
+    /// </summary>
+    [JsonIgnore] public List<string> Attendees { get; set; } = [];
+
+    /// <summary>
+    /// <see cref="Attendees"/> in the file: null (omitted) when empty; a missing key or <c>[]</c> reads as none, a
+    /// malformed list leniently (<see cref="LenientNameListConverter"/>).
+    /// </summary>
+    [JsonInclude, JsonPropertyName("attendees"), JsonConverter(typeof(LenientNameListConverter))]
+    private List<string>? StoredAttendees
+    {
+        get => Attendees.Count == 0 ? null : Attendees;
+        set => Attendees = value ?? [];
+    }
+
     /// <summary>
     /// Keys not modeled here (keys of later builds), written back as read so a rewrite on Windows keeps them. Null when
     /// there are none.

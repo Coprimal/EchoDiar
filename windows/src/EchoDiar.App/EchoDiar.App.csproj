@@ -45,6 +45,9 @@
     <ProjectReference Include="..\EchoDiar.AI\EchoDiar.AI.csproj" />
     <!-- Also brings LLamaSharp.Backend.Cpu's build props, which copy this RuntimeIdentifier's llama.cpp natives. -->
     <ProjectReference Include="..\EchoDiar.LocalLLM\EchoDiar.LocalLLM.csproj" />
+    <!-- The MCP helper (echodiar-mcp.exe alias in Package.appxmanifest): its exe, dll, deps.json and runtimeconfig.json
+         are copied next to EchoDiar.App.exe, so the package carries it and it runs on the App's runtime files. -->
+    <ProjectReference Include="..\EchoDiar.Mcp\EchoDiar.Mcp.csproj" />
     <ProjectReference Include="..\EchoDiar.Platform\EchoDiar.Platform.csproj" />
     <ProjectReference Include="..\EchoDiar.Transcribe\EchoDiar.Transcribe.csproj" />
   </ItemGroup>

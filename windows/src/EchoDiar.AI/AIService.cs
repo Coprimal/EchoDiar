@@ -166,30 +166,34 @@ public sealed class AIService(ModelLoadGate gate)
     /// <summary>
     /// Streams a new summary: one pass when the transcript fits, else map over the chunks and reduce the notes until one
     /// group is left; only the last reduce is streamed. <paramref name="language"/> is the summary-language setting;
-    /// <paramref name="length"/> applies to the single pass and the last reduce. <paramref name="providerID"/> is saved
-    /// with the summary.
+    /// <paramref name="length"/> applies to the single pass and the last reduce. <paramref name="template"/> gives the
+    /// summary's structure (null = General); its id is saved with the summary, as is <paramref name="providerID"/>. The
+    /// conversation's <c>notes.md</c>, cut to fit (<see cref="TranscriptChunker.CappedUserNotes"/>), goes with the single
+    /// pass and every reduce.
     /// </summary>
     public IAsyncEnumerable<AIUpdate> Summarize(
         Conversation conversation, Transcript transcript, ILLMProvider provider, string providerID, string model,
         string language, CancellationToken cancellationToken = default, Guid? jobId = null,
-        AnswerLength length = AnswerLength.Full)
+        AnswerLength length = AnswerLength.Full, SummaryTemplate? template = null)
     {
         var vocabulary = SpellingVocabulary();
         return RunAsync(jobId, provider, model, async (backend, yield, job) =>
         {
             string summary;
             var cut = false;
+            var userNotes = Conversation.ReadNotes(conversation.Folder);
             try
             {
                 summary = await SummaryAsync(
-                    conversation, transcript, provider, backend, model, language, length, vocabulary, yield, job.Token);
+                    conversation, transcript, provider, backend, model, language, length, vocabulary, template, userNotes,
+                    yield, job.Token);
             }
             catch (Interrupted interrupted) when (job.IsStopped && interrupted.Text.Length > 0)
             {
                 (summary, cut) = (interrupted.Text, true);
             }
             if (job.Token.IsCancellationRequested && !job.IsStopped) throw new OperationCanceledException(job.Token);
-            conversation.WriteSummary(summary, providerID, model, cut);
+            conversation.WriteSummary(summary, providerID, model, cut, (template ?? SummaryTemplate.General).Id);
         }, cancellationToken);
     }
 
@@ -357,6 +361,24 @@ public sealed class AIService(ModelLoadGate gate)
             if (title.Length > 0) yield(AIUpdate.Text(title));
         }, cancellationToken);
 
+    /// <summary>
+    /// A short title for a conversation, from its <paramref name="summary"/>, in the summary-language setting
+    /// <paramref name="language"/> (<c>"auto"</c> = the summary's language): one text update with the whole cleaned title
+    /// (none when the model gave nothing usable), no text streamed before it.
+    /// </summary>
+    public IAsyncEnumerable<AIUpdate> ConversationTitle(
+        string summary, ILLMProvider provider, string model, string language,
+        CancellationToken cancellationToken = default, Guid? jobId = null) =>
+        RunAsync(jobId, provider, model, async (backend, yield, job) =>
+        {
+            var context = await provider.ContextWindowAsync(model, job.Token);
+            var answer = await AnswerAsync(
+                PromptBuilder.ConversationTitleMessages(summary, OutputLanguage.Answer(language)), backend, model, context,
+                null, job.Token);
+            var title = TitleLine(answer);
+            if (title.Length > 0) yield(AIUpdate.Text(title));
+        }, cancellationToken);
+
     /// <summary>The first non-empty line of a title answer, without surrounding quotes or Markdown marks; at most 60 characters.</summary>
     internal static string TitleLine(string answer)
     {
@@ -492,18 +514,22 @@ public sealed class AIService(ModelLoadGate gate)
 
     private static async Task<string> SummaryAsync(
         Conversation conversation, Transcript transcript, ILLMProvider provider, Backend backend, string model,
-        string setting, AnswerLength length, Vocabulary vocabulary, Action<AIUpdate> yield,
+        string setting, AnswerLength length, Vocabulary vocabulary, SummaryTemplate? template, string userNotes,
+        Action<AIUpdate> yield,
         CancellationToken cancellationToken)
     {
         if (transcript.Segments.Count == 0) throw LLMException.Provider("The transcript is empty.");
         var language = OutputLanguage.Resolve(setting, transcript);
         var context = await provider.ContextWindowAsync(model, cancellationToken);
         var planning = PlanningContext(context, vocabulary);
-        var plan = TranscriptChunker.PlanSummary(conversation, transcript, language, planning, length);
+        userNotes = TranscriptChunker.CappedUserNotes(userNotes, planning);
+        var plan = TranscriptChunker.PlanSummary(
+            conversation, transcript, language, planning, length, template, userNotes);
         if (plan is not SummaryPlan.MapReduce { Chunks: var chunks })
         {
             var messages = PromptBuilder.WithSpellingLine(
-                PromptBuilder.SummaryMessages(conversation, transcript, language, length), vocabulary);
+                PromptBuilder.SummaryMessages(conversation, transcript, language, length, template, userNotes),
+                vocabulary);
             return await AnswerAsync(messages, backend, model, context, yield, cancellationToken);
         }
         var notes = new List<string>();
@@ -517,20 +543,23 @@ public sealed class AIService(ModelLoadGate gate)
         }
         while (true)
         {
-            var groups = TranscriptChunker.ReduceGroups(notes, conversation, transcript, language, planning, length);
+            var groups = TranscriptChunker.ReduceGroups(
+                notes, conversation, transcript, language, planning, length, template, userNotes);
             if (groups.Count <= 1)
             {
                 yield(AIUpdate.Status("Writing the summary…"));
                 var messages = PromptBuilder.WithSpellingLine(PromptBuilder.ReduceMessages(
-                    conversation, transcript, groups.Count > 0 ? groups[0] : [], language, length), vocabulary);
+                    conversation, transcript, groups.Count > 0 ? groups[0] : [], language, length, template, userNotes),
+                    vocabulary);
                 return await AnswerAsync(messages, backend, model, context, yield, cancellationToken);
             }
             var merged = new List<string>();
             for (var index = 0; index < groups.Count; index++)
             {
                 yield(AIUpdate.Status($"Merging notes {index + 1} of {groups.Count}…"));
-                var messages = PromptBuilder.WithSpellingLine(
-                    PromptBuilder.ReduceMessages(conversation, transcript, groups[index], language), vocabulary);
+                var messages = PromptBuilder.WithSpellingLine(PromptBuilder.ReduceMessages(
+                    conversation, transcript, groups[index], language, template: template, userNotes: userNotes),
+                    vocabulary);
                 merged.Add(await AnswerAsync(messages, backend, model, context, null, cancellationToken));
             }
             notes = merged;

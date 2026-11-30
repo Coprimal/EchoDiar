@@ -93,7 +93,11 @@ final class CalendarStore {
                 canceled: event.status == .canceled,
                 // An invite added without the user's answer (one from a stranger too) never starts silently.
                 confirmed: ((event.attendees ?? []).isEmpty && trustedCalendar) || event.organizer?.isCurrentUser == true
-                    || status == .accepted || status == .tentative
+                    || status == .accepted || status == .tentative,
+                // Other invitees' display names only: never `url` (it holds the email). The user is left out before
+                // the cap, so they never take one of the slots.
+                attendees: CalendarEvent.cleanAttendees(
+                    (event.attendees ?? []).filter { !$0.isCurrentUser }.compactMap(\.name))
             )
         }
     }

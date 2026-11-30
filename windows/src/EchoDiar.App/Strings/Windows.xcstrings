@@ -3457,36 +3457,6 @@
         }
       }
     },
-    "Start recording" : {
-      "comment" : "Windows only: Services/TrayIcon.cs.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Iniciar grabación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Démarrer l’enregistrement"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Bắt đầu ghi âm"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开始录音"
-          }
-        }
-      }
-    },
     "Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working." : {
       "comment" : "Windows only: Views/Settings/GeneralSettingsPage.xaml.cs.",
       "extractionState" : "manual",

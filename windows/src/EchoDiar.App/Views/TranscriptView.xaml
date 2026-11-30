@@ -60,27 +60,36 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!--
-                From two kept transcripts: the shown one's number and engine; the others are view-only. 28 px, as the
-                summary's version menu, no padding above or below.
-            -->
-            <DropDownButton
-                x:Name="VersionButton"
-                Height="28"
-                MaxWidth="320"
-                Margin="14,16,14,0"
-                Padding="11,0"
-                HorizontalAlignment="Left"
-                ToolTipService.ToolTip="{local:T Text='Earlier transcripts of this conversation'}"
-                Visibility="Collapsed">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE81C;" />
-                    <TextBlock x:Name="VersionText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                </StackPanel>
-                <DropDownButton.Flyout>
-                    <MenuFlyout x:Name="VersionMenu" Placement="BottomEdgeAlignedLeft" />
-                </DropDownButton.Flyout>
-            </DropDownButton>
+            <!-- The version menu, then the marked moments, above the segments. -->
+            <StackPanel>
+                <!--
+                    From two kept transcripts: the shown one's number and engine; the others are view-only. 28 px, as the
+                    summary's version menu, no padding above or below.
+                -->
+                <DropDownButton
+                    x:Name="VersionButton"
+                    Height="28"
+                    MaxWidth="320"
+                    Margin="14,16,14,0"
+                    Padding="11,0"
+                    HorizontalAlignment="Left"
+                    ToolTipService.ToolTip="{local:T Text='Earlier transcripts of this conversation'}"
+                    Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE81C;" />
+                        <TextBlock x:Name="VersionText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout x:Name="VersionMenu" Placement="BottomEdgeAlignedLeft" />
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+
+                <!--
+                    The marked moments (MomentsBar, macOS momentsBar), collapsed without any. A click plays from the
+                    moment and scrolls the transcript there. Its top margin is set in code: less under the version menu.
+                -->
+                <views:MomentsBar x:Name="Moments" Margin="0,12,0,0" />
+            </StackPanel>
 
             <!--
                 The segments as one selectable text (macOS TranscriptTextView), built in code: per segment the start

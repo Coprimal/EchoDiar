@@ -38,6 +38,7 @@ public sealed partial class GeneralSettingsPage : UserControl
         new("Indicator size", ["floating indicator", "pill", "small", "medium", "large"]),
         new("Delete conversations without confirmation", ["confirm", "Recycle Bin", "trash", "library"]),
         new("Entries per page", ["page", "pagination", "sidebar", "list", "library"]),
+        new("Notes position", ["notes", "panel", "tab", "layout"]),
         new("Copy consent message", ["consent", "privacy", "tell people"]),
         new("Show onboarding again", ["permissions", "welcome", "setup"]),
     ];
@@ -80,6 +81,11 @@ public sealed partial class GeneralSettingsPage : UserControl
         PageSizeCombo.SelectionChanged += (_, _) =>
         {
             if (!_syncing && PageSizeCombo.SelectedIndex >= 0) _settings.LibraryPageSize = LibraryPaging.SizeOptions[PageSizeCombo.SelectedIndex];
+        };
+        // Through the model, which takes the pages off a Notes tab that Panel removes.
+        NotesPositionCombo.SelectionChanged += (_, _) =>
+        {
+            if (!_syncing && NotesPositionCombo.SelectedIndex >= 0) _model.SetNotesPosition((NotesPosition)NotesPositionCombo.SelectedIndex);
         };
         CopyConsentButton.Click += (_, _) => CopyConsent();
         ShowOnboardingButton.Click += (_, _) => _model.ShowOnboarding();
@@ -142,6 +148,7 @@ public sealed partial class GeneralSettingsPage : UserControl
             DeleteToggle.IsOn = _settings.DeleteWithoutConfirmation;
             // A size outside the choices (an edited settings file) selects none.
             PageSizeCombo.SelectedIndex = LibraryPaging.SizeOptions.ToList().IndexOf(_settings.LibraryPageSize);
+            NotesPositionCombo.SelectedIndex = (int)_model.Settings.NotesPosition;
         }
         finally
         {

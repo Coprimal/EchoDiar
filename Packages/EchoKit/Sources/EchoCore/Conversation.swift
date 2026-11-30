@@ -34,6 +34,14 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
     public var sizeBytes: Int64
     /// "Screen only", copied from the session: never transcribed automatically (`RecordingSession.skipsTranscription`).
     public var skipsTranscription = false
+    /// The calendar invitees' display names, copied from the session (`RecordingSession.attendees`); empty = none.
+    /// Stored as `attendees`, omitted when empty.
+    public var attendees: [String] {
+        get { storedAttendees ?? [] }
+        set { storedAttendees = newValue.isEmpty ? nil : newValue }
+    }
+
+    private var storedAttendees: [String]?
     /// The recording folder; not stored in the file.
     public var folder: URL
     /// The folder still has audio files; not stored in the file, set by `LibraryStore`.
@@ -92,6 +100,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
             folder: folder
         )
         skipsTranscription = session.skipsTranscription
+        attendees = session.attendees
     }
 
     /// `"<Source app> call · 18 Oct 2026, 14:05"`, or `"Recording · …"` without a source app (global tap).
@@ -107,6 +116,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case version, id, title, customTitle, createdAt, duration, sourceAppName, sourceBundleID, status
         case hasTranscript, hasSummary, sizeBytes, skipsTranscription
+        case storedAttendees = "attendees"
     }
 
     /// Decoding needs the folder: use `read(from:)`. A bare decode leaves `folder` empty.
@@ -127,6 +137,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
         sizeBytes = try c.decodeIfPresent(Int64.self, forKey: .sizeBytes) ?? 0
         skipsTranscription = try c.decodeIfPresent(Bool.self, forKey: .skipsTranscription) ?? false
         folder = URL(fileURLWithPath: "/")
+        attendees = try c.decodeIfPresent(LenientNames.self, forKey: .storedAttendees)?.names ?? []
     }
 
     /// Writes `conversation.json` atomically into `folder`.
@@ -173,9 +184,11 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
 
     /// Keeps `summary` as the next version and as `summary.md`, then sets `hasSummary` in a freshly read
     /// `conversation.json` (`self` when the folder has none yet), so a status written meanwhile survives. `provider`
-    /// and `model` made it; `stopped` when it was stopped before its end. Files are written atomically.
+    /// and `model` made it; `stopped` when it was stopped before its end; `template` is the id of the summary template
+    /// it was made with. Files are written atomically.
     public func writeSummary(
-        _ summary: String, provider: String? = nil, model: String? = nil, stopped: Bool = false
+        _ summary: String, provider: String? = nil, model: String? = nil, stopped: Bool = false,
+        template: String? = nil
     ) throws {
         let summaries = folder.appendingPathComponent(Self.summariesFolderName, isDirectory: true)
         try FileManager.default.createDirectory(at: summaries, withIntermediateDirectories: true)
@@ -187,7 +200,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
         }
         let version = SummaryVersion(
             number: (versions.last?.number ?? 0) + 1, createdAt: Date(), provider: provider, model: model,
-            stopped: stopped, text: summary)
+            stopped: stopped, template: template, text: summary)
         try Data(summary.utf8).write(to: summaries.appendingPathComponent(version.fileName), options: .atomic)
         versions.append(version)
         try SummaryIndex(summaries: versions).encoded()
@@ -196,6 +209,120 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
         var stored = (try? Conversation.read(from: folder)) ?? self
         stored.hasSummary = true
         try stored.write()
+    }
+}
+
+// MARK: - Notes and bookmarks
+
+/// Files of their own, not keys of `conversation.json`, so typing notes or marking a moment never races the library's
+/// rewrites of it. Writes are atomic and never create a missing conversation folder (they throw instead).
+extension Conversation {
+    /// The user's own notes, plain UTF-8 text with `\n` line ends.
+    public static let notesFileName = "notes.md"
+    public static let bookmarksFileName = "bookmarks.json"
+
+    /// The notes; empty when there are none or the file is unreadable. Read as Windows reads them: one leading UTF-8
+    /// BOM dropped, each invalid byte sequence decoded as U+FFFD.
+    public static func readNotes(from folder: URL) -> String {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent(notesFileName)) else { return "" }
+        let bom: [UInt8] = [0xEF, 0xBB, 0xBF]
+        return String(decoding: data.starts(with: bom) ? data.dropFirst(bom.count) : data[...], as: UTF8.self)
+    }
+
+    /// Writes `notes` with every `\r\n` and lone `\r` turned into `\n` (the Windows text box breaks lines with `\r`).
+    public static func writeNotes(_ notes: String, to folder: URL) throws {
+        var text = String.UnicodeScalarView()
+        var afterCR = false
+        for scalar in notes.unicodeScalars {
+            if !(scalar == "\n" && afterCR) { text.append(scalar == "\r" ? "\n" : scalar) }
+            afterCR = scalar == "\r"
+        }
+        try Data(String(text).utf8).write(to: folder.appendingPathComponent(notesFileName), options: .atomic)
+    }
+
+    /// The bookmarks, sorted by time; empty when there are none or the file is unreadable.
+    public static func readBookmarks(from folder: URL) -> [Bookmark] {
+        (try? loadBookmarks(from: folder)) ?? []
+    }
+
+    /// Adds a bookmark at `time` (seconds on the transcript clock), after any other at the same time. A blank
+    /// `label` is none.
+    @discardableResult
+    public static func appendBookmark(time: Double, label: String? = nil, in folder: URL) throws -> Bookmark {
+        var bookmarks = try loadBookmarks(from: folder)
+        let bookmark = Bookmark(time: time, label: label)
+        bookmarks.insert(bookmark, at: bookmarks.firstIndex { $0.time > time } ?? bookmarks.endIndex)
+        try saveBookmarks(bookmarks, to: folder)
+        return bookmark
+    }
+
+    /// Sets the label of bookmark `id` (a blank `label` removes it); nothing when there is no such bookmark.
+    public static func renameBookmark(id: UUID, label: String?, in folder: URL) throws {
+        var bookmarks = try loadBookmarks(from: folder)
+        guard let index = bookmarks.firstIndex(where: { $0.id == id }) else { return }
+        bookmarks[index].label = Bookmark.normalized(label)
+        try saveBookmarks(bookmarks, to: folder)
+    }
+
+    /// Removes bookmark `id`; nothing when there is no such bookmark.
+    public static func deleteBookmark(id: UUID, in folder: URL) throws {
+        var bookmarks = try loadBookmarks(from: folder)
+        guard let index = bookmarks.firstIndex(where: { $0.id == id }) else { return }
+        bookmarks.remove(at: index)
+        try saveBookmarks(bookmarks, to: folder)
+    }
+
+    private static func saveBookmarks(_ bookmarks: [Bookmark], to folder: URL) throws {
+        try BookmarkList(bookmarks: bookmarks).encoded()
+            .write(to: folder.appendingPathComponent(bookmarksFileName), options: .atomic)
+    }
+
+    /// Empty when the file is missing; throws when it is unreadable, so a change never drops the bookmarks it holds.
+    private static func loadBookmarks(from folder: URL) throws -> [Bookmark] {
+        let url = folder.appendingPathComponent(bookmarksFileName)
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        return try BookmarkList.decode(Data(contentsOf: url)).bookmarks
+    }
+}
+
+/// A marked moment of a conversation: `time` in seconds on the transcript clock, an optional `label` (omitted from
+/// the file when nil), and when it was marked.
+public struct Bookmark: Codable, Hashable, Sendable, Identifiable {
+    public var id: UUID
+    public var time: Double
+    public var label: String?
+    public var createdAt: Date
+
+    /// A blank `label` is stored as nil, any other trimmed.
+    public init(id: UUID = UUID(), time: Double, label: String? = nil, createdAt: Date = Date()) {
+        self.id = id
+        self.time = time
+        self.label = Self.normalized(label)
+        self.createdAt = createdAt
+    }
+
+    static func normalized(_ label: String?) -> String? {
+        let label = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return label.isEmpty ? nil : label
+    }
+}
+
+/// The `bookmarks.json` file format, version 1: bookmarks sorted by time. Dates are ISO 8601 (whole seconds).
+struct BookmarkList: Codable {
+    var version = 1
+    var bookmarks: [Bookmark]
+
+    func encoded() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(self)
+    }
+
+    static func decode(_ data: Data) throws -> BookmarkList {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(BookmarkList.self, from: data)
     }
 }
 
@@ -209,24 +336,27 @@ public struct SummaryVersion: Codable, Equatable, Sendable {
     public var model: String?
     /// Stopped before its end: the part streamed until then.
     public var stopped = false
+    /// The id of the summary template it was made with; nil (omitted from the file) when unknown.
+    public var template: String?
     public var text = ""
 
     public init(
         number: Int, createdAt: Date? = nil, provider: String? = nil, model: String? = nil, stopped: Bool = false,
-        text: String
+        template: String? = nil, text: String
     ) {
         self.number = number
         self.createdAt = createdAt
         self.provider = provider
         self.model = model
         self.stopped = stopped
+        self.template = template
         self.text = text
     }
 
     var fileName: String { "v\(number).md" }
 
     private enum CodingKeys: String, CodingKey {
-        case number, createdAt, provider, model, stopped
+        case number, createdAt, provider, model, stopped, template
     }
 
     public init(from decoder: Decoder) throws {
@@ -236,6 +366,7 @@ public struct SummaryVersion: Codable, Equatable, Sendable {
         provider = try c.decodeIfPresent(String.self, forKey: .provider)
         model = try c.decodeIfPresent(String.self, forKey: .model)
         stopped = try c.decodeIfPresent(Bool.self, forKey: .stopped) ?? false
+        template = try c.decodeIfPresent(String.self, forKey: .template)
     }
 }
 

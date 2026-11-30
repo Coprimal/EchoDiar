@@ -181,20 +181,23 @@ struct RecordingCard: View {
 }
 
 /// The recording in the library page's detail: the header and the calendar suggestion if any, pinned on top, then the
-/// transcript beside a panel with its own Catch-up | Chat tabs (above it with `AppSettings.stackedPanes`), the gap
-/// between them dragging to resize them; the panel collapses to a rail of tab buttons, as it starts. The transcript is
+/// transcript beside a panel with its own Catch-up | Chat | Notes tabs (above it with `AppSettings.stackedPanes`), the
+/// gap between them dragging to resize them; the panel collapses to a rail of tab buttons, as it starts. The transcript is
 /// the live one, or the wave and why there is none (the conditions of `AppModel.startRecordingTranscriber`, read from
-/// the settings), with the Settings page that changes it.
+/// the settings), with the Settings page that changes it. With Notes position Panel, Notes is no tab: a Notes button
+/// after the tabs shows the notes in their own card below the panel (right of it when stacked, `NotesSplit`).
 struct RecordingDetailView: View {
     let model: AppModel
     /// The Catch-up tab's search field is shown (the header's magnifying glass); closing it clears the query.
     @State private var searchingCatchUps = false
     @State private var catchUpQuery = ""
     @State private var catchUpSearchFocus = false
+    /// The live captions' last jump to a moment (its chip); a new serial each click, so the same moment jumps again.
+    @State private var jump: LiveCaptionsJump?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The right panel's tabs, in order.
-    private static let panelTabs: [AppModel.RecordingTab] = [.catchUp, .chat]
+    /// The right panel's tabs, in order: the rail's buttons.
+    private static let panelTabs: [AppModel.RecordingTab] = [.catchUp, .chat, .notes]
     /// The panel header's menus: as tall as the conversation's AI panel header.
     private static let menuHeight = MainView.headerHeight
 
@@ -202,6 +205,7 @@ struct RecordingDetailView: View {
         switch tab {
         case .catchUp: "Catch-up"
         case .chat: "Chat"
+        case .notes: "Notes"
         }
     }
 
@@ -210,6 +214,7 @@ struct RecordingDetailView: View {
         switch tab {
         case .catchUp: Text(Image(systemName: "list.bullet.clipboard")).accessibilityLabel(Text(tabTitle(tab)))
         case .chat: Text(Image(systemName: "bubble.left.and.bubble.right")).accessibilityLabel(Text(tabTitle(tab)))
+        case .notes: Text(Image(systemName: "note.text")).accessibilityLabel(Text(tabTitle(tab)))
         }
     }
 
@@ -225,10 +230,21 @@ struct RecordingDetailView: View {
                 transcript
             } second: {
                 if collapsed {
+                    // Notes in Panel mode opens the panel on the tab it had, with the Notes card shown.
                     CollapsedPanel(stacked: stacked, tabs: Self.panelTabs, cornerRadius: 14, icon: Self.tabIcon,
                                    title: Self.tabTitle) { tab in
-                        model.recordingTab = tab
+                        if tab == .notes && notesInPanel {
+                            model.setNotesPanelShown(true)
+                        } else {
+                            model.recordingTab = tab
+                        }
                         model.recordingPanelCollapsed = false
+                    }
+                } else if notesInPanel {
+                    NotesSplit(model: model, shown: model.settings.notesPanelShown, cornerRadius: 14) {
+                        sidePanel
+                    } notes: {
+                        notesEditor
                     }
                 } else {
                     sidePanel
@@ -247,26 +263,31 @@ struct RecordingDetailView: View {
     private var sidePanel: some View {
         VStack(spacing: 0) {
             // Narrower, the language menu shows only its globe, then the model menu only its chip, then the tabs only
-            // their icons and the menus pad their sides less; the row never wraps and no menu is squeezed below its
-            // content.
+            // their icons and the menus pad their sides less, then the tabs and the row's items are closer, then the
+            // language menu and Catch-up's Search go into a "⋮" menu (the panel's minimum width); the row never wraps
+            // and no menu is squeezed below its content.
             ViewThatFits(in: .horizontal) {
                 headerRow(iconTabs: false, modelLabel: true, languageLabel: true)
                 headerRow(iconTabs: false, modelLabel: true, languageLabel: false)
                 headerRow(iconTabs: false, modelLabel: false, languageLabel: false)
                 headerRow(iconTabs: true, modelLabel: false, languageLabel: false)
+                headerRow(iconTabs: true, modelLabel: false, languageLabel: false, tight: true)
+                headerRow(iconTabs: true, modelLabel: false, languageLabel: false, tight: true, overflow: true)
             }
             .frame(height: MainView.headerHeight)
             .padding(MainView.headerPadding)
             Divider()
             VStack(spacing: 0) {
-                if model.recordingTab == .catchUp && searchingCatchUps {
+                if shownTab == .catchUp && searchingCatchUps {
                     catchUpSearchField
                         .padding([.horizontal, .top], 10)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                switch model.recordingTab {
+                switch shownTab {
                 case .catchUp: CatchUpPanel(model: model, framed: false, query: searchingCatchUps ? catchUpQuery : "")
                 case .chat: LiveChatView(model: model, framed: false)
+                // Tab mode only (`shownTab`).
+                case .notes: notesEditor
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -277,37 +298,91 @@ struct RecordingDetailView: View {
         .modifier(GlassCard(cornerRadius: 14))
     }
 
-    private func headerRow(iconTabs: Bool, modelLabel: Bool, languageLabel: Bool) -> some View {
+    /// Kept by the model, so what is typed outlives the page and waits for the recording's folder.
+    private var notesEditor: some View {
+        NotesEditor(text: Binding(get: { model.recordingNotes }, set: { model.editRecordingNotes($0) }))
+            .padding(12)
+    }
+
+    /// Notes position Panel: Notes is no tab but a card of its own (`NotesSplit`).
+    private var notesInPanel: Bool { model.settings.notesPosition == .panel }
+
+    /// The tab shown: `model.recordingTab`, but Catch-up for a Notes tab left over in Panel mode, which has none.
+    private var shownTab: AppModel.RecordingTab {
+        notesInPanel && model.recordingTab == .notes ? .catchUp : model.recordingTab
+    }
+
+    /// The header's tabs: `panelTabs` without Notes in Panel mode, whose Notes button takes about its room.
+    private var headerTabs: [AppModel.RecordingTab] {
+        notesInPanel ? Self.panelTabs.filter { $0 != .notes } : Self.panelTabs
+    }
+
+    /// `tight`: the tabs and the row's items closer. `overflow`: the language menu and Catch-up's Search in `moreMenu`,
+    /// the same width on every tab.
+    private func headerRow(iconTabs: Bool, modelLabel: Bool, languageLabel: Bool, tight: Bool = false,
+                           overflow: Bool = false) -> some View {
         let selection = Binding<AppModel.RecordingTab>(
-            get: { model.recordingTab },
+            get: { shownTab },
             set: { model.recordingTab = $0 })
+        let spacing: CGFloat = tight ? 6 : 8
         // On Chat, measured with room for Catch-up's Search, so both tabs pick the same step.
-        return ReservedWidth(extra: selection.wrappedValue == .catchUp ? 0 : Self.menuHeight + 8) {
-            HStack(spacing: 8) {
+        return ReservedWidth(extra: selection.wrappedValue == .catchUp || overflow ? 0 : Self.menuHeight + spacing) {
+            HStack(spacing: spacing) {
                 // A fill of its own: the panel is `Palette.surface` too, so the default track shows only its outline.
-                CapsuleTabs(selection: selection, tabs: Self.panelTabs,
+                CapsuleTabs(selection: selection, tabs: headerTabs,
                             title: { iconTabs ? Self.tabIcon($0) : Text(Self.tabTitle($0)) },
-                            drawsTrack: true, trackFill: Palette.inputSurface,
+                            drawsTrack: true, trackFill: Palette.inputSurface, itemPadding: tight ? 8 : 12,
                             itemHeight: MainView.headerControlHeight,
                             help: iconTabs ? { Text(Self.tabTitle($0)) } : nil)
                     .fixedSize()
-                Spacer(minLength: 8)
+                if notesInPanel { NotesPanelButton(model: model, height: Self.menuHeight) }
+                Spacer(minLength: spacing)
                 let padding = iconTabs ? AIModelMenu.tightPadding : nil
                 AIModelMenu(model: model, purpose: .catchUp, height: Self.menuHeight, showsLabel: modelLabel,
                             horizontalPadding: padding)
-                AILanguageMenu(model: model, height: Self.menuHeight, showsLabel: languageLabel, horizontalPadding: padding)
-                if selection.wrappedValue == .catchUp {
-                    Button { setCatchUpSearch(!searchingCatchUps) } label: {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(searchingCatchUps ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary))
+                if overflow {
+                    moreMenu
+                } else {
+                    AILanguageMenu(model: model, height: Self.menuHeight, showsLabel: languageLabel,
+                                   horizontalPadding: padding)
+                    if selection.wrappedValue == .catchUp {
+                        Button { setCatchUpSearch(!searchingCatchUps) } label: {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(searchingCatchUps ? AnyShapeStyle(Color.accentColor)
+                                                     : AnyShapeStyle(.primary))
+                        }
+                        .buttonStyle(BottomBarButtonStyle(height: Self.menuHeight, horizontalPadding: 0))
+                        .help("Search catch-ups")
+                        .accessibilityLabel("Search catch-ups")
                     }
-                    .buttonStyle(BottomBarButtonStyle(height: Self.menuHeight, horizontalPadding: 0))
-                    .help("Search catch-ups")
-                    .accessibilityLabel("Search catch-ups")
                 }
                 PanelCollapseButton(stacked: model.settings.stackedPanes) { model.recordingPanelCollapsed = true }
             }
         }
+    }
+
+    /// The narrowest header's "⋮", as the conversation's AI panel's: the output language in a submenu and, on
+    /// Catch-up, Search.
+    private var moreMenu: some View {
+        Menu {
+            Picker(selection: AILanguageMenu.languageBinding(model)) {
+                AILanguageMenu.options(model.settings.summaryLanguage)
+            } label: {
+                Label("Language", systemImage: "globe")
+            }
+            .pickerStyle(.menu)
+            if shownTab == .catchUp {
+                Toggle(isOn: Binding(get: { searchingCatchUps }, set: { setCatchUpSearch($0) })) {
+                    Label("Search catch-ups", systemImage: "magnifyingglass")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .rotationEffect(.degrees(90))
+                .accessibilityLabel("More")
+        }
+        .modifier(CompactMenu(maxWidth: nil, height: Self.menuHeight, horizontalPadding: 0))
+        .help("More")
     }
 
     /// Filters the catch-ups as typed (as the sidebar's search field); Esc clears the query, then closes the field.
@@ -349,24 +424,41 @@ struct RecordingDetailView: View {
         }
     }
 
-    /// The live transcript, or the wave and why there is none.
+    /// The live transcript, or the wave and why there is none; the moments' chips above either. A chip scrolls the
+    /// captions to its moment; without captions it does nothing, and its context menu still renames or deletes it.
     @ViewBuilder private var transcript: some View {
         if let captions = model.recordingCaptions {
-            LiveTranscriptView(snapshot: captions, providerName: model.defaultCloudConfig?.displayName)
+            LiveTranscriptView(
+                snapshot: captions, providerName: model.defaultCloudConfig?.displayName, jump: jump,
+                accessory: momentsBar(topPadding: 6) { moment in
+                    jump = LiveCaptionsJump(time: moment.time, serial: (jump?.serial ?? 0) + 1)
+                })
         } else {
-            VStack(spacing: 16) {
-                RecordingWave(model: model)
-                Text(Self.noCaptionsReason(model: model))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                if !model.currentRecordingSkipsTranscription {
-                    Button("Open Settings") { openReasonSettings() }
-                        .buttonStyle(.link)
+            VStack(spacing: 0) {
+                momentsBar(topPadding: 0) { _ in }
+                VStack(spacing: 16) {
+                    RecordingWave(model: model)
+                    Text(Self.noCaptionsReason(model: model))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    if !model.currentRecordingSkipsTranscription {
+                        Button("Open Settings") { openReasonSettings() }
+                            .buttonStyle(.link)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    /// The recording's moments. `recordingMomentsFolder` is not observed: reading `bookmarksRevision` here builds the
+    /// bar again with the folder after each moment written, the first one into a folder made after the page appeared
+    /// included.
+    private func momentsBar(topPadding: CGFloat, onSelect: @escaping (Bookmark) -> Void) -> MomentsBar {
+        _ = model.bookmarksRevision
+        return MomentsBar(folder: model.recordingMomentsFolder, model: model, help: "Go to this moment",
+                          topPadding: topPadding, onSelect: onSelect)
     }
 
     /// Offers the calendar event the recording likely belongs to: "Rename" links it and takes its title, "Not now"
@@ -559,7 +651,7 @@ struct RecordingHeader: View {
                     .allowsHitTesting(false))
     }
 
-    /// The state icon, elapsed clock and state, the meters, "Catch up" and the language.
+    /// The state icon, elapsed clock and state, the meters, "Catch up", "Mark moment" and the language.
     private func statusRow(paused: Bool) -> some View {
         HStack(spacing: 10) {
             Image(systemName: paused ? "pause.circle.fill" : "record.circle.fill")
@@ -585,8 +677,28 @@ struct RecordingHeader: View {
                 Spacer(minLength: 8)
             }
             CatchUpButton(model: model)
+            markMomentButton
             languageMenu
         }
+    }
+
+    /// Marks the current moment at once; the bookmark fills for a moment to confirm (also for the global shortcut).
+    private var markMomentButton: some View {
+        let marked = model.momentMarked
+        return Button(action: model.markMoment) {
+            Label {
+                Text("Mark moment")
+            } icon: {
+                Image(systemName: marked ? "bookmark.fill" : "bookmark")
+                    .foregroundStyle(marked ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.foreground))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .buttonBorderShape(.capsule)
+        .disabled(!model.isRecording)
+        .help(model.settings.globalMarkHotKeyEnabled
+              ? Text("Mark this moment (\(model.settings.globalMarkHotKey.displayString))")
+              : Text("Mark this moment"))
     }
 
     /// Picking a language adds a marker at the current recording time.

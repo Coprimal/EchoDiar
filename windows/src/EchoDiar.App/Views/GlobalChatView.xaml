@@ -99,20 +99,33 @@
                         VerticalAlignment="Center"
                         Spacing="10">
                         <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{local:T Text='Ask a question about all your conversations below.'}" />
+                        <!--
+                            The example questions are links (macOS exampleButton): a click asks the library at once;
+                            disabled in code whenever Send would be. A TextBlock content so a long one wraps.
+                        -->
                         <StackPanel Spacing="4">
                             <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{local:T Text='For example:'}" />
-                            <TextBlock
-                                FontStyle="Italic"
-                                Style="{StaticResource SecondaryTextStyle}"
-                                Text="{local:T Text='What did we decide about the launch date?'}" />
-                            <TextBlock
-                                FontStyle="Italic"
-                                Style="{StaticResource SecondaryTextStyle}"
-                                Text="{local:T Text='Who mentioned the budget, and when?'}" />
-                            <TextBlock
-                                FontStyle="Italic"
-                                Style="{StaticResource SecondaryTextStyle}"
-                                Text="{local:T Text='What are my open action items?'}" />
+                            <HyperlinkButton x:Name="LaunchDateExample" HorizontalAlignment="Center">
+                                <TextBlock
+                                    FontStyle="Italic"
+                                    Text="{local:T Text='What did we decide about the launch date?'}"
+                                    TextAlignment="Center"
+                                    TextWrapping="Wrap" />
+                            </HyperlinkButton>
+                            <HyperlinkButton x:Name="BudgetExample" HorizontalAlignment="Center">
+                                <TextBlock
+                                    FontStyle="Italic"
+                                    Text="{local:T Text='Who mentioned the budget, and when?'}"
+                                    TextAlignment="Center"
+                                    TextWrapping="Wrap" />
+                            </HyperlinkButton>
+                            <HyperlinkButton x:Name="ActionItemsExample" HorizontalAlignment="Center">
+                                <TextBlock
+                                    FontStyle="Italic"
+                                    Text="{local:T Text='What are my open action items?'}"
+                                    TextAlignment="Center"
+                                    TextWrapping="Wrap" />
+                            </HyperlinkButton>
                         </StackPanel>
                     </StackPanel>
                     <ScrollViewer x:Name="ChatScroller">

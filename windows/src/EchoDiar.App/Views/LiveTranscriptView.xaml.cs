@@ -21,8 +21,10 @@ namespace EchoDiar.App.Views;
 /// text), built in code once: at most <see cref="RecordingTranscriber.MaxLines"/>. The open chunks' greyed tentative
 /// text follows as more paragraphs. Updates edit the text in place (new lines added, dropped lines removed from the
 /// front, the tentative paragraphs replaced) and keep the selection. The newest line is scrolled into view unless the
-/// user scrolled up. Cloud realtime says when it connects, reconnects or a connection stopped (a short message per
-/// failure kind); a display-only transcript says the saved one is made after Stop.
+/// user scrolled up or <see cref="ShowMoment"/> scrolled the view; then the lines in view stay still, also when the
+/// oldest ones are dropped. <see cref="Accessory"/> sits under the state. Cloud realtime says when it connects,
+/// reconnects or a connection stopped (a short message per failure kind); a display-only transcript says the saved one
+/// is made after Stop.
 /// </summary>
 public sealed partial class LiveTranscriptView : UserControl
 {
@@ -48,6 +50,12 @@ public sealed partial class LiveTranscriptView : UserControl
 
     /// <summary>The view is at the newest line: new lines scroll it along.</summary>
     private bool _followsNewest = true;
+
+    /// <summary>
+    /// Where a scroll made here (<see cref="ScrollTo"/>) lands: the settled <see cref="ScrollViewer.ViewChanged"/> that
+    /// lands there leaves <see cref="_followsNewest"/> as set, once; any other recomputes it.
+    /// </summary>
+    private double? _jumpTarget;
 
     /// <summary>One line's paragraph and the runs whose colors follow the theme.</summary>
     private sealed record CaptionBlock(Paragraph Paragraph, Run Name, Run Text, RecordingTranscriber.Speaker Speaker);
@@ -76,7 +84,13 @@ public sealed partial class LiveTranscriptView : UserControl
         DisplayOnlyText.Text = Loc.T("The saved transcript is made after Stop and can differ.");
         Scroller.ViewChanged += (_, e) =>
         {
-            if (!e.IsIntermediate) _followsNewest = Scroller.VerticalOffset >= Scroller.ScrollableHeight - BottomSlack;
+            if (e.IsIntermediate) return;
+            if (_jumpTarget is { } target)
+            {
+                _jumpTarget = null;
+                if (Math.Abs(Scroller.VerticalOffset - target) < 1) return;
+            }
+            _followsNewest = Scroller.VerticalOffset >= Scroller.ScrollableHeight - BottomSlack;
         };
         // After a layout pass: the scroll range includes the new lines, or the new viewport.
         CaptionText.SizeChanged += (_, _) => FollowNewest();
@@ -91,6 +105,13 @@ public sealed partial class LiveTranscriptView : UserControl
             Show(_model.RecordingCaptions);
         };
         Unloaded += (_, _) => _model.PropertyChanged -= OnModelChanged;
+    }
+
+    /// <summary>What shows under the state, edge to edge (the recording page's moments); it spaces itself.</summary>
+    public UIElement? Accessory
+    {
+        get => MomentsHost.Child;
+        set => MomentsHost.Child = value;
     }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
@@ -188,7 +209,8 @@ public sealed partial class LiveTranscriptView : UserControl
     /// its new lines before the tentative paragraphs and rebuilds those when it has another tentative list (a new one
     /// only on change). The selection stays on the same text, see <see cref="RestoreSelection"/>. Another recording's
     /// transcriber numbers its lines from 0 again: its line with the last shown id is another object, so the whole text
-    /// is rebuilt, without a selection.
+    /// is rebuilt, without a selection. While not following, the view moves up by the height of the dropped lines, so the
+    /// lines in it stay where they are (macOS <c>LiveCaptionsCoordinator.update</c>).
     /// </summary>
     private void ShowText(IReadOnlyList<RecordingTranscriber.Line> lines, IReadOnlyList<RecordingTranscriber.Tentative> tentative)
     {
@@ -202,6 +224,12 @@ public sealed partial class LiveTranscriptView : UserControl
 
         // Before any edit: a pointer into a removed paragraph means nothing afterwards.
         var selection = SavedSelection();
+        // Not following: the first line that stays, where it starts and the view's top, before the lines above it go.
+        (Paragraph Paragraph, double Top, double Offset)? anchor = null;
+        if (!_followsNewest && dropped > 0 && dropped < _shown.Count && LineTop(_shown[dropped].Block.Paragraph) is { } top)
+        {
+            anchor = (_shown[dropped].Block.Paragraph, top, Scroller.VerticalOffset);
+        }
         _keptSelection = null;
         var shownBefore = _shown.Count;
         var blocks = CaptionText.Blocks;
@@ -235,6 +263,10 @@ public sealed partial class LiveTranscriptView : UserControl
             RestoreSelection(saved.Start with { Paragraph = Moved(saved.Start.Paragraph) },
                 saved.End with { Paragraph = Moved(saved.End.Paragraph) });
         }
+        if (anchor is { } kept && LineTop(kept.Paragraph) is { } now)
+        {
+            ScrollTo(Math.Clamp(kept.Offset - (kept.Top - now), 0, Scroller.ScrollableHeight));
+        }
     }
 
     private bool IsAnotherTranscriber(IReadOnlyList<RecordingTranscriber.Line> lines)
@@ -258,6 +290,7 @@ public sealed partial class LiveTranscriptView : UserControl
         _tentativeBlocks.Clear();
         CaptionText.Blocks.Clear();
         _followsNewest = true;
+        _jumpTarget = null;
     }
 
     /// <summary>
@@ -441,5 +474,41 @@ public sealed partial class LiveTranscriptView : UserControl
     {
         if (!_followsNewest || (_shown.Count == 0 && _tentativeBlocks.Count == 0) || _model.IsClosing) return;
         Scroller.ChangeView(null, Scroller.ScrollableHeight, null, disableAnimation: true);
+    }
+
+    /// <summary>
+    /// A moment's chip (macOS <c>LiveCaptionsCoordinator.jump</c>): scrolls the line at <paramref name="time"/>
+    /// (<see cref="RecordingTranscriber.LineIndexAt"/>) to the top of the view, as far as the text goes, at once. Unless
+    /// that is the bottom, following stops, so new lines no longer move the view, until the user scrolls back to the
+    /// bottom. Nothing without lines.
+    /// </summary>
+    public void ShowMoment(double time)
+    {
+        if (_model.IsClosing || RecordingTranscriber.LineIndexAt(_shown.ConvertAll(shown => shown.Line), time) is not { } index
+            || LineTop(_shown[index].Block.Paragraph) is not { } top) return;
+        var y = Math.Clamp(top, 0, Scroller.ScrollableHeight);
+        _followsNewest = y >= Scroller.ScrollableHeight;
+        ScrollTo(y);
+    }
+
+    /// <summary>
+    /// Where <paramref name="paragraph"/> starts in the text, laid out first: the text is the scroll viewer's whole
+    /// content, so this is also the view's top that shows it first. Null before its first layout.
+    /// </summary>
+    private double? LineTop(Paragraph paragraph)
+    {
+        Scroller.UpdateLayout();
+        var rect = paragraph.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+        return rect.IsEmpty ? null : rect.Top;
+    }
+
+    /// <summary>
+    /// The view's top to <paramref name="offset"/> at once, leaving <see cref="_followsNewest"/> as it is: the scroll's
+    /// settled ViewChanged is skipped. Nothing when the view is there already, which raises none.
+    /// </summary>
+    private void ScrollTo(double offset)
+    {
+        if (Math.Abs(Scroller.VerticalOffset - offset) < 0.5) return;
+        _jumpTarget = Scroller.ChangeView(null, offset, null, disableAnimation: true) ? offset : null;
     }
 }

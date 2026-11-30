@@ -14,6 +14,10 @@ struct AISettingsView: View {
     }
 
     private var tab: Tab { model.settingsSubTab(.aiSettings).flatMap(Tab.init) ?? .chat }
+    /// The user template the editor sheet shows: a new one (a fresh id) or a copy of a saved one; nil = no sheet.
+    @State private var editingTemplate: SummaryTemplate?
+    /// The saved prompt the editor sheet shows: a new one (a fresh id) or a copy of a saved one; nil = no sheet.
+    @State private var editingPrompt: SavedPrompt?
 
     var body: some View {
         switch tab {
@@ -35,12 +39,17 @@ struct AISettingsView: View {
                 }
             }
             .formStyle(.grouped)
+            // On the Form, not a row: a lazily built row may not exist when Edit is clicked.
+            .sheet(item: $editingPrompt) { prompt in
+                SavedPromptEditor(prompt: prompt, isNew: !model.settings.savedPrompts.contains { $0.id == prompt.id },
+                                  save: savePrompt)
+            }
         }
     }
 
     // MARK: - Chat and summary
 
-    private var chatSection: some View {
+    @ViewBuilder private var chatSection: some View {
         Section {
             AIModelPicker(
                 model: model, purpose: .chat, title: "Chat model",
@@ -65,9 +74,10 @@ struct AISettingsView: View {
             }
             languagePicker
         }
+        savedPromptsSection
     }
 
-    private var summarySection: some View {
+    @ViewBuilder private var summarySection: some View {
         Section {
             AIModelPicker(
                 model: model, purpose: .summary, title: "Summary model",
@@ -78,7 +88,134 @@ struct AISettingsView: View {
                 Text("Summary length")
                 Text("Concise: the main points, with every decision and action item.")
             }
+            defaultTemplatePicker
             languagePicker
+        }
+        userTemplatesSection
+    }
+
+    // MARK: - Saved prompts
+
+    /// The user's own saved prompts, each with Edit and Delete, and "Add Prompt"; both open `SavedPromptEditor`.
+    private var savedPromptsSection: some View {
+        Section {
+            let prompts = model.settings.savedPrompts
+            if prompts.isEmpty {
+                Text("No saved prompts yet.").foregroundStyle(.secondary)
+            }
+            ForEach(prompts) { prompt in
+                LabeledContent {
+                    HStack {
+                        Button("Edit") { editingPrompt = prompt }
+                        Button("Delete", role: .destructive) { deletePrompt(id: prompt.id) }
+                    }
+                } label: {
+                    Text(prompt.name).lineLimit(1)
+                }
+            }
+            Button("Add Prompt") { editingPrompt = SavedPrompt(name: "", prompt: "") }
+                .controlSize(.small)
+        } header: {
+            SectionHeader(
+                title: "Saved prompts",
+                description: "Prompts shown as buttons above the chat. The built-in ones are always there.")
+        }
+    }
+
+    /// Replaces the saved prompt with the same id, or adds it as a new one.
+    private func savePrompt(_ prompt: SavedPrompt) {
+        model.updateSettings { settings in
+            if let index = settings.savedPrompts.firstIndex(where: { $0.id == prompt.id }) {
+                settings.savedPrompts[index] = prompt
+            } else {
+                settings.savedPrompts.append(prompt)
+            }
+        }
+    }
+
+    private func deletePrompt(id: String) {
+        model.updateSettings { $0.savedPrompts.removeAll { $0.id == id } }
+    }
+
+    // MARK: - Summary templates
+
+    /// The template new summaries use, with the choices of the Summary tab's template menu: the built-ins, then the
+    /// user's own.
+    private var defaultTemplatePicker: some View {
+        let userTemplates = model.settings.summaryTemplates
+        return Picker(selection: defaultTemplateBinding) {
+            ForEach(SummaryTemplate.builtIns) { Text($0.displayName).tag($0.id) }
+            if !userTemplates.isEmpty {
+                Divider()
+                ForEach(userTemplates) { Text($0.displayName).tag($0.id) }
+            }
+        } label: {
+            Text("Default template")
+            Text("Used for new summaries. The template menu in the Summary tab picks another for one conversation.")
+        }
+    }
+
+    /// `defaultSummaryTemplateID`, General when this Mac does not know the saved id (a template made on the other OS),
+    /// so the picker shows what runs (`SummaryTemplate.resolve`).
+    private var defaultTemplateBinding: Binding<String> {
+        Binding(
+            get: {
+                let id = model.settings.defaultSummaryTemplateID
+                let known = (SummaryTemplate.builtIns + model.settings.summaryTemplates).contains { $0.id == id }
+                return known ? id : SummaryTemplate.generalID
+            },
+            set: { id in model.updateSettings { $0.defaultSummaryTemplateID = id } })
+    }
+
+    /// The user's own templates, each with Edit and Delete, and "Add Template"; both open `SummaryTemplateEditor`.
+    private var userTemplatesSection: some View {
+        Section {
+            let templates = model.settings.summaryTemplates
+            if templates.isEmpty {
+                Text("No templates yet.").foregroundStyle(.secondary)
+            }
+            ForEach(templates) { template in
+                LabeledContent {
+                    HStack {
+                        Button("Edit") { editingTemplate = template }
+                        Button("Delete", role: .destructive) { deleteTemplate(id: template.id) }
+                    }
+                } label: {
+                    Text(template.name).lineLimit(1)
+                }
+            }
+            Button("Add Template") { editingTemplate = SummaryTemplate(name: "", instructions: "") }
+                .controlSize(.small)
+                .sheet(item: $editingTemplate) { template in
+                    SummaryTemplateEditor(template: template, isNew: !model.settings.summaryTemplates.contains {
+                        $0.id == template.id
+                    }, save: saveTemplate)
+                }
+        } header: {
+            SectionHeader(
+                title: "Your templates",
+                description: "A template shapes the sections of new summaries. The output format rules always apply.")
+        }
+    }
+
+    /// Replaces the template with the same id, or adds it as a new one.
+    private func saveTemplate(_ template: SummaryTemplate) {
+        model.updateSettings { settings in
+            if let index = settings.summaryTemplates.firstIndex(where: { $0.id == template.id }) {
+                settings.summaryTemplates[index] = template
+            } else {
+                settings.summaryTemplates.append(template)
+            }
+        }
+    }
+
+    /// Removes the template; when it was the default, General becomes the default.
+    private func deleteTemplate(id: String) {
+        model.updateSettings { settings in
+            settings.summaryTemplates.removeAll { $0.id == id }
+            if settings.defaultSummaryTemplateID == id {
+                settings.defaultSummaryTemplateID = SummaryTemplate.generalID
+            }
         }
     }
 
@@ -208,6 +345,117 @@ struct AISettingsView: View {
         let saved = model.settings.catchUpModel.trimmingCharacters(in: .whitespacesAndNewlines)
         if !saved.isEmpty && !ids.contains(saved) { ids.append(saved) }
         return ids
+    }
+}
+
+/// A user summary template's name and instructions, on solid inputs; Save is off while either is empty.
+private struct SummaryTemplateEditor: View {
+    let save: (SummaryTemplate) -> Void
+    /// Fixed when the sheet opens, so the title does not change while it closes after saving a new template.
+    @State private var isNew: Bool
+    @State private var draft: SummaryTemplate
+    @Environment(\.dismiss) private var dismiss
+
+    init(template: SummaryTemplate, isNew: Bool, save: @escaping (SummaryTemplate) -> Void) {
+        self.save = save
+        _isNew = State(initialValue: isNew)
+        _draft = State(initialValue: template)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(isNew ? "New Template" : "Edit Template").font(.title3.weight(.semibold))
+            Text("Name")
+            TextField("Name", text: $draft.name, prompt: Text("Weekly review"))
+                .textFieldStyle(.plain)
+                .labelsHidden()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.inputSurface))
+            Text("Instructions")
+            Text("The sections the summary has and what goes in each.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextEditor(text: $draft.instructions)
+                .font(.body)
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.inputSurface))
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    draft.name = trimmed(draft.name)
+                    draft.instructions = trimmed(draft.instructions)
+                    save(draft)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(trimmed(draft.name).isEmpty || trimmed(draft.instructions).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 480, height: 420)
+        .buttonBorderShape(.capsule)
+    }
+
+    private func trimmed(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// A saved prompt's name and text, on solid inputs; Save is off while either is empty.
+private struct SavedPromptEditor: View {
+    let save: (SavedPrompt) -> Void
+    /// Fixed when the sheet opens, so the title does not change while it closes after saving a new prompt.
+    @State private var isNew: Bool
+    @State private var draft: SavedPrompt
+    @Environment(\.dismiss) private var dismiss
+
+    init(prompt: SavedPrompt, isNew: Bool, save: @escaping (SavedPrompt) -> Void) {
+        self.save = save
+        _isNew = State(initialValue: isNew)
+        _draft = State(initialValue: prompt)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(isNew ? "New Prompt" : "Edit Prompt").font(.title3.weight(.semibold))
+            Text("Name")
+            TextField("Name", text: $draft.name)
+                .textFieldStyle(.plain)
+                .labelsHidden()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.inputSurface))
+            Text("Prompt")
+            TextEditor(text: $draft.prompt)
+                .font(.body)
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.inputSurface))
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    draft.name = trimmed(draft.name)
+                    draft.prompt = trimmed(draft.prompt)
+                    save(draft)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(trimmed(draft.name).isEmpty || trimmed(draft.prompt).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 480, height: 360)
+        .buttonBorderShape(.capsule)
+    }
+
+    private func trimmed(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

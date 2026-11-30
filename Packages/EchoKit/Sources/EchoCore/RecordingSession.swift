@@ -132,6 +132,14 @@ public struct RecordingSession: Codable, Equatable, Sendable {
     /// "Screen only": never transcribed automatically (live or after Stop), whatever the settings say; a manual
     /// transcription still works. See `autoTranscribes(with:)`.
     public var skipsTranscription: Bool
+    /// Display names of the calendar event's invitees (no emails); empty = none. Stored as `attendees`, omitted
+    /// when empty. The conversation built from this session copies them.
+    public var attendees: [String] {
+        get { storedAttendees ?? [] }
+        set { storedAttendees = newValue.isEmpty ? nil : newValue }
+    }
+
+    private var storedAttendees: [String]?
 
     public init(
         id: UUID = UUID(),
@@ -174,6 +182,7 @@ public struct RecordingSession: Codable, Equatable, Sendable {
         case version, id, pid, state, startedAt, sourceApps, tapMode, globalTapFallback, micDeviceName, outputDeviceName
         case channels, sampleRate, sampleFormat, pauses, languageMarkers, endReason, audioFileName, probe, title
         case video, skipsTranscription
+        case storedAttendees = "attendees"
     }
 
     public init(from decoder: Decoder) throws {
@@ -200,6 +209,7 @@ public struct RecordingSession: Codable, Equatable, Sendable {
         // Lenient: a malformed or partial block reads as no video, so the audio is not lost with the whole session.
         video = (try? c.decodeIfPresent(Video.self, forKey: .video)) ?? nil
         skipsTranscription = try c.decodeIfPresent(Bool.self, forKey: .skipsTranscription) ?? false
+        attendees = try c.decodeIfPresent(LenientNames.self, forKey: .storedAttendees)?.names ?? []
     }
 
     // MARK: - Transcription
@@ -251,5 +261,24 @@ public struct RecordingSession: Codable, Equatable, Sendable {
 
     public static func read(from folder: URL) throws -> RecordingSession {
         try JSONDecoder().decode(RecordingSession.self, from: Data(contentsOf: folder.appendingPathComponent(fileName)))
+    }
+}
+
+/// A list of names read leniently (`attendees` of the session and conversation files), so a malformed list never
+/// fails the whole file: a value that is not a list reads as no names, and null or non-string names are skipped.
+struct LenientNames: Decodable {
+    let names: [String]
+
+    init(from decoder: Decoder) throws {
+        names = ((try? [Name](from: decoder)) ?? []).compactMap(\.value)
+    }
+
+    /// One element: a string, or nil for anything else (each element is consumed either way).
+    private struct Name: Decodable {
+        let value: String?
+
+        init(from decoder: Decoder) throws {
+            value = try? decoder.singleValueContainer().decode(String.self)
+        }
     }
 }

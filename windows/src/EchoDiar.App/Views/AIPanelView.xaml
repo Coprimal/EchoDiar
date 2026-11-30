@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The open conversation's AI panel, right of its transcript (macOS AIPanelView.swift), one card: a header, as the
-    sidebar's (the Summary | Catch-up | Chat tabs in a track, Catch-up only with catch-ups, the model and language menus,
+    sidebar's (the Summary | Catch-up | Chat | Notes tabs in a track, Catch-up only with catch-ups, the model and language menus,
     the "i" about where the data goes, on Chat a fresh chat and History, and Search), a line, then the tab's pane (with
     the search field under it while it shows) and its footer. Summary shows the kept summaries (the newest first with a menu for the earlier ones); its footer has Copy
     as prompt and Summarize / Re-summarize / Stop. Catch-up shows the catch-ups written while recording, read-only, with
     no footer and the menus hidden. Chat shows the questions with their streamed answers and the History panel at the trailing
-    edge; its footer is the question row (Send only). Until the files are read, the header over a loading ring. Fluent theme
-    resources (Light and Dark); the messages, menus and history rows are built in code.
+    edge; its footer is a row of saved prompts and the question row (Send only). Notes is the user's own notes (NotesView),
+    with no footer and the menus and Search hidden. With Notes position Panel, Notes is no tab: a Notes button after the
+    tabs shows the notes in a card of their own below the panel, right of it when stacked (NotesSplit). Until the files
+    are read, the header over a loading ring. Fluent theme resources (Light and Dark); the messages, menus and history
+    rows are built in code.
 -->
 <UserControl
     x:Class="EchoDiar.App.Views.AIPanelView"
@@ -69,9 +72,16 @@
     <!--
         One card (macOS GlassCard around the whole panel): the header, a line, then the tab's pane, the error and the
         footer. Collapsed (AppViewModel.AIPanelCollapsed), the rail of tab buttons in its place (macOS CollapsedPanel);
-        the card only hides, so the chat, the question and the loads stay.
+        the card only hides, so the chat, the question and the loads stay. In Panel mode the Notes card under it (right
+        of it when stacked), the gap between them dragging to resize them; the rows or columns are set in code
+        (NotesSplit), zero-length while Notes is hidden.
     -->
-    <Grid>
+    <Grid x:Name="NotesSplitGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="0" />
+            <RowDefinition Height="0" />
+        </Grid.RowDefinitions>
         <Border x:Name="PanelCard" Style="{StaticResource PaneStyle}">
             <Grid>
                 <Grid.RowDefinitions>
@@ -126,8 +136,25 @@
                                 Text="{local:T Text='Catch-up'}"
                                 Visibility="Collapsed" />
                             <SelectorBarItem x:Name="ChatPanelTab" Text="{local:T Text='Chat'}" />
+                            <!-- Tab mode only (set in code). -->
+                            <SelectorBarItem x:Name="NotesPanelTab" Text="{local:T Text='Notes'}" />
                         </SelectorBar>
                     </Border>
+                    <!--
+                        Panel mode only (set in code): right after the tabs, shows or hides the Notes card, checked (accent)
+                        while it shows (macOS NotesPanelButton); as tall as the tabs' track. The menus stay at the trailing
+                        edge of the same column; FitHeader counts it.
+                    -->
+                    <ToggleButton
+                        x:Name="NotesToggleButton"
+                        Grid.Column="1"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed"
+                        AutomationProperties.Name="{local:T Text='Notes'}"
+                        ToolTipService.ToolTip="{local:T Text='Notes'}">
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE70B;" />
+                    </ToggleButton>
                     <!--
                         Margins space the menus: a collapsed one's column would keep a ColumnSpacing. Each as tall as the tabs'
                         track (set in code).
@@ -438,6 +465,15 @@
                         </Border>
 
                         <!--
+                            Notes: the user's own notes (NotesView, made in code while the tab shows, for this conversation's
+                            folder); no footer, menus or search.
+                        -->
+                        <Border
+                            x:Name="NotesHost"
+                            Margin="14,0,14,14"
+                            Visibility="Collapsed" />
+
+                        <!--
                             The search of the shown tab (macOS FindBar), sliding up from under its pane: highlights the query in the
                             summary, the catch-ups or the chat as typed (SearchText.Find), the current match stronger, its catch-up
                             opened and scrolled into view. Enter or the down chevron goes to the next match, Shift+Enter or the up
@@ -548,21 +584,52 @@
                                 Content="{local:T Text='Stop'}" />
                         </Grid>
 
-                        <!-- Summary's actions at the trailing edge: Copy as prompt, then Summarize, Re-summarize or Stop. -->
-                        <StackPanel
-                            x:Name="SummaryActions"
-                            HorizontalAlignment="Right"
-                            Orientation="Horizontal"
-                            Spacing="8">
+                        <!--
+                            Summary's actions at the trailing edge: Copy as prompt, the template menu, then Summarize, Re-summarize
+                            or Stop. A Grid, not a horizontal StackPanel: in a narrow panel the template's name is trimmed with "…"
+                            first, so Summarize stays whole.
+                        -->
+                        <Grid x:Name="SummaryActions" HorizontalAlignment="Right" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <Button
                                 x:Name="SummaryCopyButton"
                                 AutomationProperties.Name="{local:T Text='Copy as prompt'}"
                                 ToolTipService.ToolTip="{local:T Text='Copy the transcript as a summary prompt for any chat app'}">
                                 <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE8C8;" />
                             </Button>
-                            <Button x:Name="SummarizeButton" Style="{StaticResource AccentButtonStyle}" />
+                            <!-- The template of the next summary (macOS templateMenu), shown before the first one too. -->
+                            <DropDownButton
+                                x:Name="TemplateButton"
+                                Grid.Column="1"
+                                MaxWidth="160"
+                                ToolTipService.ToolTip="{local:T Text='Template of the summary'}">
+                                <!-- As the model's: the star column gives the name a finite width to trim with "…". -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE8FD;" />
+                                    <TextBlock
+                                        x:Name="TemplateText"
+                                        Grid.Column="1"
+                                        Margin="6,0,0,0"
+                                        MaxLines="1"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="NoWrap" />
+                                </Grid>
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout x:Name="TemplateMenu" Placement="TopEdgeAlignedRight" />
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                            <Button x:Name="SummarizeButton" Grid.Column="2" Style="{StaticResource AccentButtonStyle}" />
                             <Button
                                 x:Name="SummaryStopButton"
+                                Grid.Column="2"
                                 Style="{StaticResource AccentButtonStyle}"
                                 ToolTipService.ToolTip="{local:T Text='Stop the summary and keep what is written so far'}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -570,7 +637,22 @@
                                     <TextBlock Text="{local:T Text='Summarizing'}" />
                                 </StackPanel>
                             </Button>
-                        </StackPanel>
+                        </Grid>
+
+                        <!--
+                            Chat's saved prompts (macOS promptChips): the built-ins then the user's own, a scrolling row of
+                            buttons made in code. The buttons are disabled, not the row, so it still scrolls while they are off.
+                        -->
+                        <ScrollViewer
+                            x:Name="PromptChipsScroller"
+                            HorizontalScrollBarVisibility="Auto"
+                            HorizontalScrollMode="Auto"
+                            VerticalScrollBarVisibility="Disabled"
+                            VerticalScrollMode="Disabled"
+                            PointerWheelChanged="OnPromptChipsWheel">
+                            <!-- Bottom padding: the overlay scroll bar shows under the buttons, not over them. -->
+                            <StackPanel x:Name="PromptChipsPanel" Orientation="Horizontal" Spacing="6" Padding="0,0,0,10" />
+                        </ScrollViewer>
 
                         <!-- Chat's question (Enter sends, Shift+Enter starts a new line) and Send or Stop. -->
                         <Grid x:Name="QuestionRow" ColumnSpacing="8">
@@ -637,6 +719,52 @@
                 </Grid>
             </Grid>
         </Border>
-        <views:CollapsedPanel x:Name="CollapsedRail" Visibility="Collapsed" />
+
+        <!-- The gap with its grip between the panel and the Notes card, as the outer one (ConversationView). -->
+        <views:PaneSplitter
+            x:Name="NotesSplitter"
+            Grid.Row="1"
+            Visibility="Collapsed"
+            AutomationProperties.Name="{local:T Text='Resize'}">
+            <Grid Background="Transparent" Opacity="0.7">
+                <StackPanel
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="2">
+                    <Rectangle
+                        Width="1"
+                        Height="14"
+                        Fill="{ThemeResource TextFillColorSecondaryBrush}"
+                        RadiusX="0.5"
+                        RadiusY="0.5" />
+                    <Rectangle
+                        Width="1"
+                        Height="14"
+                        Fill="{ThemeResource TextFillColorSecondaryBrush}"
+                        RadiusX="0.5"
+                        RadiusY="0.5" />
+                </StackPanel>
+            </Grid>
+        </views:PaneSplitter>
+
+        <!--
+            The Notes card (macOS NotesSplit): only the editor, NotesView, made in code while the card shows; the same
+            one the Notes tab has in Tab mode, never both.
+        -->
+        <Border
+            x:Name="NotesCard"
+            Grid.Row="2"
+            Style="{StaticResource PaneStyle}"
+            Visibility="Collapsed">
+            <Border x:Name="NotesPanelHost" Margin="14" />
+        </Border>
+
+        <!-- Over the whole grid: collapsed, the Notes card hides too. -->
+        <views:CollapsedPanel
+            x:Name="CollapsedRail"
+            Grid.RowSpan="3"
+            Grid.ColumnSpan="3"
+            Visibility="Collapsed" />
     </Grid>
 </UserControl>

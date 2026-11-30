@@ -16,10 +16,12 @@ public struct CalendarEvent: Sendable, Hashable, Identifiable {
     /// The current user organizes the event (or it has no attendees) or accepted it, tentatively or not; only then
     /// may it start a recording without asking.
     public let confirmed: Bool
+    /// Invitees' display names, for the recording made from this event (see `RecordingSession.attendees`).
+    public let attendees: [String]
 
     public init(
         id: String, title: String, start: Date, end: Date, isAllDay: Bool, calendarID: String, link: MeetingLink?,
-        declined: Bool, canceled: Bool, confirmed: Bool
+        declined: Bool, canceled: Bool, confirmed: Bool, attendees: [String] = []
     ) {
         self.id = id
         self.title = title
@@ -31,6 +33,25 @@ public struct CalendarEvent: Sendable, Hashable, Identifiable {
         self.declined = declined
         self.canceled = canceled
         self.confirmed = confirmed
+        self.attendees = attendees
+    }
+
+    /// Most invitees kept.
+    public static let maxAttendees = 20
+
+    /// Longest invitee name kept, in Unicode scalars: whoever sends the invite sets it.
+    public static let maxAttendeeNameLength = 100
+
+    /// Invitees' names as stored and shown: each on one line and trimmed; blank names and any name with an `@` (an
+    /// email; checked on the whole name) are left out; the rest are cut to their first `maxAttendeeNameLength` Unicode
+    /// scalars (nothing appended), at most `maxAttendees` kept, in order.
+    public static func cleanAttendees(_ names: [String]) -> [String] {
+        let cleaned = names
+            .map { $0.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.contains("@") }
+            .map { String($0.unicodeScalars.prefix(maxAttendeeNameLength)) }
+            .prefix(maxAttendees)
+        return Array(cleaned)
     }
 }
 

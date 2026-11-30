@@ -29,7 +29,7 @@ namespace EchoDiar.App.Views;
 /// The transcript of the conversation page, left of its AI panel (macOS TranscriptView.swift), for a
 /// <see cref="TranscriptViewModel"/> and the page's <see cref="PlaybackController"/>: the segments as one selectable
 /// text (macOS TranscriptTextView; a click on a start or a name plays from the segment; the one under the play head has
-/// a fill, and the text follows it while playing until the user scrolls), the version menu, the transcription's state, the speaker notes, playback, the
+/// a fill, and the text follows it while playing until the user scrolls), the version menu, the marked moments, the transcription's state, the speaker notes, playback, the
 /// speaker chips with their rename field, Show/Hide video, Copy, Search, Re-transcribe and Summarize.
 /// </summary>
 public sealed partial class TranscriptView : UserControl
@@ -191,6 +191,8 @@ public sealed partial class TranscriptView : UserControl
             RenameBox.SelectAll();
         };
         RenameFlyout.Closed += (_, _) => _renaming = null;
+        Moments.Help = Loc.T("Play from this moment");
+        Moments.MomentSelected += ShowMoment;
     }
 
     /// <summary>Shows a dialog through the window's dialog queue (Export video…, Delete video…); false when another is open.</summary>
@@ -212,6 +214,7 @@ public sealed partial class TranscriptView : UserControl
         _chipSpeakers = null;
         UpdateChips();
         Update();
+        Moments.Show(model, transcript.Conversation?.Folder);
     }
 
     /// <summary>
@@ -238,6 +241,8 @@ public sealed partial class TranscriptView : UserControl
         _textMenu.Hide();
         // A build still adding paragraphs stops; the next Attach builds the text again.
         _buildGeneration++;
+        // The next conversation never shows this one's moments.
+        if (_model is not null) Moments.Show(_model, null);
         _model = null;
         _transcript = null;
         _playback = null;
@@ -273,6 +278,10 @@ public sealed partial class TranscriptView : UserControl
             case nameof(TranscriptViewModel.CanRename):
                 UpdateChips();
                 FitControlRow();
+                break;
+            case nameof(TranscriptViewModel.Conversation):
+                Update();
+                if (_model is not null) Moments.Show(_model, _transcript?.Conversation?.Folder);
                 break;
             default:
                 Update();
@@ -946,6 +955,9 @@ public sealed partial class TranscriptView : UserControl
         if (_transcript is null) return;
         if (_document is { } document && _playable != Playable) Rebuild(document, _segments);
         VersionButton.Visibility = Shown(_transcript.ShowsVersionMenu);
+        // Closer under the version menu (macOS: 8 pt, else 12).
+        var momentsTop = _transcript.ShowsVersionMenu ? 8 : 12;
+        if (Moments.Margin.Top != momentsTop) Moments.Margin = new Thickness(0, momentsTop, 0, 0);
         VersionText.Text = _transcript.VersionLabel;
         AutomationProperties.SetName(VersionButton, _transcript.VersionLabel);
         // Older versions are view-only: a rename edits the newest.
@@ -1463,6 +1475,31 @@ public sealed partial class TranscriptView : UserControl
         var name = RenameBox.Text;
         RenameFlyout.Hide();
         _ = transcript.RenameSpeakerAsync(chip.Speaker, name);
+    }
+
+    // Moments
+
+    /// <summary>
+    /// Plays from the moment, its time kept within the media, like a click on a segment's start (and follows it), then
+    /// scrolls the shown version to the segment containing it (or the last one starting before it; the first when none
+    /// does) in the middle of the view, as a citation (macOS <c>showMoment</c>). Scrolls without audio too.
+    /// </summary>
+    private void ShowMoment(Bookmark moment)
+    {
+        if (_model is not { IsClosing: false }) return;
+        var time = moment.Time;
+        if (_playback is { Duration: > 0 } media) time = Math.Min(time, media.Duration);
+        if (Playable && _playback is { IsReady: true } playback)
+        {
+            _following = true;
+            playback.Seek(time);
+            if (!playback.IsPlaying) playback.Play();
+        }
+        if ((_segments.LastOrDefault(segment => segment.Start <= time) ?? _segments.FirstOrDefault()) is { } shown)
+        {
+            _pendingSegment = shown.Id;
+            ShowPendingSegment();
+        }
     }
 
     // Helpers

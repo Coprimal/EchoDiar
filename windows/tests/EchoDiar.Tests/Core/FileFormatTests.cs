@@ -14,12 +14,18 @@ public sealed class FileFormatTests : IDisposable
 {
     private const string WriteFixturesVariable = "ECHODIAR_WRITE_FIXTURES";
     private const string Vietnamese = "Xin chào, cuộc họp";
+    // Calendar invitees: display names only, one with Vietnamese diacritics (as CrossPlatformFixturesTests.swift).
+    private static readonly string[] Attendees = ["Nguyễn Thị Hương", "Anna Berg"];
 
     // Whole seconds plus 0.25 s: fractional, and exact as a double.
     private static readonly DateTimeOffset At = new DateTimeOffset(2026, 10, 21, 9, 30, 15, TimeSpan.Zero).AddMilliseconds(250);
     private static readonly Guid ConversationId = Guid.Parse("6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B");
     private static readonly Guid ChatId = Guid.Parse("0A1B2C3D-4E5F-4061-8273-94A5B6C7D8E9");
     private static readonly Guid CatchUpId = Guid.Parse("5B0E3C1A-7D2F-4E8B-9A61-2C4D6E8F0A1B");
+    private static readonly Guid[] BookmarkIds =
+    [
+        Guid.Parse("9C8B7A6D-5E4F-4A3B-8C2D-1E0F9A8B7C6D"), Guid.Parse("D1E2F3A4-B5C6-4D7E-8F90-A1B2C3D4E5F6"),
+    ];
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "EchoDiarTests-" + Guid.NewGuid().ToString("N"));
 
@@ -36,6 +42,7 @@ public sealed class FileFormatTests : IDisposable
         AssertRoundTrips(FullChat());
         AssertRoundTrips(FullChatIndex());
         AssertRoundTrips(FullSummaryIndex());
+        AssertRoundTrips(FullChecklist());
         AssertRoundTrips(FullCatchUpLog());
 
         // Sparse: null optionals must be omitted, not written as null.
@@ -53,6 +60,15 @@ public sealed class FileFormatTests : IDisposable
         AssertRoundTrips(new ChatLog { Messages = [new ChatLog.Message { Role = ChatRole.User, Text = "Hi" }] });
         AssertRoundTrips(new SummaryIndex { Summaries = [new SummaryVersion { Number = 1 }] });
         AssertRoundTrips(new CatchUpLog { CatchUps = [new CatchUp { Elapsed = 1 }] });
+
+        // Attendees are omitted when empty, also after reading `[]`; two reads of one conversation.json stay equal (the
+        // transcript view skips a reload on an equal conversation).
+        var empty = """{"id":"6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B","pid":42,"createdAt":800000000,"startedAt":800000000,"attendees":[]}"""u8;
+        Assert.DoesNotContain("attendees", Encoding.UTF8.GetString(SwiftJson.Serialize(SwiftJson.Deserialize<Conversation>(empty))));
+        Assert.DoesNotContain("attendees", Encoding.UTF8.GetString(SwiftJson.Serialize(SwiftJson.Deserialize<RecordingSession>(empty))));
+        Assert.Equal(SwiftJson.Deserialize<Conversation>(empty), SwiftJson.Deserialize<Conversation>(empty));
+        var full = SwiftJson.Serialize(FullConversation());
+        Assert.Equal(SwiftJson.Deserialize<Conversation>(full), SwiftJson.Deserialize<Conversation>(full));
     }
 
     [Fact]
@@ -80,6 +96,32 @@ public sealed class FileFormatTests : IDisposable
         Assert.Null(Session("""{"fileName":"video.mp4"}""").Video);
         Assert.Equal(VideoSource.Unknown, Session(
             """{"fileName":"video.mp4","source":"hologram","fps":15,"quality":0.75,"width":1280,"height":720}""").Video?.Source);
+    }
+
+    // A malformed `attendees` never fails the file: non-string and null names are skipped, a value that is not a list
+    // reads as none, and the cleaned list is what is written back. The macOS twin is in CrossPlatformFixturesTests.swift.
+    [Fact]
+    public void AttendeesDecodeLeniently()
+    {
+        static byte[] Json(string attendees) => Encoding.UTF8.GetBytes(
+            $$"""{"id":"{{ConversationId}}","pid":42,"createdAt":800000000,"startedAt":800000000,"title":"T","attendees":{{attendees}}}""");
+        static JsonNode? Written<T>(T value) => JsonNode.Parse(SwiftJson.Serialize(value))!["attendees"];
+
+        var session = SwiftJson.Deserialize<RecordingSession>(Json("""["A", null, 3, "B"]"""));
+        var conversation = SwiftJson.Deserialize<Conversation>(Json("""["A", null, 3, "B"]"""));
+        Assert.Equal(("T", "T"), (session.Title, conversation.Title));
+        Assert.Equal(["A", "B"], session.Attendees);
+        Assert.Equal(["A", "B"], conversation.Attendees);
+        Assert.Equal("""["A","B"]""", Written(session)!.ToJsonString());
+        Assert.Equal("""["A","B"]""", Written(conversation)!.ToJsonString());
+
+        var wrongSession = SwiftJson.Deserialize<RecordingSession>(Json("\"x\""));
+        var wrongConversation = SwiftJson.Deserialize<Conversation>(Json("\"x\""));
+        Assert.Equal(("T", "T"), (wrongSession.Title, wrongConversation.Title));
+        Assert.Empty(wrongSession.Attendees);
+        Assert.Empty(wrongConversation.Attendees);
+        Assert.Null(Written(wrongSession));
+        Assert.Null(Written(wrongConversation));
     }
 
     [Fact]
@@ -150,6 +192,42 @@ public sealed class FileFormatTests : IDisposable
         Assert.Equal("Old.", File.ReadAllText(Path.Combine(_dir, Conversation.SummariesFolderName, "v1.md")));
         Assert.Equal("New.", Conversation.ReadSummary(_dir));
         Assert.True(Conversation.Read(_dir).HasSummary);
+    }
+
+    // Checks belong to one summary version (SummaryVersionsTests.swift): a new version starts from its own Markdown, the
+    // old one keeps its ticks; a set writes the chosen state, so doing it twice changes nothing, and a set of a line
+    // that is no task changes nothing. The version keeps its template.
+    [Fact]
+    public void ChecksStayWithTheirSummaryVersion()
+    {
+        const string first = "- [ ] Send the deck\n  - [x] Book the room\nnot a task";
+        const string second = "- [ ] Send the deck\n- [ ] Call Lan";
+        var conversation = new Conversation
+        {
+            Id = ConversationId, Title = "Weekly sync", CreatedAt = At, Status = ConversationStatus.Transcribed, Folder = _dir,
+        };
+        conversation.WriteSummary(first, template: "standard");
+
+        Assert.Equal([0, 1], Checklist.Set(1, 0, true, first, _dir).Order());
+        Assert.Equal([0, 1], Checklist.Set(1, 0, true, first, _dir).Order());
+        Assert.Equal([0, 1], Checklist.Set(1, 2, true, first, _dir).Order());
+        conversation.WriteSummary(second);
+
+        Assert.Equal(["standard", null], Conversation.ReadSummaryVersions(_dir).Select(v => v.Template));
+        var checklist = Checklist.Read(_dir);
+        Assert.Equal([0, 1], checklist.Checked(1, first).Order());
+        Assert.Empty(checklist.Checked(2, second));
+        Assert.True(File.Exists(Path.Combine(_dir, Conversation.SummariesFolderName, Checklist.FileName)));
+        // Only summaries/ is ever created, never a missing conversation folder.
+        var missing = Path.Combine(_dir, "missing");
+        Assert.ThrowsAny<IOException>(() => Checklist.Set(1, 0, true, first, missing));
+        Assert.False(Directory.Exists(missing));
+        // An unreadable file throws and stays as it is, so other versions' checks are never lost.
+        var file = Path.Combine(_dir, Conversation.SummariesFolderName, Checklist.FileName);
+        byte[] corrupt = "not json"u8.ToArray();
+        File.WriteAllBytes(file, corrupt);
+        Assert.ThrowsAny<JsonException>(() => Checklist.Set(1, 0, false, first, _dir));
+        Assert.Equal(corrupt, File.ReadAllBytes(file));
     }
 
     // Swift: a null required key or array element fails the decode (the corrupt-file fallback); a null optional key
@@ -299,10 +377,13 @@ public sealed class FileFormatTests : IDisposable
         Assert.NotNull(macos[RecordingSession.FileName]!["video"]);
         Assert.True(macos[RecordingSession.FileName]!["skipsTranscription"]!.GetValue<bool>());
         Assert.True(macos[Conversation.FileName]!["skipsTranscription"]!.GetValue<bool>());
-        // A conversation.json Windows builds from a marked session (missing file) keeps the mark, as on macOS.
+        // A conversation.json Windows builds from a marked session (missing file) keeps the mark and the calendar
+        // invitees, as on macOS.
         var markedSession = SwiftJson.Deserialize<RecordingSession>(
             Encoding.UTF8.GetBytes(macos[RecordingSession.FileName]!.ToJsonString()));
         Assert.True(Conversation.FromSession(markedSession, "folder", 1).SkipsTranscription);
+        Assert.Equal(Attendees, markedSession.Attendees);
+        Assert.Equal(Attendees, Conversation.FromSession(markedSession, "folder", 1).Attendees);
         macos[RecordingSession.FileName]!["futureKey"] = JsonNode.Parse("""{"a":1,"b":[null,"ü/"]}""");
         foreach (var (name, json) in macos)
         {
@@ -315,7 +396,9 @@ public sealed class FileFormatTests : IDisposable
                 ChatLog.FileName => ChatLog.Decode(bytes).Encoded(),
                 ChatArchive.IndexFileName => SwiftJson.Serialize(SwiftJson.Deserialize<ChatArchive.Index>(bytes)),
                 Conversation.SummaryIndexFileName => SwiftJson.Serialize(SwiftJson.Deserialize<SummaryIndex>(bytes)),
+                Checklist.FileName => Checklist.Decode(bytes).Encoded(),
                 CatchUpLog.FileName => CatchUpLog.Decode(bytes).Encoded(),
+                Conversation.BookmarksFileName => BookmarkList.Decode(bytes).Encoded(),
                 _ => throw new InvalidDataException($"Unexpected file kind {name}"),
             };
 
@@ -395,14 +478,17 @@ public sealed class FileFormatTests : IDisposable
         [ChatLog.FileName] = FullChat(),
         [ChatArchive.IndexFileName] = FullChatIndex(),
         [Conversation.SummaryIndexFileName] = FullSummaryIndex(),
+        // summaries/checklist.json in a conversation folder; keyed by its bare name here.
+        [Checklist.FileName] = FullChecklist(),
         [CatchUpLog.FileName] = FullCatchUpLog(),
+        [Conversation.BookmarksFileName] = FullBookmarkList(),
     };
 
     private static Conversation FullConversation() => new()
     {
         Id = ConversationId, Title = Vietnamese, CustomTitle = true, CreatedAt = At, Duration = 61.5,
         SourceAppName = "Zoom", SourceBundleID = "Zoom.exe", Status = ConversationStatus.Transcribed,
-        HasTranscript = true, HasSummary = true, SizeBytes = 1_234_567,
+        HasTranscript = true, HasSummary = true, SizeBytes = 1_234_567, Attendees = [.. Attendees],
     };
 
     private static Transcript FullTranscript() => new()
@@ -436,6 +522,7 @@ public sealed class FileFormatTests : IDisposable
         LanguageMarkers = [new RecordingSession.LanguageMarker { FileTime = 0, Language = "vi" }],
         EndReason = "user", AudioFileName = "audio.caf", Probe = true, Title = Vietnamese,
         Video = new SessionVideo { FileName = "video.mp4", Source = VideoSource.Window, Fps = 15, Quality = 0.75, Width = 1280, Height = 720 },
+        Attendees = [.. Attendees],
     };
 
     private static ChatLog FullChat() => new()
@@ -461,7 +548,19 @@ public sealed class FileFormatTests : IDisposable
 
     private static SummaryIndex FullSummaryIndex() => new()
     {
-        Summaries = [new SummaryVersion { Number = 1, CreatedAt = At, Provider = "anthropic", Model = "claude-sonnet-5-5", Stopped = true }],
+        Summaries =
+        [
+            new SummaryVersion
+            {
+                Number = 1, CreatedAt = At, Provider = "anthropic", Model = "claude-sonnet-5-5", Stopped = true, Template = "standard",
+            },
+        ],
+    };
+
+    // Written sorted: [3, 0] is stored as [0, 3]. An empty set overrides the Markdown's own [x].
+    private static Checklist FullChecklist() => new()
+    {
+        Items = [new Checklist.Entry { SummaryVersion = 1, Checked = [3, 0] }, new Checklist.Entry { SummaryVersion = 2, Checked = [] }],
     };
 
     private static CatchUpLog FullCatchUpLog() => new()
@@ -473,6 +572,16 @@ public sealed class FileFormatTests : IDisposable
                 Id = CatchUpId, CreatedAt = At, Elapsed = 1234.5, ThroughLineID = 87, ThroughTime = 1220, FullPass = true,
                 Text = "## Now\n- " + Vietnamese, Provider = "openai", Model = "gpt-5-mini", Stopped = true,
             },
+        ],
+    };
+
+    // Sorted by time; the second one has no label, so its key is omitted.
+    private static BookmarkList FullBookmarkList() => new()
+    {
+        Bookmarks =
+        [
+            new Bookmark { Id = BookmarkIds[0], Time = 12.5, Label = Vietnamese, CreatedAt = At },
+            new Bookmark { Id = BookmarkIds[1], Time = 3725.25, CreatedAt = At.AddSeconds(60) },
         ],
     };
 

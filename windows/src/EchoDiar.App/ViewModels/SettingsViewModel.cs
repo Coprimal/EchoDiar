@@ -341,6 +341,29 @@ public sealed partial class SettingsViewModel : ObservableObject
         set => Update(s => s with { GlobalPauseHotKeyWindows = value });
     }
 
+    /// <summary>"Global mark moment shortcut" on.</summary>
+    public bool GlobalMarkHotKeyEnabled
+    {
+        get => Settings.GlobalMarkHotKeyEnabled;
+        set => Update(s => s with { GlobalMarkHotKeyEnabled = value });
+    }
+
+    // External access
+
+    /// <summary>"Allow AI apps to read your library (MCP)" on: the MCP helper answers tool calls.</summary>
+    public bool McpServerEnabled
+    {
+        get => Settings.McpServerEnabled;
+        set => Update(s => s with { McpServerEnabled = value });
+    }
+
+    /// <summary>"URL commands can start and stop recording" on (<c>echodiar://open</c> always works).</summary>
+    public bool UrlRecordingCommandsEnabled
+    {
+        get => Settings.UrlRecordingCommandsEnabled;
+        set => Update(s => s with { UrlRecordingCommandsEnabled = value });
+    }
+
     /// <summary>Every property follows the settings (an empty name refreshes every binding).</summary>
     private void OnAppChanged(object? sender, PropertyChangedEventArgs e)
     {

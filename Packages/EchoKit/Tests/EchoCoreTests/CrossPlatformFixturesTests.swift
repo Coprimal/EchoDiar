@@ -8,9 +8,15 @@ import Testing
 struct CrossPlatformFixturesTests {
     private static let writing = ProcessInfo.processInfo.environment["ECHODIAR_WRITE_FIXTURES"] == "1"
     private static let vietnamese = "Xin chào, cuộc họp"
+    /// Calendar invitees: display names only, one with Vietnamese diacritics.
+    private static let attendees = ["Nguyễn Thị Hương", "Anna Berg"]
     private static let conversationID = UUID(uuidString: "6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B")!
     private static let chatID = UUID(uuidString: "0A1B2C3D-4E5F-4061-8273-94A5B6C7D8E9")!
     private static let catchUpID = UUID(uuidString: "5B0E3C1A-7D2F-4E8B-9A61-2C4D6E8F0A1B")!
+    private static let bookmarkIDs = [
+        UUID(uuidString: "9C8B7A6D-5E4F-4A3B-8C2D-1E0F9A8B7C6D")!,
+        UUID(uuidString: "D1E2F3A4-B5C6-4D7E-8F90-A1B2C3D4E5F6")!,
+    ]
     /// 2026-10-21T09:30:15.25Z: fractional, and exact as a double (and in .NET ticks).
     private static let at = Date(timeIntervalSinceReferenceDate: 814_267_815.25)
     /// The same instant as ISO 8601 stores it, truncated to whole seconds.
@@ -54,13 +60,24 @@ struct CrossPlatformFixturesTests {
         ]).encoded()
         files[Conversation.summaryIndexFileName] = try SummaryIndex(summaries: [
             SummaryVersion(
-                number: 1, createdAt: Self.at, provider: "anthropic", model: "claude-sonnet-5-5", stopped: true, text: ""),
+                number: 1, createdAt: Self.at, provider: "anthropic", model: "claude-sonnet-5-5", stopped: true,
+                template: "standard", text: ""),
+        ]).encoded()
+        // `summaries/checklist.json` in a conversation folder; keyed by its bare name here.
+        files[Checklist.fileName] = try Checklist(items: [
+            Checklist.Entry(summaryVersion: 1, checked: [3, 0]),
+            Checklist.Entry(summaryVersion: 2, checked: []),
         ]).encoded()
         files[CatchUpLog.fileName] = try CatchUpLog(catchUps: [
             CatchUp(
                 id: Self.catchUpID, createdAt: Self.at, elapsed: 1234.5, throughLineID: 87, throughTime: 1220,
                 fullPass: true, text: "## Now\n- " + Self.vietnamese, provider: "openai", model: "gpt-5-mini",
                 stopped: true),
+        ]).encoded()
+        // Sorted by time; the second one has no label, so its key is omitted.
+        files[Conversation.bookmarksFileName] = try BookmarkList(bookmarks: [
+            Bookmark(id: Self.bookmarkIDs[0], time: 12.5, label: Self.vietnamese, createdAt: Self.at),
+            Bookmark(id: Self.bookmarkIDs[1], time: 3725.25, createdAt: Self.at.addingTimeInterval(60)),
         ]).encoded()
 
         // Spliced as text, not re-serialized, so the bytes stay the encoders' own.
@@ -73,6 +90,58 @@ struct CrossPlatformFixturesTests {
 
         let written = try JSONSerialization.jsonObject(with: Data(contentsOf: output)) as? [String: Any]
         #expect(written?.keys.sorted() == files.keys.sorted())
+        for name in [Conversation.fileName, RecordingSession.fileName] {
+            #expect((written?[name] as? [String: Any])?["attendees"] as? [String] == Self.attendees)
+        }
+    }
+
+    /// The session's calendar invitees reach the conversation built from it; without any, neither file has the key,
+    /// and files written before the key existed read as none.
+    @Test
+    func attendeesCopyFromTheSessionAndAreOmittedWhenEmpty() throws {
+        let folder = try Self.makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var session = RecordingSession(state: .stopped)
+        session.attendees = Self.attendees
+        #expect(Conversation(session: session, folder: folder, duration: 1).attendees == Self.attendees)
+
+        session.attendees = []
+        try session.write(to: folder)
+        try Conversation(session: session, folder: folder, duration: 1).write()
+        for name in [Conversation.fileName, RecordingSession.fileName] {
+            let json = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+            #expect(!json.contains("attendees"))
+        }
+
+        let old = #"{"id":"6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B","pid":42,"createdAt":800000000,"startedAt":800000000}"#
+        #expect(try JSONDecoder().decode(RecordingSession.self, from: Data(old.utf8)).attendees.isEmpty)
+        #expect(try JSONDecoder().decode(Conversation.self, from: Data(old.utf8)).attendees.isEmpty)
+    }
+
+    /// A malformed `attendees` never fails the file: non-string and null names are skipped, a value that is not a
+    /// list reads as none, and the cleaned list is what is written back. The Windows twin is in FileFormatTests.cs.
+    @Test
+    func attendeesDecodeLeniently() throws {
+        func json(_ attendees: String) -> Data {
+            Data(#"{"id":"6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B","pid":42,"createdAt":800000000,"startedAt":800000000,"title":"T","attendees":\#(attendees)}"#.utf8)
+        }
+        func written(_ value: some Encodable) throws -> Any? {
+            (try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) as? [String: Any])?["attendees"]
+        }
+
+        let session = try JSONDecoder().decode(RecordingSession.self, from: json(#"["A", null, 3, "B"]"#))
+        let conversation = try JSONDecoder().decode(Conversation.self, from: json(#"["A", null, 3, "B"]"#))
+        #expect(session.title == "T" && conversation.title == "T")
+        #expect(session.attendees == ["A", "B"] && conversation.attendees == ["A", "B"])
+        #expect(try written(session) as? [String] == ["A", "B"])
+        #expect(try written(conversation) as? [String] == ["A", "B"])
+
+        let wrongSession = try JSONDecoder().decode(RecordingSession.self, from: json(#""x""#))
+        let wrongConversation = try JSONDecoder().decode(Conversation.self, from: json(#""x""#))
+        #expect(wrongSession.title == "T" && wrongConversation.title == "T")
+        #expect(wrongSession.attendees.isEmpty && wrongConversation.attendees.isEmpty)
+        #expect(try written(wrongSession) == nil)
+        #expect(try written(wrongConversation) == nil)
     }
 
     private static func conversation(folder: URL) -> Conversation {
@@ -81,6 +150,7 @@ struct CrossPlatformFixturesTests {
             sourceAppName: "Zoom", sourceBundleID: "us.zoom.xos", status: .transcribed, hasTranscript: true,
             hasSummary: true, sizeBytes: 1_234_567, folder: folder)
         conversation.skipsTranscription = true
+        conversation.attendees = attendees
         return conversation
     }
 
@@ -107,6 +177,7 @@ struct CrossPlatformFixturesTests {
         session.title = vietnamese
         session.video = .init(fileName: "video.mp4", source: .window, fps: 30, quality: 0.75, width: 2880, height: 1800)
         session.skipsTranscription = true
+        session.attendees = attendees
         return session
     }
 
@@ -135,6 +206,7 @@ struct CrossPlatformFixturesTests {
         #expect(conversation.id == Self.conversationID)
         #expect(conversation.title == Self.vietnamese)
         #expect(conversation.status == .transcribed)
+        #expect(conversation.attendees == Self.attendees)
         Self.expectDate(conversation.createdAt, Self.at)
 
         let transcript = try JSONDecoder().decode(Transcript.self, from: entry(Transcript.fileName))
@@ -152,6 +224,7 @@ struct CrossPlatformFixturesTests {
         #expect(session.state == .stopped)
         #expect(session.tapMode == .perApp)
         #expect(session.title == Self.vietnamese)
+        #expect(session.attendees == Self.attendees)
         #expect(session.video == .init(
             fileName: "video.mp4", source: .window, fps: 15, quality: 0.75, width: 1280, height: 720))
         Self.expectDate(session.startedAt, Self.at)
@@ -175,7 +248,15 @@ struct CrossPlatformFixturesTests {
         let summaries = try SummaryIndex.decode(entry(Conversation.summaryIndexFileName)).summaries
         #expect(summaries.map(\.number) == [1])
         #expect(summaries.first?.stopped == true)
+        #expect(summaries.first?.template == "standard")
         Self.expectDate(try #require(summaries.first?.createdAt), Self.atSeconds)
+
+        // Written sorted on both apps; v2's empty set overrides its Markdown's own [x].
+        let checklist = try Checklist.decode(entry(Checklist.fileName))
+        #expect(checklist.items == [
+            Checklist.Entry(summaryVersion: 1, checked: [0, 3]), Checklist.Entry(summaryVersion: 2, checked: []),
+        ])
+        #expect(checklist.checked(version: 2, markdown: "- [x] Done").isEmpty)
 
         let catchUps = try CatchUpLog.decode(entry(CatchUpLog.fileName)).catchUps
         #expect(catchUps.map(\.id) == [Self.catchUpID])
@@ -183,6 +264,15 @@ struct CrossPlatformFixturesTests {
         #expect(catchUps.first?.text == "## Now\n- " + Self.vietnamese)
         #expect(catchUps.first?.stopped == true)
         Self.expectDate(try #require(catchUps.first?.createdAt), Self.atSeconds)
+
+        // Sorted by time; the second one has no label key.
+        let bookmarks = try BookmarkList.decode(entry(Conversation.bookmarksFileName)).bookmarks
+        try #require(bookmarks.count == 2)
+        #expect(bookmarks.map(\.id) == Self.bookmarkIDs)
+        #expect(bookmarks.map(\.time) == [12.5, 3725.25])
+        #expect(bookmarks.map(\.label) == [Self.vietnamese, nil])
+        Self.expectDate(bookmarks[0].createdAt, Self.atSeconds)
+        Self.expectDate(bookmarks[1].createdAt, Self.atSeconds.addingTimeInterval(60))
     }
 
     private static func expectDate(

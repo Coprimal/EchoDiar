@@ -56,6 +56,19 @@ struct RecordingTranscriberLineTests {
         #expect(RecordingTranscriber.tentative(tentative, clearing: .me, startSample: 48_000) == [others])
     }
 
+    /// Guards the live jump's target: the line with the greatest start not after the time, whatever the array order
+    /// (ties: the first), the first line for a time before every line, none without lines. Same table as the Windows
+    /// `RecordingTranscriberLineTests.LineIndexAtPicksTheLatestStartNotAfterTheTime`.
+    @Test(arguments: [(6.0, 0), (3, 1), (1, 0), (100, 3)])
+    func lineIndexPicksTheLatestStartNotAfterTheTime(time: Double, index: Int) {
+        let lines = [5.0, 2, 5, 9].enumerated().map {
+            RecordingTranscriber.Line(id: $0.offset, speaker: .me, text: "", start: $0.element)
+        }
+
+        #expect(RecordingTranscriber.lineIndex(at: time, in: lines) == index)
+        #expect(RecordingTranscriber.lineIndex(at: time, in: []) == nil)
+    }
+
     private static func raw(_ texts: [String]) -> [RawSegment] {
         texts.enumerated().map { RawSegment(start: Double($0.offset), end: Double($0.offset + 1), text: $0.element) }
     }

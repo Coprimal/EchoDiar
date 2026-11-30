@@ -165,6 +165,43 @@ public sealed partial class AppViewModel
     public void ToggleStackedPanes() => SaveSettings(Settings with { StackedPanes = !Settings.StackedPanes });
 
     /// <summary>
+    /// "Notes position" in Settings › General (macOS <c>setNotesPosition</c>); saved, nothing when unchanged. Panel: Notes
+    /// leaves the tabs, so a page on its Notes tab goes to Summary (the recording's to Catch-up), its notes written as
+    /// the tab goes, and the Notes card shows in its place, the notes still in view.
+    /// </summary>
+    public void SetNotesPosition(NotesPosition position)
+    {
+        if (position == Settings.NotesPosition) return;
+        var panel = position == NotesPosition.Panel;
+        if (panel)
+        {
+            if (DetailTab == DetailTab.Notes) DetailTab = DetailTab.Summary;
+            if (RecordingTab == RecordingTab.Notes) RecordingTab = RecordingTab.CatchUp;
+        }
+        SaveSettings(Settings with { NotesPosition = position, NotesPanelShown = panel || Settings.NotesPanelShown });
+    }
+
+    /// <summary>
+    /// The AI panel header's Notes button in Panel mode (macOS <c>setNotesPanelShown</c>): shows or hides the Notes card,
+    /// the same on every page; saved.
+    /// </summary>
+    public void SetNotesPanelShown(bool shown)
+    {
+        if (shown != Settings.NotesPanelShown) SaveSettings(Settings with { NotesPanelShown = shown });
+    }
+
+    /// <summary>
+    /// Summary/Chat's share of its split with the Notes card once the user resized it (macOS
+    /// <c>setNotesPanelFraction</c>), kept in <see cref="AppSettings.NotesPanelFractionRange"/>; saved.
+    /// </summary>
+    public void SetNotesPanelFraction(double fraction)
+    {
+        var (min, max) = AppSettings.NotesPanelFractionRange;
+        var clamped = Math.Clamp(fraction, min, max);
+        if (clamped != Settings.NotesPanelFraction) SaveSettings(Settings with { NotesPanelFraction = clamped });
+    }
+
+    /// <summary>
     /// The one path that hides or shows the library sidebar (macOS <c>setSidebarHidden</c>): hiding it closes the
     /// library chat, which lives in it (the sidebar shows again on its Conversations tab).
     /// </summary>

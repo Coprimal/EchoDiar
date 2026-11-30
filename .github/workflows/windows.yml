@@ -284,6 +284,17 @@ jobs:
             '{0,-50} 0x{1:X4}' -f $rel, $machine
             if ($machine -ne $expected) { $errors += ('{0}: machine 0x{1:X4}, expected 0x{2:X4}' -f $rel, $machine, $expected) }
           }
+          # The MCP helper (EchoDiar.Mcp, a referenced Exe project) behind the echodiar-mcp.exe alias, at the package root.
+          foreach ($rel in @('EchoDiar.Mcp.dll', 'EchoDiar.Mcp.runtimeconfig.json', 'EchoDiar.Mcp.deps.json')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $root $rel))) { $errors += "Missing $rel" }
+          }
+          $mcp = Join-Path $root 'EchoDiar.Mcp.exe'
+          if (-not (Test-Path -LiteralPath $mcp)) { $errors += 'Missing EchoDiar.Mcp.exe' }
+          else {
+            $machine = Get-PeMachine $mcp
+            '{0,-50} 0x{1:X4}' -f 'EchoDiar.Mcp.exe', $machine
+            if ($machine -ne $expected) { $errors += ('EchoDiar.Mcp.exe: machine 0x{0:X4}, expected 0x{1:X4}' -f $machine, $expected) }
+          }
           # The Whisper speech gate's Silero model (Transcribe's Content, not a PE file): the pinned v6.2.1 file.
           $vad = Join-Path $root 'Models/silero_vad.onnx'
           if (-not (Test-Path -LiteralPath $vad)) { $errors += 'Missing Models/silero_vad.onnx' }

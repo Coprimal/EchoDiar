@@ -5,8 +5,9 @@ using EchoDiar.Platform.SystemServices;
 namespace EchoDiar.App.ViewModels;
 
 /// <summary>
-/// The global shortcuts (macOS AppModel, "Global shortcut"): <c>globalHotKeyWindows</c> starts or stops a recording and
-/// <c>globalPauseHotKeyWindows</c> pauses or resumes it, from any app and while the window is hidden. Registered at
+/// The global shortcuts (macOS AppModel, "Global shortcut"): <c>globalHotKeyWindows</c> starts or stops a recording,
+/// <c>globalPauseHotKeyWindows</c> pauses or resumes it and <c>globalMarkHotKeyWindows</c> marks its current moment
+/// (<see cref="MarkMoment"/>), from any app and while the window is hidden. Registered at
 /// launch once the settings are loaded, again when Settings › Shortcuts changes them, off while a recorder there takes a
 /// new one, and unregistered at <see cref="Shutdown"/>. UI thread only (<see cref="GlobalHotKeys"/> lives on it).
 /// </summary>
@@ -14,11 +15,13 @@ public sealed partial class AppViewModel
 {
     private const int RecordHotKeyId = 1;
     private const int PauseHotKeyId = 2;
+    private const int MarkHotKeyId = 3;
 
     private GlobalHotKeys? _hotKeys;
     private bool _capturingHotKey;
     private string? _hotKeyError;
     private string? _pauseHotKeyError;
+    private string? _markHotKeyError;
 
     /// <summary>Why the global record shortcut could not be registered; null when registered or off.</summary>
     public string? HotKeyError
@@ -32,6 +35,13 @@ public sealed partial class AppViewModel
     {
         get => _pauseHotKeyError;
         private set => SetProperty(ref _pauseHotKeyError, value);
+    }
+
+    /// <summary>Why the global Mark moment shortcut could not be registered; null when registered or off.</summary>
+    public string? MarkHotKeyError
+    {
+        get => _markHotKeyError;
+        private set => SetProperty(ref _markHotKeyError, value);
     }
 
     /// <summary>A recorder in Settings › Shortcuts is taking a new shortcut: the registered ones are off meanwhile.</summary>
@@ -92,6 +102,8 @@ public sealed partial class AppViewModel
         HotKeyError = Register(RecordHotKeyId, Settings.GlobalHotKeyEnabled && !_capturingHotKey ? Settings.GlobalHotKeyWindows : null);
         PauseHotKeyError = Register(
             PauseHotKeyId, Settings.GlobalPauseHotKeyEnabled && !_capturingHotKey ? Settings.GlobalPauseHotKeyWindows : null);
+        MarkHotKeyError = Register(
+            MarkHotKeyId, Settings.GlobalMarkHotKeyEnabled && !_capturingHotKey ? Settings.GlobalMarkHotKeyWindows : null);
     }
 
     /// <summary>Replaces shortcut <paramref name="id"/> with <paramref name="key"/> (null only unregisters); why it failed, or null.</summary>
@@ -114,7 +126,10 @@ public sealed partial class AppViewModel
         };
     }
 
-    /// <summary>Inside the shortcuts' window procedure: the action runs after it (macOS toggleRecording and togglePause).</summary>
+    /// <summary>
+    /// Inside the shortcuts' window procedure: the action runs after it (macOS toggleRecording, togglePause and
+    /// markMoment).
+    /// </summary>
     private void OnHotKeyPressed(int id)
     {
         Trace($"hot key {id} pressed");
@@ -128,6 +143,9 @@ public sealed partial class AppViewModel
                 case PauseHotKeyId:
                     _ = TogglePauseAsync();
                     break;
+                case MarkHotKeyId:
+                    MarkMoment();
+                    break;
             }
         });
     }
@@ -137,5 +155,7 @@ public sealed partial class AppViewModel
         old.GlobalHotKeyWindows != updated.GlobalHotKeyWindows
         || old.GlobalHotKeyEnabled != updated.GlobalHotKeyEnabled
         || old.GlobalPauseHotKeyWindows != updated.GlobalPauseHotKeyWindows
-        || old.GlobalPauseHotKeyEnabled != updated.GlobalPauseHotKeyEnabled;
+        || old.GlobalPauseHotKeyEnabled != updated.GlobalPauseHotKeyEnabled
+        || old.GlobalMarkHotKeyWindows != updated.GlobalMarkHotKeyWindows
+        || old.GlobalMarkHotKeyEnabled != updated.GlobalMarkHotKeyEnabled;
 }

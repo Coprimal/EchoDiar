@@ -78,6 +78,10 @@
     <value>AI 回答语言</value>
     <comment>AI answer language</comment>
   </data>
+  <data name="AIApps" xml:space="preserve">
+    <value>AI 应用</value>
+    <comment>AI apps</comment>
+  </data>
   <data name="AIModelsSummariesAndChat" xml:space="preserve">
     <value>AI 模型（摘要和聊天）</value>
     <comment>AI models (summaries and chat)</comment>
@@ -97,6 +101,10 @@
   <data name="APIKeys" xml:space="preserve">
     <value>API 密钥</value>
     <comment>API Keys</comment>
+  </data>
+  <data name="ATemplateShapesTheSectionsOfNewSummariesTheOutputFormatRules" xml:space="preserve">
+    <value>模板决定新摘要包含哪些部分。输出格式规则始终适用。</value>
+    <comment>A template shapes the sections of new summaries. The output format rules always apply.</comment>
   </data>
   <data name="About" xml:space="preserve">
     <value>关于</value>
@@ -137,6 +145,18 @@
   <data name="AddEndpoint" xml:space="preserve">
     <value>添加端点</value>
     <comment>Add Endpoint</comment>
+  </data>
+  <data name="AddItToClaudeDesktopSConfigFileThenRestartClaudeDesktop" xml:space="preserve">
+    <value>将其添加到 Claude Desktop 的配置文件中，然后重新启动 Claude Desktop。</value>
+    <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
+  </data>
+  <data name="AddPrompt" xml:space="preserve">
+    <value>添加提示词</value>
+    <comment>Add Prompt</comment>
+  </data>
+  <data name="AddTemplate" xml:space="preserve">
+    <value>添加模板</value>
+    <comment>Add Template</comment>
   </data>
   <data name="Added" xml:space="preserve">
     <value>已添加</value>
@@ -186,6 +206,10 @@
     <value>允许…</value>
     <comment>Allow…</comment>
   </data>
+  <data name="AllowAIAppsToReadYourLibraryMCP" xml:space="preserve">
+    <value>允许 AI 应用读取你的资料库（MCP）</value>
+    <comment>Allow AI apps to read your library (MCP)</comment>
+  </data>
   <data name="AllowCamera" xml:space="preserve">
     <value>允许使用摄像头</value>
     <comment>Allow Camera</comment>
@@ -229,6 +253,14 @@
   <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
     <value>“始终录制”仅在浏览器最前面窗口的标题显示该服务的会议时适用。EchoDiar 读取的是该窗口，而不是正在使用麦克风的标签页，因此其他情况下会询问。</value>
     <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
+  <data name="AlwaysWorksEvenWithURLCommandsOff" xml:space="preserve">
+    <value>始终有效，即使 URL 命令已关闭。</value>
+    <comment>Always works, even with URL commands off.</comment>
+  </data>
+  <data name="AnAIAppYouConnectCanListSearchAndReadYourTranscriptsSummarie" xml:space="preserve">
+    <value>你连接的 AI 应用可以列出、搜索和读取你的转写文本、摘要和笔记。只读：它永远无法录制、更改或删除任何内容。</value>
+    <comment>An AI app you connect can list, search and read your transcripts, summaries and notes. Read only: it can never record, change or delete anything.</comment>
   </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>正在生成回答。</value>
@@ -281,6 +313,10 @@
   <data name="AnswersQuestionsAboutAllYourTranscribedConversationsCitingTh_2" xml:space="preserve">
     <value>回答关于你所有已转写对话的问题，并注明出处对话和时间点。除非你选择 API 嵌入服务，否则索引会保留在这台电脑上。</value>
     <comment>Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this PC unless you pick an API embedder.</comment>
+  </data>
+  <data name="AnyAppOrWebPageCanOpenTheseLinksSoTheyAreOffByDefault" xml:space="preserve">
+    <value>任何应用或网页都可以打开这些链接，因此它们默认关闭。</value>
+    <comment>Any app or web page can open these links, so they are off by default.</comment>
   </data>
   <data name="ApiKeyHeader" xml:space="preserve">
     <value>api-key 标头</value>
@@ -698,6 +734,10 @@
     <value>选择要录制的内容和语言</value>
     <comment>Choose what to record and the language</comment>
   </data>
+  <data name="ClaudeDesktop" xml:space="preserve">
+    <value>Claude Desktop</value>
+    <comment>Claude Desktop</comment>
+  </data>
   <data name="ClearSearch" xml:space="preserve">
     <value>清除搜索</value>
     <comment>Clear search</comment>
@@ -858,6 +898,10 @@
     <value>拷贝为提示词</value>
     <comment>Copy as prompt</comment>
   </data>
+  <data name="CopyConfigForClaudeDesktop" xml:space="preserve">
+    <value>拷贝 Claude Desktop 配置</value>
+    <comment>Copy config for Claude Desktop</comment>
+  </data>
   <data name="CopyConsentMessage" xml:space="preserve">
     <value>拷贝告知消息</value>
     <comment>Copy consent message</comment>
@@ -893,6 +937,10 @@
   <data name="CouldNotCheckForUpdates" xml:space="preserve">
     <value>无法检查更新</value>
     <comment>Could not check for updates</comment>
+  </data>
+  <data name="CouldNotExportTheConversation" xml:space="preserve">
+    <value>无法导出对话。</value>
+    <comment>Could not export the conversation.</comment>
   </data>
   <data name="CouldNotInstallTheUpdate" xml:space="preserve">
     <value>无法安装更新</value>
@@ -977,6 +1025,10 @@
   <data name="DefaultLanguage" xml:space="preserve">
     <value>默认语言</value>
     <comment>Default language</comment>
+  </data>
+  <data name="DefaultTemplate" xml:space="preserve">
+    <value>默认模板</value>
+    <comment>Default template</comment>
   </data>
   <data name="DefaultTranscriptionModel" xml:space="preserve">
     <value>默认转写模型</value>
@@ -1226,6 +1278,10 @@
     <value>下载…</value>
     <comment>Download…</comment>
   </data>
+  <data name="DraftTheAgendaForTheNextMeetingFromTheOpenQuestionsTheAction" xml:space="preserve">
+    <value>根据未解决的问题、待办事项和尚未讨论完的议题，草拟下次会议的议程。</value>
+    <comment>Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.</comment>
+  </data>
   <data name="EarlierChatsAcrossConversations" xml:space="preserve">
     <value>跨对话的之前聊天</value>
     <comment>Earlier chats across conversations</comment>
@@ -1374,6 +1430,14 @@
     <value>编辑日程</value>
     <comment>Edit Event</comment>
   </data>
+  <data name="EditPrompt" xml:space="preserve">
+    <value>编辑提示词</value>
+    <comment>Edit Prompt</comment>
+  </data>
+  <data name="EditTemplate" xml:space="preserve">
+    <value>编辑模板</value>
+    <comment>Edit Template</comment>
+  </data>
   <data name="Edit_2" xml:space="preserve">
     <value>编辑…</value>
     <comment>Edit…</comment>
@@ -1459,8 +1523,8 @@
     <comment>Expanded</comment>
   </data>
   <data name="Export" xml:space="preserve">
-    <value>导出…</value>
-    <comment>Export…</comment>
+    <value>导出</value>
+    <comment>Export</comment>
   </data>
   <data name="ExportVideo" xml:space="preserve">
     <value>导出视频</value>
@@ -1470,9 +1534,17 @@
     <value>导出视频…</value>
     <comment>Export video…</comment>
   </data>
+  <data name="Export_2" xml:space="preserve">
+    <value>导出…</value>
+    <comment>Export…</comment>
+  </data>
   <data name="Exporting" xml:space="preserve">
     <value>正在导出…</value>
     <comment>Exporting…</comment>
+  </data>
+  <data name="ExternalAccess" xml:space="preserve">
+    <value>外部访问</value>
+    <comment>External access</comment>
   </data>
   <data name="ExtraHeaders" xml:space="preserve">
     <value>额外标头</value>
@@ -1522,6 +1594,10 @@
     <value>悬浮指示器</value>
     <comment>Floating indicator</comment>
   </data>
+  <data name="FollowUpEmail" xml:space="preserve">
+    <value>跟进邮件</value>
+    <comment>Follow-up email</comment>
+  </data>
   <data name="ForExample" xml:space="preserve">
     <value>例如：</value>
     <comment>For example:</comment>
@@ -1570,6 +1646,10 @@
     <value>全局聊天</value>
     <comment>Global Chat</comment>
   </data>
+  <data name="GlobalMarkMomentShortcut" xml:space="preserve">
+    <value>全局标记时间点快捷键</value>
+    <comment>Global mark moment shortcut</comment>
+  </data>
   <data name="GlobalPauseShortcut" xml:space="preserve">
     <value>全局暂停快捷键</value>
     <comment>Global pause shortcut</comment>
@@ -1577,6 +1657,10 @@
   <data name="GlobalRecordShortcut" xml:space="preserve">
     <value>全局录制快捷键</value>
     <comment>Global record shortcut</comment>
+  </data>
+  <data name="GoToThisMoment" xml:space="preserve">
+    <value>转到此时刻</value>
+    <comment>Go to this moment</comment>
   </data>
   <data name="GrantAccess" xml:space="preserve">
     <value>授予权限</value>
@@ -1758,6 +1842,14 @@
     <value>正在安装更新… {0}%</value>
     <comment>Installing the update… %lld%%</comment>
   </data>
+  <data name="Instructions" xml:space="preserve">
+    <value>指令</value>
+    <comment>Instructions</comment>
+  </data>
+  <data name="Interview" xml:space="preserve">
+    <value>面试</value>
+    <comment>Interview</comment>
+  </data>
   <data name="IsAlreadyUsedByAnotherAppPickAnotherShortcut" xml:space="preserve">
     <value>{0} 已被其他应用使用。请选择其他快捷键。</value>
     <comment>%@ is already used by another app. Pick another shortcut.</comment>
@@ -1769,6 +1861,10 @@
   <data name="IsStarting" xml:space="preserve">
     <value>{0} 即将开始</value>
     <comment>%@ is starting</comment>
+  </data>
+  <data name="IsTheGlobalMarkMomentShortcut" xml:space="preserve">
+    <value>{0} 是全局标记时间点快捷键。</value>
+    <comment>%@ is the global mark moment shortcut.</comment>
   </data>
   <data name="IsTheGlobalPauseShortcut" xml:space="preserve">
     <value>{0} 是全局暂停快捷键。</value>
@@ -1837,6 +1933,14 @@
   <data name="LLMTranscriptionTimestampsApproximate" xml:space="preserve">
     <value>LLM 转写 — 时间戳为近似值。</value>
     <comment>LLM transcription — timestamps approximate.</comment>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>标签</value>
+    <comment>Label</comment>
+  </data>
+  <data name="LabelForTheMomentAt" xml:space="preserve">
+    <value>{0} 处时间点的标签</value>
+    <comment>Label for the moment at %@</comment>
   </data>
   <data name="LabelsEachVoiceInTheMeetingAudioSpeaker12OffTheMeetingAudioI" xml:space="preserve">
     <value>为会议音频中的每个声音添加标签：说话人 1、2、… 关闭时：会议音频视为一个说话人。</value>
@@ -1909,6 +2013,10 @@
   <data name="LeavesThisPC_2" xml:space="preserve">
     <value>离开这台电脑</value>
     <comment>Leaves this PC</comment>
+  </data>
+  <data name="Lecture" xml:space="preserve">
+    <value>讲座</value>
+    <comment>Lecture</comment>
   </data>
   <data name="Library" xml:space="preserve">
     <value>资料库</value>
@@ -2110,6 +2218,30 @@
     <value>生成新摘要；之前的摘要会保留在版本菜单中</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
   </data>
+  <data name="MarkMoment" xml:space="preserve">
+    <value>标记时间点</value>
+    <comment>Mark moment</comment>
+  </data>
+  <data name="MarkThisMoment" xml:space="preserve">
+    <value>标记此时间点</value>
+    <comment>Mark this moment</comment>
+  </data>
+  <data name="MarkThisMoment_2" xml:space="preserve">
+    <value>标记此时间点（{0}）</value>
+    <comment>Mark this moment (%@)</comment>
+  </data>
+  <data name="Markdown" xml:space="preserve">
+    <value>Markdown…</value>
+    <comment>Markdown…</comment>
+  </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingFromAnyApp" xml:space="preserve">
+    <value>在任意应用中标记录音的当前时间点。</value>
+    <comment>Marks the current moment of the recording from any app.</comment>
+  </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingInEchoDiar" xml:space="preserve">
+    <value>在 EchoDiar 中标记录音的当前时间点。</value>
+    <comment>Marks the current moment of the recording in EchoDiar.</comment>
+  </data>
   <data name="Me" xml:space="preserve">
     <value>我</value>
     <comment>Me</comment>
@@ -2238,6 +2370,18 @@
     <value>在这台电脑上运行的模型，用于摘要和聊天。</value>
     <comment>Models that run on this PC, for summaries and chat.</comment>
   </data>
+  <data name="MomentMarked" xml:space="preserve">
+    <value>已标记时间点</value>
+    <comment>Moment marked</comment>
+  </data>
+  <data name="MomentMarked_2" xml:space="preserve">
+    <value>已标记时间点。</value>
+    <comment>Moment marked.</comment>
+  </data>
+  <data name="Moments" xml:space="preserve">
+    <value>时间点</value>
+    <comment>Moments</comment>
+  </data>
   <data name="Monthly" xml:space="preserve">
     <value>每月</value>
     <comment>Monthly</comment>
@@ -2354,6 +2498,14 @@
     <value>新建日程…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewPrompt" xml:space="preserve">
+    <value>新建提示词</value>
+    <comment>New Prompt</comment>
+  </data>
+  <data name="NewTemplate" xml:space="preserve">
+    <value>新建模板</value>
+    <comment>New Template</comment>
+  </data>
   <data name="NewTerm" xml:space="preserve">
     <value>新术语</value>
     <comment>New term</comment>
@@ -2361,6 +2513,10 @@
   <data name="NextMatch" xml:space="preserve">
     <value>下一个结果</value>
     <comment>Next match</comment>
+  </data>
+  <data name="NextMeetingAgenda" xml:space="preserve">
+    <value>下次会议议程</value>
+    <comment>Next meeting agenda</comment>
   </data>
   <data name="NextPage" xml:space="preserve">
     <value>下一页</value>
@@ -2462,6 +2618,10 @@
     <value>无结果</value>
     <comment>No results</comment>
   </data>
+  <data name="NoSavedPromptsYet" xml:space="preserve">
+    <value>还没有已存储的提示词。</value>
+    <comment>No saved prompts yet.</comment>
+  </data>
   <data name="NoScreenRecordingAtThisPoint" xml:space="preserve">
     <value>此时间点没有屏幕录制</value>
     <comment>No screen recording at this point</comment>
@@ -2485,6 +2645,10 @@
   <data name="NoSystemAudio" xml:space="preserve">
     <value>没有系统音频</value>
     <comment>No system audio</comment>
+  </data>
+  <data name="NoTemplatesYet" xml:space="preserve">
+    <value>还没有模板。</value>
+    <comment>No templates yet.</comment>
   </data>
   <data name="NoTranscriptYet" xml:space="preserve">
     <value>还没有转写文本。</value>
@@ -2550,6 +2714,14 @@
     <value>未转写</value>
     <comment>Not transcribed</comment>
   </data>
+  <data name="Notes" xml:space="preserve">
+    <value>笔记</value>
+    <comment>Notes</comment>
+  </data>
+  <data name="NotesPosition" xml:space="preserve">
+    <value>笔记位置</value>
+    <comment>Notes position</comment>
+  </data>
   <data name="NothingIsSentToUntilYouConfirm" xml:space="preserve">
     <value>在你确认之前，不会向 {0} 发送任何内容。</value>
     <comment>Nothing is sent to %@ until you confirm.</comment>
@@ -2574,6 +2746,10 @@
     <value>无需下载。排序比上方的模型粗略。</value>
     <comment>Nothing to download. Rougher ranking than the models above.</comment>
   </data>
+  <data name="NothingWasMarkedNoRecordingIsRunning" xml:space="preserve">
+    <value>未标记任何内容：当前没有正在进行的录音。</value>
+    <comment>Nothing was marked: no recording is running.</comment>
+  </data>
   <data name="NotificationsAreOffForEchoDiarInSystemSettings" xml:space="preserve">
     <value>EchoDiar 的通知已在“系统设置”中关闭。</value>
     <comment>Notifications are off for EchoDiar in System Settings.</comment>
@@ -2597,6 +2773,10 @@
   <data name="Off" xml:space="preserve">
     <value>关闭</value>
     <comment>Off</comment>
+  </data>
+  <data name="OffByDefaultAIAppsReachEchoDiarThroughItsMCPServer" xml:space="preserve">
+    <value>默认关闭。AI 应用通过 EchoDiar 的 MCP 服务器访问它。</value>
+    <comment>Off by default. AI apps reach EchoDiar through its MCP server.</comment>
   </data>
   <data name="OffEachCatchUpAddsWhatWasSaidSinceThePreviousOneOnEachOneRea" xml:space="preserve">
     <value>关闭：每次回顾只补充上次之后说的内容。打开：每次都重新读取整段录音。</value>
@@ -2666,6 +2846,10 @@
     <value>每天一次，将超过以下时长的已转写对话移到废纸篓。</value>
     <comment>Once a day, moves transcribed conversations older than the age below to the Trash.</comment>
   </data>
+  <data name="OneOnOne" xml:space="preserve">
+    <value>一对一会议</value>
+    <comment>One-on-one</comment>
+  </data>
   <data name="OnePerLineNameValueSavedInTheSettingsFilePutAPIKeysInTheAPIK" xml:space="preserve">
     <value>每行一个，格式为“名称: 值”。保存在设置文件中：请将 API 密钥填入“API 密钥”栏。</value>
     <comment>One per line, Name: value. Saved in the settings file: put API keys in the API key field.</comment>
@@ -2697,6 +2881,10 @@
   <data name="Open" xml:space="preserve">
     <value>打开</value>
     <comment>Open</comment>
+  </data>
+  <data name="OpenAConversation" xml:space="preserve">
+    <value>打开一个对话</value>
+    <comment>Open a conversation</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode 会拒绝所有工具，但你的 OpenCode 配置中的 MCP 服务器仍会启动（其工具会被拒绝）。</value>
@@ -2781,6 +2969,18 @@
   <data name="OutputApprox" xml:space="preserve">
     <value>{0} + 输出（约）</value>
     <comment>%@ + output (approx.)</comment>
+  </data>
+  <data name="PDF" xml:space="preserve">
+    <value>PDF…</value>
+    <comment>PDF…</comment>
+  </data>
+  <data name="Panel" xml:space="preserve">
+    <value>面板</value>
+    <comment>Panel</comment>
+  </data>
+  <data name="PanelShowsNotesBesideSummaryAndChatWithAButtonTabShowsNotesA" xml:space="preserve">
+    <value>面板：在摘要和聊天旁显示笔记，并提供一个按钮；标签页：将笔记显示为一个标签页。</value>
+    <comment>Panel shows Notes beside Summary and Chat, with a button; Tab shows Notes as a tab.</comment>
   </data>
   <data name="ParakeetTranscription" xml:space="preserve">
     <value>Parakeet 转写</value>
@@ -2890,6 +3090,10 @@
     <value>从此处播放</value>
     <comment>Play from here</comment>
   </data>
+  <data name="PlayFromThisMoment" xml:space="preserve">
+    <value>从此时间点播放</value>
+    <comment>Play from this moment</comment>
+  </data>
   <data name="PlayPauseTheTranscriptAudio" xml:space="preserve">
     <value>播放 / 暂停转写文本的音频</value>
     <comment>Play / Pause the transcript audio</comment>
@@ -2957,6 +3161,14 @@
   <data name="PricesAreApproximateListPricesPerAudioHourTheMicAndSystemCha" xml:space="preserve">
     <value>价格为每音频小时的大致标价；麦克风声道和系统声道会分别发送和计费。</value>
     <comment>Prices are approximate list prices per audio hour; the mic and system channels are sent and billed separately.</comment>
+  </data>
+  <data name="Prompt" xml:space="preserve">
+    <value>提示词</value>
+    <comment>Prompt</comment>
+  </data>
+  <data name="PromptsShownAsButtonsAboveTheChatTheBuiltInOnesAreAlwaysTher" xml:space="preserve">
+    <value>以按钮形式显示在聊天上方的提示词。内置提示词始终保留。</value>
+    <comment>Prompts shown as buttons above the chat. The built-in ones are always there.</comment>
   </data>
   <data name="ProviderModel" xml:space="preserve">
     <value>提供商/模型</value>
@@ -3045,6 +3257,10 @@
   <data name="RebuildIndex" xml:space="preserve">
     <value>重建索引</value>
     <comment>Rebuild index</comment>
+  </data>
+  <data name="RecapForAbsentees" xml:space="preserve">
+    <value>给缺席者的会议概要</value>
+    <comment>Recap for absentees</comment>
   </data>
   <data name="Reconnecting" xml:space="preserve">
     <value>正在重新连接…</value>
@@ -3314,6 +3530,10 @@
     <value>{0}：{1}</value>
     <comment>%@: %@</comment>
   </data>
+  <data name="SalesCall" xml:space="preserve">
+    <value>销售电话</value>
+    <comment>Sales call</comment>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>存储</value>
     <comment>Save</comment>
@@ -3337,6 +3557,10 @@
   <data name="Saved" xml:space="preserve">
     <value>已存储</value>
     <comment>Saved</comment>
+  </data>
+  <data name="SavedPrompts" xml:space="preserve">
+    <value>已存储的提示词</value>
+    <comment>Saved prompts</comment>
   </data>
   <data name="SavesTheStreamedTranscriptInsteadOfUploadingTheRecordingAgai" xml:space="preserve">
     <value>保存实时流式转写文本，停止后不再重新上传录音，因此只需支付流式传输费用。连接中断期间漏掉的部分会在停止后发送到 {0}，前后各带约 30 秒音频，每次暂停前后也一样，以便说话人保持原有标签。云端说话人分离服务单独计费。实时流模型可能不如 {1} 准确。</value>
@@ -3397,6 +3621,10 @@
   <data name="ScreenSharingInMeetingAppsShowsItToo" xml:space="preserve">
     <value>会议应用中的屏幕共享也会显示它。</value>
     <comment>Screen sharing in meeting apps shows it too.</comment>
+  </data>
+  <data name="ScriptsAndOtherAppsCanOpenEchodiarLinksTheRecordingLinksWork" xml:space="preserve">
+    <value>脚本和其他应用可以打开 echodiar:// 链接。录音链接仅在此选项开启时有效。</value>
+    <comment>Scripts and other apps can open echodiar:// links. The recording links work only while this is on.</comment>
   </data>
   <data name="Search" xml:space="preserve">
     <value>搜索</value>
@@ -3489,6 +3717,10 @@
   <data name="Settings_2" xml:space="preserve">
     <value>设置…</value>
     <comment>Settings…</comment>
+  </data>
+  <data name="Share" xml:space="preserve">
+    <value>共享…</value>
+    <comment>Share…</comment>
   </data>
   <data name="Sharper" xml:space="preserve">
     <value>更清晰</value>
@@ -3686,6 +3918,10 @@
     <value>上下排列</value>
     <comment>Stack Panes</comment>
   </data>
+  <data name="Standup" xml:space="preserve">
+    <value>站会</value>
+    <comment>Standup</comment>
+  </data>
   <data name="Start" xml:space="preserve">
     <value>开始</value>
     <comment>Start</comment>
@@ -3693,6 +3929,10 @@
   <data name="StartAFreshChat" xml:space="preserve">
     <value>开始新聊天</value>
     <comment>Start a fresh chat</comment>
+  </data>
+  <data name="StartOrStopRecording" xml:space="preserve">
+    <value>开始或停止录音</value>
+    <comment>Start or stop recording</comment>
   </data>
   <data name="StartRecording" xml:space="preserve">
     <value>开始录音</value>
@@ -3709,6 +3949,10 @@
   <data name="StartsOrStopsRecordingFromAnyApp" xml:space="preserve">
     <value>在任意应用中开始或停止录音。</value>
     <comment>Starts or stops recording from any app.</comment>
+  </data>
+  <data name="StartsRecordingInEchoDiarAsRecordDoes" xml:space="preserve">
+    <value>在 EchoDiar 中开始录音，与“录制”相同。</value>
+    <comment>Starts recording in EchoDiar, as Record does.</comment>
   </data>
   <data name="StepLldOfLld" xml:space="preserve">
     <value>第 {0} 步，共 {1} 步</value>
@@ -3818,6 +4062,10 @@
     <value>停止下载模型、检查更新以及云端和 CLI 提供商。这台电脑上的设备端模型和本地服务器仍可正常使用。</value>
     <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
   </data>
+  <data name="StopsTheRecordingInEchoDiar" xml:space="preserve">
+    <value>停止 EchoDiar 中的录音。</value>
+    <comment>Stops the recording in EchoDiar.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>存储空间</value>
     <comment>Storage</comment>
@@ -3833,6 +4081,10 @@
   <data name="StreamsTo" xml:space="preserve">
     <value>流式传输到 {0}</value>
     <comment>Streams to %@</comment>
+  </data>
+  <data name="SubtitlesSRT" xml:space="preserve">
+    <value>字幕（SRT）…</value>
+    <comment>Subtitles (SRT)…</comment>
   </data>
   <data name="Summarize" xml:space="preserve">
     <value>生成摘要</value>
@@ -3906,6 +4158,10 @@
     <value>系统模型 — 语言资源按需安装。“自动”使用默认语言（不检测语言）。</value>
     <comment>System model — language assets installed on demand. Auto uses the default language (no language detection).</comment>
   </data>
+  <data name="Tab" xml:space="preserve">
+    <value>标签页</value>
+    <comment>Tab</comment>
+  </data>
   <data name="TellSpeakersApart" xml:space="preserve">
     <value>区分说话人</value>
     <comment>Tell speakers apart</comment>
@@ -3917,6 +4173,10 @@
   <data name="TellThePeopleYouRecordYouAreResponsibleForTheirConsent" xml:space="preserve">
     <value>请告知你录制的对象。你需要负责取得他们的同意。</value>
     <comment>Tell the people you record. You are responsible for their consent.</comment>
+  </data>
+  <data name="TemplateOfTheSummary" xml:space="preserve">
+    <value>摘要模板</value>
+    <comment>Template of the summary</comment>
   </data>
   <data name="Test" xml:space="preserve">
     <value>测试</value>
@@ -4178,6 +4438,10 @@
     <value>屏幕录制已在中途停止</value>
     <comment>The screen was recorded until it stopped</comment>
   </data>
+  <data name="TheSectionsTheSummaryHasAndWhatGoesInEach" xml:space="preserve">
+    <value>摘要包含哪些部分，以及每个部分写什么。</value>
+    <comment>The sections the summary has and what goes in each.</comment>
+  </data>
   <data name="TheSelectedAppStoppedPlayingAudioBeforeRecordingCouldResume" xml:space="preserve">
     <value>所选应用在录音继续之前停止了播放音频。</value>
     <comment>The selected app stopped playing audio before recording could resume.</comment>
@@ -4261,6 +4525,10 @@
   <data name="ThereIsNotEnoughFreeDiskSpaceToRecord" xml:space="preserve">
     <value>没有足够的可用磁盘空间来录音。</value>
     <comment>There is not enough free disk space to record.</comment>
+  </data>
+  <data name="TheseNotesCanTBeReadSoTheyCanTBeEdited" xml:space="preserve">
+    <value>无法读取这些笔记，因此无法编辑。</value>
+    <comment>These notes can’t be read, so they can’t be edited.</comment>
   </data>
   <data name="TheyAreMovedToTheRecycleBinTheAudioStaysSoTheConversationsCa" xml:space="preserve">
     <value>它们会移到回收站。音频会保留，因此可以重新转写这些对话。</value>
@@ -4574,6 +4842,14 @@
     <value>输入模型 ID 并按下回车键，或载入模型以从中选择。</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
   </data>
+  <data name="URLCommands" xml:space="preserve">
+    <value>URL 命令</value>
+    <comment>URL commands</comment>
+  </data>
+  <data name="URLCommandsCanStartAndStopRecording" xml:space="preserve">
+    <value>URL 命令可以开始和停止录音</value>
+    <comment>URL commands can start and stop recording</comment>
+  </data>
   <data name="UnavailableDevice" xml:space="preserve">
     <value>不可用的设备</value>
     <comment>Unavailable device</comment>
@@ -4702,6 +4978,10 @@
     <value>用于新的摘要。“摘要”标签页中的模型菜单也可以更改它。</value>
     <comment>Used for new summaries. The model menu in the Summary tab changes it too.</comment>
   </data>
+  <data name="UsedForNewSummariesTheTemplateMenuInTheSummaryTabPicksAnothe" xml:space="preserve">
+    <value>用于新的摘要。“摘要”标签页中的模板菜单可为单个对话选择其他模板。</value>
+    <comment>Used for new summaries. The template menu in the Summary tab picks another for one conversation.</comment>
+  </data>
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>用于“聊天”标签页和“资料库聊天”中的提问。“聊天”标签页中的模型菜单也可以更改它。</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
@@ -4810,9 +5090,17 @@
     <value>每周</value>
     <comment>Weekly</comment>
   </data>
+  <data name="WeeklyReview" xml:space="preserve">
+    <value>每周回顾</value>
+    <comment>Weekly review</comment>
+  </data>
   <data name="WelcomeToEchoDiar" xml:space="preserve">
     <value>欢迎使用 EchoDiar</value>
     <comment>Welcome to EchoDiar</comment>
+  </data>
+  <data name="WhatAConnectedAIAppReadsMayBeSentToThatAppSOwnAIProviderTran" xml:space="preserve">
+    <value>已连接的 AI 应用读取的内容可能会发送给该应用自己的 AI 提供商。转写文本包含他人说的话：请告知你录制的对象。</value>
+    <comment>What a connected AI app reads may be sent to that app's own AI provider. Transcripts hold other people's words: tell the people you record.</comment>
   </data>
   <data name="WhatAreMyOpenActionItems" xml:space="preserve">
     <value>我还有哪些未完成的待办事项？</value>
@@ -4914,6 +5202,14 @@
     <value>现在将删除：{0} 个对话</value>
     <comment>Would delete now: %lld conversations</comment>
   </data>
+  <data name="WriteAShortFollowUpEmailToTheParticipantsThankThemListTheDec" xml:space="preserve">
+    <value>给参会者写一封简短的跟进邮件：感谢他们，列出各项决定、待办事项（含负责人和日期）以及后续步骤。</value>
+    <comment>Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps.</comment>
+  </data>
+  <data name="WriteAShortRecapOfThisMeetingForSomeoneWhoMissedItWhatWasDis" xml:space="preserve">
+    <value>为错过这次会议的人写一份简短的会议概要：讨论了什么、做出了哪些决定，以及他们需要做什么。</value>
+    <comment>Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do.</comment>
+  </data>
   <data name="WritingTheCatchUp" xml:space="preserve">
     <value>正在撰写回顾…</value>
     <comment>Writing the catch-up…</comment>
@@ -4938,9 +5234,17 @@
     <value>你的对话尚未编入索引。</value>
     <comment>Your conversations are not indexed yet.</comment>
   </data>
+  <data name="YourNotesTheNextSummaryTakesThemIntoAccount" xml:space="preserve">
+    <value>你的笔记。下一次摘要会将其考虑在内。</value>
+    <comment>Your notes. The next summary takes them into account.</comment>
+  </data>
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>已达到你的 {0} 套餐的实时会话上限。</value>
     <comment>Your %@ plan's limit on live sessions was reached.</comment>
+  </data>
+  <data name="YourTemplates" xml:space="preserve">
+    <value>你的模板</value>
+    <comment>Your templates</comment>
   </data>
   <data name="ZoomGoogleMeetMicrosoftTeamsOrWebexLinkInTheEvent" xml:space="preserve">
     <value>日程中包含 Zoom、Google Meet、Microsoft Teams 或 Webex 链接。</value>

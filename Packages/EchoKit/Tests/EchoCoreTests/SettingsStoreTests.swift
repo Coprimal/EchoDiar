@@ -49,6 +49,9 @@ struct SettingsStoreTests {
             #expect(!store.load().offlineMode)
             #expect(store.load().vocabulary.isEmpty)
             #expect(!store.load().callSpeakerNames)
+            #expect(store.load().notesPosition == .panel)
+            #expect(!store.load().notesPanelShown)
+            #expect(store.load().notesPanelFraction == 0.6)
             #expect(FileManager.default.fileExists(atPath: store.fileURL.path))
         }
     }
@@ -208,6 +211,16 @@ struct SettingsStoreTests {
     @Test func transcriptVideoLayoutHiddenRoundTrips() throws {
         let data = try JSONEncoder().encode(AppSettings(transcriptVideoLayout: .hidden))
         #expect(try JSONDecoder().decode(AppSettings.self, from: data).transcriptVideoLayout == .hidden)
+    }
+
+    /// Notes shows as a panel unless the user picked the tab; a hand-edited split stays in `notesPanelFractionRange`.
+    @Test(arguments: [
+        (#"{"notesPosition":"sidebar","notesPanelFraction":5}"#, 0.8), (#"{"notesPanelFraction":-1}"#, 0.2),
+    ])
+    func notesSettingsAreNormalized(json: String, fraction: Double) throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        #expect(settings.notesPosition == .panel)
+        #expect(settings.notesPanelFraction == fraction)
     }
 
     /// The menu bar shows the file size while recording unless the user picked the icon alone or the elapsed time.

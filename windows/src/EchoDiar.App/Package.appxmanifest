@@ -5,10 +5,11 @@
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
   xmlns:virtualization="http://schemas.microsoft.com/appx/manifest/virtualization/windows10"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
-  IgnorableNamespaces="uap uap5 rescap desktop virtualization com systemai">
+  IgnorableNamespaces="uap uap5 rescap desktop desktop4 virtualization com systemai">
 
   <!-- Version = MARKETING_VERSION of project.yml + ".0" (scripts/bump-version.sh: macOS and Windows share one
        version). CI patches it: 0.0.<run number>.0 in CI builds, X.Y.Z.0 from the release tag. -->
@@ -78,6 +79,12 @@
             <uap5:ExecutionAlias Alias="echodiar.exe" />
           </uap5:AppExecutionAlias>
         </uap5:Extension>
+        <!-- echodiar://open?id=<uuid> and echodiar://record/start|stop|toggle (App AppUrl). -->
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="echodiar">
+            <uap:DisplayName>EchoDiar</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
         <!-- Launch at login (Settings > General, Platform LaunchAtLogin); off until the user turns it on. -->
         <uap5:Extension
           Category="windows.startupTask"
@@ -100,6 +107,32 @@
         <desktop:Extension Category="windows.toastNotificationActivation">
           <desktop:ToastNotificationActivation ToastActivatorCLSID="6656F0EB-4750-4DFE-AB6E-B1E287EF9BA0" />
         </desktop:Extension>
+      </Extensions>
+    </Application>
+    <!-- The read-only MCP server for AI clients (EchoDiar.Mcp, JSON-RPC on stdin/stdout): a console app reached only
+         through its alias, with no Start menu entry. PackageManifestTests guards the alias, which the copied client
+         config names. -->
+    <Application Id="Mcp"
+      Executable="EchoDiar.Mcp.exe"
+      EntryPoint="Windows.FullTrustApplication"
+      desktop4:Subsystem="console"
+      desktop4:SupportsMultipleInstances="true">
+      <uap:VisualElements
+        DisplayName="EchoDiar MCP"
+        Description="EchoDiar MCP server"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png"
+        AppListEntry="none" />
+      <Extensions>
+        <uap5:Extension
+          Category="windows.appExecutionAlias"
+          Executable="EchoDiar.Mcp.exe"
+          EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias desktop4:Subsystem="console">
+            <uap5:ExecutionAlias Alias="echodiar-mcp.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
       </Extensions>
     </Application>
   </Applications>

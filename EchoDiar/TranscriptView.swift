@@ -10,10 +10,10 @@ extension Notification.Name {
 
 /// One conversation inside the main window (its title, date, duration and size and Reveal in Finder are in the
 /// toolbar), in two columns split like the recording page: the transcript on the left (under the video, if any), the
-/// AI panel with its Summary | Catch-up | Chat tabs on the right, half and half at first, the gap between them dragging to resize.
+/// AI panel with its Summary | Catch-up | Chat | Notes tabs on the right, half and half at first, the gap between them dragging to resize.
 /// The transcript ends with a bar of playback, actions and speakers (click to rename). The segments are one selectable
-/// text; a click on a segment's timestamp or name plays from its start; Space plays or pauses. Playback lives here, so
-/// it goes on whichever tab the panel shows.
+/// text; a click on a segment's timestamp or name plays from its start; Space plays or pauses. The marked moments are a
+/// row of chips above the segments. Playback lives here, so it goes on whichever tab the panel shows.
 struct TranscriptView: View {
     let conversation: Conversation
     let model: AppModel
@@ -109,7 +109,8 @@ struct TranscriptView: View {
         .onChange(of: model.pendingTranscriptTime) { showPendingTime() }
         .onChange(of: shownVersion) { applyShownVersion() }
         .onChange(of: model.settings.playbackChannels) { playback.setChannels(model.settings.playbackChannels) }
-        // Not while a speaker name is edited: the text field takes Space.
+        // Not while a speaker name is edited: the text field takes Space. A moment's label is edited in a popover, its
+        // own window, whose keys never post this.
         .onReceive(NotificationCenter.default.publisher(for: .togglePlayback)) { _ in
             guard playback.isReady, renaming == nil else { return }
             playback.togglePlay()
@@ -123,7 +124,7 @@ struct TranscriptView: View {
     }
 
     /// The AI panel's tabs, in order; Catch-up only for a conversation with catch-ups (`AIPanelView.shownTabs`).
-    static let tabs: [AppModel.DetailTab] = [.summary, .catchUp, .chat]
+    static let tabs: [AppModel.DetailTab] = [.summary, .catchUp, .chat, .notes]
 
     /// The transcript column above the AI panel instead of beside it (the toolbar's Stack Panes).
     private var stacked: Bool { model.settings.stackedPanes }
@@ -152,6 +153,7 @@ struct TranscriptView: View {
         case .summary: "Summary"
         case .catchUp: "Catch-up"
         case .chat: "Chat"
+        case .notes: "Notes"
         }
     }
 
@@ -161,6 +163,7 @@ struct TranscriptView: View {
         case .summary: Text(Image(systemName: "text.alignleft")).accessibilityLabel(Text(tabTitle(tab)))
         case .catchUp: Text(Image(systemName: "list.bullet.clipboard")).accessibilityLabel(Text(tabTitle(tab)))
         case .chat: Text(Image(systemName: "bubble.left.and.bubble.right")).accessibilityLabel(Text(tabTitle(tab)))
+        case .notes: Text(Image(systemName: "note.text")).accessibilityLabel(Text(tabTitle(tab)))
         }
     }
 
@@ -441,7 +444,8 @@ struct TranscriptView: View {
         }
         model.startAIJob(
             .summary, conversation: conversation, transcript: transcript, summary: nil, history: [],
-            provider: provider, model: model.aiModel(for: provider, purpose: .summary))
+            provider: provider, model: model.aiModel(for: provider, purpose: .summary),
+            template: model.summaryTemplateID(for: conversation.id))
     }
 
     /// Installed batch ASR models and configured cloud engines; picking one transcribes the conversation again with
@@ -727,6 +731,8 @@ struct TranscriptView: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 16)
             }
+            MomentsBar(folder: conversation.folder, model: model, help: "Play from this moment",
+                       topPadding: showsVersionMenu ? 8 : 12, onSelect: showMoment)
             Group {
                 if let shownText, shownTranscript?.segments.isEmpty == false {
                     TranscriptTextView(text: shownText, playback: playback, scrollTarget: $scrollTarget,
@@ -828,6 +834,20 @@ struct TranscriptView: View {
         case .compressing: return "Compressing the audio…"
         case .failed: return "The recording failed."
         default: return "No transcript yet."
+        }
+    }
+
+    // MARK: - Moments
+
+    /// Plays from the moment, its time kept within the media, and scrolls to the segment containing it (or the last
+    /// one starting before it).
+    private func showMoment(_ moment: Bookmark) {
+        var time = max(0, moment.time)
+        if playback.duration > 0 { time = min(time, playback.duration) }
+        if mediaPlayable { playback.play(from: time) }
+        if let segments = shownTranscript?.segments,
+           let segment = segments.last(where: { $0.start <= time }) ?? segments.first {
+            scrollTarget = segment.id
         }
     }
 
@@ -1052,7 +1072,10 @@ private struct SpeakerChipShape: ViewModifier {
 /// middle instead of the grip. `collapsedSecond`: the second pane is that long (a `CollapsedPanel`) and the first takes
 /// the rest; the split comes back as it was once it is nil again. With `setCollapsed`, dragging the gap on past the
 /// second pane's minimum, until it would be less than half of it, collapses it, and dragging the collapsed pane out as
-/// far expands it, the pointer then resizing it as usual.
+/// far expands it, the pointer then resizing it as usual. `hidesSecond`: the first pane takes the whole space, the gap
+/// and the second pane none, the first keeping its place in the view tree (its state stays). `initialFraction`: the
+/// first pane's share while no drag is in progress (a remembered split), in place of the half and half;
+/// `onResized` gets the share a drag ends with, kept in `fractionRange` when given.
 struct PaneSplit<First: View, Second: View>: View {
     let vertical: Bool
     let firstMinimum: CGFloat
@@ -1060,6 +1083,10 @@ struct PaneSplit<First: View, Second: View>: View {
     var lined = false
     var collapsedSecond: CGFloat?
     var setCollapsed: ((Bool) -> Void)?
+    var hidesSecond = false
+    var initialFraction: CGFloat? = nil
+    var onResized: ((CGFloat) -> Void)? = nil
+    var fractionRange: ClosedRange<CGFloat>? = nil
     @ViewBuilder let first: First
     @ViewBuilder let second: Second
     /// The first pane's share of the space without the gap.
@@ -1074,26 +1101,33 @@ struct PaneSplit<First: View, Second: View>: View {
     /// 9 pt for a line, so its 1 pt sits on the pixel grid.
     private var gap: CGFloat { lined ? 9 : 10 }
 
+    /// The first pane's share shown: `initialFraction` (when given) unless a drag is in progress.
+    private var shownFraction: CGFloat { dragStart == nil ? initialFraction ?? fraction : fraction }
+
     var body: some View {
         GeometryReader { geometry in
-            let total = max((vertical ? geometry.size.height : geometry.size.width) - gap, 0)
+            let extent = vertical ? geometry.size.height : geometry.size.width
+            let total = max(extent - gap, 0)
             // Whole points, so the gap and its grip lines sit on the pixel grid and both lines draw alike.
-            let length = collapsedSecond.map { max(total - $0, 0) }
-                ?? clamped(total * fraction, total: total).rounded()
+            let length = hidesSecond ? extent : collapsedSecond.map { max(total - $0, 0) }
+                ?? clamped(total * shownFraction, total: total).rounded()
             let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            // The same three panes hidden or not, so `first` is never built anew.
             layout {
                 first.frame(width: vertical ? nil : length, height: vertical ? length : nil)
                 // The same gap collapsed or not, so a drag that collapses or expands the second pane goes on.
                 resizeGap(length: length, total: total)
                 second.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(width: hidesSecond && !vertical ? 0 : nil, height: hidesSecond && vertical ? 0 : nil)
             }
         }
     }
 
     /// The gap that drags to resize the panes, with the resize pointer.
     private func resizeGap(length: CGFloat, total: CGFloat) -> some View {
-        Color.clear
-            .frame(width: vertical ? nil : gap, height: vertical ? gap : nil)
+        let thickness = hidesSecond ? 0 : gap
+        return Color.clear
+            .frame(width: vertical ? nil : thickness, height: vertical ? thickness : nil)
             .contentShape(Rectangle())
             // Draws only: the gap keeps the drag and the resize pointer.
             .overlay { Group { if lined { line } else { grip } }.allowsHitTesting(false) }
@@ -1104,7 +1138,7 @@ struct PaneSplit<First: View, Second: View>: View {
                     let start = dragStart ?? length
                     if dragStart == nil {
                         dragStart = start
-                        dragStartFraction = fraction
+                        dragStartFraction = shownFraction
                     }
                     let moved = vertical ? drag.translation.height : drag.translation.width
                     guard total > 0 else { return }
@@ -1117,8 +1151,17 @@ struct PaneSplit<First: View, Second: View>: View {
                         }
                     }
                     fraction = clamped(start + moved, total: total) / total
+                    if let fractionRange {
+                        fraction = min(max(fraction, fractionRange.lowerBound), fractionRange.upperBound)
+                    }
                 }
-                .onEnded { _ in dragStart = nil })
+                .onEnded { _ in
+                    if dragStart != nil { onResized?(fraction) }
+                    dragStart = nil
+                })
+            // The grip would draw past a zero-length gap.
+            .opacity(hidesSecond ? 0 : 1)
+            .allowsHitTesting(!hidesSecond)
     }
 
     /// Two parallel lines across the gap's middle, along the edges it moves: vertical between columns, horizontal

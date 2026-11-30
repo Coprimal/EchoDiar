@@ -78,6 +78,10 @@
     <value>Ngôn ngữ trả lời của AI</value>
     <comment>AI answer language</comment>
   </data>
+  <data name="AIApps" xml:space="preserve">
+    <value>Ứng dụng AI</value>
+    <comment>AI apps</comment>
+  </data>
   <data name="AIModelsSummariesAndChat" xml:space="preserve">
     <value>Mô hình AI (tóm tắt và trò chuyện)</value>
     <comment>AI models (summaries and chat)</comment>
@@ -97,6 +101,10 @@
   <data name="APIKeys" xml:space="preserve">
     <value>Khoá API</value>
     <comment>API Keys</comment>
+  </data>
+  <data name="ATemplateShapesTheSectionsOfNewSummariesTheOutputFormatRules" xml:space="preserve">
+    <value>Mẫu quyết định các phần của bản tóm tắt mới. Quy tắc định dạng đầu ra luôn được áp dụng.</value>
+    <comment>A template shapes the sections of new summaries. The output format rules always apply.</comment>
   </data>
   <data name="About" xml:space="preserve">
     <value>Giới thiệu</value>
@@ -137,6 +145,18 @@
   <data name="AddEndpoint" xml:space="preserve">
     <value>Thêm endpoint</value>
     <comment>Add Endpoint</comment>
+  </data>
+  <data name="AddItToClaudeDesktopSConfigFileThenRestartClaudeDesktop" xml:space="preserve">
+    <value>Thêm cấu hình này vào tệp cấu hình của Claude Desktop, rồi khởi động lại Claude Desktop.</value>
+    <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
+  </data>
+  <data name="AddPrompt" xml:space="preserve">
+    <value>Thêm lời nhắc</value>
+    <comment>Add Prompt</comment>
+  </data>
+  <data name="AddTemplate" xml:space="preserve">
+    <value>Thêm mẫu</value>
+    <comment>Add Template</comment>
   </data>
   <data name="Added" xml:space="preserve">
     <value>Đã thêm</value>
@@ -186,6 +206,10 @@
     <value>Cho phép…</value>
     <comment>Allow…</comment>
   </data>
+  <data name="AllowAIAppsToReadYourLibraryMCP" xml:space="preserve">
+    <value>Cho phép ứng dụng AI đọc thư viện của bạn (MCP)</value>
+    <comment>Allow AI apps to read your library (MCP)</comment>
+  </data>
   <data name="AllowCamera" xml:space="preserve">
     <value>Cho phép camera</value>
     <comment>Allow Camera</comment>
@@ -229,6 +253,14 @@
   <data name="AlwaysRecordAppliesOnlyWhenTheTitleOfTheBrowserSFrontWindowS" xml:space="preserve">
     <value>"Luôn ghi âm" chỉ áp dụng khi tiêu đề cửa sổ phía trước của trình duyệt hiển thị một cuộc họp của dịch vụ đó. EchoDiar đọc cửa sổ đó, không phải thẻ đang dùng micrô, nên trong các trường hợp khác sẽ hỏi.</value>
     <comment>"Always record" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.</comment>
+  </data>
+  <data name="AlwaysWorksEvenWithURLCommandsOff" xml:space="preserve">
+    <value>Luôn hoạt động, kể cả khi lệnh URL bị tắt.</value>
+    <comment>Always works, even with URL commands off.</comment>
+  </data>
+  <data name="AnAIAppYouConnectCanListSearchAndReadYourTranscriptsSummarie" xml:space="preserve">
+    <value>Ứng dụng AI bạn kết nối có thể liệt kê, tìm kiếm và đọc các bản chép lời, bản tóm tắt và ghi chú của bạn. Chỉ đọc: ứng dụng đó không bao giờ có thể ghi âm, thay đổi hay xoá bất cứ thứ gì.</value>
+    <comment>An AI app you connect can list, search and read your transcripts, summaries and notes. Read only: it can never record, change or delete anything.</comment>
   </data>
   <data name="AnAnswerIsBeingWritten" xml:space="preserve">
     <value>Đang viết câu trả lời.</value>
@@ -281,6 +313,10 @@
   <data name="AnswersQuestionsAboutAllYourTranscribedConversationsCitingTh_2" xml:space="preserve">
     <value>Trả lời câu hỏi về mọi cuộc hội thoại đã chép lời của bạn, kèm trích dẫn cuộc hội thoại và thời điểm. Chỉ mục được giữ trên máy tính này, trừ khi bạn chọn một trình nhúng qua API.</value>
     <comment>Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this PC unless you pick an API embedder.</comment>
+  </data>
+  <data name="AnyAppOrWebPageCanOpenTheseLinksSoTheyAreOffByDefault" xml:space="preserve">
+    <value>Bất kỳ ứng dụng hay trang web nào cũng có thể mở các liên kết này, nên chúng mặc định bị tắt.</value>
+    <comment>Any app or web page can open these links, so they are off by default.</comment>
   </data>
   <data name="ApiKeyHeader" xml:space="preserve">
     <value>Header api-key</value>
@@ -698,6 +734,10 @@
     <value>Chọn nội dung cần ghi âm và ngôn ngữ</value>
     <comment>Choose what to record and the language</comment>
   </data>
+  <data name="ClaudeDesktop" xml:space="preserve">
+    <value>Claude Desktop</value>
+    <comment>Claude Desktop</comment>
+  </data>
   <data name="ClearSearch" xml:space="preserve">
     <value>Xoá tìm kiếm</value>
     <comment>Clear search</comment>
@@ -858,6 +898,10 @@
     <value>Sao chép thành lời nhắc</value>
     <comment>Copy as prompt</comment>
   </data>
+  <data name="CopyConfigForClaudeDesktop" xml:space="preserve">
+    <value>Sao chép cấu hình cho Claude Desktop</value>
+    <comment>Copy config for Claude Desktop</comment>
+  </data>
   <data name="CopyConsentMessage" xml:space="preserve">
     <value>Sao chép lời xin đồng ý</value>
     <comment>Copy consent message</comment>
@@ -893,6 +937,10 @@
   <data name="CouldNotCheckForUpdates" xml:space="preserve">
     <value>Không thể kiểm tra bản cập nhật</value>
     <comment>Could not check for updates</comment>
+  </data>
+  <data name="CouldNotExportTheConversation" xml:space="preserve">
+    <value>Không thể xuất cuộc hội thoại.</value>
+    <comment>Could not export the conversation.</comment>
   </data>
   <data name="CouldNotInstallTheUpdate" xml:space="preserve">
     <value>Không thể cài đặt bản cập nhật</value>
@@ -977,6 +1025,10 @@
   <data name="DefaultLanguage" xml:space="preserve">
     <value>Ngôn ngữ mặc định</value>
     <comment>Default language</comment>
+  </data>
+  <data name="DefaultTemplate" xml:space="preserve">
+    <value>Mẫu mặc định</value>
+    <comment>Default template</comment>
   </data>
   <data name="DefaultTranscriptionModel" xml:space="preserve">
     <value>Mô hình chép lời mặc định</value>
@@ -1226,6 +1278,10 @@
     <value>Tải về…</value>
     <comment>Download…</comment>
   </data>
+  <data name="DraftTheAgendaForTheNextMeetingFromTheOpenQuestionsTheAction" xml:space="preserve">
+    <value>Soạn chương trình cho cuộc họp tiếp theo dựa trên các câu hỏi còn bỏ ngỏ, các việc cần làm và các chủ đề chưa bàn xong.</value>
+    <comment>Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.</comment>
+  </data>
   <data name="EarlierChatsAcrossConversations" xml:space="preserve">
     <value>Các cuộc trò chuyện trước trên mọi cuộc hội thoại</value>
     <comment>Earlier chats across conversations</comment>
@@ -1374,6 +1430,14 @@
     <value>Sửa sự kiện</value>
     <comment>Edit Event</comment>
   </data>
+  <data name="EditPrompt" xml:space="preserve">
+    <value>Sửa lời nhắc</value>
+    <comment>Edit Prompt</comment>
+  </data>
+  <data name="EditTemplate" xml:space="preserve">
+    <value>Sửa mẫu</value>
+    <comment>Edit Template</comment>
+  </data>
   <data name="Edit_2" xml:space="preserve">
     <value>Sửa…</value>
     <comment>Edit…</comment>
@@ -1459,8 +1523,8 @@
     <comment>Expanded</comment>
   </data>
   <data name="Export" xml:space="preserve">
-    <value>Xuất…</value>
-    <comment>Export…</comment>
+    <value>Xuất</value>
+    <comment>Export</comment>
   </data>
   <data name="ExportVideo" xml:space="preserve">
     <value>Xuất video</value>
@@ -1470,9 +1534,17 @@
     <value>Xuất video…</value>
     <comment>Export video…</comment>
   </data>
+  <data name="Export_2" xml:space="preserve">
+    <value>Xuất…</value>
+    <comment>Export…</comment>
+  </data>
   <data name="Exporting" xml:space="preserve">
     <value>Đang xuất…</value>
     <comment>Exporting…</comment>
+  </data>
+  <data name="ExternalAccess" xml:space="preserve">
+    <value>Truy cập từ bên ngoài</value>
+    <comment>External access</comment>
   </data>
   <data name="ExtraHeaders" xml:space="preserve">
     <value>Header bổ sung</value>
@@ -1522,6 +1594,10 @@
     <value>Chỉ báo nổi</value>
     <comment>Floating indicator</comment>
   </data>
+  <data name="FollowUpEmail" xml:space="preserve">
+    <value>Email sau cuộc họp</value>
+    <comment>Follow-up email</comment>
+  </data>
   <data name="ForExample" xml:space="preserve">
     <value>Ví dụ:</value>
     <comment>For example:</comment>
@@ -1570,6 +1646,10 @@
     <value>Trò chuyện chung</value>
     <comment>Global Chat</comment>
   </data>
+  <data name="GlobalMarkMomentShortcut" xml:space="preserve">
+    <value>Phím tắt đánh dấu thời điểm toàn cục</value>
+    <comment>Global mark moment shortcut</comment>
+  </data>
   <data name="GlobalPauseShortcut" xml:space="preserve">
     <value>Phím tắt tạm dừng toàn cục</value>
     <comment>Global pause shortcut</comment>
@@ -1577,6 +1657,10 @@
   <data name="GlobalRecordShortcut" xml:space="preserve">
     <value>Phím tắt ghi âm toàn cục</value>
     <comment>Global record shortcut</comment>
+  </data>
+  <data name="GoToThisMoment" xml:space="preserve">
+    <value>Đi tới thời điểm này</value>
+    <comment>Go to this moment</comment>
   </data>
   <data name="GrantAccess" xml:space="preserve">
     <value>Cấp quyền</value>
@@ -1758,6 +1842,14 @@
     <value>Đang cài đặt bản cập nhật… {0}%</value>
     <comment>Installing the update… %lld%%</comment>
   </data>
+  <data name="Instructions" xml:space="preserve">
+    <value>Hướng dẫn</value>
+    <comment>Instructions</comment>
+  </data>
+  <data name="Interview" xml:space="preserve">
+    <value>Phỏng vấn</value>
+    <comment>Interview</comment>
+  </data>
   <data name="IsAlreadyUsedByAnotherAppPickAnotherShortcut" xml:space="preserve">
     <value>{0} đã được một ứng dụng khác sử dụng. Hãy chọn phím tắt khác.</value>
     <comment>%@ is already used by another app. Pick another shortcut.</comment>
@@ -1769,6 +1861,10 @@
   <data name="IsStarting" xml:space="preserve">
     <value>{0} đang bắt đầu</value>
     <comment>%@ is starting</comment>
+  </data>
+  <data name="IsTheGlobalMarkMomentShortcut" xml:space="preserve">
+    <value>{0} là phím tắt đánh dấu thời điểm toàn cục.</value>
+    <comment>%@ is the global mark moment shortcut.</comment>
   </data>
   <data name="IsTheGlobalPauseShortcut" xml:space="preserve">
     <value>{0} là phím tắt tạm dừng toàn cục.</value>
@@ -1837,6 +1933,14 @@
   <data name="LLMTranscriptionTimestampsApproximate" xml:space="preserve">
     <value>Chép lời bằng LLM — dấu thời gian chỉ gần đúng.</value>
     <comment>LLM transcription — timestamps approximate.</comment>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>Nhãn</value>
+    <comment>Label</comment>
+  </data>
+  <data name="LabelForTheMomentAt" xml:space="preserve">
+    <value>Nhãn cho thời điểm {0}</value>
+    <comment>Label for the moment at %@</comment>
   </data>
   <data name="LabelsEachVoiceInTheMeetingAudioSpeaker12OffTheMeetingAudioI" xml:space="preserve">
     <value>Gắn nhãn từng giọng trong âm thanh cuộc họp: Người nói 1, 2, … Tắt: âm thanh cuộc họp là một người nói.</value>
@@ -1909,6 +2013,10 @@
   <data name="LeavesThisPC_2" xml:space="preserve">
     <value>Rời khỏi máy tính này</value>
     <comment>Leaves this PC</comment>
+  </data>
+  <data name="Lecture" xml:space="preserve">
+    <value>Bài giảng</value>
+    <comment>Lecture</comment>
   </data>
   <data name="Library" xml:space="preserve">
     <value>Thư viện</value>
@@ -2110,6 +2218,30 @@
     <value>Tạo bản tóm tắt mới; các bản trước vẫn còn trong menu phiên bản</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
   </data>
+  <data name="MarkMoment" xml:space="preserve">
+    <value>Đánh dấu thời điểm</value>
+    <comment>Mark moment</comment>
+  </data>
+  <data name="MarkThisMoment" xml:space="preserve">
+    <value>Đánh dấu thời điểm này</value>
+    <comment>Mark this moment</comment>
+  </data>
+  <data name="MarkThisMoment_2" xml:space="preserve">
+    <value>Đánh dấu thời điểm này ({0})</value>
+    <comment>Mark this moment (%@)</comment>
+  </data>
+  <data name="Markdown" xml:space="preserve">
+    <value>Markdown…</value>
+    <comment>Markdown…</comment>
+  </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingFromAnyApp" xml:space="preserve">
+    <value>Đánh dấu thời điểm hiện tại của bản ghi âm từ bất kỳ ứng dụng nào.</value>
+    <comment>Marks the current moment of the recording from any app.</comment>
+  </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingInEchoDiar" xml:space="preserve">
+    <value>Đánh dấu thời điểm hiện tại của bản ghi âm trong EchoDiar.</value>
+    <comment>Marks the current moment of the recording in EchoDiar.</comment>
+  </data>
   <data name="Me" xml:space="preserve">
     <value>Tôi</value>
     <comment>Me</comment>
@@ -2238,6 +2370,18 @@
     <value>Các mô hình chạy trên máy tính này, dùng cho bản tóm tắt và trò chuyện.</value>
     <comment>Models that run on this PC, for summaries and chat.</comment>
   </data>
+  <data name="MomentMarked" xml:space="preserve">
+    <value>Đã đánh dấu thời điểm</value>
+    <comment>Moment marked</comment>
+  </data>
+  <data name="MomentMarked_2" xml:space="preserve">
+    <value>Đã đánh dấu thời điểm.</value>
+    <comment>Moment marked.</comment>
+  </data>
+  <data name="Moments" xml:space="preserve">
+    <value>Các thời điểm</value>
+    <comment>Moments</comment>
+  </data>
   <data name="Monthly" xml:space="preserve">
     <value>Hàng tháng</value>
     <comment>Monthly</comment>
@@ -2354,6 +2498,14 @@
     <value>Sự kiện mới…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewPrompt" xml:space="preserve">
+    <value>Lời nhắc mới</value>
+    <comment>New Prompt</comment>
+  </data>
+  <data name="NewTemplate" xml:space="preserve">
+    <value>Mẫu mới</value>
+    <comment>New Template</comment>
+  </data>
   <data name="NewTerm" xml:space="preserve">
     <value>Thuật ngữ mới</value>
     <comment>New term</comment>
@@ -2361,6 +2513,10 @@
   <data name="NextMatch" xml:space="preserve">
     <value>Kết quả tiếp theo</value>
     <comment>Next match</comment>
+  </data>
+  <data name="NextMeetingAgenda" xml:space="preserve">
+    <value>Chương trình họp tiếp theo</value>
+    <comment>Next meeting agenda</comment>
   </data>
   <data name="NextPage" xml:space="preserve">
     <value>Trang sau</value>
@@ -2462,6 +2618,10 @@
     <value>Không có kết quả</value>
     <comment>No results</comment>
   </data>
+  <data name="NoSavedPromptsYet" xml:space="preserve">
+    <value>Chưa có lời nhắc nào được lưu.</value>
+    <comment>No saved prompts yet.</comment>
+  </data>
   <data name="NoScreenRecordingAtThisPoint" xml:space="preserve">
     <value>Không có bản ghi màn hình tại thời điểm này</value>
     <comment>No screen recording at this point</comment>
@@ -2485,6 +2645,10 @@
   <data name="NoSystemAudio" xml:space="preserve">
     <value>Không có âm thanh hệ thống</value>
     <comment>No system audio</comment>
+  </data>
+  <data name="NoTemplatesYet" xml:space="preserve">
+    <value>Chưa có mẫu nào.</value>
+    <comment>No templates yet.</comment>
   </data>
   <data name="NoTranscriptYet" xml:space="preserve">
     <value>Chưa có bản chép lời.</value>
@@ -2550,6 +2714,14 @@
     <value>Chưa chép lời</value>
     <comment>Not transcribed</comment>
   </data>
+  <data name="Notes" xml:space="preserve">
+    <value>Ghi chú</value>
+    <comment>Notes</comment>
+  </data>
+  <data name="NotesPosition" xml:space="preserve">
+    <value>Vị trí ghi chú</value>
+    <comment>Notes position</comment>
+  </data>
   <data name="NothingIsSentToUntilYouConfirm" xml:space="preserve">
     <value>Không có gì được gửi đến {0} cho đến khi bạn xác nhận.</value>
     <comment>Nothing is sent to %@ until you confirm.</comment>
@@ -2574,6 +2746,10 @@
     <value>Không cần tải về. Xếp hạng kém chính xác hơn các mô hình ở trên.</value>
     <comment>Nothing to download. Rougher ranking than the models above.</comment>
   </data>
+  <data name="NothingWasMarkedNoRecordingIsRunning" xml:space="preserve">
+    <value>Chưa đánh dấu gì: không có bản ghi âm nào đang diễn ra.</value>
+    <comment>Nothing was marked: no recording is running.</comment>
+  </data>
   <data name="NotificationsAreOffForEchoDiarInSystemSettings" xml:space="preserve">
     <value>Thông báo của EchoDiar đang tắt trong Cài đặt hệ thống.</value>
     <comment>Notifications are off for EchoDiar in System Settings.</comment>
@@ -2597,6 +2773,10 @@
   <data name="Off" xml:space="preserve">
     <value>Tắt</value>
     <comment>Off</comment>
+  </data>
+  <data name="OffByDefaultAIAppsReachEchoDiarThroughItsMCPServer" xml:space="preserve">
+    <value>Mặc định tắt. Ứng dụng AI truy cập EchoDiar qua máy chủ MCP của EchoDiar.</value>
+    <comment>Off by default. AI apps reach EchoDiar through its MCP server.</comment>
   </data>
   <data name="OffEachCatchUpAddsWhatWasSaidSinceThePreviousOneOnEachOneRea" xml:space="preserve">
     <value>Tắt: mỗi bản tóm tắt nhanh chỉ thêm những gì được nói kể từ bản trước. Bật: mỗi bản đọc lại toàn bộ bản ghi âm.</value>
@@ -2666,6 +2846,10 @@
     <value>Mỗi ngày một lần, chuyển các cuộc hội thoại đã chép lời cũ hơn mốc thời gian bên dưới vào Thùng rác.</value>
     <comment>Once a day, moves transcribed conversations older than the age below to the Trash.</comment>
   </data>
+  <data name="OneOnOne" xml:space="preserve">
+    <value>Họp 1:1</value>
+    <comment>One-on-one</comment>
+  </data>
   <data name="OnePerLineNameValueSavedInTheSettingsFilePutAPIKeysInTheAPIK" xml:space="preserve">
     <value>Mỗi dòng một header, dạng Tên: giá trị. Được lưu trong tệp cài đặt: hãy nhập khoá API vào ô Khoá API.</value>
     <comment>One per line, Name: value. Saved in the settings file: put API keys in the API key field.</comment>
@@ -2697,6 +2881,10 @@
   <data name="Open" xml:space="preserve">
     <value>Mở</value>
     <comment>Open</comment>
+  </data>
+  <data name="OpenAConversation" xml:space="preserve">
+    <value>Mở một cuộc hội thoại</value>
+    <comment>Open a conversation</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode từ chối mọi công cụ, nhưng các máy chủ MCP trong cấu hình OpenCode của bạn vẫn khởi động (các công cụ của chúng bị từ chối).</value>
@@ -2781,6 +2969,18 @@
   <data name="OutputApprox" xml:space="preserve">
     <value>{0} + đầu ra (ước tính)</value>
     <comment>%@ + output (approx.)</comment>
+  </data>
+  <data name="PDF" xml:space="preserve">
+    <value>PDF…</value>
+    <comment>PDF…</comment>
+  </data>
+  <data name="Panel" xml:space="preserve">
+    <value>Bảng</value>
+    <comment>Panel</comment>
+  </data>
+  <data name="PanelShowsNotesBesideSummaryAndChatWithAButtonTabShowsNotesA" xml:space="preserve">
+    <value>Bảng hiện Ghi chú bên cạnh Bản tóm tắt và Trò chuyện, kèm một nút; Thẻ hiện Ghi chú thành một thẻ.</value>
+    <comment>Panel shows Notes beside Summary and Chat, with a button; Tab shows Notes as a tab.</comment>
   </data>
   <data name="ParakeetTranscription" xml:space="preserve">
     <value>Chép lời Parakeet</value>
@@ -2890,6 +3090,10 @@
     <value>Phát từ đây</value>
     <comment>Play from here</comment>
   </data>
+  <data name="PlayFromThisMoment" xml:space="preserve">
+    <value>Phát từ thời điểm này</value>
+    <comment>Play from this moment</comment>
+  </data>
   <data name="PlayPauseTheTranscriptAudio" xml:space="preserve">
     <value>Phát / Tạm dừng âm thanh của bản chép lời</value>
     <comment>Play / Pause the transcript audio</comment>
@@ -2957,6 +3161,14 @@
   <data name="PricesAreApproximateListPricesPerAudioHourTheMicAndSystemCha" xml:space="preserve">
     <value>Giá là giá niêm yết ước tính cho mỗi giờ âm thanh; kênh micrô và kênh hệ thống được gửi và tính phí riêng.</value>
     <comment>Prices are approximate list prices per audio hour; the mic and system channels are sent and billed separately.</comment>
+  </data>
+  <data name="Prompt" xml:space="preserve">
+    <value>Lời nhắc</value>
+    <comment>Prompt</comment>
+  </data>
+  <data name="PromptsShownAsButtonsAboveTheChatTheBuiltInOnesAreAlwaysTher" xml:space="preserve">
+    <value>Các lời nhắc hiển thị dưới dạng nút phía trên khung trò chuyện. Các lời nhắc tích hợp sẵn luôn có mặt.</value>
+    <comment>Prompts shown as buttons above the chat. The built-in ones are always there.</comment>
   </data>
   <data name="ProviderModel" xml:space="preserve">
     <value>nhà cung cấp/mô hình</value>
@@ -3045,6 +3257,10 @@
   <data name="RebuildIndex" xml:space="preserve">
     <value>Tạo lại chỉ mục</value>
     <comment>Rebuild index</comment>
+  </data>
+  <data name="RecapForAbsentees" xml:space="preserve">
+    <value>Tóm tắt cho người vắng mặt</value>
+    <comment>Recap for absentees</comment>
   </data>
   <data name="Reconnecting" xml:space="preserve">
     <value>Đang kết nối lại…</value>
@@ -3314,6 +3530,10 @@
     <value>{0}: {1}</value>
     <comment>%@: %@</comment>
   </data>
+  <data name="SalesCall" xml:space="preserve">
+    <value>Cuộc gọi bán hàng</value>
+    <comment>Sales call</comment>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>Lưu</value>
     <comment>Save</comment>
@@ -3337,6 +3557,10 @@
   <data name="Saved" xml:space="preserve">
     <value>Đã lưu</value>
     <comment>Saved</comment>
+  </data>
+  <data name="SavedPrompts" xml:space="preserve">
+    <value>Lời nhắc đã lưu</value>
+    <comment>Saved prompts</comment>
   </data>
   <data name="SavesTheStreamedTranscriptInsteadOfUploadingTheRecordingAgai" xml:space="preserve">
     <value>Lưu bản chép lời đã truyền trực tiếp thay vì tải bản ghi âm lên lại sau khi bấm Dừng, nên bạn chỉ trả phí truyền trực tiếp. Các phần bị lỡ khi mất kết nối được gửi đến {0} sau khi bấm Dừng, kèm khoảng 30 giây âm thanh ở mỗi bên, và quanh mỗi lần tạm dừng, để người nói giữ nguyên nhãn. Công cụ phân biệt người nói trên đám mây được tính phí riêng. Mô hình thời gian thực có thể kém chính xác hơn {1}.</value>
@@ -3397,6 +3621,10 @@
   <data name="ScreenSharingInMeetingAppsShowsItToo" xml:space="preserve">
     <value>Chia sẻ màn hình trong ứng dụng họp cũng sẽ hiển thị chỉ báo.</value>
     <comment>Screen sharing in meeting apps shows it too.</comment>
+  </data>
+  <data name="ScriptsAndOtherAppsCanOpenEchodiarLinksTheRecordingLinksWork" xml:space="preserve">
+    <value>Tập lệnh và các ứng dụng khác có thể mở liên kết echodiar://. Các liên kết ghi âm chỉ hoạt động khi tuỳ chọn này được bật.</value>
+    <comment>Scripts and other apps can open echodiar:// links. The recording links work only while this is on.</comment>
   </data>
   <data name="Search" xml:space="preserve">
     <value>Tìm kiếm</value>
@@ -3489,6 +3717,10 @@
   <data name="Settings_2" xml:space="preserve">
     <value>Cài đặt…</value>
     <comment>Settings…</comment>
+  </data>
+  <data name="Share" xml:space="preserve">
+    <value>Chia sẻ…</value>
+    <comment>Share…</comment>
   </data>
   <data name="Sharper" xml:space="preserve">
     <value>Sắc nét hơn</value>
@@ -3686,6 +3918,10 @@
     <value>Xếp chồng hai khung</value>
     <comment>Stack Panes</comment>
   </data>
+  <data name="Standup" xml:space="preserve">
+    <value>Họp standup</value>
+    <comment>Standup</comment>
+  </data>
   <data name="Start" xml:space="preserve">
     <value>Bắt đầu</value>
     <comment>Start</comment>
@@ -3693,6 +3929,10 @@
   <data name="StartAFreshChat" xml:space="preserve">
     <value>Bắt đầu cuộc trò chuyện mới</value>
     <comment>Start a fresh chat</comment>
+  </data>
+  <data name="StartOrStopRecording" xml:space="preserve">
+    <value>Bắt đầu hoặc dừng ghi âm</value>
+    <comment>Start or stop recording</comment>
   </data>
   <data name="StartRecording" xml:space="preserve">
     <value>Bắt đầu ghi âm</value>
@@ -3709,6 +3949,10 @@
   <data name="StartsOrStopsRecordingFromAnyApp" xml:space="preserve">
     <value>Bắt đầu hoặc dừng ghi âm từ bất kỳ ứng dụng nào.</value>
     <comment>Starts or stops recording from any app.</comment>
+  </data>
+  <data name="StartsRecordingInEchoDiarAsRecordDoes" xml:space="preserve">
+    <value>Bắt đầu ghi âm trong EchoDiar, như nút Ghi âm.</value>
+    <comment>Starts recording in EchoDiar, as Record does.</comment>
   </data>
   <data name="StepLldOfLld" xml:space="preserve">
     <value>Bước {0} trên {1}</value>
@@ -3818,6 +4062,10 @@
     <value>Dừng tải mô hình, kiểm tra bản cập nhật, cùng các nhà cung cấp đám mây và CLI. Các mô hình chạy trên máy và máy chủ cục bộ trên máy tính này vẫn hoạt động.</value>
     <comment>Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this PC keep working.</comment>
   </data>
+  <data name="StopsTheRecordingInEchoDiar" xml:space="preserve">
+    <value>Dừng ghi âm trong EchoDiar.</value>
+    <comment>Stops the recording in EchoDiar.</comment>
+  </data>
   <data name="Storage" xml:space="preserve">
     <value>Dung lượng</value>
     <comment>Storage</comment>
@@ -3833,6 +4081,10 @@
   <data name="StreamsTo" xml:space="preserve">
     <value>Truyền đến {0}</value>
     <comment>Streams to %@</comment>
+  </data>
+  <data name="SubtitlesSRT" xml:space="preserve">
+    <value>Phụ đề (SRT)…</value>
+    <comment>Subtitles (SRT)…</comment>
   </data>
   <data name="Summarize" xml:space="preserve">
     <value>Tóm tắt</value>
@@ -3906,6 +4158,10 @@
     <value>Mô hình hệ thống — tài nguyên ngôn ngữ được cài khi cần. Tự động dùng ngôn ngữ mặc định (không phát hiện ngôn ngữ).</value>
     <comment>System model — language assets installed on demand. Auto uses the default language (no language detection).</comment>
   </data>
+  <data name="Tab" xml:space="preserve">
+    <value>Thẻ</value>
+    <comment>Tab</comment>
+  </data>
   <data name="TellSpeakersApart" xml:space="preserve">
     <value>Phân biệt người nói</value>
     <comment>Tell speakers apart</comment>
@@ -3917,6 +4173,10 @@
   <data name="TellThePeopleYouRecordYouAreResponsibleForTheirConsent" xml:space="preserve">
     <value>Hãy báo cho những người bạn ghi âm. Bạn chịu trách nhiệm về sự đồng ý của họ.</value>
     <comment>Tell the people you record. You are responsible for their consent.</comment>
+  </data>
+  <data name="TemplateOfTheSummary" xml:space="preserve">
+    <value>Mẫu của bản tóm tắt</value>
+    <comment>Template of the summary</comment>
   </data>
   <data name="Test" xml:space="preserve">
     <value>Kiểm tra</value>
@@ -4178,6 +4438,10 @@
     <value>Màn hình đã được ghi cho đến khi dừng</value>
     <comment>The screen was recorded until it stopped</comment>
   </data>
+  <data name="TheSectionsTheSummaryHasAndWhatGoesInEach" xml:space="preserve">
+    <value>Các phần của bản tóm tắt và nội dung của từng phần.</value>
+    <comment>The sections the summary has and what goes in each.</comment>
+  </data>
   <data name="TheSelectedAppStoppedPlayingAudioBeforeRecordingCouldResume" xml:space="preserve">
     <value>Ứng dụng đã chọn ngừng phát âm thanh trước khi có thể tiếp tục ghi âm.</value>
     <comment>The selected app stopped playing audio before recording could resume.</comment>
@@ -4261,6 +4525,10 @@
   <data name="ThereIsNotEnoughFreeDiskSpaceToRecord" xml:space="preserve">
     <value>Không đủ dung lượng ổ đĩa trống để ghi âm.</value>
     <comment>There is not enough free disk space to record.</comment>
+  </data>
+  <data name="TheseNotesCanTBeReadSoTheyCanTBeEdited" xml:space="preserve">
+    <value>Không đọc được các ghi chú này nên không thể chỉnh sửa.</value>
+    <comment>These notes can’t be read, so they can’t be edited.</comment>
   </data>
   <data name="TheyAreMovedToTheRecycleBinTheAudioStaysSoTheConversationsCa" xml:space="preserve">
     <value>Chúng được chuyển vào Thùng rác. Âm thanh vẫn được giữ, nên có thể chép lời lại các cuộc hội thoại.</value>
@@ -4574,6 +4842,14 @@
     <value>Nhập ID mô hình rồi nhấn Return, hoặc tải danh sách mô hình để chọn.</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
   </data>
+  <data name="URLCommands" xml:space="preserve">
+    <value>Lệnh URL</value>
+    <comment>URL commands</comment>
+  </data>
+  <data name="URLCommandsCanStartAndStopRecording" xml:space="preserve">
+    <value>Lệnh URL có thể bắt đầu và dừng ghi âm</value>
+    <comment>URL commands can start and stop recording</comment>
+  </data>
   <data name="UnavailableDevice" xml:space="preserve">
     <value>Thiết bị không khả dụng</value>
     <comment>Unavailable device</comment>
@@ -4702,6 +4978,10 @@
     <value>Dùng cho các bản tóm tắt mới. Menu mô hình trong tab Bản tóm tắt cũng thay đổi được mô hình này.</value>
     <comment>Used for new summaries. The model menu in the Summary tab changes it too.</comment>
   </data>
+  <data name="UsedForNewSummariesTheTemplateMenuInTheSummaryTabPicksAnothe" xml:space="preserve">
+    <value>Dùng cho các bản tóm tắt mới. Menu mẫu trong tab Bản tóm tắt chọn mẫu khác cho một cuộc hội thoại.</value>
+    <comment>Used for new summaries. The template menu in the Summary tab picks another for one conversation.</comment>
+  </data>
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>Dùng cho câu hỏi trong tab Trò chuyện và Trò chuyện thư viện. Menu mô hình trong tab Trò chuyện cũng thay đổi được mô hình này.</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
@@ -4810,9 +5090,17 @@
     <value>Hàng tuần</value>
     <comment>Weekly</comment>
   </data>
+  <data name="WeeklyReview" xml:space="preserve">
+    <value>Tổng kết tuần</value>
+    <comment>Weekly review</comment>
+  </data>
   <data name="WelcomeToEchoDiar" xml:space="preserve">
     <value>Chào mừng bạn đến với EchoDiar</value>
     <comment>Welcome to EchoDiar</comment>
+  </data>
+  <data name="WhatAConnectedAIAppReadsMayBeSentToThatAppSOwnAIProviderTran" xml:space="preserve">
+    <value>Những gì ứng dụng AI đã kết nối đọc được có thể được gửi đến nhà cung cấp AI riêng của ứng dụng đó. Bản chép lời chứa lời nói của người khác: hãy báo cho những người bạn ghi âm.</value>
+    <comment>What a connected AI app reads may be sent to that app's own AI provider. Transcripts hold other people's words: tell the people you record.</comment>
   </data>
   <data name="WhatAreMyOpenActionItems" xml:space="preserve">
     <value>Tôi còn những đầu việc nào chưa xong?</value>
@@ -4914,6 +5202,14 @@
     <value>Sẽ xoá ngay: {0} cuộc hội thoại</value>
     <comment>Would delete now: %lld conversations</comment>
   </data>
+  <data name="WriteAShortFollowUpEmailToTheParticipantsThankThemListTheDec" xml:space="preserve">
+    <value>Viết một email ngắn sau cuộc họp gửi những người tham gia: cảm ơn họ, liệt kê các quyết định, các việc cần làm kèm người phụ trách và thời hạn, cùng các bước tiếp theo.</value>
+    <comment>Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps.</comment>
+  </data>
+  <data name="WriteAShortRecapOfThisMeetingForSomeoneWhoMissedItWhatWasDis" xml:space="preserve">
+    <value>Viết một bản tóm tắt ngắn về cuộc họp này cho người đã vắng mặt: những gì đã được thảo luận, những gì đã được quyết định và những việc họ cần làm.</value>
+    <comment>Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do.</comment>
+  </data>
   <data name="WritingTheCatchUp" xml:space="preserve">
     <value>Đang viết bản tóm tắt nhanh…</value>
     <comment>Writing the catch-up…</comment>
@@ -4938,9 +5234,17 @@
     <value>Các cuộc hội thoại của bạn chưa được lập chỉ mục.</value>
     <comment>Your conversations are not indexed yet.</comment>
   </data>
+  <data name="YourNotesTheNextSummaryTakesThemIntoAccount" xml:space="preserve">
+    <value>Ghi chú của bạn. Bản tóm tắt tiếp theo sẽ tính đến chúng.</value>
+    <comment>Your notes. The next summary takes them into account.</comment>
+  </data>
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>Đã đạt giới hạn phiên trực tiếp trong gói {0} của bạn.</value>
     <comment>Your %@ plan's limit on live sessions was reached.</comment>
+  </data>
+  <data name="YourTemplates" xml:space="preserve">
+    <value>Mẫu của bạn</value>
+    <comment>Your templates</comment>
   </data>
   <data name="ZoomGoogleMeetMicrosoftTeamsOrWebexLinkInTheEvent" xml:space="preserve">
     <value>Có liên kết Zoom, Google Meet, Microsoft Teams hoặc Webex trong sự kiện.</value>

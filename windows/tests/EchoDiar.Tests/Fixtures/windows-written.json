@@ -1,4 +1,20 @@
 {
+  "bookmarks.json": {
+    "bookmarks": [
+      {
+        "createdAt": "2026-10-21T09:30:15Z",
+        "id": "9C8B7A6D-5E4F-4A3B-8C2D-1E0F9A8B7C6D",
+        "label": "Xin chào, cuộc họp",
+        "time": 12.5
+      },
+      {
+        "createdAt": "2026-10-21T09:31:15Z",
+        "id": "D1E2F3A4-B5C6-4D7E-8F90-A1B2C3D4E5F6",
+        "time": 3725.25
+      }
+    ],
+    "version": 1
+  },
   "catchups.json": {
     "catchUps": [
       {
@@ -58,7 +74,27 @@
     ],
     "version": 1
   },
+  "checklist.json": {
+    "items": [
+      {
+        "checked": [
+          0,
+          3
+        ],
+        "summaryVersion": 1
+      },
+      {
+        "checked": [],
+        "summaryVersion": 2
+      }
+    ],
+    "version": 1
+  },
   "conversation.json": {
+    "attendees": [
+      "Nguyễn Thị Hương",
+      "Anna Berg"
+    ],
     "createdAt": 814267815.25,
     "customTitle": true,
     "duration": 61.5,
@@ -74,6 +110,10 @@
     "version": 1
   },
   "session.json": {
+    "attendees": [
+      "Nguyễn Thị Hương",
+      "Anna Berg"
+    ],
     "audioFileName": "audio.caf",
     "channels": [
       "mic",
@@ -135,7 +175,8 @@
         "model": "claude-sonnet-5-5",
         "number": 1,
         "provider": "anthropic",
-        "stopped": true
+        "stopped": true,
+        "template": "standard"
       }
     ],
     "version": 1

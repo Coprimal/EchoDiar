@@ -57,6 +57,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var catchUpFromStart: Bool
     /// Length of summaries.
     public var summaryLength: AnswerLength
+    /// The user's own summary templates (built-ins are in code, `SummaryTemplate.builtIns`).
+    public var summaryTemplates: [SummaryTemplate]
+    /// The template a summary is made with unless another is picked: a built-in or user template id.
+    public var defaultSummaryTemplateID: String
+    /// The user's own saved prompts, shown as chips above the Chat tab's question (the built-ins are in the app).
+    public var savedPrompts: [SavedPrompt]
     /// Length of answers in the Chat tab and Library chat.
     public var chatLength: AnswerLength
     /// Length of catch-ups and of answers in the Chat tab while recording.
@@ -127,6 +133,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Global pause/resume shortcut, same terms as `globalHotKey`.
     public var globalPauseHotKey: HotKey
     public var globalPauseHotKeyEnabled: Bool
+    /// Global Mark moment shortcut, same terms as `globalHotKey`.
+    public var globalMarkHotKey: HotKey
+    public var globalMarkHotKeyEnabled: Bool
     /// Cloud provider ids that automatic picks (first usable AI provider, automatic catch-up, ...) skip; an explicit
     /// pick or a saved key removes the id. Filled by `migratingProviderAvailability()`.
     public var autoExcludedProviderIDs: Set<String>
@@ -146,6 +155,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var libraryPageSize: Int
     /// The conversation's and the recording's two panes are stacked (the transcript on top) instead of side by side.
     public var stackedPanes: Bool
+    /// Where Notes shows in the conversation's and the recording's AI panel: its own card next to the panel, or a tab.
+    public var notesPosition: NotesPosition
+    /// The Notes card is shown (`notesPosition == .panel` only).
+    public var notesPanelShown: Bool
+    /// Summary/Chat's share of the split it has with the Notes card, in `notesPanelFractionRange`.
+    public var notesPanelFraction: Double
     /// Screen recording frame rate, one of `screenFPSOptions`; any other value reads as 15.
     public var screenFPS: Int
     /// Screen recording encoder quality, in `screenQualityRange`.
@@ -180,6 +195,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var vocabulary: [String]
     /// Name the system channel's diarized speakers from the call app's window (Zoom, Meet, Teams) while recording.
     public var callSpeakerNames: Bool
+    /// The MCP helper may answer tool calls (it re-reads only this key from the file on every call; off by default).
+    public var mcpServerEnabled: Bool
+    /// `echodiar://record/start|stop|toggle` may start and stop recordings (`echodiar://open` always works).
+    public var urlRecordingCommandsEnabled: Bool
 
     public static let defaultEmbeddingModelID = "mlx-qwen3-embedding-0.6b"
 
@@ -208,6 +227,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         catchUpModel: String = "",
         catchUpFromStart: Bool = false,
         summaryLength: AnswerLength = .concise,
+        summaryTemplates: [SummaryTemplate] = [],
+        defaultSummaryTemplateID: String = SummaryTemplate.generalID,
+        savedPrompts: [SavedPrompt] = [],
         chatLength: AnswerLength = .concise,
         catchUpLength: AnswerLength = .concise,
         summaryLanguage: String = "auto",
@@ -244,6 +266,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         globalHotKeyEnabled: Bool = true,
         globalPauseHotKey: HotKey = .defaultPause,
         globalPauseHotKeyEnabled: Bool = true,
+        globalMarkHotKey: HotKey = .defaultMark,
+        globalMarkHotKeyEnabled: Bool = true,
         autoExcludedProviderIDs: Set<String> = [],
         providerAvailabilityMigrated: Bool = true,
         aiSettingsMigrated: Bool = true,
@@ -252,6 +276,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         realtimeAsFinal: Bool = false,
         libraryPageSize: Int = 100,
         stackedPanes: Bool = false,
+        notesPosition: NotesPosition = .panel,
+        notesPanelShown: Bool = false,
+        notesPanelFraction: Double = 0.6,
         screenFPS: Int = 15,
         screenQuality: Double = 0.75,
         screenShowsCursor: Bool = true,
@@ -267,7 +294,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         menuBarRecordingInfo: MenuBarRecordingInfo = .fileSize,
         offlineMode: Bool = false,
         vocabulary: [String] = [],
-        callSpeakerNames: Bool = false
+        callSpeakerNames: Bool = false,
+        mcpServerEnabled: Bool = false,
+        urlRecordingCommandsEnabled: Bool = false
     ) {
         self.launchAtLogin = launchAtLogin
         self.defaultLanguage = defaultLanguage
@@ -293,6 +322,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.catchUpModel = catchUpModel
         self.catchUpFromStart = catchUpFromStart
         self.summaryLength = summaryLength
+        self.summaryTemplates = summaryTemplates
+        self.defaultSummaryTemplateID = defaultSummaryTemplateID
+        self.savedPrompts = savedPrompts
         self.chatLength = chatLength
         self.catchUpLength = catchUpLength
         self.summaryLanguage = summaryLanguage
@@ -329,6 +361,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.globalHotKeyEnabled = globalHotKeyEnabled
         self.globalPauseHotKey = globalPauseHotKey
         self.globalPauseHotKeyEnabled = globalPauseHotKeyEnabled
+        self.globalMarkHotKey = globalMarkHotKey
+        self.globalMarkHotKeyEnabled = globalMarkHotKeyEnabled
         self.autoExcludedProviderIDs = autoExcludedProviderIDs
         self.providerAvailabilityMigrated = providerAvailabilityMigrated
         self.aiSettingsMigrated = aiSettingsMigrated
@@ -337,6 +371,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.realtimeAsFinal = realtimeAsFinal
         self.libraryPageSize = libraryPageSize
         self.stackedPanes = stackedPanes
+        self.notesPosition = notesPosition
+        self.notesPanelShown = notesPanelShown
+        self.notesPanelFraction = Self.clamped(notesPanelFraction, to: Self.notesPanelFractionRange)
         self.screenFPS = screenFPS
         self.screenQuality = screenQuality
         self.screenShowsCursor = screenShowsCursor
@@ -353,6 +390,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.offlineMode = offlineMode
         self.vocabulary = vocabulary
         self.callSpeakerNames = callSpeakerNames
+        self.mcpServerEnabled = mcpServerEnabled
+        self.urlRecordingCommandsEnabled = urlRecordingCommandsEnabled
     }
 
     public static let autoDeleteDaysRange = 1...3650
@@ -365,6 +404,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Screen recording frame rates offered in Settings; a hand-edited other value reads as 15.
     public static let screenFPSOptions = [15, 20, 30, 60]
     public static let screenQualityRange = 0.4...0.95
+    public static let notesPanelFractionRange = 0.2...0.8
 
     private enum CodingKeys: String, CodingKey {
         case version, launchAtLogin, defaultLanguage, recentLanguages, compressionBitrateKbps, keepUncompressedAudio
@@ -374,6 +414,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case cloudSTTConfirmed, defaultAIProviderID, defaultAIModel, summaryLanguage, chatContextMessages
         case summaryAIProviderID, summaryAIModel, chatAIProviderID, chatAIModel
         case catchUpProviderID, catchUpModel, catchUpFromStart, summaryLength, chatLength, catchUpLength
+        case summaryTemplates, defaultSummaryTemplateID, savedPrompts
         case ragEnabled, embeddingModelID, embeddingAPIModel, cloudEmbeddingConfirmed
         case micDeviceUID, meetingDetection, perAppBehavior, pillPositions, showPill, hidePillWhenAppActive
         case showPillInScreenCaptures, attachPillToWindow, pillWindowOffset, pillSize, endMonitor, routeChangeBehavior
@@ -381,13 +422,16 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case autoTranscribe, transcribeWhileRecording, speakerCountHint, diarization, deferTranscriptionWhenConstrained
         case autoDeleteEnabled, autoDeleteAfterDays, autoDeleteMode, deleteAudioAfterTranscription
         case deleteWithoutConfirmation, globalHotKey, globalHotKeyEnabled, globalPauseHotKey, globalPauseHotKeyEnabled
+        case globalMarkHotKey, globalMarkHotKeyEnabled
         case autoExcludedProviderIDs, providerAvailabilityMigrated, aiSettingsMigrated
         case cloudLiveSource, cloudLiveModelID, realtimeAsFinal
         case libraryPageSize, stackedPanes
+        case notesPosition, notesPanelShown, notesPanelFraction
         case screenFPS, screenQuality, screenShowsCursor, screenShowsClicks, screenTranscribes, screenSource
         case transcriptVideoLayout
         case screenCamera, screenKeyStrokes, screenAllKeys, screenRecordingEnabled
         case screenCameraBlur, offlineMode, vocabulary, callSpeakerNames
+        case mcpServerEnabled, urlRecordingCommandsEnabled
         // Stored under a new name: development builds wrote "menuBarRecordingInfo": "iconOnly" before the default
         // became the file size, and that stale value must not stick.
         case menuBarRecordingInfo = "menuBarRecordingDetail"
@@ -422,6 +466,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
         catchUpModel = try container.decodeIfPresent(String.self, forKey: .catchUpModel) ?? ""
         catchUpFromStart = try container.decodeIfPresent(Bool.self, forKey: .catchUpFromStart) ?? false
         summaryLength = try container.decodeIfPresent(AnswerLength.self, forKey: .summaryLength) ?? .concise
+        summaryTemplates = try container.decodeIfPresent([SummaryTemplate].self, forKey: .summaryTemplates) ?? []
+        defaultSummaryTemplateID = try container.decodeIfPresent(String.self, forKey: .defaultSummaryTemplateID)
+            ?? SummaryTemplate.generalID
+        savedPrompts = try container.decodeIfPresent([SavedPrompt].self, forKey: .savedPrompts) ?? []
         chatLength = try container.decodeIfPresent(AnswerLength.self, forKey: .chatLength) ?? .concise
         catchUpLength = try container.decodeIfPresent(AnswerLength.self, forKey: .catchUpLength) ?? .concise
         summaryLanguage = try container.decodeIfPresent(String.self, forKey: .summaryLanguage) ?? "auto"
@@ -468,6 +516,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let pauseHotKey = try container.decodeIfPresent(HotKey.self, forKey: .globalPauseHotKey) ?? .defaultPause
         globalPauseHotKey = pauseHotKey.hasCommandModifier ? pauseHotKey : .defaultPause
         globalPauseHotKeyEnabled = try container.decodeIfPresent(Bool.self, forKey: .globalPauseHotKeyEnabled) ?? true
+        let markHotKey = try container.decodeIfPresent(HotKey.self, forKey: .globalMarkHotKey) ?? .defaultMark
+        globalMarkHotKey = markHotKey.hasCommandModifier ? markHotKey : .defaultMark
+        globalMarkHotKeyEnabled = try container.decodeIfPresent(Bool.self, forKey: .globalMarkHotKeyEnabled) ?? true
         autoExcludedProviderIDs = try container.decodeIfPresent(
             Set<String>.self, forKey: .autoExcludedProviderIDs) ?? []
         providerAvailabilityMigrated = try container.decodeIfPresent(
@@ -478,6 +529,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
         realtimeAsFinal = try container.decodeIfPresent(Bool.self, forKey: .realtimeAsFinal) ?? false
         libraryPageSize = try container.decodeIfPresent(Int.self, forKey: .libraryPageSize) ?? 100
         stackedPanes = try container.decodeIfPresent(Bool.self, forKey: .stackedPanes) ?? false
+        notesPosition = try container.decodeIfPresent(NotesPosition.self, forKey: .notesPosition) ?? .panel
+        notesPanelShown = try container.decodeIfPresent(Bool.self, forKey: .notesPanelShown) ?? false
+        notesPanelFraction = Self.clamped(
+            try container.decodeIfPresent(Double.self, forKey: .notesPanelFraction) ?? 0.6,
+            to: Self.notesPanelFractionRange)
         let fps = try container.decodeIfPresent(Int.self, forKey: .screenFPS) ?? 15
         screenFPS = Self.screenFPSOptions.contains(fps) ? fps : 15
         screenQuality = Self.clamped(
@@ -498,6 +554,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         offlineMode = try container.decodeIfPresent(Bool.self, forKey: .offlineMode) ?? false
         vocabulary = try container.decodeIfPresent([String].self, forKey: .vocabulary) ?? []
         callSpeakerNames = try container.decodeIfPresent(Bool.self, forKey: .callSpeakerNames) ?? false
+        mcpServerEnabled = try container.decodeIfPresent(Bool.self, forKey: .mcpServerEnabled) ?? false
+        urlRecordingCommandsEnabled =
+            try container.decodeIfPresent(Bool.self, forKey: .urlRecordingCommandsEnabled) ?? false
     }
 
     /// One-time move to "key saved = available" for cloud providers (settings only, no Keychain read). Every cloud
@@ -642,6 +701,8 @@ public struct HotKey: Codable, Equatable, Sendable {
     public static let defaultRecord = HotKey(keyCode: 0x0F, modifiers: 1 << 11 | 1 << 8)
     /// ⌥⌘P: `kVK_ANSI_P` with `optionKey | cmdKey`.
     public static let defaultPause = HotKey(keyCode: 0x23, modifiers: 1 << 11 | 1 << 8)
+    /// ⌥⌘K: `kVK_ANSI_K` with `optionKey | cmdKey`.
+    public static let defaultMark = HotKey(keyCode: 0x28, modifiers: 1 << 11 | 1 << 8)
 
     public init(keyCode: UInt32, modifiers: UInt32) {
         self.keyCode = keyCode
@@ -691,6 +752,19 @@ public enum TranscriptVideoLayout: String, Codable, Sendable, CaseIterable {
     }
 }
 
+/// Where Notes shows in the AI panel.
+public enum NotesPosition: String, Codable, Sendable, CaseIterable {
+    /// Its own card next to Summary/Chat, shown with a toggle.
+    case panel
+    /// A tab beside Summary and Chat.
+    case tab
+
+    /// An unrecognized raw value (written by another build) falls back to `panel`, the default.
+    public init(from decoder: Decoder) throws {
+        self = NotesPosition(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .panel
+    }
+}
+
 /// What the menu bar item shows next to its icon while a recording runs.
 public enum MenuBarRecordingInfo: String, Codable, Sendable, CaseIterable {
     /// The icon alone.
@@ -703,6 +777,22 @@ public enum MenuBarRecordingInfo: String, Codable, Sendable, CaseIterable {
     /// An unrecognized raw value (written by another build) falls back to `fileSize`, the default.
     public init(from decoder: Decoder) throws {
         self = MenuBarRecordingInfo(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .fileSize
+    }
+}
+
+/// A prompt the user saved, sent as a Chat tab question with one click. Kept in `AppSettings.savedPrompts` as
+/// `{"id", "name", "prompt"}` (the Windows twin uses the same JSON names); ids are UUID strings, so they never collide
+/// with a built-in id.
+public struct SavedPrompt: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var prompt: String
+
+    /// `id`: a new UUID string by default (a new saved prompt).
+    public init(id: String = UUID().uuidString, name: String, prompt: String) {
+        self.id = id
+        self.name = name
+        self.prompt = prompt
     }
 }
 

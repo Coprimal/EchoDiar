@@ -4,13 +4,16 @@ import EchoCore
 import SwiftUI
 
 /// The open conversation's AI panel, right of its transcript and built like the recording page's side panel: one card
-/// with a header (the Summary | Catch-up | Chat tabs, `AppModel.detailTab`, Catch-up only with catch-ups, then menus
-/// for the model, every usable provider with its models, and the output language, the "i" about where the data goes
+/// with a header (the Summary | Catch-up | Chat | Notes tabs, `AppModel.detailTab`, Catch-up only with catch-ups, then
+/// menus for the model, every usable provider with its models, and the output language, the "i" about where the data goes
 /// and, on Chat, "Start a fresh chat" and History, the earlier chats in a panel at the pane's trailing edge) over the
 /// selected tab, and the tab's footer inside the card. Summary shows the kept summaries, the newest first with a menu
 /// for the earlier ones; its footer has "Copy as prompt" and Summarize / Re-summarize. Catch-up shows the recording's
 /// catch-ups, read-only, with no footer and the menus hidden. Chat shows questions with streamed answers; its footer is
-/// the question with "Copy as prompt" and Send. `[mm:ss]` citations scroll the transcript beside it to that time.
+/// the question with "Copy as prompt" and Send. Notes is the user's own notes (`NotesView`), with no footer, menus or
+/// search. `[mm:ss]` citations scroll the transcript beside it to that time. With Notes position Panel, Notes is no
+/// tab: a Notes button after the tabs shows the notes in their own card below the panel (right of it when stacked,
+/// `NotesSplit`).
 struct AIPanelView: View {
     let conversation: Conversation
     let model: AppModel
@@ -24,6 +27,11 @@ struct AIPanelView: View {
     @State private var summaries: [SummaryVersion] = []
     /// The summary version shown; nil = the newest.
     @State private var shownVersion: Int?
+    /// Each kept summary's checked task ordinals (`Checklist`), by version number; empty when `checklist.json` is
+    /// unreadable, and then the summary's glyphs are static.
+    @State private var checks: [Int: Set<Int>] = [:]
+    /// The last checklist write; the next waits for it, so two quick clicks never write over each other.
+    @State private var checkWrite: Task<Void, Never>?
     @State private var chat: [ChatLog.Message] = []
     /// The open chat's title, when it was resumed from the history with one.
     @State private var chatTitle: String?
@@ -85,8 +93,17 @@ struct AIPanelView: View {
         // Collapsed, a rail stands in for the card; this view stays, so the chat, the question and the loads stay too.
         Group {
             if model.aiPanelCollapsed {
+                // Notes keeps its button in Panel mode too (`expand`).
                 CollapsedPanel(stacked: model.settings.stackedPanes, tabs: shownTabs, cornerRadius: 20,
                                icon: TranscriptView.tabIcon, title: TranscriptView.tabTitle, open: expand)
+            } else if notesInPanel {
+                NotesSplit(model: model, shown: model.settings.notesPanelShown, cornerRadius: 20) {
+                    card
+                } notes: {
+                    NotesView(conversation: conversation, model: model)
+                        .id(conversation.id)
+                        .padding(14)
+                }
             } else {
                 card
             }
@@ -121,11 +138,13 @@ struct AIPanelView: View {
             } else {
                 showingHistory = false
             }
+            // Notes have no search: its field closes.
+            if new == .notes && searching { setSearch(false) }
         }
         .onChange(of: showingHistory) { _, shown in
             if !shown { setHistorySearch(false) }
         }
-        .task(id: SearchInput(query: searching ? searchQuery : "", tab: tab, texts: searchSources)) { search() }
+        .task(id: SearchInput(query: searching ? searchQuery : "", tab: paneTab, texts: searchSources)) { search() }
     }
 
     /// The open panel: one card, the header (lined up with the sidebar's), a line, then the tab.
@@ -141,10 +160,16 @@ struct AIPanelView: View {
                     // The search field under the tab, sliding up from the footer while it shows.
                     VStack(spacing: 0) {
                         ZStack {
-                            switch tab {
+                            switch paneTab {
                             case .chat: chatPane.transition(transition)
                             case .catchUp: catchUpPane.transition(transition)
                             case .summary: summaryPane.transition(transition)
+                            // Tab mode only (`paneTab`).
+                            case .notes:
+                                NotesView(conversation: conversation, model: model)
+                                    .id(conversation.id)
+                                    .padding(14)
+                                    .transition(transition)
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -161,8 +186,8 @@ struct AIPanelView: View {
                     .clipped()
                     errorText
                         .padding(.horizontal, 14)
-                    // The catch-ups are read-only: no footer.
-                    if tab != .catchUp { footer }
+                    // The catch-ups are read-only and the notes have nothing to run: no footer.
+                    if paneTab != .catchUp && paneTab != .notes { footer }
                 } else {
                     DetailLoadingPane(framed: false)
                 }
@@ -486,20 +511,23 @@ struct AIPanelView: View {
     }
 
     private var searchLabel: String {
-        switch tab {
+        switch paneTab {
         case .summary: String(localized: "Search summary")
         case .catchUp: String(localized: "Search catch-ups")
         case .chat: String(localized: "Search chat")
+        // No search on Notes: its button is hidden there.
+        case .notes: ""
         }
     }
 
     /// What the shown tab's search looks in, as written: the shown summary (not one being written), the saved chat's
     /// messages, the catch-ups newest first; their order is the matches' order.
     private var searchSources: [String] {
-        switch tab {
+        switch paneTab {
         case .summary: summaryJob == nil ? shownSummary.map { [$0.text] } ?? [] : []
         case .catchUp: catchUps.reversed().map(\.text)
         case .chat: chat.map(\.text)
+        case .notes: []
         }
     }
 
@@ -559,12 +587,12 @@ struct AIPanelView: View {
             return
         }
         let texts = searchSources.enumerated().map { index, text in
-            tab == .chat && chat[index].role == .user ? text : MarkdownText.plain(text)
+            paneTab == .chat && chat[index].role == .user ? text : MarkdownText.plain(text)
         }
         let matches = SearchText.find(query, in: texts).map {
             SearchMatch(text: $0.text, range: NSRange($0.range, in: texts[$0.text]))
         }
-        let key = "\(tab)\u{1}\(query)"
+        let key = "\(paneTab)\u{1}\(query)"
         if key != searchedKey { catchUpSearchOpenStates = [:] }
         searchIndex = key == searchedKey ? min(searchIndex, max(matches.count - 1, 0)) : 0
         searchMatches = matches
@@ -603,7 +631,10 @@ struct AIPanelView: View {
                                     }
                                 }
                             } else if let shown = shownSummary {
-                                MarkdownText(text: shown.text, marks: marks(0))
+                                MarkdownText(text: shown.text, marks: marks(0),
+                                             checklist: checks[shown.number].map {
+                                                 MarkdownText.Checks(version: shown.number, checked: $0)
+                                             })
                             } else {
                                 Text(emptyNote ?? "No summary yet.")
                                     .foregroundStyle(.secondary)
@@ -656,8 +687,10 @@ struct AIPanelView: View {
         return model.aiProviders.first { $0.id == provider }?.name ?? provider
     }
 
+    /// Its template's name (none for a summary saved before templates), model, date and whether it was stopped.
     private func versionDetails(_ version: SummaryVersion) -> String {
-        [versionModel(version), version.createdAt?.formatted(date: .abbreviated, time: .shortened),
+        [version.template.map { SummaryTemplate.displayName(id: $0, userTemplates: model.settings.summaryTemplates) },
+         versionModel(version), version.createdAt?.formatted(date: .abbreviated, time: .shortened),
          version.stopped ? String(localized: "Stopped") : nil]
             .compactMap { $0 }
             .joined(separator: " · ")
@@ -716,10 +749,11 @@ struct AIPanelView: View {
 
     // MARK: - Header and footer
 
-    /// On one row, as in the recording's side panel: the tabs, then the model and language menus, the "i" and, on
-    /// Chat, "Start a fresh chat" and History. Narrower, the language menu shows only its globe, then the model menu
-    /// only its chip, then the tabs only their icons, then the "i" goes and the two menus pad their sides less, then
-    /// the language menu and Chat's two buttons go into a "⋮" menu (the window's minimum width); the row never wraps.
+    /// On one row, as in the recording's side panel: the tabs (and in Panel mode the Notes button, which takes about
+    /// the room of the Notes tab it replaces), then the model and language menus, the "i" and, on Chat, "Start a fresh
+    /// chat" and History. Narrower, the language menu shows only its globe, then the model menu only its chip, then the
+    /// tabs only their icons, then the "i" goes and the two menus pad their sides less, then the language menu and
+    /// Chat's two buttons go into a "⋮" menu (the window's minimum width); the row never wraps.
     private var header: some View {
         ViewThatFits(in: .horizontal) {
             headerRow(modelLabel: true, languageLabel: true)
@@ -734,22 +768,27 @@ struct AIPanelView: View {
 
     /// `tight`: no "i", the menus with `AIModelMenu.tightPadding`, the tabs and the row's items closer. `overflow`:
     /// the language menu and Chat's two buttons in `moreMenu`, the same width on every tab. Off Chat, measured with
-    /// room for Chat's two buttons, so every tab picks the same step. On Catch-up (read-only, nothing to run) the menus
-    /// are hidden but keep their room, for the same reason.
+    /// room for Chat's two buttons, so every tab picks the same step. On Catch-up (read-only, nothing to run) and Notes
+    /// the menus are hidden but keep their room, for the same reason; on Notes the search button too.
     private func headerRow(modelLabel: Bool, languageLabel: Bool, iconTabs: Bool = false,
                            tight: Bool = false, overflow: Bool = false) -> some View {
         let spacing: CGFloat = tight ? 6 : 8
         return ReservedWidth(extra: model.detailTab == .chat || overflow ? 0 : 2 * (Self.menuHeight + spacing)) {
             HStack(spacing: spacing) {
                 tabs(iconOnly: iconTabs, tight: tight)
+                if notesInPanel { NotesPanelButton(model: model, height: Self.menuHeight) }
                 Spacer(minLength: spacing)
-                if model.detailTab == .catchUp {
+                if headerTab == .catchUp || headerTab == .notes {
                     headerMenus(modelLabel: modelLabel, languageLabel: languageLabel, tight: tight, overflow: overflow)
                         .hidden()
                 } else {
                     headerMenus(modelLabel: modelLabel, languageLabel: languageLabel, tight: tight, overflow: overflow)
                 }
-                searchButton
+                if headerTab == .notes {
+                    searchButton.hidden()
+                } else {
+                    searchButton
+                }
                 PanelCollapseButton(stacked: model.settings.stackedPanes) { model.aiPanelCollapsed = true }
             }
         }
@@ -767,8 +806,12 @@ struct AIPanelView: View {
     }
 
     /// A button of the collapsed panel: opens it on `tab`; Chat as the View menu's Chat, with the cursor in the question.
+    /// Notes in Panel mode opens it on the tab it had, with the Notes card shown.
     private func expand(_ tab: AppModel.DetailTab) {
-        if tab == .chat {
+        if tab == .notes && notesInPanel {
+            model.setNotesPanelShown(true)
+            model.aiPanelCollapsed = false
+        } else if tab == .chat {
             model.requestChat()
         } else {
             model.detailTab = tab
@@ -776,15 +819,20 @@ struct AIPanelView: View {
         }
     }
 
-    /// Summary, Catch-up when the conversation has catch-ups, and Chat.
+    /// Summary, Catch-up when the conversation has catch-ups, Chat and Notes: the rail's buttons.
     private var shownTabs: [AppModel.DetailTab] {
         catchUps.isEmpty ? TranscriptView.tabs.filter { $0 != .catchUp } : TranscriptView.tabs
     }
 
+    /// The header's tabs: `shownTabs` without Notes in Panel mode.
+    private var headerTabs: [AppModel.DetailTab] {
+        notesInPanel ? shownTabs.filter { $0 != .notes } : shownTabs
+    }
+
     private func tabs(iconOnly: Bool, tight: Bool) -> some View {
         // A fill of its own: the panel is `Palette.surface` too, so the default track shows only its outline.
-        CapsuleTabs(selection: Binding(get: { model.detailTab }, set: { model.detailTab = $0 }),
-                    tabs: shownTabs,
+        CapsuleTabs(selection: Binding(get: { headerTab }, set: { model.detailTab = $0 }),
+                    tabs: headerTabs,
                     title: { iconOnly ? TranscriptView.tabIcon($0) : Text(TranscriptView.tabTitle($0)) },
                     drawsTrack: true, trackFill: Palette.inputSurface, itemPadding: tight ? 8 : 12,
                     itemHeight: MainView.headerControlHeight,
@@ -848,17 +896,19 @@ struct AIPanelView: View {
         .help("More")
     }
 
-    /// Inside the card, under the tab: Summary has "Copy as prompt" and its action, Chat the question row (with Send
-    /// only). Then the missing-model warning.
+    /// Inside the card, under the tab: Summary has "Copy as prompt", the template menu and its action, Chat the
+    /// question row (with Send only). Then the missing-model warning.
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
             busyElsewhere
             if model.detailTab == .chat {
+                promptChips
                 questionRow
             } else {
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
                     copyButton
+                    templateMenu
                     if summaryJob != nil {
                         Button { model.stopAIJob(conversation.id) } label: {
                             Label("Summarizing", systemImage: "stop.fill")
@@ -915,6 +965,25 @@ struct AIPanelView: View {
                     .buttonStyle(BottomBarButtonStyle(prominent: true))
                     .disabled(!canRun || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+        }
+    }
+
+    /// The saved prompts, the built-ins then the user's own, as a scrolling row of small capsules: a click sends the
+    /// prompt as a question at once; off whenever Send would be (an answer streams, no transcript or provider).
+    private var promptChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(SavedPrompt.builtIns + model.settings.savedPrompts) { prompt in
+                    Button { send(prompt) } label: {
+                        Text(prompt.name).lineLimit(1)
+                    }
+                    .buttonStyle(BottomBarButtonStyle(height: MainView.headerControlHeight, horizontalPadding: 10))
+                    .fixedSize()
+                    .help(prompt.prompt)
+                }
+            }
+            // On the chips, not the scroll view, so the row still scrolls while they are off.
+            .disabled(!canRun)
         }
     }
 
@@ -975,6 +1044,37 @@ struct AIPanelView: View {
         .help("Copy the transcript as a summary prompt for any chat app")
     }
 
+    /// The template the next summary and "Copy as prompt" use (`AppModel.summaryTemplateID`).
+    private var templateID: String {
+        model.summaryTemplateID(for: conversation.id, shown: shownSummary?.template)
+    }
+
+    /// The summary template: the built-ins, then the user's own; a pick is kept for this conversation.
+    private var templateMenu: some View {
+        let current = templateID
+        let userTemplates = model.settings.summaryTemplates
+        return Menu {
+            ForEach(SummaryTemplate.builtIns) { template in templateItem(template, current: current) }
+            if !userTemplates.isEmpty {
+                Divider()
+                ForEach(userTemplates) { template in templateItem(template, current: current) }
+            }
+        } label: {
+            AIMenuLabel(title: SummaryTemplate.displayName(id: current, userTemplates: userTemplates),
+                        systemImage: "list.bullet.rectangle")
+        }
+        .modifier(CompactMenu(maxWidth: 160, height: BottomBarButtonStyle.height))
+        .help("Template of the summary")
+    }
+
+    private func templateItem(_ template: SummaryTemplate, current: String) -> some View {
+        let id = conversation.id
+        return Toggle(template.displayName, isOn: Binding(
+            get: { template.id == current },
+            set: { if $0 { model.summaryTemplateChoice[id] = template.id } }
+        ))
+    }
+
     /// Where the data goes with the tab's provider: off this Mac, and how far a CLI agent is contained.
     @ViewBuilder private var dataNotes: some View {
         let provider = model.currentAIProvider(for: purpose)
@@ -1006,6 +1106,17 @@ struct AIPanelView: View {
     }
 
     // MARK: - State
+
+    /// Notes position Panel: Notes is no tab but a card of its own (`NotesSplit`).
+    private var notesInPanel: Bool { model.settings.notesPosition == .panel }
+
+    /// The pane shown: `tab`, but Summary for a Notes tab left over in Panel mode, which has none.
+    private var paneTab: AppModel.DetailTab { notesInPanel && tab == .notes ? .summary : tab }
+
+    /// The header's tab: `model.detailTab`, but Summary for a Notes tab left over in Panel mode, as `paneTab`.
+    private var headerTab: AppModel.DetailTab {
+        notesInPanel && model.detailTab == .notes ? .summary : model.detailTab
+    }
 
     /// The panel's tab: Chat's questions use the chat default, the Summary tab the summary default.
     private var purpose: AppModel.AIPurpose {
@@ -1045,17 +1156,43 @@ struct AIPanelView: View {
 
     private func load() async {
         let folder = conversation.folder
-        // The catch-ups too, so the summary tab shows them with the summary, not a moment after it.
-        let (loaded, versions, messages, catchUpLog) = await Task.detached(priority: .utility) {
-            (try? Transcript.read(from: folder), Conversation.readSummaryVersions(from: folder),
-             ChatLog.read(from: folder).messages, try? CatchUpLog.load(from: folder))
+        // A checklist write still running lands first, so its check is read back.
+        var write = checkWrite
+        await write?.value
+        // The catch-ups too, so the summary tab shows them with the summary, not a moment after it; the checks too, so
+        // the summary shows its glyphs as they are saved.
+        let (loaded, versions, messages, catchUpLog, firstChecks) = await Task.detached(priority: .utility) {
+            let versions = Conversation.readSummaryVersions(from: folder)
+            return (try? Transcript.read(from: folder), versions, ChatLog.read(from: folder).messages,
+                    try? CatchUpLog.load(from: folder), Self.readChecks(of: versions, in: folder))
         }.value
+        // A click during the read queued a write the read may have missed: read the checks again once it lands, so
+        // stale checks never replace the clicked ones.
+        var checks = firstChecks
+        while checkWrite != write, !Task.isCancelled {
+            write = checkWrite
+            await write?.value
+            checks = await Task.detached(priority: .utility) { Self.readChecks(of: versions, in: folder) }.value
+        }
         guard !Task.isCancelled else { return }
         (transcript, summaries, summary, chat) = (loaded, versions, versions.last?.text, messages)
+        self.checks = checks
         catchUps = catchUpLog?.catchUps ?? []
         leaveEmptyCatchUpTab()
         shownVersion = nil
         self.loaded = true
+    }
+
+    /// The checked ordinals of each version; none when `checklist.json` is unreadable.
+    nonisolated private static func readChecks(of versions: [SummaryVersion], in folder: URL) -> [Int: Set<Int>] {
+        do {
+            let checklist = try Checklist.read(from: folder)
+            return Dictionary(versions.map { ($0.number, checklist.checked(version: $0.number, markdown: $0.text)) },
+                              uniquingKeysWith: { $1 })
+        } catch {
+            NSLog("EchoDiar: could not read the checklist of \(folder.lastPathComponent): \(error)")
+            return [:]
+        }
     }
 
     private func loadChat() async {
@@ -1085,9 +1222,13 @@ struct AIPanelView: View {
     private func start(_ kind: AppModel.AIJob.Kind) {
         let purpose: AppModel.AIPurpose = kind == .summary ? .summary : .chat
         guard let transcript, let provider = model.currentAIProvider(for: purpose) else { return }
+        // The chat sees the newest summary's ticks (its own `[x]` while they are unread).
+        let newestChecks = summaries.last.flatMap { checks[$0.number] }
+        let markedSummary = summary.map { text in newestChecks.map { Checklist.marked(text, checked: $0) } ?? text }
         model.startAIJob(
-            kind, conversation: conversation, transcript: transcript, summary: summary, history: chat,
-            provider: provider, model: model.aiModel(for: provider, purpose: purpose))
+            kind, conversation: conversation, transcript: transcript, summary: markedSummary, history: chat,
+            provider: provider, model: model.aiModel(for: provider, purpose: purpose),
+            template: kind == .summary ? templateID : nil)
     }
 
     private func ask() {
@@ -1097,20 +1238,33 @@ struct AIPanelView: View {
         question = ""
     }
 
+    /// Sends a saved prompt as the question, through the same path as `ask`; the typed question stays as it is.
+    private func send(_ prompt: SavedPrompt) {
+        guard canRun else { return }
+        start(.question(prompt.prompt))
+    }
+
+    /// The summary prompt with the conversation's notes, read off the main thread (after any save still running).
     private func copyPrompt() {
         guard let transcript else { return }
-        let prompt = PromptBuilder.copyPrompt(
-            conversation: conversation, transcript: transcript, question: nil,
-            languageSetting: model.settings.summaryLanguage, summaryLength: model.settings.summaryLength,
-            chatLength: model.settings.chatLength)
-        // Transient (nspasteboard.org) and this Mac only: clipboard managers and Universal Clipboard skip the transcript.
-        let pasteboard = NSPasteboard.general
-        let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
-        pasteboard.prepareForNewContents(with: .currentHostOnly)
-        pasteboard.addTypes([.string, transient], owner: nil)
-        pasteboard.setString(prompt, forType: .string)
-        pasteboard.setString("", forType: transient)
-        showToast("Copied — paste into any chat")
+        let (conversation, settings) = (conversation, model.settings)
+        let template = SummaryTemplate.resolve(id: templateID, userTemplates: settings.summaryTemplates)
+        Task {
+            let notes = await model.loadNotes(from: conversation.folder) ?? ""
+            let prompt = PromptBuilder.copyPrompt(
+                conversation: conversation, transcript: transcript, question: nil,
+                languageSetting: settings.summaryLanguage, summaryLength: settings.summaryLength,
+                chatLength: settings.chatLength, template: template, userNotes: notes)
+            // Transient (nspasteboard.org) and this Mac only: clipboard managers and Universal Clipboard skip the
+            // transcript.
+            let pasteboard = NSPasteboard.general
+            let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+            pasteboard.prepareForNewContents(with: .currentHostOnly)
+            pasteboard.addTypes([.string, transient], owner: nil)
+            pasteboard.setString(prompt, forType: .string)
+            pasteboard.setString("", forType: transient)
+            showToast("Copied — paste into any chat")
+        }
     }
 
     /// Shows `text` for 2 s; a newer toast replaces it and gets its own 2 s.
@@ -1130,10 +1284,11 @@ struct AIPanelView: View {
         showToast("Copied")
     }
 
-    /// Citations open the transcript at their time (whole seconds, at most 24 h); web links open in the browser
-    /// once the alert showing their destination is confirmed (the link text is model output); anything else is
-    /// dropped.
+    /// Citations open the transcript at their time (whole seconds, at most 24 h); task glyphs of the shown saved
+    /// summary toggle their task; web links open in the browser once the alert showing their destination is confirmed
+    /// (the link text is model output); anything else is dropped.
     private func openLink(_ url: URL) -> OpenURLAction.Result {
+        if url.scheme?.lowercased() == MarkdownText.checkScheme { return toggleCheck(url) }
         if url.scheme == MarkdownText.citationScheme {
             let id = conversation.id
             guard let seconds = Int(url.absoluteString.dropFirst(MarkdownText.citationScheme.count + 1)),
@@ -1144,6 +1299,52 @@ struct AIPanelView: View {
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return .discarded }
         pendingLink = url
         return .handled
+    }
+
+    /// A task glyph of the shown saved summary: flips at once, then the state shown is written to `checklist.json`
+    /// off the main thread; a failed write puts back the state it had before the click. Any other `echodiar-check:`
+    /// link (not of the shown version, or while a summary is being written) is dropped.
+    private func toggleCheck(_ url: URL) -> OpenURLAction.Result {
+        guard paneTab == .summary, summaryJob == nil, let shown = shownSummary, var checked = checks[shown.number],
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let ordinal = Int(components.path),
+              components.queryItems?.first(where: { $0.name == "version" })?.value == String(shown.number),
+              Checklist.tasks(in: shown.text).indices.contains(ordinal) else { return .discarded }
+        let (version, markdown, folder) = (shown.number, shown.text, conversation.folder)
+        let isChecked = !checked.contains(ordinal)
+        if isChecked { checked.insert(ordinal) } else { checked.remove(ordinal) }
+        checks[version] = checked
+        let previous = checkWrite
+        checkWrite = Task {
+            await previous?.value
+            do {
+                _ = try await Task.detached(priority: .userInitiated) {
+                    try Checklist.set(version: version, ordinal: ordinal, checked: isChecked, markdown: markdown,
+                                      in: folder)
+                }.value
+            } catch {
+                NSLog("EchoDiar: could not save the checklist of \(folder.lastPathComponent): \(error)")
+                if var current = checks[version] {
+                    if isChecked { current.remove(ordinal) } else { current.insert(ordinal) }
+                    checks[version] = current
+                }
+            }
+        }
+        return .handled
+    }
+}
+
+extension SavedPrompt {
+    /// The chat chips always shown before the user's saved prompts; their names and prompts follow the app's language.
+    static var builtIns: [SavedPrompt] {
+        [
+            SavedPrompt(id: "follow-up-email", name: String(localized: "Follow-up email"),
+                        prompt: String(localized: "Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps.")),
+            SavedPrompt(id: "recap-for-absentees", name: String(localized: "Recap for absentees"),
+                        prompt: String(localized: "Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do.")),
+            SavedPrompt(id: "next-meeting-agenda", name: String(localized: "Next meeting agenda"),
+                        prompt: String(localized: "Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.")),
+        ]
     }
 }
 
@@ -1280,6 +1481,27 @@ struct AILanguageMenu: View {
 
     static func languageBinding(_ model: AppModel) -> Binding<String> {
         Binding(get: { model.settings.summaryLanguage }, set: { value in model.updateSettings { $0.summaryLanguage = value } })
+    }
+}
+
+extension SummaryTemplate {
+    /// The name shown: a built-in's localized name, a user template's own.
+    var displayName: String {
+        switch id {
+        case Self.generalID: String(localized: "General")
+        case Self.oneOnOneID: String(localized: "One-on-one")
+        case Self.standupID: String(localized: "Standup")
+        case Self.interviewID: String(localized: "Interview")
+        case Self.salesCallID: String(localized: "Sales call")
+        case Self.lectureID: String(localized: "Lecture")
+        default: name
+        }
+    }
+
+    /// The shown name of the template with `id`; "Custom" for an id this Mac does not know (a user template made on
+    /// the other OS, or deleted).
+    static func displayName(id: String, userTemplates: [SummaryTemplate]) -> String {
+        (builtIns + userTemplates).first { $0.id == id }?.displayName ?? String(localized: "Custom")
     }
 }
 
@@ -1597,7 +1819,9 @@ struct WidthCap: Layout {
 
 /// Model Markdown, line by line: `#` headings, `-`/`*` bullets (indented by their leading spaces) and paragraphs,
 /// each with inline Markdown; `[mm:ss]` citations become `echodiar-time:<seconds>` links, or with `references` (a
-/// library-chat answer) `[n mm:ss]` / `[n]` citations become `echodiar-ref:` links. No HTML, no web view; images
+/// library-chat answer) `[n mm:ss]` / `[n]` citations become `echodiar-ref:` links. Task lines (`Checklist`) show a
+/// ☐ / ☑ glyph in place of the bullet: with `checklist` (a saved summary) an `echodiar-check:` link, else static, so a
+/// task line in an answer or a summary being written never changes a checklist. No HTML, no web view; images
 /// (`![alt](url)`) show their alt text only, nothing is fetched. A streaming answer is parsed on every update, so it is
 /// formatted as it arrives. One read-only text, so a drag selects across its lines and ⌘C copies them as plain text;
 /// a link click goes to the environment's `openURL`, as a SwiftUI `Text` link does.
@@ -1611,28 +1835,53 @@ struct MarkdownText: View {
     /// The AI panel's search: its matches in the rendered text (`plain`), and the current one, stronger and
     /// scrolled into view.
     var marks = SearchMarks()
+    /// A saved summary's version and its checked task ordinals: its task glyphs are `echodiar-check:` links, checked
+    /// from this set; nil (answers, a summary being written): static glyphs, checked as the Markdown says.
+    var checklist: Checks? = nil
+
+    struct Checks: Equatable {
+        var version: Int
+        var checked: Set<Int>
+    }
 
     static let citationScheme = "echodiar-time"
+    /// `echodiar-check:<ordinal>?version=<summary version>`, made only for task glyphs; such links in the Markdown
+    /// itself (model output) are dropped.
+    static let checkScheme = "echodiar-check"
+    static let uncheckedGlyph = "\u{2610}"
+    static let checkedGlyph = "\u{2611}"
 
     var body: some View {
         MarkdownTextRepresentable(string: Self.attributed(text, references: references, highlight: highlight,
-                                                          marks: marks),
+                                                          marks: marks, checklist: checklist),
                                   current: marks.current.map { marks.ranges[$0] })
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The text as shown, where the AI panel's search looks.
+    /// The text as shown, where the AI panel's search looks. Both task glyphs are one character, so the search's
+    /// ranges match the view whether it has a checklist or not.
     static func plain(_ text: String, references: [ChatLog.Reference]? = nil) -> String {
         attributed(text, references: references, highlight: "").string
     }
 
-    enum Kind { case heading, bullet, paragraph }
+    /// A task line has its `Checklist` ordinal and whether its Markdown marks it checked.
+    enum Kind: Equatable { case heading, bullet, paragraph, task(ordinal: Int, checked: Bool) }
 
     static func lines(_ text: String) -> [(kind: Kind, indent: Int, text: String)] {
-        text.components(separatedBy: .newlines).compactMap { raw in
+        // Task lines and their ordinals come from `Checklist`: a line is a task when it is one of its task lines,
+        // matched in order (the next unused task with the same text).
+        let tasks = Checklist.tasks(in: text)
+        var nextTask = 0
+        return text.components(separatedBy: .newlines).compactMap { raw in
             let line = raw.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { return nil }
             let indent = raw.prefix { $0 == " " || $0 == "\t" }.count / 2
+            if nextTask < tasks.count, let task = Checklist.tasks(in: raw).first,
+               let match = tasks[nextTask...].first(where: { $0.text == task.text }) {
+                nextTask = match.ordinal + 1
+                return (.task(ordinal: match.ordinal, checked: task.checked), indent,
+                        task.text.trimmingCharacters(in: .whitespaces))
+            }
             let hashes = line.prefix { $0 == "#" }.count
             if (1...6).contains(hashes), line.dropFirst(hashes).first == " " {
                 return (.heading, 0, String(line.dropFirst(hashes + 1)))
@@ -1645,30 +1894,46 @@ struct MarkdownText: View {
     }
 
     /// The lines as one text, laid out as the old stack of lines: 4 pt between lines and 4 pt more above a heading
-    /// (headline font), each bullet "•" at 14 pt per level with its wrapped lines aligned past it, the body font
-    /// elsewhere. The highlight is found in the rendered characters, so Markdown marks never split a match.
+    /// (headline font), each bullet "•" (or task glyph) at 14 pt per level with its wrapped lines aligned past it, the
+    /// body font elsewhere. The highlight is found in the rendered characters, so Markdown marks never split a match.
     static func attributed(_ text: String, references: [ChatLog.Reference]?, highlight: String,
-                           marks: SearchMarks = SearchMarks()) -> NSAttributedString {
+                           marks: SearchMarks = SearchMarks(), checklist: Checks? = nil) -> NSAttributedString {
         let bodyFont = NSFont.preferredFont(forTextStyle: .body)
         let headlineFont = NSFont.preferredFont(forTextStyle: .headline)
         let bulletWidth = ("•" as NSString).size(withAttributes: [.font: bodyFont]).width
+        let glyphWidth = [uncheckedGlyph, checkedGlyph]
+            .map { ($0 as NSString).size(withAttributes: [.font: bodyFont]).width }.max() ?? bulletWidth
         let result = NSMutableAttributedString()
         for (index, line) in lines(text).enumerated() {
             let font = line.kind == .heading ? headlineFont : bodyFont
             let paragraph = NSMutableParagraphStyle()
             paragraph.paragraphSpacingBefore = (index == 0 ? 0 : 4) + (line.kind == .heading ? 4 : 0)
             let start = result.length
-            if line.kind == .bullet {
+            var marker: (text: String, width: CGFloat, link: URL?)?
+            switch line.kind {
+            case .bullet:
+                marker = ("•", bulletWidth, nil)
+            case let .task(ordinal, checkedInText):
+                let checked = checklist.map { $0.checked.contains(ordinal) } ?? checkedInText
+                marker = (checked ? checkedGlyph : uncheckedGlyph, glyphWidth,
+                          checklist.flatMap { URL(string: "\(checkScheme):\(ordinal)?version=\($0.version)") })
+            case .heading, .paragraph:
+                marker = nil
+            }
+            if let marker {
                 let lead = CGFloat(line.indent) * 14
                 paragraph.firstLineHeadIndent = lead
-                paragraph.headIndent = lead + bulletWidth + 6
+                paragraph.headIndent = lead + marker.width + 6
                 paragraph.tabStops = [NSTextTab(textAlignment: .left, location: paragraph.headIndent)]
-                result.append(NSAttributedString(string: "•\t", attributes: [.font: font]))
+                var attributes: [NSAttributedString.Key: Any] = [.font: font]
+                if let link = marker.link { attributes[.link] = link }
+                result.append(NSAttributedString(string: marker.text, attributes: attributes))
+                result.append(NSAttributedString(string: "\t", attributes: [.font: font]))
             }
             let inline = inline(line.text, references: references)
             for run in inline.runs {
                 var attributes: [NSAttributedString.Key: Any] = [.font: Self.font(font, run.inlinePresentationIntent)]
-                if let link = run.link { attributes[.link] = link }
+                if let link = run.link, link.scheme?.lowercased() != checkScheme { attributes[.link] = link }
                 if run.inlinePresentationIntent?.contains(.strikethrough) == true {
                     attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
                 }

@@ -64,6 +64,24 @@ public sealed class RecordingTranscriberLineTests
         Assert.Equal([others], RecordingTranscriber.WithoutTentative(tentative, me.Speaker, 48_000));
     }
 
+    // Guards the live jump's target: the line with the greatest start not after the time, whatever the array order
+    // (ties: the first), the first line for a time before every line, none without lines. Same table as the Swift
+    // lineIndexPicksTheLatestStartNotAfterTheTime.
+    [Theory]
+    [InlineData(6.0, 0)]
+    [InlineData(3.0, 1)]
+    [InlineData(1.0, 0)]
+    [InlineData(100.0, 3)]
+    public void LineIndexAtPicksTheLatestStartNotAfterTheTime(double time, int index)
+    {
+        var lines = new[] { 5.0, 2, 5, 9 }
+            .Select((start, i) => new RecordingTranscriber.Line(i, RecordingTranscriber.Speaker.Me, "", start))
+            .ToList();
+
+        Assert.Equal(index, RecordingTranscriber.LineIndexAt(lines, time));
+        Assert.Null(RecordingTranscriber.LineIndexAt([], time));
+    }
+
     // Guards the catch-up's input: the finalized log keeps every line while the snapshot shows only the newest
     // MaxLines, each line starting where its chunk starts (file time), and FinalizedLines(afterId) gives the lines after
     // a line id, oldest first. Lines come from mic chunks cut by Flush, decoded by a fake session (no model).

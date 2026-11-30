@@ -40,6 +40,13 @@
             <MenuFlyout x:Name="CardMenu">
                 <MenuFlyoutItem x:Name="RenameItem" Text="{local:T Text='Rename'}" />
                 <MenuFlyoutItem x:Name="RevealItem" />
+                <!-- macOS: Export (PDF and SRT need a transcript), then Share. -->
+                <MenuFlyoutSubItem Text="{local:T Text='Export'}">
+                    <MenuFlyoutItem x:Name="ExportMarkdownItem" Text="{local:T Text='Markdown…'}" />
+                    <MenuFlyoutItem x:Name="ExportPdfItem" Text="{local:T Text='PDF…'}" />
+                    <MenuFlyoutItem x:Name="ExportSrtItem" Text="{local:T Text='Subtitles (SRT)…'}" />
+                </MenuFlyoutSubItem>
+                <MenuFlyoutItem x:Name="ShareItem" Text="{local:T Text='Share…'}" />
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem
                     x:Name="StopTranscriptionItem"

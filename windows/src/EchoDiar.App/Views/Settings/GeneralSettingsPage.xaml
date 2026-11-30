@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Settings › General (macOS GeneralSettingsView.swift): launch at login, the app language, Offline mode, the floating
-    indicator, deleting without confirmation, the library's entries per page, the consent message and "Show onboarding
-    again", as Windows 11 Settings cards under section headers.
+    indicator, deleting without confirmation, the library's entries per page, the Notes position, the consent message
+    and "Show onboarding again", as Windows 11 Settings cards under section headers.
     Each searchable card's Tag is its search entry's title (SearchEntries), so a search result can bring it into view.
 -->
 <UserControl
@@ -122,6 +122,20 @@
                         x:Name="PageSizeCombo"
                         MinWidth="200"
                         AutomationProperties.Name="{local:T Text='Entries per page'}" />
+                </controls:SettingsCard>
+
+                <!-- In NotesPosition's order (Panel, Tab); the change goes through AppViewModel.SetNotesPosition. -->
+                <controls:SettingsCard
+                    Description="{local:T Text='Panel shows Notes beside Summary and Chat, with a button; Tab shows Notes as a tab.'}"
+                    Header="{local:T Text='Notes position'}"
+                    Tag="Notes position">
+                    <ComboBox
+                        x:Name="NotesPositionCombo"
+                        MinWidth="200"
+                        AutomationProperties.Name="{local:T Text='Notes position'}">
+                        <ComboBoxItem Content="{local:T Text='Panel'}" />
+                        <ComboBoxItem Content="{local:T Text='Tab'}" />
+                    </ComboBox>
                 </controls:SettingsCard>
 
                 <StackPanel Style="{StaticResource SectionHeaderStyle}">
