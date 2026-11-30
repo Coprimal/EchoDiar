@@ -107,7 +107,7 @@
                             FontFamily="{ThemeResource SymbolThemeFontFamily}"
                             FontSize="14"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Glyph="&#xE8A4;" />
+                            Glyph="&#xE7C1;" />
                     </StackPanel>
                 </ScrollViewer>
 

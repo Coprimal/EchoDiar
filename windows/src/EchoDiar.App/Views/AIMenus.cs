@@ -99,24 +99,49 @@ internal static class AIMenus
 
     /// <summary>
     /// The first of <paramref name="steps"/> narrowing steps (macOS <c>ViewThatFits</c>) whose row fits
-    /// <paramref name="width"/>: <paramref name="apply"/> sets a step, then the row's <paramref name="leading"/> and
-    /// <paramref name="trailing"/> parts are measured at their natural width, with the <paramref name="row"/>'s column
-    /// spacing (a step may change it) between them; the last step when none fits. Called
+    /// <paramref name="width"/>: <paramref name="apply"/> sets a step, then the row's tabs (<paramref name="tabsTrack"/>,
+    /// <see cref="TabsWidth"/>) and <paramref name="trailing"/> part are measured at their natural width, with the
+    /// <paramref name="row"/>'s column spacing (a step may change it) between them; the last step when none fits. Called
     /// outside the layout pass, so a label shown again to be measured never makes the layout loop; the caller then
     /// invalidates the row's measure.
     /// </summary>
-    public static void FitRow(double width, Grid row, FrameworkElement leading, FrameworkElement trailing, int steps, Action<int> apply)
+    public static void FitRow(double width, Grid row, Border tabsTrack, FrameworkElement trailing, int steps, Action<int> apply)
     {
         var natural = new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
         for (var step = 0; step < steps; step++)
         {
             apply(step);
+            var tabs = TabsWidth(tabsTrack);
             if (step == steps - 1) return;
-            leading.Measure(natural);
             trailing.Measure(natural);
             // Half a pixel of slack: layout rounding may give a little less than the measured width.
-            if (leading.DesiredSize.Width + row.ColumnSpacing + trailing.DesiredSize.Width <= width + 0.5) return;
+            if (tabs + row.ColumnSpacing + trailing.DesiredSize.Width <= width + 0.5) return;
         }
+    }
+
+    /// <summary>
+    /// The natural width of a header's tabs: the <see cref="SelectorBar"/> in <paramref name="track"/>, its shown items
+    /// each measured on its own, plus the bar's padding and the track's padding and border. Not the bar's own measure:
+    /// its ItemsView lays the items out with an ItemsRepeater that realizes only those in its last viewport and
+    /// estimates the others, so right after the tabs change between names and icons it may say names fit that do not.
+    /// Also makes the bar's ItemsView at least that wide, so its viewport holds every tab and none stays unrealized
+    /// (gone from the header) once the header widens. Nothing of that before the bar's template is applied.
+    /// </summary>
+    private static double TabsWidth(Border track)
+    {
+        var bar = (SelectorBar)track.Child;
+        var natural = new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        var items = 0.0;
+        foreach (var item in bar.Items)
+        {
+            if (item.Visibility != Visibility.Visible) continue;
+            item.Measure(natural);
+            items += item.DesiredSize.Width;
+        }
+        // The bar's padding is its ItemsView's.
+        items += bar.Padding.Left + bar.Padding.Right;
+        if (Descendant(bar, "PART_ItemsView") is { } itemsView) itemsView.MinWidth = items;
+        return items + track.Padding.Left + track.Padding.Right + track.BorderThickness.Left + track.BorderThickness.Right;
     }
 
     /// <summary>

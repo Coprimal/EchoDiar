@@ -1236,8 +1236,11 @@ public sealed partial class AIPanelView : UserControl
     /// <summary>The header is at its narrowest step: the language, a fresh chat and History are in the "⋮" menu.</summary>
     private bool _overflow;
 
-    /// <summary>What <see cref="FitHeader"/> last fitted: the width, the labels and whether the "i" shows.</summary>
-    private (double Width, string Model, string Language, bool Notes)? _headerFitted;
+    /// <summary>
+    /// What <see cref="FitHeader"/> last fitted: the width, the labels, whether the "i" shows and whether the Catch-up tab
+    /// does (it shows once the conversation's catch-ups are read).
+    /// </summary>
+    private (double Width, string Model, string Language, bool Notes, bool CatchUp)? _headerFitted;
 
     /// <summary>
     /// The header on one row, never wrapped (macOS <c>headerRow</c>): with both names when everything fits, else the
@@ -1251,7 +1254,7 @@ public sealed partial class AIPanelView : UserControl
     {
         var width = HeaderRow.ActualWidth;
         if (width <= 0) return;
-        var key = (width, ModelText.Text, LanguageText.Text, _hasDataNotes);
+        var key = (width, ModelText.Text, LanguageText.Text, _hasDataNotes, CatchUpPanelTab.Visibility == Visibility.Visible);
         if (_headerFitted == key) return;
         _headerFitted = key;
         FreshChatButton.Visibility = Visibility.Visible;
@@ -1267,7 +1270,7 @@ public sealed partial class AIPanelView : UserControl
     /// <summary>
     /// One of <see cref="FitHeader"/>'s steps: 0 everything named, 1 the globe alone, 2 the chip alone too, 3 the tabs'
     /// icons too, 4 also no "i", 4 px less side padding in the tabs, the menus and the buttons (macOS 12 → 8 pt) and
-    /// 6 px between the row's items instead of 8 (macOS <c>tight</c>), so the three tabs fit the panel's minimum width;
+    /// 6 px between the row's items instead of 8 (macOS <c>tight</c>), so the tabs fit the panel's minimum width;
     /// 5 also the language, a fresh chat and History in the "⋮" menu (macOS <c>overflow</c>), for the window's minimum width.
     /// </summary>
     private void ApplyHeaderStep(int step)

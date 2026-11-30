@@ -246,7 +246,7 @@
                     </Border>
 
                     <!--
-                        "Mark moment" (macOS markMomentButton): marks the recording's current moment at once, its bookmark
+                        "Mark moment" (macOS markMomentButton): marks the recording's current moment at once, its flag
                         in the accent colour for a moment to confirm it (also for the global shortcut); off while no
                         recording runs. Its tooltip, with the global shortcut when that is on, on the host too, as a
                         disabled button shows none (set in code).
@@ -263,13 +263,13 @@
                                         x:Name="MarkMomentIcon"
                                         FontFamily="{ThemeResource SymbolThemeFontFamily}"
                                         FontSize="14"
-                                        Glyph="&#xE8A4;" />
+                                        Glyph="&#xE7C1;" />
                                     <FontIcon
                                         x:Name="MomentMarkedIcon"
                                         FontFamily="{ThemeResource SymbolThemeFontFamily}"
                                         FontSize="14"
                                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                        Glyph="&#xE8A4;"
+                                        Glyph="&#xE7C1;"
                                         Visibility="Collapsed" />
                                 </Grid>
                                 <TextBlock Text="{local:T Text='Mark moment'}" />

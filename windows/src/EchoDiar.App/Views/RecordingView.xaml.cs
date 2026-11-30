@@ -617,7 +617,7 @@ public sealed partial class RecordingView : UserControl
     }
 
     /// <summary>
-    /// "Mark moment" is on while a recording runs, paused too; its bookmark is in the accent colour while
+    /// "Mark moment" is on while a recording runs, paused too; its flag is in the accent colour while
     /// <see cref="AppViewModel.MomentMarked"/>. Its tooltip names the global shortcut when that is on (macOS
     /// <c>markMomentButton</c>): the button's own while on, its host's while off, as a disabled button shows none.
     /// </summary>
