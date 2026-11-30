@@ -65,6 +65,52 @@ public sealed record Conversation
     /// <summary>"Screen only" (macOS): never transcribed automatically there. Kept on rewrite; no behaviour on Windows.</summary>
     [JsonPropertyName("skipsTranscription")] public bool SkipsTranscription { get; set; }
 
+    /// <summary>
+    /// The calendar invitees' display names, copied from the session (<see cref="RecordingSession.Attendees"/>); empty =
+    /// none. Stored as <c>attendees</c>, omitted when empty.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> Attendees
+    {
+        get => _attendees.Items;
+        set => _attendees = new NameList([.. value]);
+    }
+
+    /// <summary>
+    /// <see cref="Attendees"/> in the file: null (omitted) when empty; a missing key or <c>[]</c> reads as none, a
+    /// malformed list leniently (<see cref="LenientNameListConverter"/>).
+    /// </summary>
+    [JsonInclude, JsonPropertyName("attendees"), JsonConverter(typeof(LenientNameListConverter))]
+    private List<string>? StoredAttendees
+    {
+        get => Attendees.Count == 0 ? null : [.. Attendees];
+        set => Attendees = value ?? [];
+    }
+
+    private NameList _attendees;
+
+    /// <summary>
+    /// Names compared item by item, so the record keeps its value equality (two reads of one file are equal: the
+    /// transcript view skips a reload on an equal conversation). The default is no names.
+    /// </summary>
+    private readonly struct NameList(string[] items) : IEquatable<NameList>
+    {
+        private readonly string[]? _items = items;
+
+        public IReadOnlyList<string> Items => _items ?? [];
+
+        public bool Equals(NameList other) => Items.SequenceEqual(other.Items, StringComparer.Ordinal);
+
+        public override bool Equals(object? obj) => obj is NameList other && Equals(other);
+
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            foreach (var item in Items) hash.Add(item, StringComparer.Ordinal);
+            return hash.ToHashCode();
+        }
+    }
+
     /// <summary>The recording folder; not stored in the file.</summary>
     [JsonIgnore] public string Folder { get; set; } = "";
     /// <summary>The folder still has audio files; not stored in the file, set by the library.</summary>
@@ -96,6 +142,7 @@ public sealed record Conversation
             },
             Folder = folder,
             SkipsTranscription = session.SkipsTranscription,
+            Attendees = session.Attendees,
         };
         if (session.Title is { } title)
         {

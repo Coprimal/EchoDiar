@@ -496,13 +496,34 @@ public enum PromptBuilder {
         text.components(separatedBy: .newlines).joined(separator: " ")
     }
 
-    /// Title, date and participants: user data, so in the user message.
+    /// Title, date, calendar invitees and participants: user data, so in the user message.
     private static func meetingHeader(_ conversation: Conversation, _ transcript: Transcript) -> String {
         var speakers: [String] = []
         for segment in transcript.segments where !speakers.contains(segment.speaker) { speakers.append(segment.speaker) }
         let names = speakers.map { transcript.displayName(for: $0) }.joined(separator: ", ")
         return escape(oneLine("Meeting: \(conversation.title), \(dateString(conversation.createdAt))")) + "\n"
+            + invitedLine(conversation.attendees)
             + escape(oneLine("Participants: \(names)")) + "\n\n"
+    }
+
+    /// Most invitees named in the header.
+    private static let maxAttendees = 20
+
+    /// Longest invitee name in the header, in Unicode scalars: whoever sends the invite sets it.
+    private static let maxAttendeeNameLength = 100
+
+    /// `Invited: Anna Berg, Nguyễn Thị Hương` and a newline, or "" when no name is left. Each name on one line and
+    /// trimmed; blank names and any name with an `@` (an email; checked on the whole name) are left out; the rest are
+    /// cut to their first `maxAttendeeNameLength` Unicode scalars (nothing appended), at most `maxAttendees` kept and
+    /// escaped.
+    private static func invitedLine(_ attendees: [String]) -> String {
+        let names = attendees
+            .map { oneLine($0).trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.contains("@") }
+            .map { String($0.unicodeScalars.prefix(maxAttendeeNameLength)) }
+            .prefix(maxAttendees)
+            .map(escape)
+        return names.isEmpty ? "" : "Invited: " + names.joined(separator: ", ") + "\n"
     }
 
     private static func dateString(_ date: Date) -> String {

@@ -34,6 +34,14 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
     public var sizeBytes: Int64
     /// "Screen only", copied from the session: never transcribed automatically (`RecordingSession.skipsTranscription`).
     public var skipsTranscription = false
+    /// The calendar invitees' display names, copied from the session (`RecordingSession.attendees`); empty = none.
+    /// Stored as `attendees`, omitted when empty.
+    public var attendees: [String] {
+        get { storedAttendees ?? [] }
+        set { storedAttendees = newValue.isEmpty ? nil : newValue }
+    }
+
+    private var storedAttendees: [String]?
     /// The recording folder; not stored in the file.
     public var folder: URL
     /// The folder still has audio files; not stored in the file, set by `LibraryStore`.
@@ -92,6 +100,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
             folder: folder
         )
         skipsTranscription = session.skipsTranscription
+        attendees = session.attendees
     }
 
     /// `"<Source app> call · 18 Oct 2026, 14:05"`, or `"Recording · …"` without a source app (global tap).
@@ -107,6 +116,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case version, id, title, customTitle, createdAt, duration, sourceAppName, sourceBundleID, status
         case hasTranscript, hasSummary, sizeBytes, skipsTranscription
+        case storedAttendees = "attendees"
     }
 
     /// Decoding needs the folder: use `read(from:)`. A bare decode leaves `folder` empty.
@@ -127,6 +137,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
         sizeBytes = try c.decodeIfPresent(Int64.self, forKey: .sizeBytes) ?? 0
         skipsTranscription = try c.decodeIfPresent(Bool.self, forKey: .skipsTranscription) ?? false
         folder = URL(fileURLWithPath: "/")
+        attendees = try c.decodeIfPresent(LenientNames.self, forKey: .storedAttendees)?.names ?? []
     }
 
     /// Writes `conversation.json` atomically into `folder`.

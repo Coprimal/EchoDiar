@@ -93,6 +93,10 @@
     "version" : 1
   },
   "conversation.json" : {
+    "attendees" : [
+      "Nguyễn Thị Hương",
+      "Anna Berg"
+    ],
     "createdAt" : 814267815.25,
     "customTitle" : true,
     "duration" : 61.5,
@@ -108,6 +112,10 @@
     "version" : 1
   },
   "session.json" : {
+    "attendees" : [
+      "Nguyễn Thị Hương",
+      "Anna Berg"
+    ],
     "audioFileName" : "audio.caf",
     "channels" : [
       "mic",

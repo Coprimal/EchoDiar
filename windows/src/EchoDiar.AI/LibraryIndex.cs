@@ -167,7 +167,7 @@ public sealed partial class LibraryIndex(string root)
     private static readonly char[] Newlines = ['\n', '\v', '\f', '\r', '\u0085', '\u2028', '\u2029'];
 
     /// <summary>Foundation <c>CharacterSet.whitespaces</c>: Unicode Zs, tab and U+200B (listed from the set on macOS).</summary>
-    private static bool IsWhitespace(char c) =>
+    internal static bool IsWhitespace(char c) =>
         c is '\t' or '\u200B' || char.GetUnicodeCategory(c) == UnicodeCategory.SpaceSeparator;
 
     /// <summary><paramref name="text"/> trimmed of Foundation <c>CharacterSet.whitespacesAndNewlines</c> (whitespaces and newlines).</summary>

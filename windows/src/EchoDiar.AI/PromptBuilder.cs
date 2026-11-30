@@ -558,7 +558,7 @@ public static partial class PromptBuilder
 
     internal static readonly char[] NewlineCharacters = ['\n', '\u000B', '\u000C', '\r', '\u0085', '\u2028', '\u2029'];
 
-    /// <summary>Title, date and participants: user data, so in the user message.</summary>
+    /// <summary>Title, date, calendar invitees and participants: user data, so in the user message.</summary>
     private static string MeetingHeader(Conversation conversation, Transcript transcript)
     {
         var speakers = new List<string>();
@@ -568,7 +568,57 @@ public static partial class PromptBuilder
         }
         var names = string.Join(", ", speakers.Select(transcript.DisplayName));
         return Escape(OneLine($"Meeting: {conversation.Title}, {DateString(conversation.CreatedAt)}")) + "\n"
+            + InvitedLine(conversation.Attendees)
             + Escape(OneLine($"Participants: {names}")) + "\n\n";
+    }
+
+    /// <summary>Most invitees named in the header.</summary>
+    private const int MaxAttendees = 20;
+
+    /// <summary>Longest invitee name in the header, in Unicode scalars: whoever sends the invite sets it.</summary>
+    private const int MaxAttendeeNameLength = 100;
+
+    /// <summary>
+    /// <c>Invited: Anna Berg, Nguyễn Thị Hương</c> and a newline, or "" when no name is left. Each name on one line and
+    /// trimmed; blank names and any name with an <c>@</c> (an email; checked on the whole name) are left out; the rest
+    /// are cut to their first <see cref="MaxAttendeeNameLength"/> Unicode scalars (nothing appended), at most
+    /// <see cref="MaxAttendees"/> kept and escaped.
+    /// </summary>
+    private static string InvitedLine(IReadOnlyList<string> attendees)
+    {
+        var names = attendees
+            .Select(name => TrimmedName(OneLine(name ?? "")))
+            .Where(name => name.Length > 0 && !name.Contains('@'))
+            .Select(name => FirstScalars(name, MaxAttendeeNameLength))
+            .Take(MaxAttendees)
+            .Select(Escape)
+            .ToList();
+        return names.Count == 0 ? "" : "Invited: " + string.Join(", ", names) + "\n";
+    }
+
+    /// <summary>
+    /// Swift <c>trimmingCharacters(in: .whitespaces)</c> (<see cref="LibraryIndex.IsWhitespace"/>), not newlines.
+    /// </summary>
+    private static string TrimmedName(string name)
+    {
+        int start = 0, end = name.Length;
+        while (start < end && LibraryIndex.IsWhitespace(name[start])) start++;
+        while (end > start && LibraryIndex.IsWhitespace(name[end - 1])) end--;
+        return name[start..end];
+    }
+
+    /// <summary>
+    /// Swift <c>String(text.unicodeScalars.prefix(count))</c>: the first <paramref name="count"/> Unicode scalars; a
+    /// surrogate pair counts as one and is never split.
+    /// </summary>
+    private static string FirstScalars(string text, int count)
+    {
+        var end = 0;
+        for (var scalars = 0; scalars < count && end < text.Length; scalars++)
+        {
+            end += char.IsSurrogatePair(text, end) ? 2 : 1;
+        }
+        return text[..end];
     }
 
     /// <summary><c>yyyy-MM-dd HH:mm</c> in local time, like Swift's <c>en_US_POSIX</c> formatter.</summary>

@@ -14,6 +14,8 @@ public sealed class FileFormatTests : IDisposable
 {
     private const string WriteFixturesVariable = "ECHODIAR_WRITE_FIXTURES";
     private const string Vietnamese = "Xin chào, cuộc họp";
+    // Calendar invitees: display names only, one with Vietnamese diacritics (as CrossPlatformFixturesTests.swift).
+    private static readonly string[] Attendees = ["Nguyễn Thị Hương", "Anna Berg"];
 
     // Whole seconds plus 0.25 s: fractional, and exact as a double.
     private static readonly DateTimeOffset At = new DateTimeOffset(2026, 10, 21, 9, 30, 15, TimeSpan.Zero).AddMilliseconds(250);
@@ -58,6 +60,15 @@ public sealed class FileFormatTests : IDisposable
         AssertRoundTrips(new ChatLog { Messages = [new ChatLog.Message { Role = ChatRole.User, Text = "Hi" }] });
         AssertRoundTrips(new SummaryIndex { Summaries = [new SummaryVersion { Number = 1 }] });
         AssertRoundTrips(new CatchUpLog { CatchUps = [new CatchUp { Elapsed = 1 }] });
+
+        // Attendees are omitted when empty, also after reading `[]`; two reads of one conversation.json stay equal (the
+        // transcript view skips a reload on an equal conversation).
+        var empty = """{"id":"6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B","pid":42,"createdAt":800000000,"startedAt":800000000,"attendees":[]}"""u8;
+        Assert.DoesNotContain("attendees", Encoding.UTF8.GetString(SwiftJson.Serialize(SwiftJson.Deserialize<Conversation>(empty))));
+        Assert.DoesNotContain("attendees", Encoding.UTF8.GetString(SwiftJson.Serialize(SwiftJson.Deserialize<RecordingSession>(empty))));
+        Assert.Equal(SwiftJson.Deserialize<Conversation>(empty), SwiftJson.Deserialize<Conversation>(empty));
+        var full = SwiftJson.Serialize(FullConversation());
+        Assert.Equal(SwiftJson.Deserialize<Conversation>(full), SwiftJson.Deserialize<Conversation>(full));
     }
 
     [Fact]
@@ -85,6 +96,32 @@ public sealed class FileFormatTests : IDisposable
         Assert.Null(Session("""{"fileName":"video.mp4"}""").Video);
         Assert.Equal(VideoSource.Unknown, Session(
             """{"fileName":"video.mp4","source":"hologram","fps":15,"quality":0.75,"width":1280,"height":720}""").Video?.Source);
+    }
+
+    // A malformed `attendees` never fails the file: non-string and null names are skipped, a value that is not a list
+    // reads as none, and the cleaned list is what is written back. The macOS twin is in CrossPlatformFixturesTests.swift.
+    [Fact]
+    public void AttendeesDecodeLeniently()
+    {
+        static byte[] Json(string attendees) => Encoding.UTF8.GetBytes(
+            $$"""{"id":"{{ConversationId}}","pid":42,"createdAt":800000000,"startedAt":800000000,"title":"T","attendees":{{attendees}}}""");
+        static JsonNode? Written<T>(T value) => JsonNode.Parse(SwiftJson.Serialize(value))!["attendees"];
+
+        var session = SwiftJson.Deserialize<RecordingSession>(Json("""["A", null, 3, "B"]"""));
+        var conversation = SwiftJson.Deserialize<Conversation>(Json("""["A", null, 3, "B"]"""));
+        Assert.Equal(("T", "T"), (session.Title, conversation.Title));
+        Assert.Equal(["A", "B"], session.Attendees);
+        Assert.Equal(["A", "B"], conversation.Attendees);
+        Assert.Equal("""["A","B"]""", Written(session)!.ToJsonString());
+        Assert.Equal("""["A","B"]""", Written(conversation)!.ToJsonString());
+
+        var wrongSession = SwiftJson.Deserialize<RecordingSession>(Json("\"x\""));
+        var wrongConversation = SwiftJson.Deserialize<Conversation>(Json("\"x\""));
+        Assert.Equal(("T", "T"), (wrongSession.Title, wrongConversation.Title));
+        Assert.Empty(wrongSession.Attendees);
+        Assert.Empty(wrongConversation.Attendees);
+        Assert.Null(Written(wrongSession));
+        Assert.Null(Written(wrongConversation));
     }
 
     [Fact]
@@ -340,10 +377,13 @@ public sealed class FileFormatTests : IDisposable
         Assert.NotNull(macos[RecordingSession.FileName]!["video"]);
         Assert.True(macos[RecordingSession.FileName]!["skipsTranscription"]!.GetValue<bool>());
         Assert.True(macos[Conversation.FileName]!["skipsTranscription"]!.GetValue<bool>());
-        // A conversation.json Windows builds from a marked session (missing file) keeps the mark, as on macOS.
+        // A conversation.json Windows builds from a marked session (missing file) keeps the mark and the calendar
+        // invitees, as on macOS.
         var markedSession = SwiftJson.Deserialize<RecordingSession>(
             Encoding.UTF8.GetBytes(macos[RecordingSession.FileName]!.ToJsonString()));
         Assert.True(Conversation.FromSession(markedSession, "folder", 1).SkipsTranscription);
+        Assert.Equal(Attendees, markedSession.Attendees);
+        Assert.Equal(Attendees, Conversation.FromSession(markedSession, "folder", 1).Attendees);
         macos[RecordingSession.FileName]!["futureKey"] = JsonNode.Parse("""{"a":1,"b":[null,"ü/"]}""");
         foreach (var (name, json) in macos)
         {
@@ -448,7 +488,7 @@ public sealed class FileFormatTests : IDisposable
     {
         Id = ConversationId, Title = Vietnamese, CustomTitle = true, CreatedAt = At, Duration = 61.5,
         SourceAppName = "Zoom", SourceBundleID = "Zoom.exe", Status = ConversationStatus.Transcribed,
-        HasTranscript = true, HasSummary = true, SizeBytes = 1_234_567,
+        HasTranscript = true, HasSummary = true, SizeBytes = 1_234_567, Attendees = [.. Attendees],
     };
 
     private static Transcript FullTranscript() => new()
@@ -482,6 +522,7 @@ public sealed class FileFormatTests : IDisposable
         LanguageMarkers = [new RecordingSession.LanguageMarker { FileTime = 0, Language = "vi" }],
         EndReason = "user", AudioFileName = "audio.caf", Probe = true, Title = Vietnamese,
         Video = new SessionVideo { FileName = "video.mp4", Source = VideoSource.Window, Fps = 15, Quality = 0.75, Width = 1280, Height = 720 },
+        Attendees = [.. Attendees],
     };
 
     private static ChatLog FullChat() => new()

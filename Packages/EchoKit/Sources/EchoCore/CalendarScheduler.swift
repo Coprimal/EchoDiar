@@ -16,10 +16,12 @@ public struct CalendarEvent: Sendable, Hashable, Identifiable {
     /// The current user organizes the event (or it has no attendees) or accepted it, tentatively or not; only then
     /// may it start a recording without asking.
     public let confirmed: Bool
+    /// Invitees' display names, for the recording made from this event (see `RecordingSession.attendees`).
+    public let attendees: [String]
 
     public init(
         id: String, title: String, start: Date, end: Date, isAllDay: Bool, calendarID: String, link: MeetingLink?,
-        declined: Bool, canceled: Bool, confirmed: Bool
+        declined: Bool, canceled: Bool, confirmed: Bool, attendees: [String] = []
     ) {
         self.id = id
         self.title = title
@@ -31,6 +33,7 @@ public struct CalendarEvent: Sendable, Hashable, Identifiable {
         self.declined = declined
         self.canceled = canceled
         self.confirmed = confirmed
+        self.attendees = attendees
     }
 }
 

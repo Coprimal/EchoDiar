@@ -13,7 +13,15 @@ namespace EchoDiar.Core.Calendar;
 /// recording without asking.</param>
 public sealed record CalendarEvent(
     string Id, string Title, DateTimeOffset Start, DateTimeOffset End, bool IsAllDay, string CalendarID,
-    MeetingLink? Link, bool Declined, bool Canceled, bool Confirmed);
+    MeetingLink? Link, bool Declined, bool Canceled, bool Confirmed)
+{
+    /// <summary>
+    /// Invitees' display names joined by newlines ("" = none), for the recording made from this event, which splits
+    /// them into <see cref="EchoDiar.Core.Model.RecordingSession.Attendees"/>. A string, not a list, so the record
+    /// keeps its value equality (an unchanged calendar sync is skipped by comparing events).
+    /// </summary>
+    public string Attendees { get; init; } = "";
+}
 
 /// <summary>The current user's answer to an invitation (Windows <c>AppointmentParticipantResponse</c>; Unknown maps to
 /// <see cref="None"/>).</summary>
