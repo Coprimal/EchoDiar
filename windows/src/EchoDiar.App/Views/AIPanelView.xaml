@@ -6,7 +6,7 @@
     the search field under it while it shows) and its footer. Summary shows the kept summaries (the newest first with a menu for the earlier ones); its footer has Copy
     as prompt and Summarize / Re-summarize / Stop. Catch-up shows the catch-ups written while recording, read-only, with
     no footer and the menus hidden. Chat shows the questions with their streamed answers and the History panel at the trailing
-    edge; its footer is the question row (Send only). Until the files are read, the header over a loading ring. Fluent theme
+    edge; its footer is a row of saved prompts and the question row (Send only). Until the files are read, the header over a loading ring. Fluent theme
     resources (Light and Dark); the messages, menus and history rows are built in code.
 -->
 <UserControl
@@ -602,6 +602,19 @@
                                 </StackPanel>
                             </Button>
                         </Grid>
+
+                        <!--
+                            Chat's saved prompts (macOS promptChips): the built-ins then the user's own, a scrolling row of
+                            buttons made in code. The buttons are disabled, not the row, so it still scrolls while they are off.
+                        -->
+                        <ScrollViewer
+                            x:Name="PromptChipsScroller"
+                            HorizontalScrollBarVisibility="Auto"
+                            HorizontalScrollMode="Auto"
+                            VerticalScrollBarVisibility="Disabled"
+                            VerticalScrollMode="Disabled">
+                            <StackPanel x:Name="PromptChipsPanel" Orientation="Horizontal" Spacing="6" />
+                        </ScrollViewer>
 
                         <!-- Chat's question (Enter sends, Shift+Enter starts a new line) and Send or Stop. -->
                         <Grid x:Name="QuestionRow" ColumnSpacing="8">

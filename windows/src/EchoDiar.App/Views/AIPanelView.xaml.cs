@@ -29,6 +29,7 @@ namespace EchoDiar.App.Views;
 /// while streaming, as the model batches the text, and once more when saved); <c>[mm:ss]</c> citations call the seek
 /// action <see cref="ConversationView"/> passes, web links open once their destination is confirmed. The Catch-up
 /// tab, there only with catch-ups, shows those written while recording (<see cref="CatchUpCard"/>, read-only).
+/// Chat's footer has the saved prompts (<see cref="AppSettings.SavedPrompts"/>, after the built-ins) as chips above the question.
 /// The header's Search finds the query in the shown tab's texts (macOS <c>FindBar</c>). Attach when the page shows,
 /// Detach when it goes.
 /// </summary>
@@ -77,6 +78,9 @@ public sealed partial class AIPanelView : UserControl
 
     /// <summary>The streamed answer at the end of the messages: its status row, or its text once the first arrives.</summary>
     private StackPanel? _streamSlot;
+
+    /// <summary>The saved prompts the chips show (the built-ins then the user's own), rebuilt only when these change.</summary>
+    private List<SavedPrompt> _promptChips = [];
 
     /// <summary><see cref="HasLoaded"/> as last shown: the tab's pane and footer instead of the loading ring.</summary>
     private bool _loadedSeen;
@@ -327,6 +331,7 @@ public sealed partial class AIPanelView : UserControl
         Footer.Visibility = Shown(ContentHost.Visibility == Visibility.Visible && !catchUp);
         SummaryActions.Visibility = Shown(!chat);
         QuestionRow.Visibility = Shown(chat);
+        PromptChipsScroller.Visibility = Shown(chat);
         FreshChatButton.Visibility = Shown(chat && !_overflow);
         HistoryButton.Visibility = Shown(chat && !_overflow);
         foreach (var control in new Control[] { ModelButton, LanguageButton, DataNotesButton, MoreButton }) Reserve(control, hidden: catchUp);
@@ -688,6 +693,64 @@ public sealed partial class AIPanelView : UserControl
     {
         if (_panel is not null && _panel.Ask(QuestionBox.Text)) QuestionBox.Text = "";
     }
+
+    /// <summary>
+    /// The chat chips always shown before the user's saved prompts (macOS <c>SavedPrompt.builtIns</c>); their names and
+    /// prompts follow the app's language.
+    /// </summary>
+    private static List<SavedPrompt> BuiltInPrompts() =>
+    [
+        new()
+        {
+            Id = "follow-up-email",
+            Name = Loc.T("Follow-up email"),
+            Prompt = Loc.T("Write a short follow-up email to the participants: thank them, list the decisions and the action items with owners and dates, and the next steps."),
+        },
+        new()
+        {
+            Id = "recap-for-absentees",
+            Name = Loc.T("Recap for absentees"),
+            Prompt = Loc.T("Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do."),
+        },
+        new()
+        {
+            Id = "next-meeting-agenda",
+            Name = Loc.T("Next meeting agenda"),
+            Prompt = Loc.T("Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished."),
+        },
+    ];
+
+    /// <summary>
+    /// The saved prompt chips (macOS <c>promptChips</c>): the built-ins then the user's own, each sending its prompt as a
+    /// question at once; off whenever Send would be (<paramref name="canRun"/>: an answer streams, no transcript or
+    /// provider). The chips are made again only when the prompts change.
+    /// </summary>
+    private void UpdatePromptChips(bool canRun)
+    {
+        if (_model is null) return;
+        List<SavedPrompt> prompts = [.. BuiltInPrompts(), .. _model.Settings.SavedPrompts];
+        if (!prompts.SequenceEqual(_promptChips))
+        {
+            _promptChips = prompts;
+            PromptChipsPanel.Children.Clear();
+            foreach (var prompt in prompts)
+            {
+                var chip = new Button
+                {
+                    Content = new TextBlock { Text = prompt.Name, MaxLines = 1, TextWrapping = TextWrapping.NoWrap },
+                };
+                AutomationProperties.SetName(chip, prompt.Name);
+                ToolTipService.SetToolTip(chip, prompt.Prompt);
+                chip.Click += (_, _) => SendPrompt(prompt);
+                PromptChipsPanel.Children.Add(chip);
+            }
+        }
+        foreach (var child in PromptChipsPanel.Children)
+            if (child is Button chip) chip.IsEnabled = canRun;
+    }
+
+    /// <summary>Sends a saved prompt as the question, through the same path as <see cref="Ask()"/>; the typed question stays as it is.</summary>
+    private void SendPrompt(SavedPrompt prompt) => _panel?.Ask(prompt.Prompt);
 
     // Search
 
@@ -1202,6 +1265,7 @@ public sealed partial class AIPanelView : UserControl
         AskStopButton.Visibility = Shown(questionRunning);
         SendButton.Visibility = Shown(!questionRunning);
         SendButton.IsEnabled = _panel.CanRun(AIPurpose.Chat) && QuestionBox.Text.Trim().Length > 0;
+        UpdatePromptChips(_panel.CanRun(AIPurpose.Chat));
         FreshChatButton.IsEnabled = _panel.Chat.Count > 0 && !questionRunning && !_model.ChatChanging;
 
         SummaryCopyButton.IsEnabled = _panel.Transcript is not null;

@@ -13,8 +13,9 @@ namespace EchoDiar.App.Views;
 /// Settings › AI Settings (macOS AISettingsView.swift), the Chat, Summary, Catch-up, Transcription and Library chat inner
 /// tabs; the title bar picks the tab (<see cref="AppViewModel.SubTabOf"/>). Chat and Summary each pick their own default
 /// model (macOS <c>AIModelPicker</c>, <see cref="AIPurpose"/>) and share the AI answer language; Chat also has the chat
-/// context. Summary also has the default summary template and the user's own templates, each edited in a dialog shown in
-/// the toolbar's dialog queue (macOS <c>SummaryTemplateEditor</c>) and saved with <see cref="AppViewModel.ApplySettings"/>.
+/// context and the user's own saved prompts, each edited in a dialog shown in the toolbar's dialog queue (macOS
+/// <c>SavedPromptEditor</c>) and saved with <see cref="AppViewModel.ApplySettings"/>. Summary also has the default summary
+/// template and the user's own templates, edited the same way (macOS <c>SummaryTemplateEditor</c>).
 /// Catch-up is where "Catch up" runs while recording. Transcription (macOS <c>transcription</c>) has the default
 /// transcription and diarization models' pickers (<see cref="DefaultEnginePicker"/>), the same settings as Settings ›
 /// Transcription's. Library chat is the RAG page (<see cref="RAGSettingsPage"/>), whose
@@ -112,7 +113,13 @@ public sealed partial class AISettingsPage : UserControl
     /// <summary>The template editor is up.</summary>
     private bool _editingTemplate;
 
-    /// <summary>Shows the template editor in the toolbar's dialog queue; false when another dialog is open.</summary>
+    /// <summary>The saved prompts' ids and names the rows show, rebuilt only when these change.</summary>
+    private List<(string Id, string Name)> _promptRows = [];
+
+    /// <summary>The saved prompt editor is up.</summary>
+    private bool _editingPrompt;
+
+    /// <summary>Shows the template and saved prompt editors in the toolbar's dialog queue; false when another dialog is open.</summary>
     internal Func<ContentDialog, Task<bool>>? ShowDialog { get; set; }
 
     public AISettingsPage(AppViewModel model)
@@ -174,6 +181,8 @@ public sealed partial class AISettingsPage : UserControl
         };
         AddTemplateButton.Click += (_, _) =>
             _ = EditTemplateAsync(new SummaryTemplate { Id = Guid.NewGuid().ToString().ToUpperInvariant(), Name = "", Instructions = "" });
+        AddPromptButton.Click += (_, _) =>
+            _ = EditPromptAsync(new SavedPrompt { Id = Guid.NewGuid().ToString().ToUpperInvariant(), Name = "", Prompt = "" });
 
         Loaded += (_, _) =>
         {
@@ -240,6 +249,7 @@ public sealed partial class AISettingsPage : UserControl
             RefreshLanguages(ChatLanguageCombo);
             RefreshLanguages(SummaryLanguageCombo);
             RefreshChatContext();
+            RefreshPromptRows();
             ChatLengthCombo.SelectedIndex = (int)_providers.ChatLength;
             SummaryLengthCombo.SelectedIndex = (int)_providers.SummaryLength;
             RefreshDefaultTemplate();
@@ -373,6 +383,102 @@ public sealed partial class AISettingsPage : UserControl
         var settings = _model.Settings;
         var id = settings.DefaultSummaryTemplateID;
         return SummaryTemplate.BuiltIns.Concat(settings.SummaryTemplates).Any(t => t.Id == id) ? id : SummaryTemplate.GeneralID;
+    }
+
+    /// <summary>The user's own saved prompts, each with Edit and Delete, or "No saved prompts yet." (macOS <c>savedPromptsSection</c>).</summary>
+    private void RefreshPromptRows()
+    {
+        var prompts = _model.Settings.SavedPrompts;
+        List<(string Id, string Name)> rows = [.. prompts.Select(p => (p.Id, p.Name))];
+        NoPromptsText.Visibility = Show(rows.Count == 0);
+        if (rows.SequenceEqual(_promptRows)) return;
+        _promptRows = rows;
+        PromptsList.Children.Clear();
+        foreach (var (id, name) in rows)
+        {
+            var edit = new Button { Content = Loc.T("Edit") };
+            AutomationProperties.SetName(edit, $"{Loc.T("Edit")}, {name}");
+            edit.Click += (_, _) =>
+            {
+                if (_model.Settings.SavedPrompts.FirstOrDefault(p => p.Id == id) is { } prompt) _ = EditPromptAsync(prompt);
+            };
+            var delete = new Button { Content = Loc.T("Delete") };
+            AutomationProperties.SetName(delete, $"{Loc.T("Delete")}, {name}");
+            delete.Click += (_, _) => DeletePrompt(id);
+            PromptsList.Children.Add(new SettingsCard
+            {
+                Header = new TextBlock { Text = name, MaxLines = 1, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap },
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { edit, delete } },
+            });
+        }
+    }
+
+    /// <summary>
+    /// The saved prompt editor (macOS <c>SavedPromptEditor</c>) for <paramref name="prompt"/>, a new one (a fresh id) or a
+    /// saved one: its name and text; Save is off while either is empty (trimmed) and saves them trimmed. Shown in the
+    /// toolbar's dialog queue; nothing when another dialog is open.
+    /// </summary>
+    private async Task EditPromptAsync(SavedPrompt prompt)
+    {
+        if (_editingPrompt || XamlRoot is not { } root || ShowDialog is not { } show) return;
+        // Fixed when the dialog opens, as on macOS.
+        var isNew = !_model.Settings.SavedPrompts.Any(p => p.Id == prompt.Id);
+        var nameBox = new TextBox { Header = Loc.T("Name"), Text = prompt.Name };
+        var promptBox = new TextBox
+        {
+            Header = Loc.T("Prompt"),
+            Text = prompt.Prompt,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            Height = 220,
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(promptBox, ScrollBarVisibility.Auto);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
+            Title = isNew ? Loc.T("New Prompt") : Loc.T("Edit Prompt"),
+            Content = new StackPanel { MinWidth = 400, Spacing = 12, Children = { nameBox, promptBox } },
+            PrimaryButtonText = Loc.T("Save"),
+            CloseButtonText = Loc.T("Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        void UpdateSave() => dialog.IsPrimaryButtonEnabled =
+            nameBox.Text.Trim().Length > 0 && promptBox.Text.Trim().Length > 0;
+        nameBox.TextChanged += (_, _) => UpdateSave();
+        promptBox.TextChanged += (_, _) => UpdateSave();
+        UpdateSave();
+        // The queue throws the result away: Save is read from its click.
+        var saved = false;
+        dialog.PrimaryButtonClick += (_, _) => saved = true;
+        _editingPrompt = true;
+        try
+        {
+            await show(dialog);
+        }
+        finally
+        {
+            _editingPrompt = false;
+        }
+        if (_model.IsClosing || !saved) return;
+        SavePrompt(prompt with { Name = nameBox.Text.Trim(), Prompt = promptBox.Text.Trim() });
+    }
+
+    /// <summary>Replaces the saved prompt with the same id, or adds it as a new one; a new list, so the change is seen and saved.</summary>
+    private void SavePrompt(SavedPrompt prompt)
+    {
+        var settings = _model.Settings;
+        List<SavedPrompt> prompts = [.. settings.SavedPrompts];
+        var index = prompts.FindIndex(p => p.Id == prompt.Id);
+        if (index >= 0) prompts[index] = prompt;
+        else prompts.Add(prompt);
+        _model.ApplySettings(settings with { SavedPrompts = prompts });
+    }
+
+    private void DeletePrompt(string id)
+    {
+        var settings = _model.Settings;
+        _model.ApplySettings(settings with { SavedPrompts = [.. settings.SavedPrompts.Where(p => p.Id != id)] });
     }
 
     /// <summary>The user's own templates, each with Edit and Delete, or "No templates yet." (macOS <c>userTemplatesSection</c>).</summary>

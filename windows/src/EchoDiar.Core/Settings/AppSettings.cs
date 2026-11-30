@@ -82,6 +82,8 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     [JsonPropertyName("summaryTemplates")] public List<SummaryTemplate> SummaryTemplates { get; set; } = [];
     /// <summary>The template a summary is made with unless another is picked: a built-in or user template id.</summary>
     [JsonPropertyName("defaultSummaryTemplateID")] public string DefaultSummaryTemplateID { get; set; } = SummaryTemplate.GeneralID;
+    /// <summary>The user's own saved prompts, shown as chips above the Chat tab's question (the built-ins are in the app).</summary>
+    [JsonPropertyName("savedPrompts")] public List<SavedPrompt> SavedPrompts { get; set; } = [];
     /// <summary>Length of answers in the Chat tab and Library chat.</summary>
     [JsonPropertyName("chatLength")] public AnswerLength ChatLength { get; set; } = AnswerLength.Concise;
     /// <summary>Length of catch-ups and of answers in the Chat tab while recording.</summary>
@@ -295,6 +297,18 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     }
 
     internal static int Clamp(int value, (int Min, int Max) range) => Math.Clamp(value, range.Min, range.Max);
+}
+
+/// <summary>
+/// A prompt the user saved, sent as a Chat tab question with one click (Swift <c>SavedPrompt</c>). Kept in
+/// <see cref="AppSettings.SavedPrompts"/> as <c>{"id", "name", "prompt"}</c> (the same JSON names as macOS); ids are UUID
+/// strings, so they never collide with a built-in id.
+/// </summary>
+public sealed record SavedPrompt
+{
+    [JsonPropertyName("id")] public required string Id { get; set; }
+    [JsonPropertyName("name")] public required string Name { get; set; }
+    [JsonPropertyName("prompt")] public required string Prompt { get; set; }
 }
 
 /// <summary>Swift <c>MeetingEndMonitor.Configuration</c>: auto-stop thresholds, clamped when read.</summary>

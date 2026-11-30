@@ -64,6 +64,9 @@ public sealed partial class GlobalChatView : UserControl
         IndexingSettingsButton.Click += (_, _) => OpenRagSettings();
         AskStopButton.Click += (_, _) => _chat?.Stop();
         SendButton.Click += (_, _) => Ask();
+        LaunchDateExample.Click += (_, _) => Ask(Loc.T("What did we decide about the launch date?"));
+        BudgetExample.Click += (_, _) => Ask(Loc.T("Who mentioned the budget, and when?"));
+        ActionItemsExample.Click += (_, _) => Ask(Loc.T("What are my open action items?"));
         FreshChatButton.Click += (_, _) => _chat?.StartFreshChat();
         HistoryButton.Click += (_, _) => ShowHistory(HistoryButton.IsChecked == true);
         CloseHistoryButton.Click += (_, _) => ShowHistory(false);
@@ -346,6 +349,9 @@ public sealed partial class GlobalChatView : UserControl
         if (_chat is not null && _chat.Ask(QuestionBox.Text)) QuestionBox.Text = "";
     }
 
+    /// <summary>Asks <paramref name="text"/> (an example question) as <see cref="Ask()"/> does; the typed question stays as it is.</summary>
+    private void Ask(string text) => _chat?.Ask(text);
+
     // History
 
     /// <summary>Opens or closes the History panel.</summary>
@@ -600,7 +606,7 @@ public sealed partial class GlobalChatView : UserControl
         if (ModelButton.MaxWidth != width) ModelButton.MaxWidth = width;
     }
 
-    /// <summary>Send or Stop, enabled when a question can run; a fresh chat, not while empty or answering.</summary>
+    /// <summary>Send or Stop and the example questions, enabled when a question can run; a fresh chat, not while empty or answering.</summary>
     private void UpdateActions()
     {
         if (_chat is null) return;
@@ -608,6 +614,7 @@ public sealed partial class GlobalChatView : UserControl
         AskStopButton.Visibility = Shown(running);
         SendButton.Visibility = Shown(!running);
         SendButton.IsEnabled = _chat.CanAsk && QuestionBox.Text.Trim().Length > 0;
+        LaunchDateExample.IsEnabled = BudgetExample.IsEnabled = ActionItemsExample.IsEnabled = _chat.CanAsk;
         FreshChatButton.IsEnabled = _chat.Chat.Count > 0 && !running && !_model.ChatChanging;
     }
 

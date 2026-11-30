@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Settings › AI Settings (macOS AISettingsView.swift), one panel per inner tab picked in the title bar:
-    - Chat: the chat model (macOS AIModelPicker, purpose chat), the chat context and the AI answer language.
+    - Chat: the chat model (macOS AIModelPicker, purpose chat), the chat context and the AI answer language, then the
+      user's own saved prompts (rows and their editor made in code).
     - Summary: the summary model (purpose summary), the default template, the AI answer language (the same setting as
       Chat's), then the user's own templates (rows and their editor made in code).
     - Catch-up (macOS catchUpSection): where "Catch up" runs while recording; pickers filled in code.
@@ -111,6 +112,24 @@
                                 MinWidth="160"
                                 AutomationProperties.Name="{local:T Text='AI answer language'}" />
                         </controls:SettingsCard>
+                        <!--
+                            macOS savedPromptsSection: a row per saved prompt with Edit and Delete (made in code), then Add
+                            Prompt. Not searchable, as on macOS (no Tag).
+                        -->
+                        <StackPanel Margin="1,24,0,4" Spacing="2">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='Saved prompts'}" />
+                            <TextBlock Style="{StaticResource SectionDescriptionStyle}" Text="{local:T Text='Prompts shown as buttons above the chat. The built-in ones are always there.'}" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="NoPromptsText"
+                            Margin="1,4,0,4"
+                            Style="{StaticResource SectionDescriptionStyle}"
+                            Text="{local:T Text='No saved prompts yet.'}" />
+                        <StackPanel x:Name="PromptsList" Spacing="4" />
+                        <Button
+                            x:Name="AddPromptButton"
+                            Margin="0,4,0,0"
+                            Content="{local:T Text='Add Prompt'}" />
                     </StackPanel>
 
                     <!-- Summary (macOS summarySection) -->
