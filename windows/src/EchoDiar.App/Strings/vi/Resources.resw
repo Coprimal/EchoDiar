@@ -1594,6 +1594,10 @@
     <value>Trò chuyện chung</value>
     <comment>Global Chat</comment>
   </data>
+  <data name="GlobalMarkMomentShortcut" xml:space="preserve">
+    <value>Phím tắt đánh dấu thời điểm toàn cục</value>
+    <comment>Global mark moment shortcut</comment>
+  </data>
   <data name="GlobalPauseShortcut" xml:space="preserve">
     <value>Phím tắt tạm dừng toàn cục</value>
     <comment>Global pause shortcut</comment>
@@ -1790,6 +1794,10 @@
     <value>{0} đang bắt đầu</value>
     <comment>%@ is starting</comment>
   </data>
+  <data name="IsTheGlobalMarkMomentShortcut" xml:space="preserve">
+    <value>{0} là phím tắt đánh dấu thời điểm toàn cục.</value>
+    <comment>%@ is the global mark moment shortcut.</comment>
+  </data>
   <data name="IsTheGlobalPauseShortcut" xml:space="preserve">
     <value>{0} là phím tắt tạm dừng toàn cục.</value>
     <comment>%@ is the global pause shortcut.</comment>
@@ -1857,6 +1865,14 @@
   <data name="LLMTranscriptionTimestampsApproximate" xml:space="preserve">
     <value>Chép lời bằng LLM — dấu thời gian chỉ gần đúng.</value>
     <comment>LLM transcription — timestamps approximate.</comment>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>Nhãn</value>
+    <comment>Label</comment>
+  </data>
+  <data name="LabelForTheMomentAt" xml:space="preserve">
+    <value>Nhãn cho thời điểm {0}</value>
+    <comment>Label for the moment at %@</comment>
   </data>
   <data name="LabelsEachVoiceInTheMeetingAudioSpeaker12OffTheMeetingAudioI" xml:space="preserve">
     <value>Gắn nhãn từng giọng trong âm thanh cuộc họp: Người nói 1, 2, … Tắt: âm thanh cuộc họp là một người nói.</value>
@@ -2134,9 +2150,25 @@
     <value>Tạo bản tóm tắt mới; các bản trước vẫn còn trong menu phiên bản</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
   </data>
+  <data name="MarkMoment" xml:space="preserve">
+    <value>Đánh dấu thời điểm</value>
+    <comment>Mark moment</comment>
+  </data>
+  <data name="MarkThisMoment" xml:space="preserve">
+    <value>Đánh dấu thời điểm này</value>
+    <comment>Mark this moment</comment>
+  </data>
+  <data name="MarkThisMoment_2" xml:space="preserve">
+    <value>Đánh dấu thời điểm này ({0})</value>
+    <comment>Mark this moment (%@)</comment>
+  </data>
   <data name="Markdown" xml:space="preserve">
     <value>Markdown…</value>
     <comment>Markdown…</comment>
+  </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingFromAnyApp" xml:space="preserve">
+    <value>Đánh dấu thời điểm hiện tại của bản ghi âm từ bất kỳ ứng dụng nào.</value>
+    <comment>Marks the current moment of the recording from any app.</comment>
   </data>
   <data name="Me" xml:space="preserve">
     <value>Tôi</value>
@@ -2265,6 +2297,14 @@
   <data name="ModelsThatRunOnThisPCForSummariesAndChat" xml:space="preserve">
     <value>Các mô hình chạy trên máy tính này, dùng cho bản tóm tắt và trò chuyện.</value>
     <comment>Models that run on this PC, for summaries and chat.</comment>
+  </data>
+  <data name="MomentMarked" xml:space="preserve">
+    <value>Đã đánh dấu thời điểm</value>
+    <comment>Moment marked</comment>
+  </data>
+  <data name="Moments" xml:space="preserve">
+    <value>Các thời điểm</value>
+    <comment>Moments</comment>
   </data>
   <data name="Monthly" xml:space="preserve">
     <value>Hàng tháng</value>
@@ -2577,6 +2617,10 @@
   <data name="NotTranscribed" xml:space="preserve">
     <value>Chưa chép lời</value>
     <comment>Not transcribed</comment>
+  </data>
+  <data name="Notes" xml:space="preserve">
+    <value>Ghi chú</value>
+    <comment>Notes</comment>
   </data>
   <data name="NothingIsSentToUntilYouConfirm" xml:space="preserve">
     <value>Không có gì được gửi đến {0} cho đến khi bạn xác nhận.</value>
@@ -2901,6 +2945,10 @@
   <data name="PlayFromHere" xml:space="preserve">
     <value>Phát từ đây</value>
     <comment>Play from here</comment>
+  </data>
+  <data name="PlayFromThisMoment" xml:space="preserve">
+    <value>Phát từ thời điểm này</value>
+    <comment>Play from this moment</comment>
   </data>
   <data name="PlayPauseTheTranscriptAudio" xml:space="preserve">
     <value>Phát / Tạm dừng âm thanh của bản chép lời</value>
@@ -4302,6 +4350,10 @@
     <value>Không đủ dung lượng ổ đĩa trống để ghi âm.</value>
     <comment>There is not enough free disk space to record.</comment>
   </data>
+  <data name="TheseNotesCanTBeReadSoTheyCanTBeEdited" xml:space="preserve">
+    <value>Không đọc được các ghi chú này nên không thể chỉnh sửa.</value>
+    <comment>These notes can’t be read, so they can’t be edited.</comment>
+  </data>
   <data name="TheyAreMovedToTheRecycleBinTheAudioStaysSoTheConversationsCa" xml:space="preserve">
     <value>Chúng được chuyển vào Thùng rác. Âm thanh vẫn được giữ, nên có thể chép lời lại các cuộc hội thoại.</value>
     <comment>They are moved to the Recycle Bin. The audio stays, so the conversations can be transcribed again.</comment>
@@ -4961,6 +5013,10 @@
   <data name="YourConversationsAreNotIndexedYet" xml:space="preserve">
     <value>Các cuộc hội thoại của bạn chưa được lập chỉ mục.</value>
     <comment>Your conversations are not indexed yet.</comment>
+  </data>
+  <data name="YourNotesTheNextSummaryTakesThemIntoAccount" xml:space="preserve">
+    <value>Ghi chú của bạn. Bản tóm tắt tiếp theo sẽ tính đến chúng.</value>
+    <comment>Your notes. The next summary takes them into account.</comment>
   </data>
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>Đã đạt giới hạn phiên trực tiếp trong gói {0} của bạn.</value>

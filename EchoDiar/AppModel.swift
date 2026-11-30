@@ -23,10 +23,10 @@ final class AppModel {
     enum Route: Equatable { case list, conversation(UUID), recording, settings, calendar }
 
     /// The tab of the open conversation's AI panel, beside its transcript.
-    enum DetailTab { case summary, catchUp, chat }
+    enum DetailTab { case summary, catchUp, chat, notes }
 
-    /// The recording page's right panel: Catch-up | Chat.
-    enum RecordingTab { case catchUp, chat }
+    /// The recording page's right panel: Catch-up | Chat | Notes.
+    enum RecordingTab { case catchUp, chat, notes }
 
     /// Which AI default a job or menu uses: summaries, chat (questions, library chat, chat titles), or the recording's
     /// catch-ups and live chat (the catch-up settings, never an in-app model).
@@ -46,6 +46,9 @@ final class AppModel {
     /// The recording page's right panel tab: `.catchUp` at start; the finished recording opens on the matching
     /// `DetailTab` when its page was showing at Stop.
     var recordingTab: RecordingTab = .catchUp
+    /// The recording's notes, as its Notes tab shows them: kept here, not in the page, so they outlive it and wait in
+    /// memory for the recording's folder while it starts (`editRecordingNotes`).
+    private(set) var recordingNotes = ""
     /// The open conversation's AI panel is collapsed to a rail of tab buttons beside (under) the transcript.
     var aiPanelCollapsed = false
     /// The recording page's Catch-up | Chat panel is collapsed to a rail; collapsed at each start, as there is nothing
@@ -189,6 +192,12 @@ final class AppModel {
     private(set) var hotKeyError: String?
     /// Why the global pause shortcut could not be registered; nil when registered or off.
     private(set) var pauseHotKeyError: String?
+    /// Why the global Mark moment shortcut could not be registered; nil when registered or off.
+    private(set) var markHotKeyError: String?
+    /// A moment was just marked: the Mark moment buttons and the pill show it for a moment (`markMoment`).
+    private(set) var momentMarked = false
+    /// Bumped after each change to a `bookmarks.json` is written, so an open transcript reads its moments again.
+    private(set) var bookmarksRevision = 0
     /// ⌘F (and the sidebar header's search button) asks the library sidebar's search field to expand in the header and
     /// take the focus; false again once the field has been asked. Kept until the field is on screen (it appears only
     /// once expanded, and from Calendar or with the sidebar hidden only after that page or the sidebar shows).
@@ -419,6 +428,19 @@ final class AppModel {
     /// The live chat answer streamed since the last flush into `liveChatRun`, and that flush.
     @ObservationIgnored private var pendingLiveChatText = ""
     @ObservationIgnored private var liveChatFlush: Task<Void, Never>?
+    /// Notes typed after their `notes.md` was read and not handed to `notesQueue` yet, by the folder they were typed
+    /// for (never the one shown when they are written).
+    @ObservationIgnored private var notesDrafts: [URL: String] = [:]
+    /// Each draft's save, about 1 s after its last edit.
+    @ObservationIgnored private var notesSaves: [URL: Task<Void, Never>] = [:]
+    /// Folders whose `notes.md` exists but could not be read: their notes are never saved over it.
+    @ObservationIgnored private var unreadableNotesFolders: Set<URL> = []
+    /// Job ids of the summaries waiting for their notes to be written before their stream is built (`startAIJob`).
+    @ObservationIgnored private var summariesWaitingForNotes: Set<UUID> = []
+    /// Times of the moments marked before the recording's folder existed; written once it does.
+    @ObservationIgnored private var pendingMomentTimes: [Double] = []
+    /// Turns `momentMarked` off again.
+    @ObservationIgnored private var momentMarkedReset: Task<Void, Never>?
     /// Conversations `deleteConversation` is moving to the Trash: their AI job's error is not shown, and no new job
     /// starts for them.
     @ObservationIgnored private var deletingConversationIDs: Set<UUID> = []
@@ -457,6 +479,7 @@ final class AppModel {
     @ObservationIgnored private(set) var harnessTranscriberAttached = false
     #endif
     @ObservationIgnored private var pauseHotKey: GlobalHotKey?
+    @ObservationIgnored private var markHotKey: GlobalHotKey?
     /// The Shortcuts tab is recording a new shortcut: the current ones are unregistered meanwhile.
     private var hotKeyCapturing = false
     /// The Shortcuts tab is recording a new shortcut: the main window's Esc and Space go to it.
@@ -499,10 +522,14 @@ final class AppModel {
         observeSnapshots()
         terminateObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: nil
-        ) { [engine, screenRecording] _ in
+        ) { [weak self, engine, screenRecording] _ in
             engine.stop(reason: .user)
-            // Posted on the main thread: removes the key tap and releases the camera explicitly.
-            MainActor.assumeIsolated { screenRecording.hideOverlays() }
+            // Posted on the main thread: removes the key tap and releases the camera explicitly, and writes the notes
+            // not saved yet before the app exits.
+            MainActor.assumeIsolated {
+                screenRecording.hideOverlays()
+                self?.flushAllNotes()
+            }
         }
         StatusItemController.controls = RecordingMenuControls(
             elapsed: { [weak self] in self?.engine.currentSnapshot().elapsed ?? 0 },
@@ -544,6 +571,7 @@ final class AppModel {
         if !settings.onboardingCompleted { OnboardingWindow.shared.show(model: self) }
         hotKey = GlobalHotKey(id: 1) { [weak self] in self?.toggleRecording() }
         pauseHotKey = GlobalHotKey(id: 2) { [weak self] in self?.togglePause() }
+        markHotKey = GlobalHotKey(id: 3) { [weak self] in self?.markMoment() }
         syncHotKey()
         observeTranscriptions()
         startMeetingServices()
@@ -658,6 +686,8 @@ final class AppModel {
         liveChatFlush?.cancel()
         liveChatFlush = nil
         pendingLiveChatText = ""
+        recordingNotes = ""
+        pendingMomentTimes = []
         recordingTab = .catchUp
         recordingPanelCollapsed = true
         if settings.endPromptNotification { requestNotificationAccess() }
@@ -696,6 +726,14 @@ final class AppModel {
                         resolved)
                 }.value
                 activeFolder = folder
+                // Notes typed while it started, now that their folder exists.
+                if !recordingNotes.isEmpty {
+                    editNotes(recordingNotes, in: folder)
+                    flushNotes(in: folder)
+                }
+                // Moments marked while it started, likewise.
+                for time in pendingMomentTimes { writeMoment(at: time, in: folder) }
+                pendingMomentTimes = []
                 syncLiveSize()
                 if let screen {
                     screenRecording.start(
@@ -715,6 +753,8 @@ final class AppModel {
                 autoStartedAppName = nil
                 recordingEvent = nil
                 recordingTitle = nil
+                recordingNotes = ""
+                pendingMomentTimes = []
                 currentRecordingSkipsTranscription = false
                 recordingError = Self.captureFailureMessage(error, action: .start)
                 // The recording page opened before the start; nothing to show there now.
@@ -1139,6 +1179,7 @@ final class AppModel {
                         pendingOpenTab = switch recordingTab {
                         case .catchUp: .catchUp
                         case .chat: .chat
+                        case .notes: .notes
                         }
                         route = .list
                     } else if route == .settings && settingsReturnRoute == .recording {
@@ -1152,6 +1193,8 @@ final class AppModel {
                     languageOverride = nil
                     if let message = Self.stopMessage(reason) { recordingError = message }
                     let folder = activeFolder
+                    // The notes typed since their last save go into this recording's folder before it is let go.
+                    if let folder { flushNotes(in: folder) }
                     activeFolder = nil
                     syncLiveSize()
                     // Taken at once (a next recording starts its own video); its file ends at the audio file's length.
@@ -2141,6 +2184,8 @@ final class AppModel {
             || updated.globalHotKeyEnabled != settings.globalHotKeyEnabled
             || updated.globalPauseHotKey != settings.globalPauseHotKey
             || updated.globalPauseHotKeyEnabled != settings.globalPauseHotKeyEnabled
+            || updated.globalMarkHotKey != settings.globalMarkHotKey
+            || updated.globalMarkHotKeyEnabled != settings.globalMarkHotKeyEnabled
         let notificationTurnedOn = updated.endPromptNotification && !settings.endPromptNotification
         let notificationTurnedOff = !updated.endPromptNotification && settings.endPromptNotification
         let ragChanged = updated.ragEnabled != settings.ragEnabled
@@ -2249,13 +2294,16 @@ final class AppModel {
         syncHotKey()
     }
 
-    /// Registers `globalHotKey` and `globalPauseHotKey` when on (and not being recorded), else unregisters them.
+    /// Registers `globalHotKey`, `globalPauseHotKey` and `globalMarkHotKey` when on (and not being recorded), else
+    /// unregisters them.
     private func syncHotKey() {
-        guard let hotKey, let pauseHotKey else { return }
+        guard let hotKey, let pauseHotKey, let markHotKey else { return }
         let key = settings.globalHotKeyEnabled && !hotKeyCapturing ? settings.globalHotKey : nil
         hotKeyError = hotKey.register(key)
         let pauseKey = settings.globalPauseHotKeyEnabled && !hotKeyCapturing ? settings.globalPauseHotKey : nil
         pauseHotKeyError = pauseHotKey.register(pauseKey)
+        let markKey = settings.globalMarkHotKeyEnabled && !hotKeyCapturing ? settings.globalMarkHotKey : nil
+        markHotKeyError = markHotKey.register(markKey)
     }
 
     // MARK: - AI providers
@@ -2507,26 +2555,51 @@ extension AppModel {
         let jobID = UUID()
         // A summary over a legacy `summary.md` (read back as version 1) is version 2, so it names nothing.
         let namesConversation = kind == .summary && !conversation.hasSummary
-        let stream = switch kind {
+        let stream: AsyncThrowingStream<AIService.Update, Error>?
+        let makeSummary: (() -> AsyncThrowingStream<AIService.Update, Error>)?
+        switch kind {
         case .summary:
-            aiService.summarize(
-                conversation: conversation, transcript: transcript, provider: client, providerID: provider.id,
-                model: model, language: settings.summaryLanguage, length: settings.summaryLength,
-                template: SummaryTemplate.resolve(
-                    id: template ?? settings.defaultSummaryTemplateID, userTemplates: settings.summaryTemplates),
-                jobID: jobID)
+            // Notes typed in the last second (a draft, or a save still queued) must reach `notes.md` before the
+            // summary reads it: the draft is handed to `notesQueue` now, and the stream is built in the task once the
+            // queue has run it, so the click never waits for the disk.
+            flushNotes(in: conversation.folder)
+            stream = nil
+            let (aiService, settings) = (aiService, settings)
+            makeSummary = {
+                aiService.summarize(
+                    conversation: conversation, transcript: transcript, provider: client, providerID: provider.id,
+                    model: model, language: settings.summaryLanguage, length: settings.summaryLength,
+                    template: SummaryTemplate.resolve(
+                        id: template ?? settings.defaultSummaryTemplateID, userTemplates: settings.summaryTemplates),
+                    jobID: jobID)
+            }
+            summariesWaitingForNotes.insert(jobID)
         case .question(let question):
-            aiService.ask(
+            stream = aiService.ask(
                 question: question, conversation: conversation, transcript: transcript, summary: summary,
                 history: history, historyLimit: settings.chatContextMessages, provider: client,
                 providerID: provider.id, model: model, language: settings.summaryLanguage,
                 length: settings.chatLength, jobID: jobID)
+            makeSummary = nil
         }
         let task = Task { [weak self] in
             var finished = false
+            var stream = stream
+            if let makeSummary {
+                // Queued after the flush, so it resumes once the notes are written.
+                await withCheckedContinuation { continuation in Self.notesQueue.async { continuation.resume() } }
+                // A Stop or a delete while waiting: no stream is built (its answer would recreate a trashed folder),
+                // the job just ends.
+                if self?.summariesWaitingForNotes.remove(jobID) != nil, !Task.isCancelled,
+                   self?.deletingConversationIDs.contains(conversation.id) != true {
+                    stream = makeSummary()
+                }
+            }
             do {
-                for try await update in stream { self?.applyAIUpdate(update, key: key) }
-                finished = true
+                if let stream {
+                    for try await update in stream { self?.applyAIUpdate(update, key: key) }
+                    finished = true
+                }
             } catch where !Task.isCancelled && self?.deletingConversationIDs.contains(conversation.id) != true {
                 self?.aiError = (conversation.id, error.localizedDescription)
             } catch {}
@@ -2591,6 +2664,8 @@ extension AppModel {
     func stopAIJob(_ key: UUID?) {
         guard let job = aiJobs.entry(for: key) else { return }
         if key == nil, aiJobText[nil, default: ""].isEmpty { job.payload.task.cancel() }
+        // A summary still waiting for its notes to be written has no `AIService` job yet.
+        if summariesWaitingForNotes.remove(job.payload.jobID) != nil { job.payload.task.cancel() }
         aiService.stop(job.payload.jobID)
     }
 
@@ -3052,6 +3127,138 @@ extension AppModel {
         flushLiveChatText()
         liveChatRun?.status = .failed
         liveChatRun?.error = message
+    }
+}
+
+// MARK: - Notes and moments
+
+extension AppModel {
+    /// Every `notes.md` and `bookmarks.json` read and write, in order: a read after a save sees it, and two saves (a
+    /// mark and a rename of the same file) never land out of order or over each other.
+    nonisolated private static let notesQueue = DispatchQueue(label: "EchoDiar.notes", qos: .utility)
+
+    /// The notes of the conversation in `folder`: its draft not saved yet, else its `notes.md`, read off the main
+    /// thread after every save handed over before; "" when there is none. Nil when `notes.md` exists but cannot be
+    /// read (permissions, a cloud file not downloaded): `editNotes` then ignores the folder, so nothing overwrites it.
+    func loadNotes(from folder: URL) async -> String? {
+        let key = folder.standardizedFileURL
+        if let draft = notesDrafts[key] { return draft }
+        let notes = await withCheckedContinuation { continuation in
+            Self.notesQueue.async {
+                let file = folder.appendingPathComponent(Conversation.notesFileName)
+                let unreadable = (try? Data(contentsOf: file)) == nil && FileManager.default.fileExists(atPath: file.path)
+                continuation.resume(returning: unreadable ? nil : Conversation.readNotes(from: folder))
+            }
+        }
+        if notes == nil { unreadableNotesFolders.insert(key) } else { unreadableNotesFolders.remove(key) }
+        return notes
+    }
+
+    /// Notes typed for the conversation in `folder`: kept as its draft, saved about 1 s after the last edit. Ignored
+    /// for a folder whose `notes.md` could not be read.
+    func editNotes(_ text: String, in folder: URL) {
+        let key = folder.standardizedFileURL
+        guard !unreadableNotesFolders.contains(key) else { return }
+        notesDrafts[key] = text
+        notesSaves[key]?.cancel()
+        notesSaves[key] = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.flushNotes(in: key)
+        }
+    }
+
+    /// Writes the draft of `folder`, if any, off the main thread now (the tab or the conversation goes away, Stop).
+    func flushNotes(in folder: URL) {
+        let key = folder.standardizedFileURL
+        notesSaves.removeValue(forKey: key)?.cancel()
+        guard let text = notesDrafts.removeValue(forKey: key) else { return }
+        Self.notesQueue.async { Self.writeNotes(text, to: key) }
+    }
+
+    /// The recording page's Notes tab typed `text`: saved into the recording's folder like a conversation's notes
+    /// once that exists, kept in `recordingNotes` until then. Ignored once the recording has ended.
+    func editRecordingNotes(_ text: String) {
+        guard isRecording || isStarting, text != recordingNotes else { return }
+        recordingNotes = text
+        if let folder = activeFolder { editNotes(text, in: folder) }
+    }
+
+    /// At quit: writes every draft and waits for the writes, as the app exits right after; at most 2 s, so a stalled
+    /// volume cannot keep the app from quitting.
+    private func flushAllNotes() {
+        for folder in Array(notesDrafts.keys) { flushNotes(in: folder) }
+        let done = DispatchSemaphore(value: 0)
+        Self.notesQueue.async(qos: .userInitiated, flags: .enforceQoS) { done.signal() }
+        _ = done.wait(timeout: .now() + 2)
+    }
+
+    nonisolated private static func writeNotes(_ text: String, to folder: URL) {
+        do {
+            try Conversation.writeNotes(text, to: folder)
+        } catch {
+            NSLog("EchoDiar: could not save the notes of \(folder.lastPathComponent): \(error)")
+        }
+    }
+
+    /// Mark moment (its global shortcut, the recording page's button, the pill's): a bookmark at the recording's
+    /// current time, paused too; kept in memory until the recording's folder exists. Nothing when no recording runs.
+    func markMoment() {
+        let current = engine.currentSnapshot()
+        guard current.state != .idle else { return }
+        if let folder = activeFolder {
+            writeMoment(at: current.elapsed, in: folder)
+        } else {
+            pendingMomentTimes.append(current.elapsed)
+        }
+        momentMarked = true
+        momentMarkedReset?.cancel()
+        momentMarkedReset = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
+            self?.momentMarked = false
+        }
+    }
+
+    /// The moments of the conversation in `folder`, read off the main thread after every change handed over before.
+    func loadMoments(from folder: URL) async -> [Bookmark] {
+        await withCheckedContinuation { continuation in
+            Self.notesQueue.async { continuation.resume(returning: Conversation.readBookmarks(from: folder)) }
+        }
+    }
+
+    /// Sets the label of moment `id` in `folder` (blank removes it).
+    func renameMoment(_ id: UUID, label: String, in folder: URL) {
+        changeMoments(in: folder, action: "rename a moment") {
+            try Conversation.renameBookmark(id: id, label: label, in: folder)
+        }
+    }
+
+    func deleteMoment(_ id: UUID, in folder: URL) {
+        changeMoments(in: folder, action: "delete a moment") { try Conversation.deleteBookmark(id: id, in: folder) }
+    }
+
+    private func writeMoment(at time: Double, in folder: URL) {
+        changeMoments(in: folder, action: "mark a moment") {
+            try Conversation.appendBookmark(time: time, in: folder)
+        }
+    }
+
+    /// Runs `change` on the notes queue; a file it cannot read is left as it is (the core throws before writing), so
+    /// no change drops the moments it holds. `bookmarksRevision` is bumped once it ran.
+    private func changeMoments(in folder: URL, action: String, _ change: @escaping @Sendable () throws -> Void) {
+        Self.notesQueue.async {
+            do {
+                try change()
+            } catch {
+                NSLog("EchoDiar: could not \(action) in \(folder.lastPathComponent): \(error)")
+            }
+        }
+        Task {
+            // Queued after the change, so it resumes once that ran.
+            await withCheckedContinuation { continuation in Self.notesQueue.async { continuation.resume() } }
+            bookmarksRevision += 1
+        }
     }
 }
 

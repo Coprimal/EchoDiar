@@ -262,6 +262,7 @@ struct SettingsSearchItem: Identifiable {
         // Shortcuts
         .init(title: "Global record shortcut", keywords: ["hotkey", "keyboard", "record from any app"], tab: .shortcuts),
         .init(title: "Global pause shortcut", keywords: ["hotkey", "keyboard", "pause", "resume"], tab: .shortcuts),
+        .init(title: "Global mark moment shortcut", keywords: ["hotkey", "keyboard", "bookmark", "moment"], tab: .shortcuts),
         .init(title: "In EchoDiar", keywords: ["keyboard shortcuts", "keys"]
               + ShortcutsSettingsView.inAppShortcuts.flatMap { [$0.action.key, String(localized: $0.action)] },
               tab: .shortcuts),

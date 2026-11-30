@@ -10,10 +10,10 @@ extension Notification.Name {
 
 /// One conversation inside the main window (its title, date, duration and size and Reveal in Finder are in the
 /// toolbar), in two columns split like the recording page: the transcript on the left (under the video, if any), the
-/// AI panel with its Summary | Catch-up | Chat tabs on the right, half and half at first, the gap between them dragging to resize.
+/// AI panel with its Summary | Catch-up | Chat | Notes tabs on the right, half and half at first, the gap between them dragging to resize.
 /// The transcript ends with a bar of playback, actions and speakers (click to rename). The segments are one selectable
-/// text; a click on a segment's timestamp or name plays from its start; Space plays or pauses. Playback lives here, so
-/// it goes on whichever tab the panel shows.
+/// text; a click on a segment's timestamp or name plays from its start; Space plays or pauses. The marked moments are a
+/// row of chips above the segments. Playback lives here, so it goes on whichever tab the panel shows.
 struct TranscriptView: View {
     let conversation: Conversation
     let model: AppModel
@@ -62,6 +62,12 @@ struct TranscriptView: View {
     @State private var searchIndex = 0
     /// The query `searchMatches` were found for: the same query in a changed text (a rename) keeps its place.
     @State private var searchedQuery = ""
+    /// The marked moments (`bookmarks.json`), by time, each id once; read when the conversation opens or changes and
+    /// after each mark, rename or delete (`AppModel.bookmarksRevision`).
+    @State private var moments: [Bookmark] = []
+    /// The moment whose rename popover is open, and its field.
+    @State private var renamingMoment: UUID?
+    @State private var momentLabelDraft = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(conversation: Conversation, model: AppModel) {
@@ -97,6 +103,8 @@ struct TranscriptView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .task(id: conversation) { await load() }
         .task(id: SearchInput(query: searching ? searchQuery : "", text: shownText?.document.text)) { await search() }
+        // Also when the conversation changes, e.g. its recording ended and wrote the moments marked while it started.
+        .task(id: MomentsInput(conversation: conversation, revision: model.bookmarksRevision)) { await loadMoments() }
         #if DEBUG
         .onAppear { DetailTiming.log("placeholder", conversation.id) }
         #endif
@@ -109,9 +117,9 @@ struct TranscriptView: View {
         .onChange(of: model.pendingTranscriptTime) { showPendingTime() }
         .onChange(of: shownVersion) { applyShownVersion() }
         .onChange(of: model.settings.playbackChannels) { playback.setChannels(model.settings.playbackChannels) }
-        // Not while a speaker name is edited: the text field takes Space.
+        // Not while a speaker name or a moment's label is edited: the text field takes Space.
         .onReceive(NotificationCenter.default.publisher(for: .togglePlayback)) { _ in
-            guard playback.isReady, renaming == nil else { return }
+            guard playback.isReady, renaming == nil, renamingMoment == nil else { return }
             playback.togglePlay()
         }
         .onDisappear { playback.close() }
@@ -123,7 +131,7 @@ struct TranscriptView: View {
     }
 
     /// The AI panel's tabs, in order; Catch-up only for a conversation with catch-ups (`AIPanelView.shownTabs`).
-    static let tabs: [AppModel.DetailTab] = [.summary, .catchUp, .chat]
+    static let tabs: [AppModel.DetailTab] = [.summary, .catchUp, .chat, .notes]
 
     /// The transcript column above the AI panel instead of beside it (the toolbar's Stack Panes).
     private var stacked: Bool { model.settings.stackedPanes }
@@ -152,6 +160,7 @@ struct TranscriptView: View {
         case .summary: "Summary"
         case .catchUp: "Catch-up"
         case .chat: "Chat"
+        case .notes: "Notes"
         }
     }
 
@@ -161,6 +170,7 @@ struct TranscriptView: View {
         case .summary: Text(Image(systemName: "text.alignleft")).accessibilityLabel(Text(tabTitle(tab)))
         case .catchUp: Text(Image(systemName: "list.bullet.clipboard")).accessibilityLabel(Text(tabTitle(tab)))
         case .chat: Text(Image(systemName: "bubble.left.and.bubble.right")).accessibilityLabel(Text(tabTitle(tab)))
+        case .notes: Text(Image(systemName: "note.text")).accessibilityLabel(Text(tabTitle(tab)))
         }
     }
 
@@ -728,6 +738,10 @@ struct TranscriptView: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 16)
             }
+            if !moments.isEmpty {
+                momentsBar
+                    .padding(.top, showsVersionMenu ? 8 : 12)
+            }
             Group {
                 if let shownText, shownTranscript?.segments.isEmpty == false {
                     TranscriptTextView(text: shownText, playback: playback, scrollTarget: $scrollTarget,
@@ -830,6 +844,125 @@ struct TranscriptView: View {
         case .failed: return "The recording failed."
         default: return "No transcript yet."
         }
+    }
+
+    // MARK: - Moments
+
+    /// `loadMoments` runs again when either changes.
+    private struct MomentsInput: Equatable {
+        let conversation: Conversation
+        let revision: Int
+    }
+
+    /// The moments as a scrolling row of small capsules, "mm:ss label": a click plays from the moment and scrolls the
+    /// transcript there; the context menu renames or deletes it.
+    private var momentsBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                Image(systemName: "bookmark")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Moments")
+                ForEach(moments) { moment in
+                    momentChip(moment)
+                }
+            }
+            .padding(.horizontal, 14)
+        }
+    }
+
+    private func momentChip(_ moment: Bookmark) -> some View {
+        Button { showMoment(moment) } label: {
+            HStack(spacing: 5) {
+                Text(Self.timestamp(max(0, moment.time))).monospacedDigit()
+                if let label = moment.label {
+                    Text(Self.chipLabel(label)).lineLimit(1)
+                }
+            }
+        }
+        .buttonStyle(BottomBarButtonStyle(height: MainView.headerControlHeight, horizontalPadding: 10))
+        .fixedSize()
+        .help(moment.label ?? String(localized: "Play from this moment"))
+        .contextMenu {
+            Button("Rename") {
+                momentLabelDraft = moment.label ?? ""
+                renamingMoment = moment.id
+            }
+            Button("Delete", role: .destructive) { deleteMoment(moment.id) }
+        }
+        .popover(isPresented: Binding(
+            get: { renamingMoment == moment.id },
+            set: { if !$0 { renamingMoment = nil } }
+        )) {
+            momentRenameForm(moment)
+        }
+    }
+
+    /// The label field of a moment: Return saves (blank removes the label), Esc or a click elsewhere cancels.
+    private func momentRenameForm(_ moment: Bookmark) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Label for the moment at \(Self.timestamp(max(0, moment.time)))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextField("Label", text: $momentLabelDraft)
+                .onSubmit {
+                    renameMoment(moment.id, to: momentLabelDraft)
+                    renamingMoment = nil
+                }
+        }
+        .padding(12)
+        .frame(width: 220)
+    }
+
+    /// A long label cut on the chip, in full in its tooltip.
+    private static func chipLabel(_ label: String) -> String {
+        label.count > 40 ? String(label.prefix(39)) + "…" : label
+    }
+
+    /// Reads `bookmarks.json` off the main thread (`AppModel.loadMoments`).
+    private func loadMoments() async {
+        let loaded = await model.loadMoments(from: conversation.folder)
+        guard !Task.isCancelled else { return }
+        moments = Self.uniqueMoments(loaded)
+    }
+
+    /// By time, each id once (the first kept): a hand-edited file may repeat one, which `ForEach` cannot. A time that
+    /// is not finite is dropped and the others kept within 0...10,000,000 s, so formatting or seeking never traps.
+    private static func uniqueMoments(_ moments: [Bookmark]) -> [Bookmark] {
+        var seen = Set<UUID>()
+        return moments
+            .filter { $0.time.isFinite && seen.insert($0.id).inserted }
+            .map { moment in
+                var moment = moment
+                moment.time = min(max(moment.time, 0), 10_000_000)
+                return moment
+            }
+            .sorted { $0.time < $1.time }
+    }
+
+    /// Plays from the moment, its time kept within the media, and scrolls to the segment containing it (or the last
+    /// one starting before it).
+    private func showMoment(_ moment: Bookmark) {
+        var time = max(0, moment.time)
+        if playback.duration > 0 { time = min(time, playback.duration) }
+        if mediaPlayable { playback.play(from: time) }
+        if let segments = shownTranscript?.segments,
+           let segment = segments.last(where: { $0.start <= time }) ?? segments.first {
+            scrollTarget = segment.id
+        }
+    }
+
+    /// Shown at once, then written by the model.
+    private func renameMoment(_ id: UUID, to label: String) {
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let index = moments.firstIndex(where: { $0.id == id }),
+              moments[index].label != (trimmed.isEmpty ? nil : trimmed) else { return }
+        moments[index].label = trimmed.isEmpty ? nil : trimmed
+        model.renameMoment(id, label: trimmed, in: conversation.folder)
+    }
+
+    private func deleteMoment(_ id: UUID) {
+        moments.removeAll { $0.id == id }
+        model.deleteMoment(id, in: conversation.folder)
     }
 
     // MARK: - Actions

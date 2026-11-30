@@ -2,8 +2,8 @@ import AppKit
 import EchoCore
 import SwiftUI
 
-/// The Shortcuts tab: the global record and pause shortcuts (recorder field, on/off, why it failed) and the in-app
-/// shortcuts.
+/// The Shortcuts tab: the global record, pause and Mark moment shortcuts (recorder field, on/off, why it failed) and
+/// the in-app shortcuts.
 struct ShortcutsSettingsView: View {
     let model: AppModel
 
@@ -28,9 +28,7 @@ struct ShortcutsSettingsView: View {
                     Text("Starts or stops recording from any app.")
                 }
                 LabeledContent("Shortcut") {
-                    HotKeyRecorder(
-                        model: model, key: \.globalHotKey, defaultKey: .defaultRecord,
-                        other: \.globalPauseHotKey, otherIsPause: true)
+                    HotKeyRecorder(model: model, shortcut: .record)
                 }
                 .disabled(!model.settings.globalHotKeyEnabled)
                 if let error = model.hotKeyError {
@@ -43,12 +41,23 @@ struct ShortcutsSettingsView: View {
                     Text("Pauses or resumes the recording from any app.")
                 }
                 LabeledContent("Shortcut") {
-                    HotKeyRecorder(
-                        model: model, key: \.globalPauseHotKey, defaultKey: .defaultPause,
-                        other: \.globalHotKey, otherIsPause: false)
+                    HotKeyRecorder(model: model, shortcut: .pause)
                 }
                 .disabled(!model.settings.globalPauseHotKeyEnabled)
                 if let error = model.pauseHotKeyError {
+                    errorLabel(error)
+                }
+            }
+            Section {
+                Toggle(isOn: model.setting(\.globalMarkHotKeyEnabled)) {
+                    Text("Global mark moment shortcut")
+                    Text("Marks the current moment of the recording from any app.")
+                }
+                LabeledContent("Shortcut") {
+                    HotKeyRecorder(model: model, shortcut: .mark)
+                }
+                .disabled(!model.settings.globalMarkHotKeyEnabled)
+                if let error = model.markHotKeyError {
                     errorLabel(error)
                 }
             }
@@ -81,16 +90,41 @@ private func keysText(_ keys: String) -> Text {
     return Text(text)
 }
 
-/// Click, then press the new shortcut for `key`; Esc cancels. The registered shortcuts are off while recording, so
-/// pressing one lands here instead of toggling a recording. One recorder records at a time.
+/// One of the global shortcuts: its setting, its default and the sentence saying another recorder cannot take it.
+private enum GlobalShortcut: CaseIterable {
+    case record, pause, mark
+
+    var key: WritableKeyPath<AppSettings, HotKey> {
+        switch self {
+        case .record: \.globalHotKey
+        case .pause: \.globalPauseHotKey
+        case .mark: \.globalMarkHotKey
+        }
+    }
+
+    var defaultKey: HotKey {
+        switch self {
+        case .record: .defaultRecord
+        case .pause: .defaultPause
+        case .mark: .defaultMark
+        }
+    }
+
+    /// "⌥⌘P is the global pause shortcut.", a whole sentence per shortcut.
+    func takenNote(_ key: HotKey) -> LocalizedStringKey {
+        switch self {
+        case .record: "\(key.displayString) is the global record shortcut."
+        case .pause: "\(key.displayString) is the global pause shortcut."
+        case .mark: "\(key.displayString) is the global mark moment shortcut."
+        }
+    }
+}
+
+/// Click, then press the new shortcut for `shortcut`; Esc cancels. The registered shortcuts are off while recording,
+/// so pressing one lands here instead of toggling a recording. One recorder records at a time.
 private struct HotKeyRecorder: View {
     let model: AppModel
-    let key: WritableKeyPath<AppSettings, HotKey>
-    let defaultKey: HotKey
-    /// The other global shortcut, which this one may not equal.
-    let other: KeyPath<AppSettings, HotKey>
-    /// The other one is the global pause shortcut (else the global record shortcut).
-    let otherIsPause: Bool
+    let shortcut: GlobalShortcut
     @State private var monitor: Any?
     @State private var note: LocalizedStringKey?
 
@@ -152,28 +186,32 @@ private struct HotKeyRecorder: View {
             note = "\(pressed.displayString) is the \"\(taken.title)\" menu shortcut."
             return
         }
-        if pressed == model.settings[keyPath: other] {
-            note = takenByOther(pressed)
+        if let note = takenByOther(pressed) {
+            self.note = note
             return
         }
         stop()
         model.updateSettings { $0[keyPath: key] = pressed }
     }
 
-    /// Back to `defaultKey`, unless the other shortcut has taken it.
+    /// Back to `defaultKey`, unless another shortcut has taken it.
     private func reset() {
-        guard defaultKey != model.settings[keyPath: other] else {
-            note = takenByOther(defaultKey)
+        if let note = takenByOther(defaultKey) {
+            self.note = note
             return
         }
         note = nil
         model.updateSettings { $0[keyPath: key] = defaultKey }
     }
 
-    /// "⇧⌘P is the global pause shortcut.", a whole sentence per shortcut.
-    private func takenByOther(_ key: HotKey) -> LocalizedStringKey {
-        otherIsPause ? "\(key.displayString) is the global pause shortcut."
-            : "\(key.displayString) is the global record shortcut."
+    private var key: WritableKeyPath<AppSettings, HotKey> { shortcut.key }
+    private var defaultKey: HotKey { shortcut.defaultKey }
+
+    /// Why `key` cannot be this shortcut: another global shortcut is `key`; nil when none is.
+    private func takenByOther(_ key: HotKey) -> LocalizedStringKey? {
+        GlobalShortcut.allCases
+            .first { $0 != shortcut && model.settings[keyPath: $0.key] == key }
+            .map { $0.takenNote(key) }
     }
 
     /// The main menu item (submenus included) with the same shortcut.

@@ -133,6 +133,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// Global pause/resume shortcut, same terms as `globalHotKey`.
     public var globalPauseHotKey: HotKey
     public var globalPauseHotKeyEnabled: Bool
+    /// Global Mark moment shortcut, same terms as `globalHotKey`.
+    public var globalMarkHotKey: HotKey
+    public var globalMarkHotKeyEnabled: Bool
     /// Cloud provider ids that automatic picks (first usable AI provider, automatic catch-up, ...) skip; an explicit
     /// pick or a saved key removes the id. Filled by `migratingProviderAvailability()`.
     public var autoExcludedProviderIDs: Set<String>
@@ -246,6 +249,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         globalHotKeyEnabled: Bool = true,
         globalPauseHotKey: HotKey = .defaultPause,
         globalPauseHotKeyEnabled: Bool = true,
+        globalMarkHotKey: HotKey = .defaultMark,
+        globalMarkHotKeyEnabled: Bool = true,
         autoExcludedProviderIDs: Set<String> = [],
         providerAvailabilityMigrated: Bool = true,
         aiSettingsMigrated: Bool = true,
@@ -331,6 +336,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.globalHotKeyEnabled = globalHotKeyEnabled
         self.globalPauseHotKey = globalPauseHotKey
         self.globalPauseHotKeyEnabled = globalPauseHotKeyEnabled
+        self.globalMarkHotKey = globalMarkHotKey
+        self.globalMarkHotKeyEnabled = globalMarkHotKeyEnabled
         self.autoExcludedProviderIDs = autoExcludedProviderIDs
         self.providerAvailabilityMigrated = providerAvailabilityMigrated
         self.aiSettingsMigrated = aiSettingsMigrated
@@ -381,6 +388,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case autoTranscribe, transcribeWhileRecording, speakerCountHint, diarization, deferTranscriptionWhenConstrained
         case autoDeleteEnabled, autoDeleteAfterDays, autoDeleteMode, deleteAudioAfterTranscription
         case deleteWithoutConfirmation, globalHotKey, globalHotKeyEnabled, globalPauseHotKey, globalPauseHotKeyEnabled
+        case globalMarkHotKey, globalMarkHotKeyEnabled
         case autoExcludedProviderIDs, providerAvailabilityMigrated, aiSettingsMigrated
         case cloudLiveSource, cloudLiveModelID, realtimeAsFinal
         case libraryPageSize, stackedPanes
@@ -472,6 +480,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let pauseHotKey = try container.decodeIfPresent(HotKey.self, forKey: .globalPauseHotKey) ?? .defaultPause
         globalPauseHotKey = pauseHotKey.hasCommandModifier ? pauseHotKey : .defaultPause
         globalPauseHotKeyEnabled = try container.decodeIfPresent(Bool.self, forKey: .globalPauseHotKeyEnabled) ?? true
+        let markHotKey = try container.decodeIfPresent(HotKey.self, forKey: .globalMarkHotKey) ?? .defaultMark
+        globalMarkHotKey = markHotKey.hasCommandModifier ? markHotKey : .defaultMark
+        globalMarkHotKeyEnabled = try container.decodeIfPresent(Bool.self, forKey: .globalMarkHotKeyEnabled) ?? true
         autoExcludedProviderIDs = try container.decodeIfPresent(
             Set<String>.self, forKey: .autoExcludedProviderIDs) ?? []
         providerAvailabilityMigrated = try container.decodeIfPresent(
@@ -643,6 +654,8 @@ public struct HotKey: Codable, Equatable, Sendable {
     public static let defaultRecord = HotKey(keyCode: 0x0F, modifiers: 1 << 11 | 1 << 8)
     /// ⌥⌘P: `kVK_ANSI_P` with `optionKey | cmdKey`.
     public static let defaultPause = HotKey(keyCode: 0x23, modifiers: 1 << 11 | 1 << 8)
+    /// ⌥⌘K: `kVK_ANSI_K` with `optionKey | cmdKey`.
+    public static let defaultMark = HotKey(keyCode: 0x28, modifiers: 1 << 11 | 1 << 8)
 
     public init(keyCode: UInt32, modifiers: UInt32) {
         self.keyCode = keyCode

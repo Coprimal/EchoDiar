@@ -181,8 +181,8 @@ struct RecordingCard: View {
 }
 
 /// The recording in the library page's detail: the header and the calendar suggestion if any, pinned on top, then the
-/// transcript beside a panel with its own Catch-up | Chat tabs (above it with `AppSettings.stackedPanes`), the gap
-/// between them dragging to resize them; the panel collapses to a rail of tab buttons, as it starts. The transcript is
+/// transcript beside a panel with its own Catch-up | Chat | Notes tabs (above it with `AppSettings.stackedPanes`), the
+/// gap between them dragging to resize them; the panel collapses to a rail of tab buttons, as it starts. The transcript is
 /// the live one, or the wave and why there is none (the conditions of `AppModel.startRecordingTranscriber`, read from
 /// the settings), with the Settings page that changes it.
 struct RecordingDetailView: View {
@@ -194,7 +194,7 @@ struct RecordingDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The right panel's tabs, in order.
-    private static let panelTabs: [AppModel.RecordingTab] = [.catchUp, .chat]
+    private static let panelTabs: [AppModel.RecordingTab] = [.catchUp, .chat, .notes]
     /// The panel header's menus: as tall as the conversation's AI panel header.
     private static let menuHeight = MainView.headerHeight
 
@@ -202,6 +202,7 @@ struct RecordingDetailView: View {
         switch tab {
         case .catchUp: "Catch-up"
         case .chat: "Chat"
+        case .notes: "Notes"
         }
     }
 
@@ -210,6 +211,7 @@ struct RecordingDetailView: View {
         switch tab {
         case .catchUp: Text(Image(systemName: "list.bullet.clipboard")).accessibilityLabel(Text(tabTitle(tab)))
         case .chat: Text(Image(systemName: "bubble.left.and.bubble.right")).accessibilityLabel(Text(tabTitle(tab)))
+        case .notes: Text(Image(systemName: "note.text")).accessibilityLabel(Text(tabTitle(tab)))
         }
     }
 
@@ -267,6 +269,10 @@ struct RecordingDetailView: View {
                 switch model.recordingTab {
                 case .catchUp: CatchUpPanel(model: model, framed: false, query: searchingCatchUps ? catchUpQuery : "")
                 case .chat: LiveChatView(model: model, framed: false)
+                // Kept by the model, so what is typed outlives the page and waits for the recording's folder.
+                case .notes:
+                    NotesEditor(text: Binding(get: { model.recordingNotes }, set: { model.editRecordingNotes($0) }))
+                        .padding(12)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -559,7 +565,7 @@ struct RecordingHeader: View {
                     .allowsHitTesting(false))
     }
 
-    /// The state icon, elapsed clock and state, the meters, "Catch up" and the language.
+    /// The state icon, elapsed clock and state, the meters, "Catch up", "Mark moment" and the language.
     private func statusRow(paused: Bool) -> some View {
         HStack(spacing: 10) {
             Image(systemName: paused ? "pause.circle.fill" : "record.circle.fill")
@@ -585,8 +591,28 @@ struct RecordingHeader: View {
                 Spacer(minLength: 8)
             }
             CatchUpButton(model: model)
+            markMomentButton
             languageMenu
         }
+    }
+
+    /// Marks the current moment at once; the bookmark fills for a moment to confirm (also for the global shortcut).
+    private var markMomentButton: some View {
+        let marked = model.momentMarked
+        return Button(action: model.markMoment) {
+            Label {
+                Text("Mark moment")
+            } icon: {
+                Image(systemName: marked ? "bookmark.fill" : "bookmark")
+                    .foregroundStyle(marked ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.foreground))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .buttonBorderShape(.capsule)
+        .disabled(!model.isRecording)
+        .help(model.settings.globalMarkHotKeyEnabled
+              ? Text("Mark this moment (\(model.settings.globalMarkHotKey.displayString))")
+              : Text("Mark this moment"))
     }
 
     /// Picking a language adds a marker at the current recording time.

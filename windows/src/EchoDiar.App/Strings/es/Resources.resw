@@ -1646,6 +1646,10 @@
     <value>Chat global</value>
     <comment>Global Chat</comment>
   </data>
+  <data name="GlobalMarkMomentShortcut" xml:space="preserve">
+    <value>Atajo global para marcar un momento</value>
+    <comment>Global mark moment shortcut</comment>
+  </data>
   <data name="GlobalPauseShortcut" xml:space="preserve">
     <value>Atajo global de pausa</value>
     <comment>Global pause shortcut</comment>
@@ -1846,6 +1850,10 @@
     <value>{0} está empezando</value>
     <comment>%@ is starting</comment>
   </data>
+  <data name="IsTheGlobalMarkMomentShortcut" xml:space="preserve">
+    <value>{0} es el atajo global para marcar un momento.</value>
+    <comment>%@ is the global mark moment shortcut.</comment>
+  </data>
   <data name="IsTheGlobalPauseShortcut" xml:space="preserve">
     <value>{0} es el atajo global de pausa.</value>
     <comment>%@ is the global pause shortcut.</comment>
@@ -1913,6 +1921,14 @@
   <data name="LLMTranscriptionTimestampsApproximate" xml:space="preserve">
     <value>Transcripción por LLM — marcas de tiempo aproximadas.</value>
     <comment>LLM transcription — timestamps approximate.</comment>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>Etiqueta</value>
+    <comment>Label</comment>
+  </data>
+  <data name="LabelForTheMomentAt" xml:space="preserve">
+    <value>Etiqueta del momento en {0}</value>
+    <comment>Label for the moment at %@</comment>
   </data>
   <data name="LabelsEachVoiceInTheMeetingAudioSpeaker12OffTheMeetingAudioI" xml:space="preserve">
     <value>Etiqueta cada voz del audio de la reunión: Hablante 1, 2, … Desactivado: el audio de la reunión es un solo hablante.</value>
@@ -2234,9 +2250,25 @@
     <value>Crear un nuevo resumen; los anteriores se quedan en el menú de versiones</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
   </data>
+  <data name="MarkMoment" xml:space="preserve">
+    <value>Marcar momento</value>
+    <comment>Mark moment</comment>
+  </data>
+  <data name="MarkThisMoment" xml:space="preserve">
+    <value>Marcar este momento</value>
+    <comment>Mark this moment</comment>
+  </data>
+  <data name="MarkThisMoment_2" xml:space="preserve">
+    <value>Marcar este momento ({0})</value>
+    <comment>Mark this moment (%@)</comment>
+  </data>
   <data name="Markdown" xml:space="preserve">
     <value>Markdown…</value>
     <comment>Markdown…</comment>
+  </data>
+  <data name="MarksTheCurrentMomentOfTheRecordingFromAnyApp" xml:space="preserve">
+    <value>Marca el momento actual de la grabación desde cualquier app.</value>
+    <comment>Marks the current moment of the recording from any app.</comment>
   </data>
   <data name="Me" xml:space="preserve">
     <value>Yo</value>
@@ -2365,6 +2397,14 @@
   <data name="ModelsThatRunOnThisPCForSummariesAndChat" xml:space="preserve">
     <value>Modelos que se ejecutan en este PC, para resúmenes y chat.</value>
     <comment>Models that run on this PC, for summaries and chat.</comment>
+  </data>
+  <data name="MomentMarked" xml:space="preserve">
+    <value>Momento marcado</value>
+    <comment>Moment marked</comment>
+  </data>
+  <data name="Moments" xml:space="preserve">
+    <value>Momentos</value>
+    <comment>Moments</comment>
   </data>
   <data name="Monthly" xml:space="preserve">
     <value>Cada mes</value>
@@ -2681,6 +2721,10 @@
   <data name="NotTranscribed" xml:space="preserve">
     <value>Sin transcribir</value>
     <comment>Not transcribed</comment>
+  </data>
+  <data name="Notes" xml:space="preserve">
+    <value>Notas</value>
+    <comment>Notes</comment>
   </data>
   <data name="NothingIsSentToUntilYouConfirm" xml:space="preserve">
     <value>No se envía nada a {0} hasta que confirmes.</value>
@@ -3005,6 +3049,10 @@
   <data name="PlayFromHere" xml:space="preserve">
     <value>Reproducir desde aquí</value>
     <comment>Play from here</comment>
+  </data>
+  <data name="PlayFromThisMoment" xml:space="preserve">
+    <value>Reproducir desde este momento</value>
+    <comment>Play from this moment</comment>
   </data>
   <data name="PlayPauseTheTranscriptAudio" xml:space="preserve">
     <value>Reproducir / Pausar el audio de la transcripción</value>
@@ -4466,6 +4514,10 @@
     <value>No hay suficiente espacio libre en el disco para grabar.</value>
     <comment>There is not enough free disk space to record.</comment>
   </data>
+  <data name="TheseNotesCanTBeReadSoTheyCanTBeEdited" xml:space="preserve">
+    <value>Estas notas no se pueden leer, así que no se pueden editar.</value>
+    <comment>These notes can’t be read, so they can’t be edited.</comment>
+  </data>
   <data name="TheyAreMovedToTheRecycleBinTheAudioStaysSoTheConversationsCa" xml:space="preserve">
     <value>Se trasladan a la Papelera de reciclaje. El audio se conserva, así que las conversaciones se pueden volver a transcribir.</value>
     <comment>They are moved to the Recycle Bin. The audio stays, so the conversations can be transcribed again.</comment>
@@ -5133,6 +5185,10 @@
   <data name="YourConversationsAreNotIndexedYet" xml:space="preserve">
     <value>Tus conversaciones aún no están indexadas.</value>
     <comment>Your conversations are not indexed yet.</comment>
+  </data>
+  <data name="YourNotesTheNextSummaryTakesThemIntoAccount" xml:space="preserve">
+    <value>Tus notas. El próximo resumen las tendrá en cuenta.</value>
+    <comment>Your notes. The next summary takes them into account.</comment>
   </data>
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>Se alcanzó el límite de sesiones en directo de tu plan de {0}.</value>

@@ -4,13 +4,14 @@ import EchoCore
 import SwiftUI
 
 /// The open conversation's AI panel, right of its transcript and built like the recording page's side panel: one card
-/// with a header (the Summary | Catch-up | Chat tabs, `AppModel.detailTab`, Catch-up only with catch-ups, then menus
-/// for the model, every usable provider with its models, and the output language, the "i" about where the data goes
+/// with a header (the Summary | Catch-up | Chat | Notes tabs, `AppModel.detailTab`, Catch-up only with catch-ups, then
+/// menus for the model, every usable provider with its models, and the output language, the "i" about where the data goes
 /// and, on Chat, "Start a fresh chat" and History, the earlier chats in a panel at the pane's trailing edge) over the
 /// selected tab, and the tab's footer inside the card. Summary shows the kept summaries, the newest first with a menu
 /// for the earlier ones; its footer has "Copy as prompt" and Summarize / Re-summarize. Catch-up shows the recording's
 /// catch-ups, read-only, with no footer and the menus hidden. Chat shows questions with streamed answers; its footer is
-/// the question with "Copy as prompt" and Send. `[mm:ss]` citations scroll the transcript beside it to that time.
+/// the question with "Copy as prompt" and Send. Notes is the user's own notes (`NotesView`), with no footer, menus or
+/// search. `[mm:ss]` citations scroll the transcript beside it to that time.
 struct AIPanelView: View {
     let conversation: Conversation
     let model: AppModel
@@ -126,6 +127,8 @@ struct AIPanelView: View {
             } else {
                 showingHistory = false
             }
+            // Notes have no search: its field closes.
+            if new == .notes && searching { setSearch(false) }
         }
         .onChange(of: showingHistory) { _, shown in
             if !shown { setHistorySearch(false) }
@@ -150,6 +153,11 @@ struct AIPanelView: View {
                             case .chat: chatPane.transition(transition)
                             case .catchUp: catchUpPane.transition(transition)
                             case .summary: summaryPane.transition(transition)
+                            case .notes:
+                                NotesView(conversation: conversation, model: model)
+                                    .id(conversation.id)
+                                    .padding(14)
+                                    .transition(transition)
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -166,8 +174,8 @@ struct AIPanelView: View {
                     .clipped()
                     errorText
                         .padding(.horizontal, 14)
-                    // The catch-ups are read-only: no footer.
-                    if tab != .catchUp { footer }
+                    // The catch-ups are read-only and the notes have nothing to run: no footer.
+                    if tab != .catchUp && tab != .notes { footer }
                 } else {
                     DetailLoadingPane(framed: false)
                 }
@@ -495,6 +503,8 @@ struct AIPanelView: View {
         case .summary: String(localized: "Search summary")
         case .catchUp: String(localized: "Search catch-ups")
         case .chat: String(localized: "Search chat")
+        // No search on Notes: its button is hidden there.
+        case .notes: ""
         }
     }
 
@@ -505,6 +515,7 @@ struct AIPanelView: View {
         case .summary: summaryJob == nil ? shownSummary.map { [$0.text] } ?? [] : []
         case .catchUp: catchUps.reversed().map(\.text)
         case .chat: chat.map(\.text)
+        case .notes: []
         }
     }
 
@@ -744,8 +755,8 @@ struct AIPanelView: View {
 
     /// `tight`: no "i", the menus with `AIModelMenu.tightPadding`, the tabs and the row's items closer. `overflow`:
     /// the language menu and Chat's two buttons in `moreMenu`, the same width on every tab. Off Chat, measured with
-    /// room for Chat's two buttons, so every tab picks the same step. On Catch-up (read-only, nothing to run) the menus
-    /// are hidden but keep their room, for the same reason.
+    /// room for Chat's two buttons, so every tab picks the same step. On Catch-up (read-only, nothing to run) and Notes
+    /// the menus are hidden but keep their room, for the same reason; on Notes the search button too.
     private func headerRow(modelLabel: Bool, languageLabel: Bool, iconTabs: Bool = false,
                            tight: Bool = false, overflow: Bool = false) -> some View {
         let spacing: CGFloat = tight ? 6 : 8
@@ -753,13 +764,17 @@ struct AIPanelView: View {
             HStack(spacing: spacing) {
                 tabs(iconOnly: iconTabs, tight: tight)
                 Spacer(minLength: spacing)
-                if model.detailTab == .catchUp {
+                if model.detailTab == .catchUp || model.detailTab == .notes {
                     headerMenus(modelLabel: modelLabel, languageLabel: languageLabel, tight: tight, overflow: overflow)
                         .hidden()
                 } else {
                     headerMenus(modelLabel: modelLabel, languageLabel: languageLabel, tight: tight, overflow: overflow)
                 }
-                searchButton
+                if model.detailTab == .notes {
+                    searchButton.hidden()
+                } else {
+                    searchButton
+                }
                 PanelCollapseButton(stacked: model.settings.stackedPanes) { model.aiPanelCollapsed = true }
             }
         }
@@ -786,7 +801,7 @@ struct AIPanelView: View {
         }
     }
 
-    /// Summary, Catch-up when the conversation has catch-ups, and Chat.
+    /// Summary, Catch-up when the conversation has catch-ups, Chat and Notes.
     private var shownTabs: [AppModel.DetailTab] {
         catchUps.isEmpty ? TranscriptView.tabs.filter { $0 != .catchUp } : TranscriptView.tabs
     }
@@ -1195,21 +1210,27 @@ struct AIPanelView: View {
         start(.question(prompt.prompt))
     }
 
+    /// The summary prompt with the conversation's notes, read off the main thread (after any save still running).
     private func copyPrompt() {
         guard let transcript else { return }
-        let prompt = PromptBuilder.copyPrompt(
-            conversation: conversation, transcript: transcript, question: nil,
-            languageSetting: model.settings.summaryLanguage, summaryLength: model.settings.summaryLength,
-            chatLength: model.settings.chatLength,
-            template: SummaryTemplate.resolve(id: templateID, userTemplates: model.settings.summaryTemplates))
-        // Transient (nspasteboard.org) and this Mac only: clipboard managers and Universal Clipboard skip the transcript.
-        let pasteboard = NSPasteboard.general
-        let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
-        pasteboard.prepareForNewContents(with: .currentHostOnly)
-        pasteboard.addTypes([.string, transient], owner: nil)
-        pasteboard.setString(prompt, forType: .string)
-        pasteboard.setString("", forType: transient)
-        showToast("Copied — paste into any chat")
+        let (conversation, settings) = (conversation, model.settings)
+        let template = SummaryTemplate.resolve(id: templateID, userTemplates: settings.summaryTemplates)
+        Task {
+            let notes = await model.loadNotes(from: conversation.folder) ?? ""
+            let prompt = PromptBuilder.copyPrompt(
+                conversation: conversation, transcript: transcript, question: nil,
+                languageSetting: settings.summaryLanguage, summaryLength: settings.summaryLength,
+                chatLength: settings.chatLength, template: template, userNotes: notes)
+            // Transient (nspasteboard.org) and this Mac only: clipboard managers and Universal Clipboard skip the
+            // transcript.
+            let pasteboard = NSPasteboard.general
+            let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+            pasteboard.prepareForNewContents(with: .currentHostOnly)
+            pasteboard.addTypes([.string, transient], owner: nil)
+            pasteboard.setString(prompt, forType: .string)
+            pasteboard.setString("", forType: transient)
+            showToast("Copied — paste into any chat")
+        }
     }
 
     /// Shows `text` for 2 s; a newer toast replaces it and gets its own 2 s.
