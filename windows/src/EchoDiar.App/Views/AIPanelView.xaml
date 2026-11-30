@@ -7,8 +7,10 @@
     as prompt and Summarize / Re-summarize / Stop. Catch-up shows the catch-ups written while recording, read-only, with
     no footer and the menus hidden. Chat shows the questions with their streamed answers and the History panel at the trailing
     edge; its footer is a row of saved prompts and the question row (Send only). Notes is the user's own notes (NotesView),
-    with no footer and the menus and Search hidden. Until the files are read, the header over a loading ring. Fluent theme
-    resources (Light and Dark); the messages, menus and history rows are built in code.
+    with no footer and the menus and Search hidden. With Notes position Panel, Notes is no tab: a Notes button after the
+    tabs shows the notes in a card of their own below the panel, right of it when stacked (NotesSplit). Until the files
+    are read, the header over a loading ring. Fluent theme resources (Light and Dark); the messages, menus and history
+    rows are built in code.
 -->
 <UserControl
     x:Class="EchoDiar.App.Views.AIPanelView"
@@ -70,9 +72,16 @@
     <!--
         One card (macOS GlassCard around the whole panel): the header, a line, then the tab's pane, the error and the
         footer. Collapsed (AppViewModel.AIPanelCollapsed), the rail of tab buttons in its place (macOS CollapsedPanel);
-        the card only hides, so the chat, the question and the loads stay.
+        the card only hides, so the chat, the question and the loads stay. In Panel mode the Notes card under it (right
+        of it when stacked), the gap between them dragging to resize them; the rows or columns are set in code
+        (NotesSplit), zero-length while Notes is hidden.
     -->
-    <Grid>
+    <Grid x:Name="NotesSplitGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="0" />
+            <RowDefinition Height="0" />
+        </Grid.RowDefinitions>
         <Border x:Name="PanelCard" Style="{StaticResource PaneStyle}">
             <Grid>
                 <Grid.RowDefinitions>
@@ -127,9 +136,25 @@
                                 Text="{local:T Text='Catch-up'}"
                                 Visibility="Collapsed" />
                             <SelectorBarItem x:Name="ChatPanelTab" Text="{local:T Text='Chat'}" />
+                            <!-- Tab mode only (set in code). -->
                             <SelectorBarItem x:Name="NotesPanelTab" Text="{local:T Text='Notes'}" />
                         </SelectorBar>
                     </Border>
+                    <!--
+                        Panel mode only (set in code): right after the tabs, shows or hides the Notes card, checked (accent)
+                        while it shows (macOS NotesPanelButton); as tall as the tabs' track. The menus stay at the trailing
+                        edge of the same column; FitHeader counts it.
+                    -->
+                    <ToggleButton
+                        x:Name="NotesToggleButton"
+                        Grid.Column="1"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed"
+                        AutomationProperties.Name="{local:T Text='Notes'}"
+                        ToolTipService.ToolTip="{local:T Text='Notes'}">
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE70B;" />
+                    </ToggleButton>
                     <!--
                         Margins space the menus: a collapsed one's column would keep a ColumnSpacing. Each as tall as the tabs'
                         track (set in code).
@@ -694,6 +719,52 @@
                 </Grid>
             </Grid>
         </Border>
-        <views:CollapsedPanel x:Name="CollapsedRail" Visibility="Collapsed" />
+
+        <!-- The gap with its grip between the panel and the Notes card, as the outer one (ConversationView). -->
+        <views:PaneSplitter
+            x:Name="NotesSplitter"
+            Grid.Row="1"
+            Visibility="Collapsed"
+            AutomationProperties.Name="{local:T Text='Resize'}">
+            <Grid Background="Transparent" Opacity="0.7">
+                <StackPanel
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="2">
+                    <Rectangle
+                        Width="1"
+                        Height="14"
+                        Fill="{ThemeResource TextFillColorSecondaryBrush}"
+                        RadiusX="0.5"
+                        RadiusY="0.5" />
+                    <Rectangle
+                        Width="1"
+                        Height="14"
+                        Fill="{ThemeResource TextFillColorSecondaryBrush}"
+                        RadiusX="0.5"
+                        RadiusY="0.5" />
+                </StackPanel>
+            </Grid>
+        </views:PaneSplitter>
+
+        <!--
+            The Notes card (macOS NotesSplit): only the editor, NotesView, made in code while the card shows; the same
+            one the Notes tab has in Tab mode, never both.
+        -->
+        <Border
+            x:Name="NotesCard"
+            Grid.Row="2"
+            Style="{StaticResource PaneStyle}"
+            Visibility="Collapsed">
+            <Border x:Name="NotesPanelHost" Margin="14" />
+        </Border>
+
+        <!-- Over the whole grid: collapsed, the Notes card hides too. -->
+        <views:CollapsedPanel
+            x:Name="CollapsedRail"
+            Grid.RowSpan="3"
+            Grid.ColumnSpan="3"
+            Visibility="Collapsed" />
     </Grid>
 </UserControl>

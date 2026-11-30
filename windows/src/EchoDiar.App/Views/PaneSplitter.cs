@@ -22,7 +22,9 @@ namespace EchoDiar.App.Views;
 /// theme) is the grip, two short lines in the middle, turned across the gap: dimmed at rest, full while the pointer is
 /// over the gap, it drags or has the keyboard focus. <see cref="Lined"/> shows a line across the whole gap instead
 /// (macOS <c>PaneSplit(lined: true)</c>, between the video and the transcript in one card): the divider colour,
-/// brighter on the same triggers. Not saved: 50/50 again for each conversation. <see cref="SetCollapsed"/> folds the
+/// brighter on the same triggers. Not saved here: 50/50 again for each conversation, unless the host saves what
+/// <see cref="Resized"/> reports and gives it back with <see cref="SetFraction"/> (<see cref="NotesSplit"/>), then within
+/// <see cref="FractionRange"/> when one is set. While collapsed (hidden), it keeps nothing. <see cref="SetCollapsed"/> folds the
 /// second pane into a rail of a given number of pixels, the first taking the rest, and puts the split back as it was once expanded
 /// (macOS <c>PaneSplit.collapsedSecond</c>); with a <see cref="CollapseRequested"/> handler, dragging the gap on until
 /// less than half the second pane's minimum would be left asks to collapse it, and dragging the rail out as far asks to
@@ -63,6 +65,9 @@ public sealed partial class PaneSplitter : UserControl
 
     /// <summary>What this drag last asked of <see cref="CollapseRequested"/>, so it asks once until the host answers.</summary>
     private bool? _requested;
+
+    /// <summary>This drag resized the panes: its release reports the split (<see cref="Resized"/>).</summary>
+    private bool _dragResized;
 
     private bool _vertical;
 
@@ -120,6 +125,9 @@ public sealed partial class PaneSplitter : UserControl
             _hovered = false;
             UpdateGrip();
         };
+        // Shown again or turned (NotesSplit), the gap changes size while the grid keeps its own: the split is kept within
+        // the minimums once laid out.
+        SizeChanged += (_, _) => Clamp();
         PointerPressed += OnPointerPressed;
         PointerMoved += OnPointerMoved;
         PointerReleased += (_, e) => EndDrag(e);
@@ -156,6 +164,33 @@ public sealed partial class PaneSplitter : UserControl
     /// <c>PaneSplit.setCollapsed</c>). Without a handler the gap never collapses anything (the video's split).
     /// </summary>
     public event Action<bool>? CollapseRequested;
+
+    /// <summary>
+    /// The first pane's share of both once the user resized them (macOS <c>PaneSplit.onResized</c>): on the pointer's
+    /// release after a drag that resized them, and after each arrow key's step; never while collapsed. A host that keeps
+    /// the split saves it (<see cref="NotesSplit"/>).
+    /// </summary>
+    public event Action<double>? Resized;
+
+    /// <summary>
+    /// The first pane's share a drag or an arrow key stops at, as fractions of both (macOS <c>PaneSplit.fractionRange</c>),
+    /// after the minimums; null for none.
+    /// </summary>
+    public (double Min, double Max)? FractionRange { get; set; }
+
+    /// <summary>
+    /// The split given by the host (a saved one): the first pane's share <paramref name="fraction"/>, within
+    /// <see cref="FractionRange"/>, as stars, kept within the minimums once the panes have a size (<see cref="Clamp"/>).
+    /// Not while collapsed or sliding.
+    /// </summary>
+    public void SetFraction(double fraction)
+    {
+        if (_collapsed || _slide is not null || Panes() is not { } panes) return;
+        var share = Math.Clamp(fraction, 0, 1);
+        if (FractionRange is { } range) share = Math.Clamp(share, range.Min, range.Max);
+        panes.First.SetLength(new GridLength(share, GridUnitType.Star));
+        panes.Second.SetLength(new GridLength(1 - share, GridUnitType.Star));
+    }
 
     /// <summary>
     /// The second pane <paramref name="thickness"/> pixels long (a rail) and the first the rest, or the split back as it
@@ -206,12 +241,13 @@ public sealed partial class PaneSplitter : UserControl
     /// <summary>
     /// The split kept within the minimums as the grid resizes, or half and half while it has no room for both. Sets
     /// the stars only when they change; the grid's size does not depend on them, so the layout never loops. Not while
-    /// collapsed: the rail keeps its pixels, nor while a slide goes on.
+    /// collapsed: the rail keeps its pixels, nor while a slide goes on, nor while the gap is hidden (its second pane
+    /// zero-length, <see cref="NotesSplit"/>).
     /// </summary>
     private void Clamp()
     {
         // While expanding, the slide's end is already within the minimums.
-        if (_collapsed || _slide is not null || Panes() is not { } panes) return;
+        if (_collapsed || _slide is not null || Visibility != Visibility.Visible || Panes() is not { } panes) return;
         var length = Clamped(panes.First.Length, panes.First.Length + panes.Second.Length);
         if (length is { } clamped && Math.Abs(clamped - panes.First.Length) > 0.5) Resize(clamped);
     }
@@ -233,6 +269,7 @@ public sealed partial class PaneSplitter : UserControl
             || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || !CapturePointer(e.Pointer)) return;
         e.Handled = true;
         _drag = (Along(e, grid), panes.First.Length, _collapsed ? _collapsedFraction : FractionOf(panes));
+        _dragResized = false;
         UpdateGrip();
     }
 
@@ -258,8 +295,10 @@ public sealed partial class PaneSplitter : UserControl
             if (collapse) return;
         }
         Resize(length);
+        _dragResized = true;
     }
 
+    /// <summary>The drag ends: a drag that resized the panes reports the split (<see cref="Resized"/>).</summary>
     private void EndDrag(PointerRoutedEventArgs e)
     {
         if (_drag is null) return;
@@ -267,6 +306,20 @@ public sealed partial class PaneSplitter : UserControl
         _requested = null;
         ReleasePointerCapture(e.Pointer);
         UpdateGrip();
+        if (_dragResized) ReportResized();
+        _dragResized = false;
+    }
+
+    /// <summary>
+    /// <see cref="Resized"/> with the split as just written: the stars, which the layout has not read yet. Not while
+    /// collapsed.
+    /// </summary>
+    private void ReportResized()
+    {
+        if (_collapsed || Resized is not { } resized || Panes() is not { } panes) return;
+        var (first, second) = (panes.First.Size, panes.Second.Size);
+        if (!first.IsStar || !second.IsStar || first.Value + second.Value <= 0) return;
+        resized(first.Value / (first.Value + second.Value));
     }
 
     /// <summary>
@@ -284,10 +337,11 @@ public sealed partial class PaneSplitter : UserControl
             return;
         }
         Resize(panes.First.Length + (e.Key == back ? -KeyStep : KeyStep));
+        ReportResized();
     }
 
-    /// <summary>A column, or a row, of the parent grid: its length now, and how it is set.</summary>
-    private readonly record struct Pane(double Length, Action<GridLength> SetLength);
+    /// <summary>A column, or a row, of the parent grid: its length now, its definition's length, and how it is set.</summary>
+    private readonly record struct Pane(double Length, GridLength Size, Action<GridLength> SetLength);
 
     /// <summary>
     /// The columns left and right of the gap's own column, or the rows above and below its row; null when it is not
@@ -309,9 +363,9 @@ public sealed partial class PaneSplitter : UserControl
         return (Of(columns[column - 1]), Of(columns[column + 1]));
     }
 
-    private static Pane Of(ColumnDefinition column) => new(column.ActualWidth, length => column.Width = length);
+    private static Pane Of(ColumnDefinition column) => new(column.ActualWidth, column.Width, length => column.Width = length);
 
-    private static Pane Of(RowDefinition row) => new(row.ActualHeight, length => row.Height = length);
+    private static Pane Of(RowDefinition row) => new(row.ActualHeight, row.Height, length => row.Height = length);
 
     /// <summary>
     /// <paramref name="length"/> for the first pane kept between the two minimums out of <paramref name="total"/>;
@@ -326,8 +380,9 @@ public sealed partial class PaneSplitter : UserControl
     }
 
     /// <summary>
-    /// The first pane <paramref name="length"/> long, within both minimums (<see cref="Clamped"/>), the second one the
-    /// rest; as stars of their lengths. Not while collapsed; mid-slide, it only ends the slide (its lengths are not a split).
+    /// The first pane <paramref name="length"/> long, within both minimums (<see cref="Clamped"/>), then within
+    /// <see cref="FractionRange"/>, the second one the rest; as stars of their lengths. Not while collapsed; mid-slide, it
+    /// only ends the slide (its lengths are not a split).
     /// </summary>
     private void Resize(double length)
     {
@@ -335,6 +390,7 @@ public sealed partial class PaneSplitter : UserControl
         var (first, second) = panes;
         var total = first.Length + second.Length;
         if (Clamped(length, total) is not { } clamped) return;
+        if (FractionRange is { } range) clamped = Math.Clamp(clamped, total * range.Min, total * range.Max);
         first.SetLength(new GridLength(clamped, GridUnitType.Star));
         second.SetLength(new GridLength(Math.Max(total - clamped, 0), GridUnitType.Star));
     }

@@ -1255,11 +1255,11 @@ public sealed partial class AppViewModel : ObservableObject
     {
         // The recording page's tab at Stop, before a new recording can reset it: the same tab, the recording's
         // catch-ups in Catch-up (Summary when it has none, see AIPanelView); a chat going on during the recording
-        // carries on in Chat, the notes in Notes.
+        // carries on in Chat, the notes in Notes (Summary in Panel mode, where Notes is no tab).
         var openTab = RecordingTab switch
         {
             RecordingTab.Chat => DetailTab.Chat,
-            RecordingTab.Notes => DetailTab.Notes,
+            RecordingTab.Notes => Settings.NotesPosition == NotesPosition.Panel ? DetailTab.Summary : DetailTab.Notes,
             _ => DetailTab.CatchUp,
         };
         var prior = transcriber is null ? null : FinishRecordingTranscriberAsync(transcriber);

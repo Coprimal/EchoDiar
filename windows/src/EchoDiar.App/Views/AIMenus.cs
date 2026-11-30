@@ -101,11 +101,13 @@ internal static class AIMenus
     /// The first of <paramref name="steps"/> narrowing steps (macOS <c>ViewThatFits</c>) whose row fits
     /// <paramref name="width"/>: <paramref name="apply"/> sets a step, then the row's tabs (<paramref name="tabsTrack"/>,
     /// <see cref="TabsWidth"/>) and <paramref name="trailing"/> part are measured at their natural width, with the
-    /// <paramref name="row"/>'s column spacing (a step may change it) between them; the last step when none fits. Called
-    /// outside the layout pass, so a label shown again to be measured never makes the layout loop; the caller then
-    /// invalidates the row's measure.
+    /// <paramref name="row"/>'s column spacing (a step may change it) between them; <paramref name="afterTabs"/>, while
+    /// shown (the Notes button in Panel mode, at the leading edge of the trailing part's column), with that spacing after
+    /// it too. The last step when none fits. Called outside the layout pass, so a label shown again to be measured never
+    /// makes the layout loop; the caller then invalidates the row's measure.
     /// </summary>
-    public static void FitRow(double width, Grid row, Border tabsTrack, FrameworkElement trailing, int steps, Action<int> apply)
+    public static void FitRow(double width, Grid row, Border tabsTrack, FrameworkElement trailing, int steps, Action<int> apply,
+        FrameworkElement? afterTabs = null)
     {
         var natural = new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
         for (var step = 0; step < steps; step++)
@@ -114,6 +116,11 @@ internal static class AIMenus
             var tabs = TabsWidth(tabsTrack);
             if (step == steps - 1) return;
             trailing.Measure(natural);
+            if (afterTabs is { Visibility: Visibility.Visible })
+            {
+                afterTabs.Measure(natural);
+                tabs += afterTabs.DesiredSize.Width + row.ColumnSpacing;
+            }
             // Half a pixel of slack: layout rounding may give a little less than the measured width.
             if (tabs + row.ColumnSpacing + trailing.DesiredSize.Width <= width + 0.5) return;
         }

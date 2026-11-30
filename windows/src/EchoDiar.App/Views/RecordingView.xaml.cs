@@ -26,7 +26,9 @@ namespace EchoDiar.App.Views;
 /// right with its Catch-up | Chat | Notes tabs (<see cref="AppViewModel.RecordingTab"/>), the catch-up model and the answer
 /// language over the catch-ups (macOS CatchUpPanel), the live chat or the recording's notes (<see cref="NotesView"/>);
 /// the gap between them drags to resize them, and
-/// with Stack Panes (<see cref="AppSettings.StackedPanes"/>) the transcript is above the panel. The meters and the wave move at 15 Hz while the
+/// with Stack Panes (<see cref="AppSettings.StackedPanes"/>) the transcript is above the panel. With Notes position Panel
+/// (<see cref="AppSettings.NotesPosition"/>), Notes is no tab: a Notes button after the tabs shows the notes in a card of
+/// their own below the panel, right of it when stacked (<see cref="NotesSplit"/>). The meters and the wave move at 15 Hz while the
 /// window is shown and the recording is not paused; the wave stands still when Windows animations are off (Reduce
 /// Motion).
 /// </summary>
@@ -107,8 +109,14 @@ public sealed partial class RecordingView : UserControl
     /// <summary>The collapsed state is changing from the gap (<see cref="OnCollapseRequested"/>): no slide.</summary>
     private bool _dragCollapse;
 
-    /// <summary>What <see cref="FitHeader"/> last fitted: the header's width and the two names.</summary>
-    private (double Width, string Model, string Language)? _headerFitted;
+    /// <summary>The Notes card's layout as last arranged (<see cref="NotesSplit"/>): shown, stacked; null before.</summary>
+    private (bool Shown, bool Stacked)? _notesLayout;
+
+    /// <summary>
+    /// What <see cref="FitHeader"/> last fitted: the header's width, the two names and whether the Notes button shows in
+    /// place of the Notes tab (Panel mode).
+    /// </summary>
+    private (double Width, string Model, string Language, bool NotesButton)? _headerFitted;
 
     /// <summary>"Catch up"'s tooltip as last set: one set again while shown closes under the pointer (the captions change it often).</summary>
     private string? _catchUpTip;
@@ -171,7 +179,10 @@ public sealed partial class RecordingView : UserControl
         {
             foreach (var child in PanelHeaderMenus.Children)
                 if (child is FrameworkElement element) element.Height = PanelTabsTrack.ActualHeight;
+            NotesToggleButton.Height = PanelTabsTrack.ActualHeight;
         };
+        NotesToggleButton.Click += (_, _) => _model.SetNotesPanelShown(NotesToggleButton.IsChecked == true);
+        NotesSplitter.Resized += fraction => _model.SetNotesPanelFraction(fraction);
         CatchUpSearchButton.Click += (_, _) => SetCatchUpSearch(CatchUpSearchButton.IsChecked == true);
         CollapseButton.Click += (_, _) => _model.RecordingPanelCollapsed = true;
         List<(object Tab, string Glyph, string Title)> railTabs =
@@ -226,8 +237,10 @@ public sealed partial class RecordingView : UserControl
             Splitter.CollapseRequested -= OnCollapseRequested;
             _ticker.Run(false);
             _shownState = null;
-            // What was typed in the notes is written now; made again by UpdateContent if the page comes back.
+            // What was typed in the notes is written now; made again by UpdateContent if the page comes back, the Notes
+            // card arranged again with the split saved meanwhile.
             DetachNotes();
+            _notesLayout = null;
         };
     }
 
@@ -398,12 +411,12 @@ public sealed partial class RecordingView : UserControl
     /// <summary>
     /// The right panel's tab (macOS <c>RecordingDetailView</c> <c>sidePanel</c>): the catch-ups, the chat or the notes.
     /// The chat and the notes are made when their tab shows, so the chat's question takes the focus, and dropped when
-    /// another one does, the notes written then (macOS: only the selected tab's view). Back on the catch-ups, the newest
-    /// is in view.
+    /// another one does, the notes written then (macOS: only the selected tab's view; in Panel mode the notes follow the
+    /// Notes card instead, <see cref="UpdateNotes"/>). Back on the catch-ups, the newest is in view.
     /// </summary>
     private void UpdateContent()
     {
-        var tab = _model.RecordingTab;
+        var tab = ShownTab;
         var catchUp = tab == RecordingTab.CatchUp;
         var catchUpsShown = CatchUpPanel.Visibility == Visibility.Visible;
         CatchUpPanel.Visibility = Shown(catchUp);
@@ -411,16 +424,7 @@ public sealed partial class RecordingView : UserControl
         if (catchUp && !catchUpsShown) ScrollCatchUpsToTop();
         if (tab != RecordingTab.Chat) ChatHost.Child = null;
         else if (ChatHost.Child is null) ChatHost.Child = new LiveChatView(_model) { Framed = false };
-        if (tab != RecordingTab.Notes)
-        {
-            DetachNotes();
-        }
-        else if (NotesHost.Child is null)
-        {
-            var notes = new NotesView();
-            NotesHost.Child = notes;
-            notes.ShowRecording(_model);
-        }
+        UpdateNotes();
         var item = tab switch
         {
             RecordingTab.Chat => ChatPanelTab,
@@ -430,11 +434,69 @@ public sealed partial class RecordingView : UserControl
         if (PanelTabsBar.SelectedItem != item) PanelTabsBar.SelectedItem = item;
     }
 
-    /// <summary>The notes' editor goes, what was typed in it written now.</summary>
+    /// <summary>
+    /// The notes' editor while Notes shows: in the Notes tab in Tab mode, in the Notes card in Panel mode while it shows;
+    /// never in both. Made when it shows; detached, its notes written, when it hides or moves to the other place, where
+    /// it shows them again.
+    /// </summary>
+    private void UpdateNotes()
+    {
+        var host = NotesInPanel ? (NotesCardShown ? NotesPanelHost : null) : ShownTab == RecordingTab.Notes ? NotesHost : null;
+        var notes = NotesHost.Child as NotesView ?? NotesPanelHost.Child as NotesView;
+        if (notes?.Parent == host) return;
+        DetachNotes();
+        if (host is null) return;
+        notes ??= new NotesView();
+        host.Child = notes;
+        notes.ShowRecording(_model);
+    }
+
+    /// <summary>The notes' editor goes from the Notes tab or the Notes card, what was typed in it written now.</summary>
     private void DetachNotes()
     {
-        if (NotesHost.Child is NotesView notes) notes.Detach();
-        NotesHost.Child = null;
+        foreach (var host in new[] { NotesHost, NotesPanelHost })
+        {
+            if (host.Child is NotesView notes) notes.Detach();
+            host.Child = null;
+        }
+    }
+
+    /// <summary>Notes position Panel: Notes is no tab but a card of its own (<see cref="NotesSplit"/>).</summary>
+    private bool NotesInPanel => _model.Settings.NotesPosition == NotesPosition.Panel;
+
+    /// <summary>The Notes card shows: Panel mode, its button on, the panel not collapsed to its rail.</summary>
+    private bool NotesCardShown => NotesInPanel && _model.Settings.NotesPanelShown && !_model.RecordingPanelCollapsed;
+
+    /// <summary>
+    /// The tab shown (macOS <c>shownTab</c>): <see cref="AppViewModel.RecordingTab"/>, but Catch-up for a Notes tab left
+    /// over in Panel mode, which has none.
+    /// </summary>
+    private RecordingTab ShownTab =>
+        NotesInPanel && _model.RecordingTab == RecordingTab.Notes ? RecordingTab.CatchUp : _model.RecordingTab;
+
+    /// <summary>
+    /// Notes as the settings and the panel say, as the AI panel's (<c>AIPanelView.ApplyNotes</c>): in Panel mode the
+    /// Notes tab hidden (a stray Notes tab shows Catch-up, selected first), the Notes button shown (checked while the
+    /// card shows), the card below the panel (right of it when stacked) while shown and the panel not collapsed; in Tab
+    /// mode the tab, as before. The cards are arranged again only when shown or stacked changed, so the panel's card
+    /// stays as it is (the chat) and a dragged split stays; the header is fitted again.
+    /// </summary>
+    private void ApplyNotes()
+    {
+        var panel = NotesInPanel;
+        UpdateContent();
+        NotesPanelTab.Visibility = Shown(!panel);
+        NotesToggleButton.Visibility = Shown(panel);
+        NotesToggleButton.IsChecked = _model.Settings.NotesPanelShown;
+        var layout = (Shown: NotesCardShown, Stacked: _model.Settings.StackedPanes);
+        if (layout != _notesLayout)
+        {
+            _notesLayout = layout;
+            NotesSplit.Arrange(SidePanel, PanelCard, NotesSplitter, NotesCard, layout.Shown, layout.Stacked,
+                _model.Settings.NotesPanelFraction);
+        }
+        UpdateNotes();
+        FitHeader();
     }
 
     /// <summary>A tab picked in the right panel; only a pick that differs from the model's tab is written.</summary>
@@ -453,7 +515,8 @@ public sealed partial class RecordingView : UserControl
     /// when stacked, the collapse button's chevron toward where the panel folds, and the gap making the panel's column
     /// (row) the rail's thickness or putting the split back. At every load, every change, and after
     /// <see cref="ApplyLayout"/>, whose new definitions have no rail yet. Slides with <paramref name="animate"/> (a change
-    /// from the button or the rail, macOS <c>Motion.standard</c>); at once on a load, a new layout or a drag.
+    /// from the button or the rail, macOS <c>Motion.standard</c>); at once on a load, a new layout or a drag. The Notes
+    /// card hides with the panel (<see cref="ApplyNotes"/>).
     /// </summary>
     private void ApplyCollapsed(bool animate = false)
     {
@@ -464,6 +527,7 @@ public sealed partial class RecordingView : UserControl
         CollapsedRail.Vertical = stacked;
         CollapseIcon.Glyph = stacked ? CollapseStackedGlyph : CollapseGlyph;
         Splitter.SetCollapsed(collapsed, CollapsedPanel.Thickness, animate);
+        ApplyNotes();
     }
 
     /// <summary>
@@ -485,11 +549,18 @@ public sealed partial class RecordingView : UserControl
 
     /// <summary>
     /// A tab of the rail: the panel opens on it (macOS <c>CollapsedPanel</c>'s <c>open</c>); expanded first, so a chat
-    /// made for the Chat tab is shown when it puts the cursor in its question.
+    /// made for the Chat tab is shown when it puts the cursor in its question. Notes in Panel mode opens it on the tab it
+    /// had, with the Notes card shown.
     /// </summary>
     private void OnRailTabInvoked(object tab)
     {
         if (tab is not RecordingTab picked) return;
+        if (picked == RecordingTab.Notes && NotesInPanel)
+        {
+            _model.SetNotesPanelShown(true);
+            _model.RecordingPanelCollapsed = false;
+            return;
+        }
         _model.RecordingPanelCollapsed = false;
         _model.RecordingTab = picked;
     }
@@ -519,19 +590,19 @@ public sealed partial class RecordingView : UserControl
     /// everything fits, else the language as its globe only, then the model as its chip only too, then the tabs as
     /// their icons too, the names in the tooltips, then with narrower menus and buttons (<see cref="ApplyHeaderStep"/>).
     /// Chosen as if the Catch-up tab's Search showed, so a switch of tabs never changes the step. Decided from the
-    /// natural widths, outside the layout pass (the header's SizeChanged or a name that changed). Too narrow even then,
-    /// the menus are clipped at the trailing edge.
+    /// natural widths, outside the layout pass (the header's SizeChanged or a name that changed). In Panel mode the Notes
+    /// button after the tabs counts at every step. Too narrow even then, the menus are clipped at the trailing edge.
     /// </summary>
     private void FitHeader()
     {
         var width = PanelHeader.ActualWidth;
         if (width <= 0) return;
-        var key = (width, PanelModelText.Text, PanelLanguageText.Text);
+        var key = (width, PanelModelText.Text, PanelLanguageText.Text, NotesToggleButton.Visibility == Visibility.Visible);
         if (_headerFitted == key) return;
         _headerFitted = key;
         CatchUpSearchButton.Visibility = Visibility.Visible;
-        AIMenus.FitRow(width, PanelHeader, PanelTabsTrack, PanelHeaderMenus, 5, ApplyHeaderStep);
-        CatchUpSearchButton.Visibility = Shown(_model.RecordingTab == RecordingTab.CatchUp);
+        AIMenus.FitRow(width, PanelHeader, PanelTabsTrack, PanelHeaderMenus, 5, ApplyHeaderStep, afterTabs: NotesToggleButton);
+        CatchUpSearchButton.Visibility = Shown(ShownTab == RecordingTab.CatchUp);
         // Measured at their natural width above: the next layout pass measures them with the header's width again.
         PanelHeader.InvalidateMeasure();
     }
@@ -549,7 +620,7 @@ public sealed partial class RecordingView : UserControl
         AIMenus.ShowTabLabel(ChatPanelTab, Loc.T("Chat"), ChatTabGlyph, label: step < 3);
         AIMenus.ShowTabLabel(NotesPanelTab, Loc.T("Notes"), NotesTabGlyph, label: step < 3);
         var compact = step >= 4;
-        foreach (var control in new Control[] { CatchUpPanelTab, ChatPanelTab, NotesPanelTab, PanelModelButton, PanelLanguageButton, CatchUpSearchButton, CollapseButton })
+        foreach (var control in new Control[] { CatchUpPanelTab, ChatPanelTab, NotesPanelTab, NotesToggleButton, PanelModelButton, PanelLanguageButton, CatchUpSearchButton, CollapseButton })
         {
             AIMenus.CompactPadding(control, compact);
         }
