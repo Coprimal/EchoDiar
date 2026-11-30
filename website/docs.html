@@ -108,7 +108,7 @@
 <ul class="list">
             <li>Download the signed and notarized DMG from <a href="https://github.com/Coprimal/EchoDiar/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>, drag EchoDiar to Applications.</li>
             <li><strong>Homebrew:</strong> <code>brew install --cask coprimal/tap/echodiar</code> (from the <a href="https://github.com/Coprimal/homebrew-tap" target="_blank" rel="noopener noreferrer">Coprimal tap</a>).</li>
-            <li>Needs macOS 15+ on Apple Silicon. Apple Speech and Apple Foundation Models need macOS 26.</li>
+            <li>Needs macOS 15+ on Apple Silicon or Intel. Qwen3-ASR, MLX models and Apple Foundation Models need Apple Silicon. Apple Speech and Apple Foundation Models need macOS 26.</li>
             <li>EchoDiar lives in the menu bar. Its Dock icon shows while one of its windows is open.</li>
             <li>Updates itself: menu bar icon &gt; <strong>Check for Updates…</strong></li>
 </ul>
@@ -232,7 +232,7 @@
             <h2>Transcription</h2>
 <ul class="list">
             <li>Starts on its own: while you record with <strong>Transcribe while recording</strong>, otherwise after Stop. Turn it off with <strong>Transcribe automatically</strong> in <strong>Settings &gt; Recording &gt; After recording</strong>.</li>
-            <li>Engines on Mac: WhisperKit, Parakeet, Qwen3-ASR, and Apple Speech on macOS 26.</li>
+            <li>Engines on Mac: WhisperKit, Parakeet, Qwen3-ASR on Apple Silicon, and Apple Speech on macOS 26.</li>
             <li>Engines on Windows: Whisper (whisper.cpp: Large v3 Turbo by default, Small, Base, Large v3, and PhoWhisper Medium, Vietnamese only) and Parakeet TDT 0.6B v3.</li>
             <li>Models are downloaded only when you click <strong>Download</strong> in <strong>Settings &gt; AI Providers &gt; Local AI</strong>. On Mac, macOS installs Apple Speech language assets the first time you use a language.</li>
             <li>Speakers: your mic is <strong>Me</strong>. Turn on <strong>Tell speakers apart</strong> in <strong>Settings &gt; Recording &gt; After recording</strong> (or <strong>Settings &gt; Transcription</strong>) to label each voice in the meeting audio: Speaker 1, Speaker 2… Set the number of other speakers there as a hint. Off (the default), the meeting audio is one speaker, Speaker 1, and cloud transcription is asked for no speaker labels.</li>
@@ -400,7 +400,7 @@
             <li><strong>Catch up</strong> while recording: the button sums up what is new since the last catch-up, from the live captions (or the whole meeting, with a setting). It lists <strong>What happened</strong> (in order, with <code>[mm:ss]</code>), <strong>Right now</strong>, and new decisions, action items and open questions. Each catch-up is saved with the conversation and listed under <strong>Catch-ups</strong> in the Summary tab. It runs on a provider outside the app (a local server, a cloud API or a CLI), chosen in <strong>Settings &gt; AI Settings</strong>, and says when data leaves the computer.</li>
             <li><strong>Chat</strong> while recording asks the catch-up provider about the meeting so far (on-device models can't be used until Stop). Questions and answers are saved in the conversation's chat, marked <strong>Live</strong>, so you can follow up after Stop.</li>
             <li><strong>Answer length</strong>: summaries, chat answers and catch-ups (with the chat while recording) each have a <strong>Concise</strong> or <strong>Full</strong> setting in their tab of <strong>Settings &gt; AI Settings</strong>. Concise, the default, asks for a few short bullets or sentences, and a concise summary still keeps every decision and action item; Full gives the longer, detailed version.</li>
-            <li><strong>On-device:</strong> on Mac, MLX models, and Apple Foundation Models on macOS 26. On Windows, GGUF models (Qwen3.5 2B, 4B or 9B, Gemma 4 E2B or E4B), and Phi Silica on Copilot+ PCs.</li>
+            <li><strong>On-device:</strong> on Mac, MLX models, and Apple Foundation Models on macOS 26 (both need Apple Silicon). On Windows, GGUF models (Qwen3.5 2B, 4B or 9B, Gemma 4 E2B or E4B), and Phi Silica on Copilot+ PCs.</li>
             <li><strong>Local servers:</strong> LM Studio, Ollama, Jan, llama.cpp, vLLM, plus Foundry Local on Windows. <strong>Scan</strong> finds the ones running on this computer.</li>
             <li><strong>Cloud APIs:</strong> OpenAI, Anthropic, xAI, Gemini, Mistral, Azure OpenAI, OpenRouter, Groq, DeepSeek or a custom endpoint. Keys go in <strong>Settings &gt; AI Providers &gt; Cloud</strong>, stored in the Keychain on Mac, in Credential Manager on Windows. With providers that cache prompts, such as Anthropic, follow-up questions in a chat are answered faster and cost less.</li>
             <li><strong>Subscription CLIs:</strong> Claude Code, Codex, OpenCode or Gemini CLI, with your own login.</li>

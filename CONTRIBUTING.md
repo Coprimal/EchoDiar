@@ -4,7 +4,7 @@ Thanks for helping. EchoDiar is in early development: please open an issue befor
 
 ## Prerequisites
 
-- macOS 15+ on Apple Silicon to run the app.
+- macOS 15+ on Apple Silicon or Intel to run the app.
 - Xcode 27 to compile it (the app icon is an Icon Composer `.icon`).
 - XcodeGen:
 
