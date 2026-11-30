@@ -9,6 +9,16 @@ extension AppModel {
     /// `embeddingModelID` prefix of an API embedder: `"api:<provider id>"`.
     static let apiEmbedderPrefix = "api:"
 
+    /// The local embedding models offered: none on Intel, where MLX does not run (`PlatformFeatures.localMLX`).
+    static let localEmbeddingEntries = PlatformFeatures.localMLX ? ModelCatalog.embedding : []
+
+    /// `settings.embeddingModelID`, with an MLX model read as `apple-nl` on Intel (`PlatformFeatures.localMLX`).
+    var effectiveEmbeddingModelID: String {
+        let id = settings.embeddingModelID
+        guard !PlatformFeatures.localMLX, ModelCatalog.entry(id: id)?.runtime == .mlx else { return id }
+        return "apple-nl"
+    }
+
     /// The global chat's chat and archived chats, beside the conversations.
     var globalChatFolder: URL {
         RecordingSession.conversationsRoot.deletingLastPathComponent()
@@ -23,7 +33,7 @@ extension AppModel {
 
     /// `makeEmbedder()` without touching `ragStatus`: `problem` gets why there is none.
     private func resolveEmbedder(problem: (String) -> Void = { _ in }) -> (any TextEmbedder)? {
-        let id = settings.embeddingModelID
+        let id = effectiveEmbeddingModelID
         if id == "apple-nl" { return AppleTextEmbedder() }
         if id.hasPrefix(Self.apiEmbedderPrefix) {
             guard let config = embeddingProviderConfig else {

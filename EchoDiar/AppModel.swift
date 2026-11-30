@@ -2476,8 +2476,9 @@ final class AppModel {
         }
     }
 
-    /// The in-app model of LLM catalog entry `entryID`; nil when it is not installed or needs macOS 26. Callers run
-    /// it inside `modelGate` (owner `.llm`); Foundation Models reports why it is unavailable when streaming.
+    /// The in-app model of LLM catalog entry `entryID`; nil when it is not installed, needs macOS 26 or is an MLX model
+    /// on Intel (`PlatformFeatures.localMLX`). Callers run it inside `modelGate` (owner `.llm`); Foundation Models
+    /// reports why it is unavailable when streaming.
     nonisolated func makeLocalProvider(entryID: String) -> (any LLMProvider)? {
         guard let entry = ModelCatalog.entry(id: entryID), entry.kind == .llm else { return nil }
         switch entry.runtime {
@@ -2485,7 +2486,8 @@ final class AppModel {
             guard #available(macOS 26, *), PlatformFeatures.foundationModels else { return nil }
             return AppleFoundationModelProvider()
         case .mlx:
-            guard modelStore.isInstalled(entryID), let folder = modelStore.folder(for: entryID) else { return nil }
+            guard PlatformFeatures.localMLX, modelStore.isInstalled(entryID),
+                  let folder = modelStore.folder(for: entryID) else { return nil }
             return MLXProvider(entryID: entryID, folder: folder, kvReuse: true)
         default:
             return nil
@@ -2496,8 +2498,8 @@ final class AppModel {
 // MARK: - AI tab
 
 extension AppModel {
-    /// Apple Foundation Models (with its unavailable reason), installed MLX models, then the available providers with
-    /// what they need (base URL, saved key).
+    /// Apple Foundation Models (with its unavailable reason), installed MLX models (Apple Silicon only), then the
+    /// available providers with what they need (base URL, saved key).
     var aiProviders: [AIProvider] {
         _ = keychainVersion
         var providers: [AIProvider] = []
@@ -2506,7 +2508,7 @@ extension AppModel {
                 providers.append(AIProvider(
                     id: entry.id, name: entry.displayName, kind: .inApp, defaultModel: entry.id, models: [entry.id],
                     unavailableReason: Self.foundationModelsUnavailableReason))
-            } else if entry.runtime == .mlx, installedModelIDs.contains(entry.id) {
+            } else if entry.runtime == .mlx, PlatformFeatures.localMLX, installedModelIDs.contains(entry.id) {
                 providers.append(AIProvider(
                     id: entry.id, name: entry.displayName, kind: .inApp, defaultModel: entry.id, models: [entry.id]))
             }

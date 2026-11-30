@@ -16,6 +16,16 @@ enum LocalAIGroup: String, CaseIterable {
         case .localHosts: "Local hosts"
         }
     }
+
+    /// False for a group with nothing to show on this Mac: MLX runs only on Apple Silicon, and Language models also
+    /// lists Apple Foundation Models (macOS 26).
+    var isShown: Bool {
+        switch self {
+        case .languageModels: PlatformFeatures.foundationModels || PlatformFeatures.localMLX
+        case .embedding: PlatformFeatures.localMLX
+        case .transcription, .diarization, .localHosts: true
+        }
+    }
 }
 
 /// The AI Providers tab, in inner tabs: local AI (the in-app language models, the local transcription, diarization and
@@ -38,7 +48,13 @@ struct ProvidersSettingsView: View {
 
     private var tab: Tab { model.settingsSubTab(.providers).flatMap(Tab.init) ?? .localAI }
 
-    private static let mlxEntries = ModelCatalog.llm.filter { $0.runtime == .mlx }
+    /// The picked group, or Transcription when this Mac hides it (`LocalAIGroup.isShown`).
+    private var localAIGroup: LocalAIGroup {
+        model.settingsLocalAIGroup.isShown ? model.settingsLocalAIGroup : .transcription
+    }
+
+    /// None on Intel, where MLX does not run (`PlatformFeatures.localMLX`).
+    private static let mlxEntries = PlatformFeatures.localMLX ? ModelCatalog.llm.filter { $0.runtime == .mlx } : []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,8 +80,9 @@ struct ProvidersSettingsView: View {
     /// Local AI's groups, centered above its form.
     private var localAITabs: some View {
         CapsuleTabs(
-            selection: Binding(get: { model.settingsLocalAIGroup }, set: { model.settingsLocalAIGroup = $0 }),
-            tabs: LocalAIGroup.allCases, title: { Text($0.title) }, drawsTrack: true
+            selection: Binding(get: { localAIGroup }, set: { model.settingsLocalAIGroup = $0 }),
+            tabs: LocalAIGroup.allCases.filter(\.isShown),
+            title: { Text($0.title) }, drawsTrack: true
         )
         .fixedSize()
         .frame(maxWidth: .infinity)
@@ -76,7 +93,7 @@ struct ProvidersSettingsView: View {
         Form {
             switch tab {
             case .localAI:
-                switch model.settingsLocalAIGroup {
+                switch localAIGroup {
                 case .languageModels: llmSection
                 case .transcription: transcriptionSections
                 case .diarization: diarizationSections
@@ -144,10 +161,13 @@ struct ProvidersSettingsView: View {
                 .id(foundationModelsCheck)
             }
         }
-        Section {
-            ForEach(Self.mlxEntries) { ModelRow(entry: $0, model: model) }
-        } header: {
-            SectionHeader(title: "Language models", description: "Models that run on this Mac, for summaries and chat.")
+        if !Self.mlxEntries.isEmpty {
+            Section {
+                ForEach(Self.mlxEntries) { ModelRow(entry: $0, model: model) }
+            } header: {
+                SectionHeader(
+                    title: "Language models", description: "Models that run on this Mac, for summaries and chat.")
+            }
         }
     }
 
@@ -180,7 +200,7 @@ struct ProvidersSettingsView: View {
     /// The local embedding models' downloads; the one in use is picked in Library chat.
     private var embeddingSection: some View {
         Section {
-            ForEach(ModelCatalog.embedding) { ModelRow(entry: $0, model: model) }
+            ForEach(AppModel.localEmbeddingEntries) { ModelRow(entry: $0, model: model) }
         } header: {
             SectionHeader(
                 title: "Embedding models",
