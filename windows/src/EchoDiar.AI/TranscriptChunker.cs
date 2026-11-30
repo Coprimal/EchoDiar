@@ -42,13 +42,19 @@ public static class TranscriptChunker
 
     // Summary
 
-    /// <summary>Swift <c>summaryPlan(conversation:transcript:language:length:contextWindow:)</c>.</summary>
+    /// <summary>
+    /// Swift <c>summaryPlan(conversation:transcript:language:length:template:userNotes:contextWindow:)</c>.
+    /// <paramref name="template"/> is the one the prompt uses (null = General); <paramref name="userNotes"/>, the user's
+    /// own notes sent with the summary prompt (null = none). Both count toward the single pass and the reduce, not toward
+    /// the map prompts.
+    /// </summary>
     public static SummaryPlan PlanSummary(
         Conversation conversation, Transcript transcript, OutputLanguage language, int contextWindow,
-        AnswerLength length = AnswerLength.Full)
+        AnswerLength length = AnswerLength.Full, SummaryTemplate? template = null, string? userNotes = null)
     {
-        var single = PromptBuilder.SummaryMessages(conversation, transcript, language, length);
-        if (Tokens(single) <= Budget(contextWindow, 0)) return new SummaryPlan.SinglePass();
+        var single = PromptBuilder.SummaryMessages(conversation, transcript, language, length, template);
+        var singleTokens = Tokens(single) + UserNotesTokens(userNotes);
+        if (singleTokens <= Budget(contextWindow, 0)) return new SummaryPlan.SinglePass();
         var lines = LineTokens(transcript.Segments, transcript);
         var map = PromptBuilder.MapMessages(
             conversation, transcript, [], part: 99, count: 99, PreviousSummaryAllowance, language);
@@ -61,14 +67,15 @@ public static class TranscriptChunker
     /// <summary>
     /// Consecutive groups of notes to reduce together, each fitting the budget when it can. A group holds at least two
     /// notes (one when only one is left), so each round shrinks the list; repeat until one group is left, whose reduce
-    /// is the summary.
+    /// is the summary. <paramref name="template"/> and <paramref name="userNotes"/> as in <see cref="PlanSummary"/>.
     /// </summary>
     public static List<List<string>> ReduceGroups(
         IReadOnlyList<string> notes, Conversation conversation, Transcript transcript, OutputLanguage language,
-        int contextWindow, AnswerLength length = AnswerLength.Full)
+        int contextWindow, AnswerLength length = AnswerLength.Full, SummaryTemplate? template = null,
+        string? userNotes = null)
     {
-        var instructions = PromptBuilder.ReduceMessages(conversation, transcript, [], language, length);
-        var limit = Budget(contextWindow, Tokens(instructions));
+        var instructions = PromptBuilder.ReduceMessages(conversation, transcript, [], language, length, template);
+        var limit = Budget(contextWindow, Tokens(instructions) + UserNotesTokens(userNotes));
         var groups = new List<List<string>>();
         var group = new List<string>();
         var used = 0;
@@ -243,4 +250,10 @@ public static class TranscriptChunker
         segments.Select(s => EstimateTokens(PromptBuilder.Line(s, transcript)) + 1).ToList();
 
     private static int Tokens(IEnumerable<LLMMessage> messages) => messages.Sum(m => EstimateTokens(m.Content));
+
+    /// <summary>
+    /// The user's notes, counted on their own while <see cref="PromptBuilder"/>'s summary prompts do not carry them yet;
+    /// once they do, the notes are in the measured messages and this goes.
+    /// </summary>
+    private static int UserNotesTokens(string? userNotes) => userNotes is null ? 0 : EstimateTokens(userNotes);
 }

@@ -57,6 +57,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var catchUpFromStart: Bool
     /// Length of summaries.
     public var summaryLength: AnswerLength
+    /// The user's own summary templates (built-ins are in code, `SummaryTemplate.builtIns`).
+    public var summaryTemplates: [SummaryTemplate]
+    /// The template a summary is made with unless another is picked: a built-in or user template id.
+    public var defaultSummaryTemplateID: String
     /// Length of answers in the Chat tab and Library chat.
     public var chatLength: AnswerLength
     /// Length of catch-ups and of answers in the Chat tab while recording.
@@ -201,6 +205,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         catchUpModel: String = "",
         catchUpFromStart: Bool = false,
         summaryLength: AnswerLength = .concise,
+        summaryTemplates: [SummaryTemplate] = [],
+        defaultSummaryTemplateID: String = SummaryTemplate.generalID,
         chatLength: AnswerLength = .concise,
         catchUpLength: AnswerLength = .concise,
         summaryLanguage: String = "auto",
@@ -283,6 +289,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.catchUpModel = catchUpModel
         self.catchUpFromStart = catchUpFromStart
         self.summaryLength = summaryLength
+        self.summaryTemplates = summaryTemplates
+        self.defaultSummaryTemplateID = defaultSummaryTemplateID
         self.chatLength = chatLength
         self.catchUpLength = catchUpLength
         self.summaryLanguage = summaryLanguage
@@ -361,6 +369,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case cloudSTTConfirmed, defaultAIProviderID, defaultAIModel, summaryLanguage, chatContextMessages
         case summaryAIProviderID, summaryAIModel, chatAIProviderID, chatAIModel
         case catchUpProviderID, catchUpModel, catchUpFromStart, summaryLength, chatLength, catchUpLength
+        case summaryTemplates, defaultSummaryTemplateID
         case ragEnabled, embeddingModelID, embeddingAPIModel, cloudEmbeddingConfirmed
         case micDeviceUID, meetingDetection, perAppBehavior, pillPositions, showPill, hidePillWhenAppActive
         case showPillInScreenCaptures, attachPillToWindow, pillWindowOffset, pillSize, endMonitor, routeChangeBehavior
@@ -409,6 +418,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         catchUpModel = try container.decodeIfPresent(String.self, forKey: .catchUpModel) ?? ""
         catchUpFromStart = try container.decodeIfPresent(Bool.self, forKey: .catchUpFromStart) ?? false
         summaryLength = try container.decodeIfPresent(AnswerLength.self, forKey: .summaryLength) ?? .concise
+        summaryTemplates = try container.decodeIfPresent([SummaryTemplate].self, forKey: .summaryTemplates) ?? []
+        defaultSummaryTemplateID = try container.decodeIfPresent(String.self, forKey: .defaultSummaryTemplateID)
+            ?? SummaryTemplate.generalID
         chatLength = try container.decodeIfPresent(AnswerLength.self, forKey: .chatLength) ?? .concise
         catchUpLength = try container.decodeIfPresent(AnswerLength.self, forKey: .catchUpLength) ?? .concise
         summaryLanguage = try container.decodeIfPresent(String.self, forKey: .summaryLanguage) ?? "auto"

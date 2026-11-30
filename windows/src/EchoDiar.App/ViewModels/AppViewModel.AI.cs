@@ -163,11 +163,13 @@ public sealed partial class AppViewModel
     /// beside the jobs of the other conversations; does nothing while the conversation has a job or is being deleted
     /// (its answer would recreate the folder going to the Recycle Bin).
     /// <paramref name="summary"/> and <paramref name="history"/> are the saved summary and chat, sent with a question.
+    /// <paramref name="template"/> is the id of the summary template (null = the default template setting). A
+    /// conversation's first summary also names it, unless the user did.
     /// The client is made off the UI thread; the job's updates come back on it.
     /// </summary>
     public void StartAIJob(
         AIJobKind kind, string? question, Conversation conversation, Transcript transcript, string? summary,
-        IReadOnlyList<ChatLog.Message> history, AIProviderInfo provider, string model)
+        IReadOnlyList<ChatLog.Message> history, AIProviderInfo provider, string model, string? template = null)
     {
         if (_closing || AIJobs.EntryFor(conversation.Id) is not null
             || _deletingConversationIds.Contains(conversation.Id)
@@ -188,27 +190,37 @@ public sealed partial class AppViewModel
         // Read on the UI thread: the settings and the provider configs belong to it.
         var config = provider.Kind == AIProviderKind.InApp ? null : ProvidersModel.Config(provider.Id);
         var settings = Settings;
+        var summaryTemplate = kind == AIJobKind.Summary
+            ? SummaryTemplate.Resolve(template ?? settings.DefaultSummaryTemplateID, settings.SummaryTemplates)
+            : null;
+        // A summary over a legacy summary.md (read back as version 1) is version 2, so it names nothing.
+        var namesConversation = kind == AIJobKind.Summary && !conversation.HasSummary;
         job.Work = RunAIJobAsync(kind, question, conversation, transcript, summary, history, provider, config, model,
             settings.SummaryLanguage, settings.ChatContextMessages,
-            kind == AIJobKind.Summary ? settings.SummaryLength : settings.ChatLength, job);
+            kind == AIJobKind.Summary ? settings.SummaryLength : settings.ChatLength, summaryTemplate, namesConversation,
+            job);
     }
 
     private async Task RunAIJobAsync(
         AIJobKind kind, string? question, Conversation conversation, Transcript transcript, string? summary,
         IReadOnlyList<ChatLog.Message> history, AIProviderInfo provider, ProviderConfig? config, string model,
-        string language, int historyLimit, AnswerLength length, AIJob job)
+        string language, int historyLimit, AnswerLength length, SummaryTemplate? template, bool namesConversation,
+        AIJob job)
     {
         var id = conversation.Id;
         var cancel = job.Cancel;
+        // Set once the job's stream has ended without an error (a stopped summary too): its client names the conversation.
+        ILLMProvider? finishedClient = null;
         try
         {
             if (await MakeJobClientAsync(provider, config, id, cancel.Token) is not { } client) return;
             var stream = kind == AIJobKind.Summary
                 ? _services.AI.Summarize(conversation, transcript, client, provider.Id, model, language, cancel.Token,
-                    job.JobId, length)
+                    job.JobId, length, template)
                 : _services.AI.Ask(question!, conversation, transcript, summary, history, historyLimit, client, provider.Id,
                     model, language, cancel.Token, job.JobId, length);
             await StreamAIJobAsync(id, job, stream, cancel.Token);
+            finishedClient = client;
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -228,6 +240,11 @@ public sealed partial class AppViewModel
         if (_closing) return;
         // A new summary sets hasSummary: the card shows its Summary button.
         await ReloadAsync(id);
+        // Not awaited: the job has ended, and a delete waiting for it does not wait for the title.
+        if (finishedClient is not null && namesConversation && provider.Kind != AIProviderKind.InApp)
+        {
+            _ = RequestConversationTitleAsync(conversation, finishedClient, model, language);
+        }
     }
 
     /// <summary>Puts <paramref name="job"/> in <see cref="AIJobs"/> on <paramref name="key"/>, free (the callers' guard).</summary>
@@ -535,4 +552,48 @@ public sealed partial class AppViewModel
         }
         if (titled && !_closing) ChatHistoryChanges++;
     }
+
+    /// <summary>
+    /// Names <paramref name="conversation"/> from its first summary with the summary's <paramref name="client"/> and
+    /// <paramref name="model"/>, outside <see cref="AIJobs"/> (macOS <c>requestConversationTitle</c>), when that summary
+    /// is version 1 and the user has not renamed the conversation (checked again when the title arrives). Never with an
+    /// in-app model (the caller's gate, as for chat titles). <paramref name="language"/>: the summary-language setting.
+    /// Errors are logged and the default title stays.
+    /// </summary>
+    private async Task RequestConversationTitleAsync(
+        Conversation conversation, ILLMProvider client, string model, string language)
+    {
+        var id = conversation.Id;
+        if (_closing || _deletingConversationIds.Contains(id) || IsCustomTitled(id)) return;
+        var token = _aiLifetime.Token;
+        string title;
+        try
+        {
+            title = await Task.Run(async () =>
+            {
+                // The newest version is this job's: version 1 when nothing was kept before it.
+                if (Conversation.ReadSummaryVersions(conversation.Folder) is not [.., { Number: 1 } newest]) return "";
+                var text = new StringBuilder();
+                await foreach (var update in _services.AI.ConversationTitle(newest.Text, client, model, language, token))
+                {
+                    if (update.Kind == AIUpdateKind.Text) text.Append(update.Value);
+                }
+                return text.ToString();
+            }, token);
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: could not title conversation {id}: {e.GetType().Name}");
+            return;
+        }
+        if (title.Length == 0 || _closing || _deletingConversationIds.Contains(id) || IsCustomTitled(id)) return;
+        await RenameConversationAsync(id, title);
+    }
+
+    /// <summary>
+    /// Whether the library's copy of conversation <paramref name="id"/> has a title the user gave it; true when it is
+    /// gone, so nothing names it.
+    /// </summary>
+    private bool IsCustomTitled(Guid id) =>
+        _services.Library.Conversations.FirstOrDefault(c => c.Id == id)?.CustomTitle ?? true;
 }

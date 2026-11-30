@@ -78,6 +78,10 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     [JsonPropertyName("catchUpFromStart")] public bool CatchUpFromStart { get; set; }
     /// <summary>Length of summaries.</summary>
     [JsonPropertyName("summaryLength")] public AnswerLength SummaryLength { get; set; } = AnswerLength.Concise;
+    /// <summary>The user's own summary templates (built-ins are in code, <see cref="SummaryTemplate.BuiltIns"/>).</summary>
+    [JsonPropertyName("summaryTemplates")] public List<SummaryTemplate> SummaryTemplates { get; set; } = [];
+    /// <summary>The template a summary is made with unless another is picked: a built-in or user template id.</summary>
+    [JsonPropertyName("defaultSummaryTemplateID")] public string DefaultSummaryTemplateID { get; set; } = SummaryTemplate.GeneralID;
     /// <summary>Length of answers in the Chat tab and Library chat.</summary>
     [JsonPropertyName("chatLength")] public AnswerLength ChatLength { get; set; } = AnswerLength.Concise;
     /// <summary>Length of catch-ups and of answers in the Chat tab while recording.</summary>

@@ -30,13 +30,16 @@ public enum TranscriptChunker {
 
     // MARK: Summary
 
+    /// `template` is the one the prompt uses (nil = General); `userNotes`, the user's own notes sent with the summary
+    /// prompt (nil = none). Both count toward the single pass and the reduce, not toward the map prompts.
     public static func summaryPlan(
         conversation: Conversation, transcript: Transcript, language: OutputLanguage, length: AnswerLength = .full,
-        contextWindow: Int
+        template: SummaryTemplate? = nil, userNotes: String? = nil, contextWindow: Int
     ) -> SummaryPlan {
         let single = PromptBuilder.summaryMessages(
-            conversation: conversation, transcript: transcript, language: language, length: length)
-        if tokens(single) <= budget(contextWindow: contextWindow, instructionTokens: 0) { return .singlePass }
+            conversation: conversation, transcript: transcript, language: language, length: length, template: template)
+        let singleTokens = tokens(single) + userNotesTokens(userNotes)
+        if singleTokens <= budget(contextWindow: contextWindow, instructionTokens: 0) { return .singlePass }
         let lines = lineTokens(transcript.segments, transcript: transcript)
         let map = PromptBuilder.mapMessages(
             conversation: conversation, transcript: transcript, chunk: [], part: 99, count: 99,
@@ -47,14 +50,16 @@ public enum TranscriptChunker {
 
     /// Consecutive groups of notes to reduce together, each fitting the budget when it can. A group holds at
     /// least two notes (one when only one is left), so each round shrinks the list; repeat until one group is left,
-    /// whose reduce is the summary.
+    /// whose reduce is the summary. `template` and `userNotes` as in `summaryPlan`.
     public static func reduceGroups(
         notes: [String], conversation: Conversation, transcript: Transcript, language: OutputLanguage,
-        length: AnswerLength = .full, contextWindow: Int
+        length: AnswerLength = .full, template: SummaryTemplate? = nil, userNotes: String? = nil, contextWindow: Int
     ) -> [[String]] {
         let instructions = PromptBuilder.reduceMessages(
-            conversation: conversation, transcript: transcript, notes: [], language: language, length: length)
-        let limit = budget(contextWindow: contextWindow, instructionTokens: tokens(instructions))
+            conversation: conversation, transcript: transcript, notes: [], language: language, length: length,
+            template: template)
+        let limit = budget(
+            contextWindow: contextWindow, instructionTokens: tokens(instructions) + userNotesTokens(userNotes))
         var groups: [[String]] = []
         var group: [String] = []
         var used = 0
@@ -173,5 +178,11 @@ public enum TranscriptChunker {
 
     private static func tokens(_ messages: [LLMMessage]) -> Int {
         messages.reduce(0) { $0 + estimateTokens($1.content) }
+    }
+
+    /// The user's notes, counted on their own while `PromptBuilder`'s summary prompts do not carry them yet; once
+    /// they do, the notes are in the measured messages and this goes.
+    private static func userNotesTokens(_ userNotes: String?) -> Int {
+        userNotes.map(estimateTokens) ?? 0
     }
 }

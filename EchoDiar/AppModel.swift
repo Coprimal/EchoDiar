@@ -2463,10 +2463,12 @@ extension AppModel {
 
     /// Starts a summary or a question with `provider` and `model` (saved as the summary or chat default), beside the
     /// jobs of the other conversations; does nothing while the conversation has a job or is being deleted. `summary`
-    /// and `history` are the conversation's saved summary and chat, sent with a question.
+    /// and `history` are the conversation's saved summary and chat, sent with a question. `template` is the id of the
+    /// summary template (nil = the default template setting). A conversation's first summary also names it, unless
+    /// the user did.
     func startAIJob(
         _ kind: AIJob.Kind, conversation: Conversation, transcript: Transcript, summary: String?,
-        history: [ChatLog.Message], provider: AIProvider, model: String
+        history: [ChatLog.Message], provider: AIProvider, model: String, template: String? = nil
     ) {
         // Before the stream: building it starts the job. Not for a conversation being deleted: its answer would
         // recreate the folder going to the Trash.
@@ -2489,11 +2491,16 @@ extension AppModel {
         }
         let key: UUID? = conversation.id
         let jobID = UUID()
+        // A summary over a legacy `summary.md` (read back as version 1) is version 2, so it names nothing.
+        let namesConversation = kind == .summary && !conversation.hasSummary
         let stream = switch kind {
         case .summary:
             aiService.summarize(
                 conversation: conversation, transcript: transcript, provider: client, providerID: provider.id,
-                model: model, language: settings.summaryLanguage, length: settings.summaryLength, jobID: jobID)
+                model: model, language: settings.summaryLanguage, length: settings.summaryLength,
+                template: SummaryTemplate.resolve(
+                    id: template ?? settings.defaultSummaryTemplateID, userTemplates: settings.summaryTemplates),
+                jobID: jobID)
         case .question(let question):
             aiService.ask(
                 question: question, conversation: conversation, transcript: transcript, summary: summary,
@@ -2502,8 +2509,10 @@ extension AppModel {
                 length: settings.chatLength, jobID: jobID)
         }
         let task = Task { [weak self] in
+            var finished = false
             do {
                 for try await update in stream { self?.applyAIUpdate(update, key: key) }
+                finished = true
             } catch where !Task.isCancelled && self?.deletingConversationIDs.contains(conversation.id) != true {
                 self?.aiError = (conversation.id, error.localizedDescription)
             } catch {}
@@ -2511,6 +2520,10 @@ extension AppModel {
             endAIJob(key: key)
             syncLibraryIndex()
             await library.reload(id: conversation.id)
+            // Its own task: the job has ended, and a delete waiting for it does not wait for the title.
+            if finished, namesConversation, provider.kind != .inApp {
+                requestConversationTitle(conversation, provider: client, model: model)
+            }
         }
         aiJobs.start(
             key: key, kind: kind == .summary ? .summary : .question, usesInAppModel: provider.kind == .inApp,
@@ -2636,6 +2649,38 @@ extension AppModel {
             try? ChatArchive.setTitle(title, for: entry.id, in: folder)
             chatHistoryChanges += 1
         }
+    }
+
+    /// Names the conversation from its first summary with the summary's `provider` and `model`, outside `aiJobs`, when
+    /// that summary is version 1 and the user has not renamed the conversation (checked again when the title
+    /// arrives). Never with an in-app model (the caller's gate, as for chat titles). Errors are logged and the
+    /// default title stays.
+    private func requestConversationTitle(_ conversation: Conversation, provider: any LLMProvider, model: String) {
+        let id = conversation.id
+        let folder = conversation.folder
+        Task { [weak self] in
+            // The newest version is this job's: version 1 when nothing was kept before it.
+            let newest = await Task.detached { Conversation.readSummaryVersions(from: folder) }.value.last
+            guard let self, let newest, newest.number == 1, await !isCustomTitled(id) else { return }
+            var title = ""
+            do {
+                for try await update in aiService.conversationTitle(
+                    summary: newest.text, provider: provider, model: model, language: settings.summaryLanguage) {
+                    if case .text(let text) = update { title += text }
+                }
+            } catch {
+                NSLog("EchoDiar: could not title conversation \(id): \(error)")
+                return
+            }
+            guard !title.isEmpty, !deletingConversationIDs.contains(id), await !isCustomTitled(id) else { return }
+            renameConversation(id, to: title)
+        }
+    }
+
+    /// Whether the library's copy of conversation `id` has a title the user gave it; true when it is gone, so nothing
+    /// names it.
+    private func isCustomTitled(_ id: UUID) async -> Bool {
+        await library.conversations.first { $0.id == id }?.customTitle ?? true
     }
 
     /// The client for `provider`; nil when its in-app model or its config is gone.
