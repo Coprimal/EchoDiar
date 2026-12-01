@@ -487,8 +487,12 @@
     <comment>Audio leaves this PC: the recording's mic and system channels are uploaded to %@ (%@) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
   </data>
   <data name="AudioLeavesThisPCWhileRecordingTheMicAndSystemChannelsAreStr" xml:space="preserve">
-    <value>L’audio quitte ce PC : pendant l’enregistrement, les canaux micro et système sont diffusés en direct vers {0} ({1}) pour la transcription, et facturés par celui-ci. Le fournisseur peut conserver l’audio selon sa propre politique de conservation. La question vous est posée une fois par fournisseur et par destination.</value>
-    <comment>Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
+    <value>L’audio quitte ce PC : pendant l’enregistrement, les canaux micro et système sont diffusés en direct vers {0} ({1}) ; après l’arrêt, l’enregistrement est envoyé vers {2} ({3}) pour la transcription et vers {4} ({5}) pour distinguer les intervenants. Chaque fournisseur facture sa part et peut conserver l’audio selon sa propre politique de conservation. La question vous est posée une fois par fournisseur et par destination.</value>
+    <comment>Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript and to %@ (%@) to tell speakers apart. Each provider bills its part and may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
+  </data>
+  <data name="AudioLeavesThisPCWhileRecordingTheMicAndSystemChannelsAreStr_2" xml:space="preserve">
+    <value>L’audio quitte ce PC : pendant l’enregistrement, les canaux micro et système sont diffusés en direct vers {0} ({1}) ; après l’arrêt, l’enregistrement est envoyé vers {2} ({3}) pour la transcription. Les deux sont facturés par le fournisseur, qui peut conserver l’audio selon sa propre politique de conservation. La question vous est posée une fois par fournisseur et par destination.</value>
+    <comment>Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript. Both are billed by the provider, which may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
   </data>
   <data name="AudioOnlyKeepTranscriptSummaryAndChat" xml:space="preserve">
     <value>Audio seulement (conserver la transcription, le résumé et la discussion)</value>

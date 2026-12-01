@@ -463,8 +463,12 @@
     <comment>Audio leaves this PC: the recording's mic and system channels are uploaded to %@ (%@) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
   </data>
   <data name="AudioLeavesThisPCWhileRecordingTheMicAndSystemChannelsAreStr" xml:space="preserve">
-    <value>音频会离开这台电脑：录音期间，麦克风声道和系统声道会实时流式传输到 {0}（{1}）进行转写，并由其计费。提供商可能会按照其自身的保留政策保存音频。每个提供商和目标位置只会询问你一次。</value>
-    <comment>Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
+    <value>音频会离开这台电脑：录音期间，麦克风声道和系统声道会实时流式传输到 {0}（{1}）；停止后，录音会上传到 {2}（{3}）生成转写，并上传到 {4}（{5}）区分说话人。每个提供商各自计费，并可能按照其自身的保留政策保存音频。每个提供商和目标位置只会询问你一次。</value>
+    <comment>Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript and to %@ (%@) to tell speakers apart. Each provider bills its part and may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
+  </data>
+  <data name="AudioLeavesThisPCWhileRecordingTheMicAndSystemChannelsAreStr_2" xml:space="preserve">
+    <value>音频会离开这台电脑：录音期间，麦克风声道和系统声道会实时流式传输到 {0}（{1}）；停止后，录音会上传到 {2}（{3}）生成转写。两者均由提供商计费，提供商可能会按照其自身的保留政策保存音频。每个提供商和目标位置只会询问你一次。</value>
+    <comment>Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript. Both are billed by the provider, which may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
   </data>
   <data name="AudioOnlyKeepTranscriptSummaryAndChat" xml:space="preserve">
     <value>仅音频（保留转写文本、摘要和聊天）</value>

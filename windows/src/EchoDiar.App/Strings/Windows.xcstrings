@@ -877,32 +877,62 @@
         }
       }
     },
-    "Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination." : {
-      "comment" : "Windows only: Views/Settings/TranscriptionSettingsPage.xaml.cs.",
+    "Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript and to %@ (%@) to tell speakers apart. Each provider bills its part and may keep the audio under its own retention policy. You are asked once per provider and destination." : {
+      "comment" : "Windows only: ViewModels/AppViewModel.Transcription.cs.",
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El audio sale de este PC: durante la grabación, los canales del micrófono y del sistema se transmiten en directo a %1$@ (%2$@) para transcribirlos, y este los factura. El proveedor puede conservar el audio según su propia política de retención. Se te pregunta una vez por proveedor y destino."
+            "value" : "El audio sale de este PC: durante la grabación, los canales del micrófono y del sistema se transmiten en directo a %1$@ (%2$@); después de Detener, la grabación se sube a %3$@ (%4$@) para la transcripción y a %5$@ (%6$@) para distinguir hablantes. Cada proveedor factura su parte y puede conservar el audio según su propia política de retención. Se te pregunta una vez por proveedor y destino."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "L’audio quitte ce PC : pendant l’enregistrement, les canaux micro et système sont diffusés en direct vers %1$@ (%2$@) pour la transcription, et facturés par celui-ci. Le fournisseur peut conserver l’audio selon sa propre politique de conservation. La question vous est posée une fois par fournisseur et par destination."
+            "state" : "translated",
+            "value" : "L’audio quitte ce PC : pendant l’enregistrement, les canaux micro et système sont diffusés en direct vers %1$@ (%2$@) ; après l’arrêt, l’enregistrement est envoyé vers %3$@ (%4$@) pour la transcription et vers %5$@ (%6$@) pour distinguer les intervenants. Chaque fournisseur facture sa part et peut conserver l’audio selon sa propre politique de conservation. La question vous est posée une fois par fournisseur et par destination."
           }
         },
         "vi" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Âm thanh rời khỏi máy tính này: trong khi ghi âm, kênh micrô và kênh hệ thống được truyền trực tiếp đến %1$@ (%2$@) để chép lời và do họ tính phí. Nhà cung cấp có thể lưu giữ âm thanh theo chính sách lưu trữ riêng của họ. Bạn chỉ được hỏi một lần cho mỗi nhà cung cấp và nơi nhận."
+            "state" : "translated",
+            "value" : "Âm thanh rời khỏi máy tính này: trong khi ghi âm, kênh micrô và kênh hệ thống được truyền trực tiếp đến %1$@ (%2$@); sau khi bấm Dừng, bản ghi âm được tải lên %3$@ (%4$@) để chép lời và lên %5$@ (%6$@) để phân biệt người nói. Mỗi nhà cung cấp tính phí phần của mình và có thể lưu giữ âm thanh theo chính sách lưu trữ riêng của họ. Bạn chỉ được hỏi một lần cho mỗi nhà cung cấp và nơi nhận."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音频会离开这台电脑：录音期间，麦克风声道和系统声道会实时流式传输到 %1$@（%2$@）进行转写，并由其计费。提供商可能会按照其自身的保留政策保存音频。每个提供商和目标位置只会询问你一次。"
+            "value" : "音频会离开这台电脑：录音期间，麦克风声道和系统声道会实时流式传输到 %1$@（%2$@）；停止后，录音会上传到 %3$@（%4$@）生成转写，并上传到 %5$@（%6$@）区分说话人。每个提供商各自计费，并可能按照其自身的保留政策保存音频。每个提供商和目标位置只会询问你一次。"
+          }
+        }
+      }
+    },
+    "Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript. Both are billed by the provider, which may keep the audio under its own retention policy. You are asked once per provider and destination." : {
+      "comment" : "Windows only: ViewModels/AppViewModel.Transcription.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El audio sale de este PC: durante la grabación, los canales del micrófono y del sistema se transmiten en directo a %1$@ (%2$@); después de Detener, la grabación se sube a %3$@ (%4$@) para la transcripción. El proveedor factura ambos y puede conservar el audio según su propia política de retención. Se te pregunta una vez por proveedor y destino."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio quitte ce PC : pendant l’enregistrement, les canaux micro et système sont diffusés en direct vers %1$@ (%2$@) ; après l’arrêt, l’enregistrement est envoyé vers %3$@ (%4$@) pour la transcription. Les deux sont facturés par le fournisseur, qui peut conserver l’audio selon sa propre politique de conservation. La question vous est posée une fois par fournisseur et par destination."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Âm thanh rời khỏi máy tính này: trong khi ghi âm, kênh micrô và kênh hệ thống được truyền trực tiếp đến %1$@ (%2$@); sau khi bấm Dừng, bản ghi âm được tải lên %3$@ (%4$@) để chép lời. Cả hai đều do nhà cung cấp tính phí, và họ có thể lưu giữ âm thanh theo chính sách lưu trữ riêng của họ. Bạn chỉ được hỏi một lần cho mỗi nhà cung cấp và nơi nhận."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频会离开这台电脑：录音期间，麦克风声道和系统声道会实时流式传输到 %1$@（%2$@）；停止后，录音会上传到 %3$@（%4$@）生成转写。两者均由提供商计费，提供商可能会按照其自身的保留政策保存音频。每个提供商和目标位置只会询问你一次。"
           }
         }
       }

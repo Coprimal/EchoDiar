@@ -565,51 +565,35 @@ public sealed partial class TranscriptionSettingsPage : UserControl
         }
 
         /// <summary>
-        /// Turning realtime on asks the destination's consent first when it is not confirmed; the source stays as it is
+        /// Turning realtime on asks the live realtime's consent first when one is missing
+        /// (<see cref="AppViewModel.LiveRealtimeConsentFor"/>, the same as the recording page's); the source stays as it is
         /// until Send (macOS <c>setRealtime</c>).
         /// </summary>
         private void SetRealtime(bool on)
         {
             if (_page.Closing || _config is not { } config) return;
-            if (on && !_page._model.RealtimeDestinationConfirmed(config))
+            if (on && _page._model.LiveRealtimeConsentFor(config) is { MissingKeys.Count: > 0 } consent)
             {
-                _ = ConfirmRealtimeAsync(config);
+                _ = ConfirmRealtimeAsync(consent);
                 return;
             }
             _page._model.SetCloudLiveSource(on ? CloudLiveSource.Realtime : CloudLiveSource.Off);
         }
 
         /// <summary>
-        /// "Send audio to …?" for the realtime destination, in the toolbar's dialog queue: Send remembers it and switches
-        /// to realtime, Cancel (or another dialog open) changes nothing. Not confirmed either when the config's realtime
-        /// consent key changed meanwhile (the dialog named the old destination) or it is no longer the default engine.
+        /// "Send audio to …?" for the live realtime (<see cref="CloudConsent.LiveRealtimeDialog"/>: the stream, the upload
+        /// after Stop and its diarizer), in the toolbar's dialog queue: Send confirms what it shows and switches to
+        /// realtime, Cancel (or another dialog open) changes nothing. Not confirmed either when what it shows changed
+        /// meanwhile (<see cref="AppViewModel.ConfirmLiveRealtime"/>: another engine, diarizer or destination).
         /// </summary>
-        private async Task ConfirmRealtimeAsync(ProviderConfig config)
+        private async Task ConfirmRealtimeAsync(LiveRealtimeConsent consent)
         {
             if (_asking || _page.XamlRoot is not { } root || _page.ShowDialog is not { } show)
             {
-                Update(config);
+                if (_config is { } current) Update(current);
                 return;
             }
-            var destination = CloudRealtime.Destination(config);
-            var key = destination?.ConsentKey;
-            var dialog = new ContentDialog
-            {
-                XamlRoot = root,
-                Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
-                Title = Loc.Format("Send audio to %@?", config.DisplayName),
-                Content = new TextBlock
-                {
-                    TextWrapping = TextWrapping.Wrap,
-                    // The macOS text, with "this PC" for "this Mac" (a Windows-only key, as CloudConsent's batch text).
-                    Text = Loc.Format(
-                        "Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination.",
-                        config.DisplayName, destination?.Host ?? ""),
-                },
-                PrimaryButtonText = Loc.T("Send"),
-                CloseButtonText = Loc.T("Cancel"),
-                DefaultButton = ContentDialogButton.Close,
-            };
+            var dialog = CloudConsent.LiveRealtimeDialog(root, consent);
             // The queue throws the result away: Send is read from its click.
             var sent = false;
             dialog.PrimaryButtonClick += (_, _) => sent = true;
@@ -629,11 +613,8 @@ public sealed partial class TranscriptionSettingsPage : UserControl
                 // Another dialog is open: nothing is confirmed.
                 Debug.WriteLine("EchoDiar: could not show the realtime consent: another dialog is open");
             }
-            else if (sent && key is not null && _page._providers.Config(config.Id) is { } current
-                && CloudRealtime.Destination(current)?.ConsentKey == key
-                && _page._model.DefaultCloudConfig is { } live && ProvidersViewModel.SameId(live.Id, current.Id))
+            else if (sent && _page._model.ConfirmLiveRealtime(consent))
             {
-                _page._model.ConfirmRealtimeDestination(current);
                 _page._model.SetCloudLiveSource(CloudLiveSource.Realtime);
             }
             // Cancel changes no setting: the switch goes back by itself.

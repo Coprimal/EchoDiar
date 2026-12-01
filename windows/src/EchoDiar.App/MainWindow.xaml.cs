@@ -389,7 +389,7 @@ public sealed partial class MainWindow : Window
         StartupTrace.Write($"begin route {route.Kind} {route.ConversationId}");
         RouteHost.Content = route switch
         {
-            { Kind: RouteKind.Recording } when _model.IsRecording => new RecordingView(_model),
+            { Kind: RouteKind.Recording } when _model.IsRecording => new RecordingView(_model) { ShowDialog = Toolbar.ShowDialogAsync },
             // An audio file being imported (its placeholder's id) until its conversation is listed.
             { Kind: RouteKind.Conversation, ConversationId: { } id } when _model.FindAudioImport(id) is not null => new AudioImportView(_model, id),
             { Kind: RouteKind.Conversation, ConversationId: { } id } => new ConversationView(_model, id) { ShowDialog = Toolbar.ShowDialogAsync },

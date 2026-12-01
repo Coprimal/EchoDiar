@@ -130,6 +130,12 @@ public sealed partial class RecordingView : UserControl
     /// <summary>The live size's level as last styled (<see cref="RecordingCard.ShowLiveSize"/>).</summary>
     private SizeLevel.Level? _sizeLevel;
 
+    /// <summary>"Live with &lt;Provider&gt; realtime"'s offer as last shown (<see cref="AppViewModel.LiveRealtimeOffer"/>).</summary>
+    private LiveRealtimeConsent? _liveOffer;
+
+    /// <summary>Shows a dialog in the window's queue (the toolbar's); false when another dialog is open.</summary>
+    internal Func<ContentDialog, Task<bool>>? ShowDialog { get; set; }
+
     public RecordingView(AppViewModel model)
     {
         _model = model;
@@ -162,6 +168,7 @@ public sealed partial class RecordingView : UserControl
             element.SizeChanged += (_, _) => UpdateMetersLayout();
         }
         OpenSettingsLink.Click += (_, _) => OpenReasonSettings();
+        LiveRealtimeButton.Click += (_, _) => _ = StartLiveRealtimeAsync();
         // Each change renames the recording; the model keeps it trimmed, so the box is not bound to it.
         TitleBox.TextChanged += (_, _) => _model.SetRecordingTitle(TitleBox.Text);
         AcceptSuggestionButton.Click += (_, _) => _model.AcceptCalendarSuggestion();
@@ -272,6 +279,9 @@ public sealed partial class RecordingView : UserControl
                 UpdateMarkMomentButton();
                 break;
             case nameof(AppViewModel.IsStarting):
+                UpdateMoments();
+                UpdateReason();
+                break;
             case nameof(AppViewModel.MomentsRevision):
                 UpdateMoments();
                 break;
@@ -289,6 +299,8 @@ public sealed partial class RecordingView : UserControl
             case nameof(AppViewModel.RecordingCaptions):
                 UpdateLive();
                 UpdateCatchUpButton();
+                // Only once the captions went (a late start that failed): hidden with the wave while they show.
+                if (_model.RecordingCaptions is null) UpdateReason();
                 break;
             case nameof(AppViewModel.CatchUpRun):
             case nameof(AppViewModel.RecordingCatchUps):
@@ -715,11 +727,47 @@ public sealed partial class RecordingView : UserControl
 
     private static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>Why there is no live transcript; no Settings link for a "screen only" recording (macOS <c>transcript</c>).</summary>
+    /// <summary>
+    /// Why there is no live transcript, "Live with &lt;Provider&gt; realtime" when the default cloud engine offers it; no
+    /// Settings link for a "screen only" recording (macOS <c>transcript</c>).
+    /// </summary>
     private void UpdateReason()
     {
         RecordingCard.SetText(ReasonText, NoCaptionsReason(_model));
+        _liveOffer = _model.LiveRealtimeOffer;
+        if (_liveOffer is { } offer)
+        {
+            var title = Loc.Format("Live with %@ realtime", offer.ProviderName);
+            if (LiveRealtimeButton.Content as string != title) LiveRealtimeButton.Content = title;
+        }
+        LiveRealtimeButton.Visibility = Shown(_liveOffer is not null);
         OpenSettingsLink.Visibility = Shown(!_model.RecordingSkipsTranscription);
+    }
+
+    /// <summary>
+    /// "Live with &lt;Provider&gt; realtime" (macOS <c>startLiveRealtime</c>): starts at once when every consent is given
+    /// (the loading state shows), else asks them all in one dialog first (<see cref="CloudConsent.LiveRealtimeDialog"/>);
+    /// Send starts only when the settings still give what it shows (<see cref="AppViewModel.StartLiveRealtimeNow"/>).
+    /// </summary>
+    private async Task StartLiveRealtimeAsync()
+    {
+        if (_liveOffer is not { } offer) return;
+        if (offer.MissingKeys.Count == 0)
+        {
+            _model.StartLiveRealtimeNow(offer);
+            return;
+        }
+        if (ShowDialog is not { } show || XamlRoot is not { } root) return;
+        var dialog = CloudConsent.LiveRealtimeDialog(root, offer);
+        // The queue throws the result away: Send is read from its click.
+        var sent = false;
+        dialog.PrimaryButtonClick += (_, _) => sent = true;
+        if (!await show(dialog))
+        {
+            System.Diagnostics.Debug.WriteLine("EchoDiar: could not show the live realtime consent: another dialog is open");
+            return;
+        }
+        if (sent && !_model.IsClosing) _model.StartLiveRealtimeNow(offer);
     }
 
     /// <summary>
@@ -917,7 +965,11 @@ public sealed partial class RecordingView : UserControl
         if (!settings.AutoTranscribe || !settings.TranscribeWhileRecording || model.DefaultCloudConfig is not { } config)
             return NoCaptionsReason(settings);
         var name = config.DisplayName;
-        return model.CurrentCloudLiveBlock switch
+        var block = model.CurrentCloudLiveBlock;
+        // The page's "Live with <Provider> realtime" button does what Settings would.
+        if (model.LiveRealtimeOffer is not null && block != CloudLiveBlock.NoLiveModel)
+            return Loc.Format("%@ transcribes after Stop. Show a live transcript now with %@ realtime, or with a local model in Settings.", name, name);
+        return block switch
         {
             CloudLiveBlock.NoLiveModel =>
                 Loc.T("No installed live model supports this recording's language. Download one in Settings › AI Providers › Local AI."),
@@ -950,7 +1002,11 @@ public sealed partial class RecordingView : UserControl
         var settings = _model.Settings;
         if (_model.RecordingSkipsTranscription) return;
         if (!settings.AutoTranscribe) _model.OpenSettings(SettingsSearch.Recording, RecordingSettingsPage.AfterRecordingTab);
-        else if (!settings.TranscribeWhileRecording) _model.OpenSettings(SettingsSearch.Transcription);
+        // A cloud default engine's live source is in Transcription › While recording; a missing live model is downloaded
+        // in Local AI, as its reason says.
+        else if (!settings.TranscribeWhileRecording
+            || (_model.DefaultCloudConfig is not null && _model.CurrentCloudLiveBlock != CloudLiveBlock.NoLiveModel))
+            _model.OpenSettings(SettingsSearch.Transcription);
         else _model.OpenLocalAI(ProvidersSettingsPage.TranscriptionGroup);
     }
 

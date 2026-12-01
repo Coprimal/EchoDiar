@@ -161,6 +161,18 @@ public sealed class RecordingTranscriberBufferTests
         Assert.False(buffer.KeepsTentative(Mic, start));
     }
 
+    // Guards the late realtime start: a buffer seeded with the writer's FramesWritten at the attach (16 kHz frames, one
+    // sample per channel, the buffer's own unit) places its first block there on the file timeline, not at 0, and the
+    // next block right after it.
+    [Fact]
+    public void ARealtimeBufferSeededAtTheAttachStartsItsBlocksThere()
+    {
+        const long framesWritten = 95L * Rate + 123;
+        var buffer = new RecordingTranscriber.Buffer(maxChunkSeconds: 30, startSample: framesWritten);
+        Assert.Equal(framesWritten, buffer.AppendRealtime(Half)?.StartSample);
+        Assert.Equal(framesWritten + Half, buffer.AppendRealtime(Half)?.StartSample);
+    }
+
     private const int Half = Rate / 2;
     // PartialMinSeconds and PartialStepSeconds in half seconds (AppendHalfSecond calls).
     private const int MinHalves = 2 * RecordingTranscriber.PartialMinSeconds;

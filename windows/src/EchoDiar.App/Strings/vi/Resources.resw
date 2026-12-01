@@ -463,8 +463,12 @@
     <comment>Audio leaves this PC: the recording's mic and system channels are uploaded to %@ (%@) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
   </data>
   <data name="AudioLeavesThisPCWhileRecordingTheMicAndSystemChannelsAreStr" xml:space="preserve">
-    <value>Âm thanh rời khỏi máy tính này: trong khi ghi âm, kênh micrô và kênh hệ thống được truyền trực tiếp đến {0} ({1}) để chép lời và do họ tính phí. Nhà cung cấp có thể lưu giữ âm thanh theo chính sách lưu trữ riêng của họ. Bạn chỉ được hỏi một lần cho mỗi nhà cung cấp và nơi nhận.</value>
-    <comment>Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@) for transcription and billed by them. The provider may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
+    <value>Âm thanh rời khỏi máy tính này: trong khi ghi âm, kênh micrô và kênh hệ thống được truyền trực tiếp đến {0} ({1}); sau khi bấm Dừng, bản ghi âm được tải lên {2} ({3}) để chép lời và lên {4} ({5}) để phân biệt người nói. Mỗi nhà cung cấp tính phí phần của mình và có thể lưu giữ âm thanh theo chính sách lưu trữ riêng của họ. Bạn chỉ được hỏi một lần cho mỗi nhà cung cấp và nơi nhận.</value>
+    <comment>Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript and to %@ (%@) to tell speakers apart. Each provider bills its part and may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
+  </data>
+  <data name="AudioLeavesThisPCWhileRecordingTheMicAndSystemChannelsAreStr_2" xml:space="preserve">
+    <value>Âm thanh rời khỏi máy tính này: trong khi ghi âm, kênh micrô và kênh hệ thống được truyền trực tiếp đến {0} ({1}); sau khi bấm Dừng, bản ghi âm được tải lên {2} ({3}) để chép lời. Cả hai đều do nhà cung cấp tính phí, và họ có thể lưu giữ âm thanh theo chính sách lưu trữ riêng của họ. Bạn chỉ được hỏi một lần cho mỗi nhà cung cấp và nơi nhận.</value>
+    <comment>Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript. Both are billed by the provider, which may keep the audio under its own retention policy. You are asked once per provider and destination.</comment>
   </data>
   <data name="AudioOnlyKeepTranscriptSummaryAndChat" xml:space="preserve">
     <value>Chỉ âm thanh (giữ bản chép lời, bản tóm tắt và cuộc trò chuyện)</value>

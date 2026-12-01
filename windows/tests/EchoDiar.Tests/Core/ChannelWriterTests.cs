@@ -110,6 +110,55 @@ public sealed class ChannelWriterTests : IDisposable
         Assert.Null(writer.FileTime(T0));
     }
 
+    // Guards a live transcript started mid-recording: the sink attached to a paused writer is handed the file position
+    // of its first block and gets every block from there; a stopped writer attaches nothing.
+    [Fact]
+    public void AnAttachedSinkGetsEveryBlockFromItsOffset()
+    {
+        var writer = new ChannelWriter(Path.Combine(_dir, "audio.caf"));
+        var mic = new RingBuffer(32_000, 16_000);
+        var system = new RingBuffer(32_000, 16_000);
+        writer.Start(mic, system, T0);
+        var second = Enumerable.Repeat(0.5f, 16_000).ToArray();
+        mic.Write(second, T0);
+        system.Write(second, T0);
+        // Paused, the file position stands still: the offset handed to the factory is the one in the stats.
+        writer.Pause();
+        long? offset = null;
+        var received = 0;
+        var channels = 0;
+        Assert.True(writer.AttachLiveSink(framesWritten =>
+        {
+            offset = framesWritten;
+            return (_, frames, count) =>
+            {
+                received += frames;
+                channels = count;
+            };
+        }));
+        var from = Assert.NotNull(offset);
+        Assert.True(from > 0);
+        Assert.Equal(writer.Stats.FramesWritten, from);
+
+        var resume = T0 + 10_000 * TicksPerMs;
+        writer.Resume(resume);
+        mic.Write(second, resume);
+        system.Write(second, resume);
+        writer.Stop();
+
+        Assert.Null(writer.Stats.Failure);
+        Assert.True(received > 0);
+        Assert.Equal(writer.Stats.FramesWritten - from, received);
+        Assert.Equal(ChannelWriter.ChannelCount, channels);
+        var called = false;
+        Assert.False(writer.AttachLiveSink(_ =>
+        {
+            called = true;
+            return null;
+        }));
+        Assert.False(called);
+    }
+
     private static void AssertFileTime(double expected, double? actual)
     {
         Assert.NotNull(actual);

@@ -73,7 +73,10 @@ public sealed class ChannelWriter : IDisposable
     private short[] _interleaved = [];
     private volatile ChannelWriterStats _stats = new();
 
-    /// <summary>Called with each newly written block, inside the writer's lock. Read at <see cref="Start"/>.</summary>
+    /// <summary>
+    /// Called with each newly written block, inside the writer's lock. Read at <see cref="Start"/>;
+    /// <see cref="AttachLiveSink"/> replaces it later.
+    /// </summary>
     public LiveSinkHandler? LiveSink { get; set; }
 
     /// <summary>Whether the captured app is currently producing output. Read at <see cref="Start"/>; called inside the writer's lock.</summary>
@@ -107,6 +110,23 @@ public sealed class ChannelWriter : IDisposable
             _lastSync = now;
             Rebase(now);
             _state = State.Running;
+        }
+    }
+
+    /// <summary>
+    /// Replaces the sink while running or paused (a live transcript started mid-recording). In one critical section,
+    /// <paramref name="makeSink"/> gets the frames written (16 kHz frames, one sample per channel: the file position of
+    /// the next block, so paused spans are not counted) and its sink takes every block from there, so none falls between
+    /// the two. Returns false, without calling <paramref name="makeSink"/>, when not started or stopped. It runs inside
+    /// the writer's lock: it must be cheap and must not call the writer.
+    /// </summary>
+    public bool AttachLiveSink(Func<long, LiveSinkHandler?> makeSink)
+    {
+        lock (_gate)
+        {
+            if (_state is not (State.Running or State.Paused)) return false;
+            _sink = makeSink(_framesWritten);
+            return true;
         }
     }
 

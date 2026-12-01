@@ -2,6 +2,7 @@ using System.Diagnostics;
 using EchoDiar.AI.Cloud;
 using EchoDiar.App.Services;
 using EchoDiar.App.Views;
+using EchoDiar.Core.Audio;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -32,6 +33,39 @@ public sealed record PendingCloudRun(
     PriorTranscription? Prior = null);
 
 /// <summary>
+/// Where a cloud engine's live realtime transcript sends audio, for its one consent dialog (macOS
+/// <c>AppModel.LiveRealtimeConsent</c>; the recording page's "Live with &lt;Provider&gt; realtime" and Settings' realtime
+/// switch): the stream while recording (<see cref="RealtimeHost"/>), the upload after Stop for the transcript
+/// (<see cref="BatchHost"/>), and the cloud diarizer's upload when the Stop job needs one. <see cref="MissingKeys"/>: the
+/// <c>cloudSTTConfirmed</c> keys not confirmed yet (batch, diarizer, <c>rt:</c>), empty when nothing needs asking. Equal
+/// when every member is, the keys in order. See <see cref="AppViewModel.LiveRealtimeConsentFor"/>.
+/// </summary>
+public sealed record LiveRealtimeConsent(
+    string ProviderName, string RealtimeHost, string BatchHost, string? DiarizerName, string? DiarizerHost,
+    IReadOnlyList<string> MissingKeys)
+{
+    /// <summary>
+    /// The dialog's message (its title: "Send audio to &lt;provider&gt;?"), naming each host and what goes there: the macOS
+    /// text, with "this PC" for "this Mac" (Windows-only keys, as <see cref="Services.CloudConsent"/>'s batch text).
+    /// </summary>
+    public string Message => DiarizerName is { } diarizerName && DiarizerHost is { } diarizerHost
+        ? Loc.Format(
+            "Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript and to %@ (%@) to tell speakers apart. Each provider bills its part and may keep the audio under its own retention policy. You are asked once per provider and destination.",
+            ProviderName, RealtimeHost, ProviderName, BatchHost, diarizerName, diarizerHost)
+        : Loc.Format(
+            "Audio leaves this PC: while recording, the mic and system channels are streamed live to %@ (%@); after Stop, the recording is uploaded to %@ (%@) for the transcript. Both are billed by the provider, which may keep the audio under its own retention policy. You are asked once per provider and destination.",
+            ProviderName, RealtimeHost, ProviderName, BatchHost);
+
+    public bool Equals(LiveRealtimeConsent? other) =>
+        other is not null && ProviderName == other.ProviderName && RealtimeHost == other.RealtimeHost
+        && BatchHost == other.BatchHost && DiarizerName == other.DiarizerName && DiarizerHost == other.DiarizerHost
+        && MissingKeys.SequenceEqual(other.MissingKeys);
+
+    public override int GetHashCode() =>
+        HashCode.Combine(ProviderName, RealtimeHost, BatchHost, DiarizerName, DiarizerHost, MissingKeys.Count);
+}
+
+/// <summary>
 /// Why the cloud live transcript the settings ask for does not run, for the recording page and Settings (macOS
 /// <c>AppModel.CloudLiveBlock</c>).
 /// </summary>
@@ -43,7 +77,7 @@ public enum CloudLiveBlock
     RealtimeUnsupported,
     /// <summary>The default cloud transcription (or its cloud diarizer) waits for its one-time confirmation.</summary>
     CloudConsentPending,
-    /// <summary>The realtime destination is not confirmed (<see cref="AppViewModel.ConfirmRealtimeDestination"/>): nothing is streamed.</summary>
+    /// <summary>The realtime destination is not confirmed (<see cref="AppViewModel.ConfirmLiveRealtime"/>): nothing is streamed.</summary>
     RealtimeConsentPending,
 }
 
@@ -57,7 +91,10 @@ public enum CloudLiveBlock
 /// </summary>
 public sealed partial class AppViewModel
 {
-    /// <summary>The current recording's transcriber, from its start until the end snapshot; one per recording.</summary>
+    /// <summary>
+    /// The current recording's transcriber, from its start (or <see cref="StartLiveRealtimeNow"/>) until the end snapshot;
+    /// one per recording.
+    /// </summary>
     private RecordingTranscriber? _recordingTranscriber;
 
     /// <summary>Transcribers not done yet (recording, or draining after Stop); disposed on quit. UI thread only.</summary>
@@ -106,7 +143,7 @@ public sealed partial class AppViewModel
     /// no live transcript.</item>
     /// </list>
     /// Otherwise the sink is cleared, and a previous recording's captions are not this one's. Settings are read here, so
-    /// a change during a recording applies from the next one.
+    /// a change during a recording applies from the next one (but the panel's <see cref="StartLiveRealtimeNow"/>).
     /// </summary>
     private async Task AttachRecordingTranscriberAsync(string language)
     {
@@ -146,14 +183,25 @@ public sealed partial class AppViewModel
             return;
         }
         _liveLanguage = language;
-        _recordingTranscriber = transcriber;
-        _liveTranscribers.Add(transcriber);
         _services.Engine.LiveSink = transcriber.AppendInterleaved;
-        RecordingCaptions = new RecordingTranscriber.Snapshot(RecordingTranscriber.TranscriberState.Loading, [], 0)
+        WireRecordingTranscriber(transcriber, new RecordingTranscriber.Snapshot(RecordingTranscriber.TranscriberState.Loading, [], 0)
         {
             Source = source,
             DisplayOnly = displayOnly == true,
-        };
+        });
+    }
+
+    /// <summary>
+    /// Makes <paramref name="transcriber"/> the recording's (Stop, a pause, quit and the catch-up reach it) and starts it;
+    /// <paramref name="placeholder"/> shows until its first snapshot. Its sink is set by the caller: the engine's
+    /// <see cref="RecordingEngine.LiveSink"/> before the start, or
+    /// <see cref="RecordingEngine.AttachLiveSink"/> mid-recording.
+    /// </summary>
+    private void WireRecordingTranscriber(RecordingTranscriber transcriber, RecordingTranscriber.Snapshot placeholder)
+    {
+        _recordingTranscriber = transcriber;
+        _liveTranscribers.Add(transcriber);
+        RecordingCaptions = placeholder;
         // Raised inside the transcriber's lock on its threads: only queued here. A late one (after Stop) is dropped.
         transcriber.Updated += snapshot => Post(() =>
         {
@@ -266,14 +314,22 @@ public sealed partial class AppViewModel
     /// </summary>
     private RecordingTranscriber? CreateRealtimeTranscriber(AppSettings settings)
     {
-        if (DefaultCloudConfig is not { } config || RealtimeBlock(config) is not null) return null;
+        if (DefaultCloudConfig is not { } config || RealtimeBlock(config) is not null
+            || RealtimeStream(config, settings) is not { } stream) return null;
+        return new RecordingTranscriber(
+            stream, CloudTranscription.EngineId(config.Id), displayOnly: !settings.RealtimeAsFinal, () => _liveLanguage);
+    }
+
+    /// <summary>
+    /// <paramref name="config"/>'s realtime stream (a copy of it), its key read in each session's task on the thread pool
+    /// (never here), speaker labels asked for only with "Tell speakers apart"; null when it has no realtime API.
+    /// </summary>
+    private RealtimeLiveStream? RealtimeStream(ProviderConfig config, AppSettings settings)
+    {
         var providerId = config.Id;
-        var stream = RealtimeLiveStream.Make(
+        return RealtimeLiveStream.Make(
             ProvidersViewModel.Copy(config), settings.Diarization,
             cancellationToken => Task.Run(() => RealtimeKey(providerId), cancellationToken));
-        if (stream is null) return null;
-        return new RecordingTranscriber(
-            stream, CloudTranscription.EngineId(providerId), displayOnly: !settings.RealtimeAsFinal, () => _liveLanguage);
     }
 
     /// <summary>
@@ -445,13 +501,28 @@ public sealed partial class AppViewModel
     public void ResolvePendingCloudRuns(bool allowed)
     {
         if (PendingCloudRuns.FirstOrDefault() is not { } first) return;
-        var runs = PendingCloudRuns.Where(r => r.ConsentKey == first.ConsentKey).ToList();
-        PendingCloudRuns = [.. PendingCloudRuns.Where(r => r.ConsentKey != first.ConsentKey)];
-        if (!allowed || _closing) return;
+        if (!allowed || _closing)
+        {
+            PendingCloudRuns = [.. PendingCloudRuns.Where(r => r.ConsentKey != first.ConsentKey)];
+            return;
+        }
         if (!Settings.CloudSTTConfirmed.Contains(first.ConsentKey))
         {
             SaveSettings(Settings with { CloudSTTConfirmed = [.. Settings.CloudSTTConfirmed, first.ConsentKey] });
         }
+        SubmitPendingCloudRuns(first.ConsentKey);
+    }
+
+    /// <summary>
+    /// Takes every pending run for the now confirmed <paramref name="consentKey"/> off the queue and submits it, but for
+    /// runs whose conversation got a job meanwhile.
+    /// </summary>
+    private void SubmitPendingCloudRuns(string consentKey)
+    {
+        var runs = PendingCloudRuns.Where(r => r.ConsentKey == consentKey).ToList();
+        if (runs.Count == 0) return;
+        PendingCloudRuns = [.. PendingCloudRuns.Where(r => r.ConsentKey != consentKey)];
+        if (_closing) return;
         foreach (var run in runs.Where(r => !IsTranscribing(r.ConversationId))) _ = ResubmitAsync(run);
     }
 
@@ -700,20 +771,165 @@ public sealed partial class AppViewModel
         && (Settings.CloudSTTConfirmed.Contains(RealtimeConsentKey(destination.ConsentKey))
             || Settings.CloudSTTConfirmed.Contains(destination.ConsentKey));
 
-    /// <summary>
-    /// Remembers the realtime destination of <paramref name="config"/> as confirmed, after Settings' consent dialog.
-    /// Stored under its own <c>rt:</c> key, so it never confirms the batch upload after Stop, even on a shared origin.
-    /// </summary>
-    public void ConfirmRealtimeDestination(ProviderConfig config)
-    {
-        if (CloudRealtime.Destination(config) is not { } destination) return;
-        var key = RealtimeConsentKey(destination.ConsentKey);
-        if (Settings.CloudSTTConfirmed.Contains(key)) return;
-        SaveSettings(Settings with { CloudSTTConfirmed = [.. Settings.CloudSTTConfirmed, key] });
-    }
-
     /// <summary>The realtime consent key stored in <c>cloudSTTConfirmed</c>, apart from the batch key it is made from.</summary>
     private static string RealtimeConsentKey(string consentKey) => "rt:" + consentKey;
+
+    /// <summary>
+    /// What <paramref name="config"/>'s live realtime sends where, and which of its consents are missing (macOS
+    /// <c>liveRealtimeConsent(for:)</c>): the batch destination (<see cref="CloudTranscription.Destination"/>), the default
+    /// cloud diarizer's when the Stop job would need it (with the batch model's speaker labels, as after a display-only
+    /// stream, and also with the realtime model's while "Use the realtime result as the transcript" is on:
+    /// <see cref="AutoEngine"/>'s rule either way), and the realtime one: its own <c>rt:</c> key only, so a confirmed batch
+    /// upload on the same origin does not let this one-click stream start without a dialog
+    /// (<see cref="RealtimeDestinationConfirmed"/> still accepts it for a source already on realtime). Null when
+    /// <paramref name="config"/> cannot stream realtime or has no valid batch destination.
+    /// </summary>
+    public LiveRealtimeConsent? LiveRealtimeConsentFor(ProviderConfig config)
+    {
+        if (!RealtimeAvailable(config) || CloudTranscription.Destination(config) is not { } batch
+            || CloudRealtime.Destination(config) is not { } realtime) return null;
+        var diarizer = CloudDiarizer(config, realtimeFinal: false)
+            ?? (Settings.RealtimeAsFinal ? CloudDiarizer(config, realtimeFinal: true) : null);
+        var diarizerDestination = diarizer is null ? null : CloudTranscription.Destination(diarizer);
+        List<string> missing = [];
+        foreach (var key in new[] { batch.ConsentKey, diarizerDestination?.ConsentKey }.OfType<string>())
+        {
+            if (!Settings.CloudSTTConfirmed.Contains(key) && !missing.Contains(key)) missing.Add(key);
+        }
+        var realtimeKey = RealtimeConsentKey(realtime.ConsentKey);
+        if (!Settings.CloudSTTConfirmed.Contains(realtimeKey)) missing.Add(realtimeKey);
+        return new LiveRealtimeConsent(
+            config.DisplayName, realtime.Host, batch.Host, diarizerDestination is null ? null : diarizer?.DisplayName,
+            diarizerDestination?.Host, missing);
+    }
+
+    /// <summary>
+    /// The default cloud diarizer the Stop job uploads to besides the cloud ASR <paramref name="config"/>, by
+    /// <see cref="AutoEngine"/>'s rule: "Tell speakers apart" on, the ASR labels no speakers (its realtime model's
+    /// streaming labels with <paramref name="realtimeFinal"/>, else its batch model's), and the default diarizer's
+    /// diarization model labels them; else null.
+    /// </summary>
+    private ProviderConfig? CloudDiarizer(ProviderConfig config, bool realtimeFinal) =>
+        Settings.Diarization && !AsrLabelsSpeakers(config, realtimeFinal ? CloudRealtime.Model(config) : null)
+            ? DefaultCloudDiarizer()
+            : null;
+
+    /// <summary>
+    /// Remembers the missing consents of the default cloud engine's live realtime as confirmed, after its dialog's Send
+    /// (macOS <c>confirmLiveRealtime</c>), but only when <paramref name="shown"/> (what the dialog displayed, or what the
+    /// recording page offered with nothing to ask) is still what <see cref="LiveRealtimeConsentFor"/> finds now: Settings
+    /// may have changed the engine, the diarizer, "Tell speakers apart", "Use the realtime result as the transcript" or a
+    /// base URL while the dialog was open. Returns false, writing nothing, when it changed. Only
+    /// <paramref name="shown"/>'s missing keys are stored. The batch and diarizer keys are the ones the Stop job's dialog
+    /// stores, so the cloud runs waiting for exactly those are submitted as if that dialog was answered Send; runs for
+    /// other keys stay pending.
+    /// </summary>
+    public bool ConfirmLiveRealtime(LiveRealtimeConsent shown)
+    {
+        if (_closing || DefaultCloudConfig is not { } config || !shown.Equals(LiveRealtimeConsentFor(config))) return false;
+        if (shown.MissingKeys.Count == 0) return true;
+        SaveSettings(Settings with { CloudSTTConfirmed = [.. Settings.CloudSTTConfirmed, .. shown.MissingKeys] });
+        // rt: keys match no run.
+        foreach (var key in shown.MissingKeys) SubmitPendingCloudRuns(key);
+        return true;
+    }
+
+    /// <summary>
+    /// The recording page's "Live with &lt;Provider&gt; realtime" (macOS <c>liveRealtimeOffer</c>): the default cloud
+    /// engine's <see cref="LiveRealtimeConsentFor"/> while the current recording shows no live transcript and its settings
+    /// would start none (auto-transcribe and "Transcribe while recording" on, the recording not "screen only", the live
+    /// source off, realtime waiting for a consent, or a local model with none installed). Null otherwise, also while a
+    /// recording starts (nothing to attach to yet) and when the provider has no realtime.
+    /// </summary>
+    public LiveRealtimeConsent? LiveRealtimeOffer
+    {
+        get
+        {
+            var settings = Settings;
+            if (IsStarting || RecordingCaptions is not null || _recordingTranscriber is not null
+                || !RecordingSession.AutoTranscribes(_recordingSkipsTranscription, settings) || !settings.TranscribeWhileRecording
+                || DefaultCloudConfig is not { } config
+                || (settings.CloudLiveSource != CloudLiveSource.Off && CurrentCloudLiveBlock is null))
+            {
+                return null;
+            }
+            return LiveRealtimeConsentFor(config);
+        }
+    }
+
+    /// <summary>
+    /// The recording page's "Live with &lt;Provider&gt; realtime", after its dialog's Send (or at once when
+    /// <paramref name="offer"/> asks nothing; macOS <c>startLiveRealtimeNow</c>): confirms the default cloud engine's live
+    /// realtime (<see cref="ConfirmLiveRealtime"/>) and picks realtime as the live source, for the next recordings. Does
+    /// nothing when <paramref name="offer"/> is no longer what the settings give (the page offers again). A recording
+    /// running (or paused) with no live transcript streams from now on: the loading state shows at once, the stream's
+    /// transcriber is attached to the writer on the thread pool (<see cref="RecordingEngine.AttachLiveSink"/>
+    /// waits for the writer's lock), its times file times from the attach, then it is the recording's like one started
+    /// with it (Stop, a pause, quit and the catch-up reach it). Display only, whatever "Use the realtime result as the
+    /// transcript" says: it misses the audio before the attach, so the Stop job transcribes the whole recording. A
+    /// recording that ended meanwhile gets none.
+    /// </summary>
+    public void StartLiveRealtimeNow(LiveRealtimeConsent offer)
+    {
+        if (!ConfirmLiveRealtime(offer) || DefaultCloudConfig is not { } config) return;
+        SetCloudLiveSource(CloudLiveSource.Realtime);
+        var settings = Settings;
+        if (!IsRecording || _activeFolder is not { } folder || _recordingTranscriber is not null || RecordingCaptions is not null
+            || !RecordingSession.AutoTranscribes(_recordingSkipsTranscription, settings) || !settings.TranscribeWhileRecording
+            || RealtimeBlock(config) is not null || RealtimeStream(config, settings) is not { } stream)
+        {
+            return;
+        }
+        // A recording that started with no transcriber never set it.
+        _liveLanguage = RecordingLanguage;
+        var placeholder = new RecordingTranscriber.Snapshot(RecordingTranscriber.TranscriberState.Loading, [], 0)
+        {
+            Source = RecordingTranscriber.TranscriberSource.CloudRealtime,
+            DisplayOnly = true,
+        };
+        RecordingCaptions = placeholder;
+        _ = AttachLiveRealtimeAsync(stream, CloudTranscription.EngineId(config.Id), folder, placeholder);
+    }
+
+    /// <summary>
+    /// <see cref="StartLiveRealtimeNow"/>'s attach: the transcriber is made inside the writer's lock (only its constructor:
+    /// cheap, no engine call) with the writer's frames written as its start, on the thread pool; back here, it is wired
+    /// and started only when the same recording still runs with no transcriber. Else (the end snapshot came meanwhile,
+    /// the attach found the writer stopped, or the window closed) it never starts, no socket opened, and the placeholder
+    /// goes unless a new recording's transcriber replaced it.
+    /// </summary>
+    private async Task AttachLiveRealtimeAsync(
+        RealtimeLiveStream stream, string engineId, string folder, RecordingTranscriber.Snapshot placeholder)
+    {
+        var engine = _services.Engine;
+        RecordingTranscriber? made = null;
+        var attached = false;
+        try
+        {
+            attached = await Task.Run(() => engine.AttachLiveSink(offset =>
+            {
+                var transcriber = new RecordingTranscriber(
+                    stream, engineId, displayOnly: true, () => _liveLanguage, startSample: offset);
+                made = transcriber;
+                return transcriber.AppendInterleaved;
+            }));
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"EchoDiar: could not attach the live transcript: {e}");
+        }
+        if (!attached || made is not { } late || _closing || !IsRecording || _activeFolder != folder
+            || _recordingTranscriber is not null)
+        {
+            if (made is { } unused) _ = Task.Run(unused.Cancel);
+            if (_recordingTranscriber is null && ReferenceEquals(RecordingCaptions, placeholder)) RecordingCaptions = null;
+            return;
+        }
+        WireRecordingTranscriber(late, placeholder);
+        // Paused: shows it like a transcriber the pause flushed. A pause that landed while it attached had no transcriber
+        // to flush: its sockets close now (a second flush, from TogglePauseAsync, changes nothing).
+        if (engine.CurrentSnapshot().State == RecordingEngine.State.Paused) await Task.Run(late.Flush);
+    }
 
     /// <summary>
     /// The local models the "Live with a local model" picker offers (<see cref="AppSettings.CloudLiveModelID"/>): the
@@ -727,7 +943,8 @@ public sealed partial class AppViewModel
 
     /// <summary>
     /// Picks one live source in cloud mode (off, local model, realtime); leaving realtime turns "Use the realtime result
-    /// as the transcript" off. Confirms nothing: Settings calls <see cref="ConfirmRealtimeDestination"/> after its dialog.
+    /// as the transcript" off. Confirms nothing: Settings and the recording page call <see cref="ConfirmLiveRealtime"/>
+    /// after their dialog.
     /// </summary>
     public void SetCloudLiveSource(CloudLiveSource source)
     {
