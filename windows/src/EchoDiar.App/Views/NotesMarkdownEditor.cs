@@ -38,6 +38,7 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
     /// The font of code; RichEdit takes one face name, not a fallback list (MarkdownView's "Cascadia Mono, Consolas"):
     /// Cascadia Mono when installed for all users or for this one, else Consolas.
     /// </summary>
+    // Follow-up: the Windows gate saw RichEditBox store this name on code ranges yet draw them in the body font.
     private static readonly string CodeFont =
         File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "CascadiaMono.ttf"))
         || File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -114,11 +115,7 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
             _composing = false;
             Sync(NotesUndoKind.Typing);
         };
-        GotFocus += (_, _) =>
-        {
-            Sync(NotesUndoKind.Typing);
-            LogCodeFont("focus");
-        };
+        GotFocus += (_, _) => Sync(NotesUndoKind.Typing);
         LostFocus += (_, _) => Sync(NotesUndoKind.Typing);
         Paste += OnPaste;
         PreviewKeyDown += OnPreviewKeyDown;
@@ -161,12 +158,9 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
             _styling = false;
         }
         Sync(null);
-        LogCodeFont("styled");
         // UndoLimit is 0, so this keeps nothing anyway; the history below is the editor's undo.
         Document.ClearUndoRedoHistory();
         _history.Reset(Snapshot(CurrentText()));
-        LogCodeFont("after story GetText");
-        ProbeDocumentGetText();
     }
 
     /// <summary>
@@ -443,8 +437,10 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
             paragraph.SetIndents(-width, width, 0);
             return;
         }
-        var indent = PrefixWidth(leading, "", taskBox: false);
         var tab = PrefixWidth("", "• ", taskBox: false);
+        // The hidden indentation's width keeps nested bullets stepping in per level, as other list items do.
+        var indent = PrefixWidth(leading, "", taskBox: false);
+        if (indent <= 0 && leading.Length > 0) indent = (block.Depth ?? 0) * tab;
         paragraph.ListType = MarkerType.Bullet;
         paragraph.ListStyle = MarkerStyle.Plain;
         paragraph.ListTab = tab;
@@ -556,7 +552,8 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
 
     /// <summary>
     /// The width, in points, of <paramref name="leading"/> then <paramref name="marker"/> in the body font (with
-    /// <paramref name="taskBox"/>, a task box in the code font and a space instead of the marker).
+    /// <paramref name="taskBox"/>, a task box in the code font and a space instead of the marker), trailing spaces
+    /// included: a TextBlock's measure leaves them out, so a "|" goes after them and its own width comes off.
     /// </summary>
     private float PrefixWidth(string leading, string marker, bool taskBox)
     {
@@ -572,10 +569,17 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
             measure.Inlines.Add(new Run { Text = " " });
         }
         else measure.Inlines.Add(new Run { Text = marker });
-        measure.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        width = (float)Math.Ceiling(measure.DesiredSize.Width) * PointsPerDip;
+        measure.Inlines.Add(new Run { Text = "|" });
+        var bar = new TextBlock { Text = "|", FontFamily = measure.FontFamily, FontSize = FontSize };
+        width = (float)Math.Ceiling(Math.Max(MeasuredWidth(measure) - MeasuredWidth(bar), 0)) * PointsPerDip;
         _indents[key] = width;
         return width;
+    }
+
+    private static double MeasuredWidth(TextBlock text)
+    {
+        text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return text.DesiredSize.Width;
     }
 
     // MARK: Edits
@@ -859,60 +863,6 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         {
             System.Diagnostics.Debug.WriteLine($"EchoDiar: could not open a link: {e.GetType().Name}");
         }
-    }
-
-    // MARK: TEMPORARY code font diagnostic
-
-    // TEMPORARY (Windows gate diagnostic for the code font that never showed; remove once the gate has read it): appends
-    // to %LOCALAPPDATA%\EchoDiar\Logs\notes-font.log the code font name, the box's default font name and the font name
-    // read back from the first code character, after the load's styling, after a read of the text, after the
-    // document's own GetText (restyled again if that changed the name) and on each focus.
-
-    /// <summary>TEMPORARY: one diagnostic line (see above); never throws.</summary>
-    private void LogCodeFont(string when)
-    {
-        try
-        {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EchoDiar", "Logs",
-                "notes-font.log");
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var at = CodeProbe();
-            File.AppendAllText(path, $"{DateTimeOffset.Now:O} {when} codeFont={CodeFont} default={_defaults?.Name} "
-                + $"at={at} name={(at is { } p ? Document.GetRange(p, p + 1).CharacterFormat.Name : "-")} finalMark={_finalMark}{Environment.NewLine}");
-        }
-        catch (Exception)
-        {
-            // A diagnostic line is never worth a failure.
-        }
-    }
-
-    /// <summary>TEMPORARY: whether the document's own GetText resets the code font (microsoft-ui-xaml issue 9757).</summary>
-    private void ProbeDocumentGetText()
-    {
-        if (CodeProbe() is not { } at) return;
-        var before = Document.GetRange(at, at + 1).CharacterFormat.Name;
-        Document.GetText(TextGetOptions.None, out _);
-        LogCodeFont("after Document.GetText");
-        if (Document.GetRange(at, at + 1).CharacterFormat.Name != before) RestyleAll();
-    }
-
-    /// <summary>TEMPORARY: the first character styled in the code font (a task box, a code span or a code block).</summary>
-    private int? CodeProbe()
-    {
-        if (_parsed is not { } parsed) return null;
-        foreach (var marker in parsed.Result.Markers)
-        {
-            if (marker.Display == MarkerDisplay.Task) return marker.Start;
-        }
-        foreach (var span in parsed.Result.Spans)
-        {
-            if (span.Kind == LiveSpanKind.Code && span.Length > 0) return span.Start;
-        }
-        foreach (var block in parsed.Result.Blocks)
-        {
-            if (block.Kind == LiveBlockKind.CodeBlock && block.Length > 0) return block.Start;
-        }
-        return null;
     }
 
     // MARK: Types
