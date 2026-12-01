@@ -222,7 +222,7 @@ final class NotesMarkdownTextView: NSTextView {
 /// Parses the notes' text after each change of its characters (`MarkdownLivePreview`) and styles the text view's
 /// storage from it: fonts, colors and indents per block and per span. Only the blocks that changed since the last
 /// styling are styled again, all of them after `restyleAll()`. As the layout manager's delegate, it hides the
-/// characters of the hidden markers outside the revealed blocks (null glyphs) and draws their list bullets as "•".
+/// characters of the hidden markers outside the revealed blocks (zero-width glyphs) and draws their list bullets as "•".
 final class NotesMarkdownStyler: NSObject, NSTextStorageDelegate, NSLayoutManagerDelegate {
     /// A wrapped quote line's indent per quote level.
     private static let quoteIndent: CGFloat = 12
@@ -535,7 +535,9 @@ final class NotesMarkdownStyler: NSObject, NSTextStorageDelegate, NSLayoutManage
             switch marker.display {
             case .hidden:
                 if newProps == nil { newProps = Array(UnsafeBufferPointer(start: props, count: count)) }
-                newProps?[i] = .null
+                // Zero width (`shouldUse:forControlCharacterAt:`), kept on its own line: a null glyph at a line's
+                // start would join the line before, so the line would lay out as a wrapped one, after the indent.
+                newProps?[i] = .controlCharacter
             case .bullet where c == marker.range.location:
                 let glyph = bullet ?? Self.bulletGlyph(aFont)
                 bullet = glyph
@@ -552,6 +554,19 @@ final class NotesMarkdownStyler: NSObject, NSTextStorageDelegate, NSLayoutManage
         layoutManager.setGlyphs(finalGlyphs, properties: finalProps, characterIndexes: charIndexes, font: aFont,
                                 forGlyphRange: glyphRange)
         return count
+    }
+
+    func layoutManager(_ layoutManager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction,
+                       forControlCharacterAt charIndex: Int) -> NSLayoutManager.ControlCharacterAction {
+        isHidden(charIndex) ? .zeroAdvancement : action
+    }
+
+    /// Character `index` lies in a hidden marker of a block that is not revealed.
+    private func isHidden(_ index: Int) -> Bool {
+        let markers = parsed.result.markers
+        let m = parsed.firstMarker(endingAfter: index)
+        return m < markers.count && markers[m].display == .hidden && markers[m].range.location <= index
+            && !revealed.contains(markers[m].block)
     }
 
     /// The glyph of "•" in `font`; 0 when it has none.
