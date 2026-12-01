@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.3] - 2026-12-01
+
 ### Added
 
 - Notes format Markdown as you type: headings, bold, italic and strikethrough, inline code and code blocks, lists and task lists, quotes, tables and links. The Markdown marks show only on the line being edited. While typing in Notes, ⌘B, ⌘I and ⌘E (Ctrl+B, Ctrl+I and Ctrl+E on Windows) toggle bold, italic and code, Enter continues a list, clicking a task's box ticks it, and ⌘-click (Ctrl-click on Windows) opens a link. `notes.md` stays plain Markdown (macOS and Windows).
