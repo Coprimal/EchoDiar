@@ -1,0 +1,1656 @@
+{
+  "version": 1,
+  "notes": "Shared contract for the Notes live-preview parser and editing helpers (Swift EchoCore and C# EchoDiar.Core). Offsets and lengths are UTF-16 code units; input uses \"\\n\" only. Lines: the text split on \"\\n\"; the (possibly empty) segment after a final \"\\n\" is a line too, so a text ending in \"\\n\" ends with a blank block of length 0. Blocks tile every line exactly once, sorted by start; a block range runs from the first character of its first line to the end of its last line, excluding the \"\\n\". Each blank or whitespace-only line is one blank block; each non-blank paragraph line is its own paragraph block (no multi-line paragraphs: markers show on the caret's line); each quote or list line is its own block; a setext heading covers its text line and the underline, a run of 3+ \"=\" or \"-\" after up to 3 spaces (\"---\" right under a paragraph line is a setext underline, not a thematic break; a shorter run such as \"- \" is not an underline); a fenced code block (``` or ~~~) covers its opening to its closing fence (or to the end of the text when never closed); an indented code block is consecutive lines of 4+ columns (a tab counts as 4) after a blank line (the start of the text does not count), not inside a list (a list item came before, with only blank or indented lines since), and never a line whose content starts with a list marker (that stays a list item); a blank line ends it. Table header, delimiter and each row are separate blocks, but the editor reveals a table as a whole (all consecutive table blocks), and a codeBlock as a whole. depth is 0-based: quote depth = number of \">\" - 1 (one hidden marker per \">\" with its following space); list depth = leading columns / 2 (a tab counts as 4), rounded down; editors style at most 6 levels. A list marker is \"-\", \"*\" or \"+\", or 1-9 digits and \".\" or \")\", followed by one space (a tab does not count). Ordered numbers (\"1.\", \"2)\") are content, not markers. taskItem agrees with Checklist.tasks: optional leading spaces/tabs, \"-\", \"*\" or \"+\", one space, \"[ ]\", \"[x]\" or \"[X]\", one space, then text with a non-whitespace character; anything else (\"- [ ]\" with no text, \"1. [ ] a\") is not a taskItem. A task's list marker with its space is hidden, its 3-character box is the task marker. Checklist.tasks also counts task lines inside code blocks; the agreement tests skip lines inside codeBlocks. Inline spans (and their markers) never cross a line break. Spans cover the content only (strong/emphasis/strikethrough text, inline code text, link text, image alt text, visible autolink text); a footnoteReference has no markers, so its span is the whole \"[^id]\". No inline spans inside code blocks or link reference definitions. url (link and autolink only) is the destination exactly as written (not normalized, title excluded) when it is an absolute http/https URL with a host, no user info and no backslash (MarkdownParser.WebUrl), else null; a \"www.\" autolink has url null (no scheme is invented). Angle autolinks are recognized for http:// and https:// only; other \"<...>\" text and raw HTML stay plain. Link destinations may hold balanced parentheses. Emphasis: each closing run, left to right, pairs with the nearest opening run of the same character; 2 characters (strong, or strikethrough for \"~~\") when both runs have 2 left, else 1 (emphasis); runs between a pair are dropped (no rule of 3); only runs of exactly 2 tildes count. No link inside a link (the outer \"[\" stays literal); images may sit inside links. Reference links \"[text][ref]\" and \"[text][]\" are links with url null and markers \"[\" and \"][ref]\"; a lone \"[text]\" stays plain; \"[^id]\" is a footnote reference even when \"(\" follows. Bare autolinks start at the start of the parsed range or after whitespace, \"*\", \"_\", \"~\" or \"(\"; \"http://\", \"https://\" or \"www.\" (ASCII case-insensitive), a domain of 2+ segments of letters, digits, \"_\" and \"-\" separated by \".\" (none empty, no \"_\" in the last two), then anything up to whitespace or \"<\" (or \"]\" while a bracket is open, so a link forms around it), without trailing ?!.,:*_~'\" characters, an unmatched \")\" or an \"&entity;\"; a domain longer than 253 characters is not one. A link reference definition needs a destination and then at most a title (\"...\", '...' or (...)); anything else makes the line a paragraph. Definition-label markers (\"[^1]:\", \"[ref]:\") have no trailing space; ATX \"#\"s, a quote \">\" and a bullet marker include their following space. Spans nest properly and never cross: sorted by start, an enclosing span first (strong around emphasis, a link around strong). Markers never overlap each other, and each lies inside or outside each span, never across its edge. Edits: each vector gives the exact edit the helper returns, one contiguous range {start, length} of the original text, its replacement, and the new selection [start, length] in the new text; null = not handled. enter inserts at the caret (or replaces the empty item's marker with \"\"; null with the caret before the item's content), tab/shiftTab insert/remove at the line start, bold/italic/code replace the selection together with the wrapping markers, toggleTask replaces the 3-character box (\"[ ]\" <-> \"[x]\", \"[X]\" -> \"[ ]\") at any offset inside it (\"at\"), selection unchanged.",
+  "parse": [
+    {
+      "name": "atx-heading",
+      "input": "# Title\n### Sub\n",
+      "blocks": [
+        {
+          "kind": "heading",
+          "start": 0,
+          "length": 7,
+          "level": 1
+        },
+        {
+          "kind": "heading",
+          "start": 8,
+          "length": 7,
+          "level": 3
+        },
+        {
+          "kind": "blank",
+          "start": 16,
+          "length": 0
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 0,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 8,
+          "length": 4,
+          "block": 1,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "setext-heading",
+      "input": "Title\n=====\n\nSub\n---",
+      "blocks": [
+        {
+          "kind": "heading",
+          "start": 0,
+          "length": 11,
+          "level": 1
+        },
+        {
+          "kind": "blank",
+          "start": 12,
+          "length": 0
+        },
+        {
+          "kind": "heading",
+          "start": 13,
+          "length": 7,
+          "level": 2
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 6,
+          "length": 5,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 17,
+          "length": 3,
+          "block": 2,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "inline-mix",
+      "input": "**strong** and *emphasis* and ~~strike~~",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 40
+        }
+      ],
+      "spans": [
+        {
+          "kind": "strong",
+          "start": 2,
+          "length": 6
+        },
+        {
+          "kind": "emphasis",
+          "start": 16,
+          "length": 8
+        },
+        {
+          "kind": "strikethrough",
+          "start": 32,
+          "length": 6
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 8,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 15,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 24,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 30,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 38,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "code-span-shields-star",
+      "input": "use `a*b*c` here",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 16
+        }
+      ],
+      "spans": [
+        {
+          "kind": "code",
+          "start": 5,
+          "length": 5
+        }
+      ],
+      "markers": [
+        {
+          "start": 4,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 10,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "fenced-code-block",
+      "input": "```swift\n*not emphasis*\n```",
+      "blocks": [
+        {
+          "kind": "codeBlock",
+          "start": 0,
+          "length": 27
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 0,
+          "length": 8,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 24,
+          "length": 3,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "indented-code-block",
+      "input": "para\n\n    code line",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 4
+        },
+        {
+          "kind": "blank",
+          "start": 5,
+          "length": 0
+        },
+        {
+          "kind": "codeBlock",
+          "start": 6,
+          "length": 13
+        }
+      ],
+      "spans": [],
+      "markers": []
+    },
+    {
+      "name": "nested-quote",
+      "input": "> a\n> > b",
+      "blocks": [
+        {
+          "kind": "quote",
+          "start": 0,
+          "length": 3,
+          "depth": 0
+        },
+        {
+          "kind": "quote",
+          "start": 4,
+          "length": 5,
+          "depth": 1
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 0,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 4,
+          "length": 2,
+          "block": 1,
+          "display": "hidden"
+        },
+        {
+          "start": 6,
+          "length": 2,
+          "block": 1,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "lists",
+      "input": "- apple\n  - nested\n1. one\n2) two",
+      "blocks": [
+        {
+          "kind": "bulletItem",
+          "start": 0,
+          "length": 7,
+          "depth": 0
+        },
+        {
+          "kind": "bulletItem",
+          "start": 8,
+          "length": 10,
+          "depth": 1
+        },
+        {
+          "kind": "orderedItem",
+          "start": 19,
+          "length": 6,
+          "depth": 0
+        },
+        {
+          "kind": "orderedItem",
+          "start": 26,
+          "length": 6,
+          "depth": 0
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 0,
+          "length": 2,
+          "block": 0,
+          "display": "bullet"
+        },
+        {
+          "start": 10,
+          "length": 2,
+          "block": 1,
+          "display": "bullet"
+        }
+      ]
+    },
+    {
+      "name": "task-list",
+      "input": "- [ ] todo\n- [x] done\n* [X] Done",
+      "blocks": [
+        {
+          "kind": "taskItem",
+          "start": 0,
+          "length": 10,
+          "depth": 0,
+          "checked": false
+        },
+        {
+          "kind": "taskItem",
+          "start": 11,
+          "length": 10,
+          "depth": 0,
+          "checked": true
+        },
+        {
+          "kind": "taskItem",
+          "start": 22,
+          "length": 10,
+          "depth": 0,
+          "checked": true
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 0,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 2,
+          "length": 3,
+          "block": 0,
+          "display": "task"
+        },
+        {
+          "start": 11,
+          "length": 2,
+          "block": 1,
+          "display": "hidden"
+        },
+        {
+          "start": 13,
+          "length": 3,
+          "block": 1,
+          "display": "task"
+        },
+        {
+          "start": 22,
+          "length": 2,
+          "block": 2,
+          "display": "hidden"
+        },
+        {
+          "start": 24,
+          "length": 3,
+          "block": 2,
+          "display": "task"
+        }
+      ]
+    },
+    {
+      "name": "link-gated",
+      "input": "go [site](https://example.com \"t\") now",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 38
+        }
+      ],
+      "spans": [
+        {
+          "kind": "link",
+          "start": 4,
+          "length": 4,
+          "url": "https://example.com"
+        }
+      ],
+      "markers": [
+        {
+          "start": 3,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 8,
+          "length": 26,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "link-rejected",
+      "input": "[a](javascript:alert(1))\n[b](file:///etc/passwd)\n[c](http://user@host.com)",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 24
+        },
+        {
+          "kind": "paragraph",
+          "start": 25,
+          "length": 23
+        },
+        {
+          "kind": "paragraph",
+          "start": 49,
+          "length": 25
+        }
+      ],
+      "spans": [
+        {
+          "kind": "link",
+          "start": 1,
+          "length": 1,
+          "url": null
+        },
+        {
+          "kind": "link",
+          "start": 26,
+          "length": 1,
+          "url": null
+        },
+        {
+          "kind": "link",
+          "start": 50,
+          "length": 1,
+          "url": null
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 2,
+          "length": 22,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 25,
+          "length": 1,
+          "block": 1,
+          "display": "hidden"
+        },
+        {
+          "start": 27,
+          "length": 21,
+          "block": 1,
+          "display": "hidden"
+        },
+        {
+          "start": 49,
+          "length": 1,
+          "block": 2,
+          "display": "hidden"
+        },
+        {
+          "start": 51,
+          "length": 23,
+          "block": 2,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "bare-autolink",
+      "input": "see https://example.com/x and <https://a.b>",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 43
+        }
+      ],
+      "spans": [
+        {
+          "kind": "autolink",
+          "start": 4,
+          "length": 21,
+          "url": "https://example.com/x"
+        },
+        {
+          "kind": "autolink",
+          "start": 31,
+          "length": 11,
+          "url": "https://a.b"
+        }
+      ],
+      "markers": [
+        {
+          "start": 30,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 42,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "image",
+      "input": "![alt text](https://x/y.png)",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 28
+        }
+      ],
+      "spans": [
+        {
+          "kind": "image",
+          "start": 2,
+          "length": 8
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 10,
+          "length": 18,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "table",
+      "input": "| A | B |\n| --- | :-: |\n| 1 | 2 |",
+      "blocks": [
+        {
+          "kind": "tableHeader",
+          "start": 0,
+          "length": 9
+        },
+        {
+          "kind": "tableDelimiter",
+          "start": 10,
+          "length": 13
+        },
+        {
+          "kind": "tableRow",
+          "start": 24,
+          "length": 9
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 0,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 4,
+          "length": 1,
+          "block": 0,
+          "display": "dimmed"
+        },
+        {
+          "start": 8,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 10,
+          "length": 13,
+          "block": 1,
+          "display": "dimmed"
+        },
+        {
+          "start": 24,
+          "length": 1,
+          "block": 2,
+          "display": "hidden"
+        },
+        {
+          "start": 28,
+          "length": 1,
+          "block": 2,
+          "display": "dimmed"
+        },
+        {
+          "start": 32,
+          "length": 1,
+          "block": 2,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "thematic-break",
+      "input": "a\n\n---\n***",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 1
+        },
+        {
+          "kind": "blank",
+          "start": 2,
+          "length": 0
+        },
+        {
+          "kind": "thematicBreak",
+          "start": 3,
+          "length": 3
+        },
+        {
+          "kind": "thematicBreak",
+          "start": 7,
+          "length": 3
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 3,
+          "length": 3,
+          "block": 2,
+          "display": "dimmed"
+        },
+        {
+          "start": 7,
+          "length": 3,
+          "block": 3,
+          "display": "dimmed"
+        }
+      ]
+    },
+    {
+      "name": "footnote",
+      "input": "text[^1]\n\n[^1]: note",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 8
+        },
+        {
+          "kind": "blank",
+          "start": 9,
+          "length": 0
+        },
+        {
+          "kind": "footnoteDefinition",
+          "start": 10,
+          "length": 10
+        }
+      ],
+      "spans": [
+        {
+          "kind": "footnoteReference",
+          "start": 4,
+          "length": 4
+        }
+      ],
+      "markers": [
+        {
+          "start": 10,
+          "length": 5,
+          "block": 2,
+          "display": "dimmed"
+        }
+      ]
+    },
+    {
+      "name": "link-reference-definition",
+      "input": "[ref]: https://example.com",
+      "blocks": [
+        {
+          "kind": "linkReferenceDefinition",
+          "start": 0,
+          "length": 26
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 0,
+          "length": 6,
+          "block": 0,
+          "display": "dimmed"
+        }
+      ]
+    },
+    {
+      "name": "raw-html",
+      "input": "<div>hi</div>",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 13
+        }
+      ],
+      "spans": [],
+      "markers": []
+    },
+    {
+      "name": "unclosed-strong",
+      "input": "**not closed",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 12
+        }
+      ],
+      "spans": [],
+      "markers": []
+    },
+    {
+      "name": "intraword-underscore",
+      "input": "file_name_v2",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 12
+        }
+      ],
+      "spans": [],
+      "markers": []
+    },
+    {
+      "name": "spaced-asterisks",
+      "input": "2 * 3 * 4",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 9
+        }
+      ],
+      "spans": [],
+      "markers": []
+    },
+    {
+      "name": "emoji",
+      "input": "😀 **bold**",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 11
+        }
+      ],
+      "spans": [
+        {
+          "kind": "strong",
+          "start": 5,
+          "length": 4
+        }
+      ],
+      "markers": [
+        {
+          "start": 3,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 9,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "vietnamese",
+      "input": "## Cuộc họp **quan trọng**",
+      "blocks": [
+        {
+          "kind": "heading",
+          "start": 0,
+          "length": 26,
+          "level": 2
+        }
+      ],
+      "spans": [
+        {
+          "kind": "strong",
+          "start": 14,
+          "length": 10
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 3,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 12,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 24,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "nested-emphasis",
+      "input": "**a *b* c**",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 11
+        }
+      ],
+      "spans": [
+        {
+          "kind": "strong",
+          "start": 2,
+          "length": 7
+        },
+        {
+          "kind": "emphasis",
+          "start": 5,
+          "length": 1
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 4,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 6,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 9,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "bold-in-link",
+      "input": "[**b**](https://x.y)",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 20
+        }
+      ],
+      "spans": [
+        {
+          "kind": "link",
+          "start": 1,
+          "length": 5,
+          "url": "https://x.y"
+        },
+        {
+          "kind": "strong",
+          "start": 3,
+          "length": 1
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 1,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 4,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 6,
+          "length": 14,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "triple-star",
+      "input": "***both***",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 10
+        }
+      ],
+      "spans": [
+        {
+          "kind": "emphasis",
+          "start": 1,
+          "length": 8
+        },
+        {
+          "kind": "strong",
+          "start": 3,
+          "length": 4
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 1,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 7,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 9,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "strike-tildes",
+      "input": "~one~ ~~two~~ ~~~three~~~",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 25
+        }
+      ],
+      "spans": [
+        {
+          "kind": "strikethrough",
+          "start": 8,
+          "length": 3
+        }
+      ],
+      "markers": [
+        {
+          "start": 6,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 11,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "reference-links",
+      "input": "[a][ref] and [b][]",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 18
+        }
+      ],
+      "spans": [
+        {
+          "kind": "link",
+          "start": 1,
+          "length": 1,
+          "url": null
+        },
+        {
+          "kind": "link",
+          "start": 14,
+          "length": 1,
+          "url": null
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 2,
+          "length": 6,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 13,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 15,
+          "length": 3,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "link-in-link",
+      "input": "[a [b](https://c.d) e](https://f.g)",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 35
+        }
+      ],
+      "spans": [
+        {
+          "kind": "link",
+          "start": 4,
+          "length": 1,
+          "url": "https://c.d"
+        },
+        {
+          "kind": "autolink",
+          "start": 23,
+          "length": 11,
+          "url": "https://f.g"
+        }
+      ],
+      "markers": [
+        {
+          "start": 3,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 5,
+          "length": 14,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "www-autolink",
+      "input": "www.example.com.\nhttps://localhost",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 16
+        },
+        {
+          "kind": "paragraph",
+          "start": 17,
+          "length": 17
+        }
+      ],
+      "spans": [
+        {
+          "kind": "autolink",
+          "start": 0,
+          "length": 15,
+          "url": null
+        }
+      ],
+      "markers": []
+    },
+    {
+      "name": "autolink-trim",
+      "input": "(https://a.b/c_(d))). https://a.b/x&amp;",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 40
+        }
+      ],
+      "spans": [
+        {
+          "kind": "autolink",
+          "start": 1,
+          "length": 17,
+          "url": "https://a.b/c_(d)"
+        },
+        {
+          "kind": "autolink",
+          "start": 22,
+          "length": 13,
+          "url": "https://a.b/x"
+        }
+      ],
+      "markers": []
+    },
+    {
+      "name": "indented-code-at-start",
+      "input": "    code at start",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 17
+        }
+      ],
+      "spans": [],
+      "markers": []
+    },
+    {
+      "name": "list-context-indented",
+      "input": "- a\n\n    not code",
+      "blocks": [
+        {
+          "kind": "bulletItem",
+          "start": 0,
+          "length": 3,
+          "depth": 0
+        },
+        {
+          "kind": "blank",
+          "start": 4,
+          "length": 0
+        },
+        {
+          "kind": "paragraph",
+          "start": 5,
+          "length": 12
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 0,
+          "length": 2,
+          "block": 0,
+          "display": "bullet"
+        }
+      ]
+    },
+    {
+      "name": "list-tabbed-twice",
+      "input": "para\n\n    - deep item",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 4
+        },
+        {
+          "kind": "blank",
+          "start": 5,
+          "length": 0
+        },
+        {
+          "kind": "bulletItem",
+          "start": 6,
+          "length": 15,
+          "depth": 2
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 10,
+          "length": 2,
+          "block": 2,
+          "display": "bullet"
+        }
+      ]
+    },
+    {
+      "name": "tab-after-marker",
+      "input": "-\tx",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 3
+        }
+      ],
+      "spans": [],
+      "markers": []
+    },
+    {
+      "name": "link-ref-title",
+      "input": "[r]: https://a.b \"t\"\n[r]: https://a.b bad",
+      "blocks": [
+        {
+          "kind": "linkReferenceDefinition",
+          "start": 0,
+          "length": 20
+        },
+        {
+          "kind": "paragraph",
+          "start": 21,
+          "length": 20
+        }
+      ],
+      "spans": [
+        {
+          "kind": "autolink",
+          "start": 26,
+          "length": 11,
+          "url": "https://a.b"
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 4,
+          "block": 0,
+          "display": "dimmed"
+        }
+      ]
+    },
+    {
+      "name": "code-fence-task",
+      "input": "- [x] done\n```\n- [ ] in code\n```",
+      "blocks": [
+        {
+          "kind": "taskItem",
+          "start": 0,
+          "length": 10,
+          "depth": 0,
+          "checked": true
+        },
+        {
+          "kind": "codeBlock",
+          "start": 11,
+          "length": 21
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 0,
+          "length": 2,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 2,
+          "length": 3,
+          "block": 0,
+          "display": "task"
+        },
+        {
+          "start": 11,
+          "length": 3,
+          "block": 1,
+          "display": "hidden"
+        },
+        {
+          "start": 29,
+          "length": 3,
+          "block": 1,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "setext-needs-three",
+      "input": "Agenda:\n- \n\nTitle\n---",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 7
+        },
+        {
+          "kind": "bulletItem",
+          "start": 8,
+          "length": 2,
+          "depth": 0
+        },
+        {
+          "kind": "blank",
+          "start": 11,
+          "length": 0
+        },
+        {
+          "kind": "heading",
+          "start": 12,
+          "length": 9,
+          "level": 2
+        }
+      ],
+      "spans": [],
+      "markers": [
+        {
+          "start": 8,
+          "length": 2,
+          "block": 1,
+          "display": "bullet"
+        },
+        {
+          "start": 18,
+          "length": 3,
+          "block": 3,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "autolink-in-link-text",
+      "input": "[see https://a.b](https://c.d)",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 30
+        }
+      ],
+      "spans": [
+        {
+          "kind": "link",
+          "start": 1,
+          "length": 15,
+          "url": "https://c.d"
+        },
+        {
+          "kind": "autolink",
+          "start": 5,
+          "length": 11,
+          "url": "https://a.b"
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 16,
+          "length": 14,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    },
+    {
+      "name": "link-backslash",
+      "input": "[x](http://good.com\\@evil.com)",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "start": 0,
+          "length": 30
+        }
+      ],
+      "spans": [
+        {
+          "kind": "link",
+          "start": 1,
+          "length": 1,
+          "url": null
+        }
+      ],
+      "markers": [
+        {
+          "start": 0,
+          "length": 1,
+          "block": 0,
+          "display": "hidden"
+        },
+        {
+          "start": 2,
+          "length": 28,
+          "block": 0,
+          "display": "hidden"
+        }
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "name": "enter-continue-bullet",
+      "text": "- a\n",
+      "selection": [3, 0],
+      "command": "enter",
+      "edit": {
+        "start": 3,
+        "length": 0,
+        "replacement": "\n- ",
+        "selection": [6, 0]
+      }
+    },
+    {
+      "name": "enter-continue-ordered",
+      "text": "9. a\n",
+      "selection": [4, 0],
+      "command": "enter",
+      "edit": {
+        "start": 4,
+        "length": 0,
+        "replacement": "\n10. ",
+        "selection": [9, 0]
+      }
+    },
+    {
+      "name": "enter-continue-task",
+      "text": "- [x] a\n",
+      "selection": [7, 0],
+      "command": "enter",
+      "edit": {
+        "start": 7,
+        "length": 0,
+        "replacement": "\n- [ ] ",
+        "selection": [14, 0]
+      }
+    },
+    {
+      "name": "enter-continue-quote",
+      "text": "> a\n",
+      "selection": [3, 0],
+      "command": "enter",
+      "edit": {
+        "start": 3,
+        "length": 0,
+        "replacement": "\n> ",
+        "selection": [6, 0]
+      }
+    },
+    {
+      "name": "enter-exit-empty-item",
+      "text": "- a\n- ",
+      "selection": [6, 0],
+      "command": "enter",
+      "edit": {
+        "start": 4,
+        "length": 2,
+        "replacement": "",
+        "selection": [4, 0]
+      }
+    },
+    {
+      "name": "enter-in-code-block",
+      "text": "```\n- a\n```\n",
+      "selection": [7, 0],
+      "command": "enter",
+      "edit": null
+    },
+    {
+      "name": "enter-plain",
+      "text": "plain text\n",
+      "selection": [10, 0],
+      "command": "enter",
+      "edit": null
+    },
+    {
+      "name": "tab-list",
+      "text": "- a\n",
+      "selection": [3, 0],
+      "command": "tab",
+      "edit": {
+        "start": 0,
+        "length": 0,
+        "replacement": "  ",
+        "selection": [5, 0]
+      }
+    },
+    {
+      "name": "shifttab-list",
+      "text": "  - a\n",
+      "selection": [5, 0],
+      "command": "shiftTab",
+      "edit": {
+        "start": 0,
+        "length": 2,
+        "replacement": "",
+        "selection": [3, 0]
+      }
+    },
+    {
+      "name": "tab-plain",
+      "text": "plain\n",
+      "selection": [5, 0],
+      "command": "tab",
+      "edit": null
+    },
+    {
+      "name": "bold-wrap",
+      "text": "make bold\n",
+      "selection": [5, 4],
+      "command": "bold",
+      "edit": {
+        "start": 5,
+        "length": 4,
+        "replacement": "**bold**",
+        "selection": [7, 4]
+      }
+    },
+    {
+      "name": "bold-unwrap",
+      "text": "**bold**\n",
+      "selection": [2, 4],
+      "command": "bold",
+      "edit": {
+        "start": 0,
+        "length": 8,
+        "replacement": "bold",
+        "selection": [0, 4]
+      }
+    },
+    {
+      "name": "italic-empty",
+      "text": "say \n",
+      "selection": [4, 0],
+      "command": "italic",
+      "edit": {
+        "start": 4,
+        "length": 0,
+        "replacement": "**",
+        "selection": [5, 0]
+      }
+    },
+    {
+      "name": "code-wrap",
+      "text": "use x here\n",
+      "selection": [4, 1],
+      "command": "code",
+      "edit": {
+        "start": 4,
+        "length": 1,
+        "replacement": "`x`",
+        "selection": [5, 1]
+      }
+    },
+    {
+      "name": "toggle-task-unchecked",
+      "text": "- [ ] a\n",
+      "selection": [7, 0],
+      "command": "toggleTask",
+      "at": 2,
+      "edit": {
+        "start": 2,
+        "length": 3,
+        "replacement": "[x]",
+        "selection": [7, 0]
+      }
+    },
+    {
+      "name": "toggle-task-upper",
+      "text": "- [X] a\n",
+      "selection": [7, 0],
+      "command": "toggleTask",
+      "at": 2,
+      "edit": {
+        "start": 2,
+        "length": 3,
+        "replacement": "[ ]",
+        "selection": [7, 0]
+      }
+    },
+    {
+      "name": "no-trailing-newline",
+      "text": "* b",
+      "selection": [3, 0],
+      "command": "enter",
+      "edit": {
+        "start": 3,
+        "length": 0,
+        "replacement": "\n* ",
+        "selection": [6, 0]
+      }
+    },
+    {
+      "name": "enter-empty-item-caret-at-start",
+      "text": "- a\n- ",
+      "selection": [4, 0],
+      "command": "enter",
+      "edit": null
+    },
+    {
+      "name": "shifttab-plain",
+      "text": "plain\n",
+      "selection": [5, 0],
+      "command": "shiftTab",
+      "edit": null
+    }
+  ]
+}
