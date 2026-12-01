@@ -84,13 +84,19 @@ public enum NotesEditing {
     /// Wraps the selection in `marker` (`**`, `*` or `` ` ``), or unwraps it when it is already wrapped by exactly that
     /// marker, just outside or just inside the selection (a longer run of the marker's character, as `**` around an
     /// italic toggle, is not that marker). An empty selection gets the pair with the caret between, or loses an empty
-    /// pair around the caret. The selection stays on the same text.
+    /// pair around the caret. The selection stays on the same text. Leading and trailing spaces and tabs of the
+    /// selection (a double-click takes a word with its trailing space) stay outside the markers; an all-space selection
+    /// acts as an empty one at its start.
     public static func toggleWrap(_ text: String, selection: NSRange, marker: String) -> Edit? {
         let u = Array(text.utf16)
         let mk = Array(marker.utf16)
         guard isValid(u, selection), let c = mk.first else { return nil }
-        let (start, length, m) = (selection.location, selection.length, mk.count)
-        let end = start + length
+        var start = selection.location, end = NSMaxRange(selection)
+        while start < end, u[start] == Unit.space || u[start] == Unit.tab { start += 1 }
+        while end > start, u[end - 1] == Unit.space || u[end - 1] == Unit.tab { end -= 1 }
+        if start == end { (start, end) = (selection.location, selection.location) }
+        let (length, m) = (end - start, mk.count)
+        let inner = NSRange(location: start, length: length)
         if start >= m, end + m <= u.count, has(u, start - m, mk), has(u, end, mk),
            start - m == 0 || u[start - m - 1] != c, end + m == u.count || u[end + m] != c {
             return Edit(range: NSRange(location: start - m, length: length + 2 * m), replacement: string(u, start, end),
@@ -98,10 +104,10 @@ public enum NotesEditing {
         }
         if length >= 2 * m, has(u, start, mk), has(u, end - m, mk),
            length == 2 * m || (u[start + m] != c && u[end - m - 1] != c) {
-            return Edit(range: selection, replacement: string(u, start + m, end - m),
+            return Edit(range: inner, replacement: string(u, start + m, end - m),
                         selection: NSRange(location: start, length: length - 2 * m))
         }
-        return Edit(range: selection, replacement: marker + string(u, start, end) + marker,
+        return Edit(range: inner, replacement: marker + string(u, start, end) + marker,
                     selection: NSRange(location: start + m, length: length))
     }
 

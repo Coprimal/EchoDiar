@@ -34,9 +34,16 @@ namespace EchoDiar.App.Views;
 /// </summary>
 public sealed partial class NotesMarkdownEditor : RichEditBox
 {
-    /// <summary>The font of code; RichEdit takes one face name, not a fallback list (MarkdownView's "Cascadia Mono, Consolas").</summary>
+    /// <summary>
+    /// The font of code; RichEdit takes one face name, not a fallback list (MarkdownView's "Cascadia Mono, Consolas"):
+    /// Cascadia Mono when installed for all users or for this one, else Consolas.
+    /// </summary>
     private static readonly string CodeFont =
-        File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "CascadiaMono.ttf")) ? "Cascadia Mono" : "Consolas";
+        File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "CascadiaMono.ttf"))
+        || File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Microsoft", "Windows", "Fonts", "CascadiaMono.ttf"))
+            ? "Cascadia Mono"
+            : "Consolas";
 
     /// <summary>A wrapped quote line's indent per quote level, in DIPs (macOS 12 pt).</summary>
     private const double QuoteIndent = 12;
@@ -75,6 +82,9 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
     /// <summary>The caret and the look the typing format was last set for.</summary>
     private (int Caret, Look Look)? _typingFormat;
 
+    /// <summary>The story's text ends with RichEdit's final paragraph mark (found at each load; true until then).</summary>
+    private bool _finalMark = true;
+
     /// <summary>The editor changes its own text, selection or formats: the events that raises are not the user's.</summary>
     private bool _styling;
 
@@ -104,7 +114,11 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
             _composing = false;
             Sync(NotesUndoKind.Typing);
         };
-        GotFocus += (_, _) => Sync(NotesUndoKind.Typing);
+        GotFocus += (_, _) =>
+        {
+            Sync(NotesUndoKind.Typing);
+            LogCodeFont("focus");
+        };
         LostFocus += (_, _) => Sync(NotesUndoKind.Typing);
         Paste += OnPaste;
         PreviewKeyDown += OnPreviewKeyDown;
@@ -131,6 +145,9 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         try
         {
             Document.SetText(TextSetOptions.None, text);
+            // Whether the story's text ends with RichEdit's final paragraph mark, which is not the notes': reading back
+            // the text just set tells, so the round trip stays byte for byte.
+            _finalMark = AppViewModel.NormalizedNotes(StoryText()) != text;
             _defaults ??= Document.GetRange(0, 0).CharacterFormat.GetClone();
             Document.Selection.SetRange(0, 0);
             _parsed = null;
@@ -144,19 +161,34 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
             _styling = false;
         }
         Sync(null);
+        LogCodeFont("styled");
         // UndoLimit is 0, so this keeps nothing anyway; the history below is the editor's undo.
         Document.ClearUndoRedoHistory();
         _history.Reset(Snapshot(CurrentText()));
+        LogCodeFont("after story GetText");
+        ProbeDocumentGetText();
     }
 
     /// <summary>
-    /// The text with <c>\n</c> line breaks: RichEdit's text always ends with one extra <c>\r</c> (its final paragraph
-    /// mark), which is not the notes'.
+    /// The text with <c>\n</c> line breaks, without RichEdit's final paragraph mark (one extra <c>\r</c>, see
+    /// <see cref="_finalMark"/>).
     /// </summary>
     internal string CurrentText()
     {
-        Document.GetText(TextGetOptions.None, out var raw);
-        return AppViewModel.NormalizedNotes(raw.EndsWith('\r') ? raw[..^1] : raw);
+        var raw = StoryText();
+        return AppViewModel.NormalizedNotes(_finalMark && raw.EndsWith('\r') ? raw[..^1] : raw);
+    }
+
+    /// <summary>
+    /// The whole story's text, read through a range: the document's own GetText was reported to reset the font family
+    /// of styled runs (microsoft-ui-xaml issue 9757), which would undo the code font after every read.
+    /// </summary>
+    private string StoryText()
+    {
+        var story = Document.GetRange(0, 0);
+        story.Expand(TextRangeUnit.Story);
+        story.GetText(TextGetOptions.None, out var raw);
+        return raw;
     }
 
     // MARK: Sync
@@ -330,7 +362,10 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         if (look == Look.Code && end < parsed.Text.Length)
             Document.GetRange(end, end + 1).CharacterFormat.BackgroundColor = TextConstants.AutoColor;
         var (first, wrapped) = Indents(parsed, i);
-        whole.ParagraphFormat.SetIndents(first - wrapped, wrapped, 0);
+        // A paragraph that stops being a bullet, or that Enter split from one, keeps its list format until here.
+        var paragraph = whole.ParagraphFormat;
+        paragraph.ListType = MarkerType.None;
+        paragraph.SetIndents(first - wrapped, wrapped, 0);
 
         for (var s = parsed.FirstSpan[i]; s < parsed.FirstSpan[i + 1]; s++)
         {
@@ -383,19 +418,37 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
             var task = marker.Display == MarkerDisplay.Task;
             format.ForegroundColor = task ? _palette.Accent : _palette.Secondary;
             if (task) format.Name = CodeFont;
-            if (marker.Display is MarkerDisplay.Hidden or MarkerDisplay.Bullet) format.Hidden = FormatEffect.Off;
-            if (revealed) continue;
-            if (marker.Display == MarkerDisplay.Hidden) format.Hidden = FormatEffect.On;
-            // Bullets: RichEdit has no glyph substitution. A ParagraphFormat.ListType bullet with the raw marker hidden
-            // is not known to render (its glyph may take the format of the paragraph's first character, the hidden
-            // marker), so off the caret's block the raw marker stays, dimmed, with only its space hidden. The Windows
-            // gate decides whether a ListType "•" replaces it.
-            else if (marker.Display == MarkerDisplay.Bullet && marker.Length > 1)
-            {
-                var space = marker.Start + marker.Length - 1;
-                Document.GetRange(space, space + 1).CharacterFormat.Hidden = FormatEffect.On;
-            }
+            if (marker.Display == MarkerDisplay.Bullet) StyleBullet(parsed, i, marker, revealed);
+            else if (marker.Display == MarkerDisplay.Hidden) format.Hidden = revealed ? FormatEffect.Off : FormatEffect.On;
         }
+    }
+
+    /// <summary>
+    /// A bullet item's "•" (RichEdit has no glyph substitution): off the revealed blocks, its indentation and "- " are
+    /// hidden and the paragraph is a bulleted list paragraph, indented by the hidden indentation's width, its wrapped
+    /// lines lined up after the "•". On a revealed block, the raw "- " shows (dimmed) with no list format. List bullets
+    /// are drawn by RichEdit and are not text: the text read back (without TextGetOptions.IncludeNumbering) has none.
+    /// </summary>
+    private void StyleBullet(ParsedNotes parsed, int i, LiveMarker marker, bool revealed)
+    {
+        var block = parsed.Result.Blocks[i];
+        var leading = parsed.Text[block.Start..marker.Start];
+        Document.GetRange(block.Start, marker.Start + marker.Length).CharacterFormat.Hidden =
+            revealed ? FormatEffect.Off : FormatEffect.On;
+        var paragraph = Document.GetRange(block.Start, Math.Min(block.Start + block.Length + 1, parsed.Text.Length + 1)).ParagraphFormat;
+        if (revealed)
+        {
+            var width = PrefixWidth(leading, "- ", taskBox: false);
+            paragraph.ListType = MarkerType.None;
+            paragraph.SetIndents(-width, width, 0);
+            return;
+        }
+        var indent = PrefixWidth(leading, "", taskBox: false);
+        var tab = PrefixWidth("", "• ", taskBox: false);
+        paragraph.ListType = MarkerType.Bullet;
+        paragraph.ListStyle = MarkerStyle.Plain;
+        paragraph.ListTab = tab;
+        paragraph.SetIndents(-tab, indent + tab, 0);
     }
 
     /// <summary>A block's own look, before its spans and markers.</summary>
@@ -478,9 +531,9 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
     }
 
     /// <summary>
-    /// The width, in points, of a list item's text before its content as it shows off the caret's block: its
-    /// indentation, then "-" (its space hidden), the task box or the number with its "." or ")" and space, measured as
-    /// that many 9s (at most <see cref="IndentDigits"/>).
+    /// The width, in points, of a list item's text before its content: its indentation, then "- " (a bullet's as it
+    /// shows on the caret's block; off it, <see cref="StyleBullet"/> indents the "•"), the task box or the number with
+    /// its "." or ")" and space, measured as that many 9s (at most <see cref="IndentDigits"/>).
     /// </summary>
     private float ListIndent(ParsedNotes parsed, LiveBlock block)
     {
@@ -489,7 +542,7 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         while (j < end && text[j] is ' ' or '\t') j++;
         var leading = text[block.Start..j];
         string marker;
-        if (block.Kind == LiveBlockKind.BulletItem) marker = "-";
+        if (block.Kind == LiveBlockKind.BulletItem) marker = "- ";
         else if (block.Kind == LiveBlockKind.TaskItem) marker = "[ ] ";
         else
         {
@@ -498,12 +551,22 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
             // The parser guarantees the "." or ")" and the space after the digits.
             marker = new string('9', Math.Min(k - j, IndentDigits)) + text[k] + " ";
         }
-        var key = block.Kind + leading + marker;
+        return PrefixWidth(leading, marker, taskBox: block.Kind == LiveBlockKind.TaskItem);
+    }
+
+    /// <summary>
+    /// The width, in points, of <paramref name="leading"/> then <paramref name="marker"/> in the body font (with
+    /// <paramref name="taskBox"/>, a task box in the code font and a space instead of the marker).
+    /// </summary>
+    private float PrefixWidth(string leading, string marker, bool taskBox)
+    {
+        if (leading.Length == 0 && marker.Length == 0 && !taskBox) return 0;
+        var key = (taskBox ? "task|" : "|") + leading + "|" + marker;
         if (_indents.TryGetValue(key, out var width)) return width;
         if (_indents.Count >= MaxIndents) _indents.Clear();
         var measure = new TextBlock { FontFamily = new FontFamily(_defaults!.Name), FontSize = FontSize };
         measure.Inlines.Add(new Run { Text = leading });
-        if (block.Kind == LiveBlockKind.TaskItem)
+        if (taskBox)
         {
             measure.Inlines.Add(new Run { Text = "[ ]", FontFamily = new FontFamily(CodeFont) });
             measure.Inlines.Add(new Run { Text = " " });
@@ -796,6 +859,60 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         {
             System.Diagnostics.Debug.WriteLine($"EchoDiar: could not open a link: {e.GetType().Name}");
         }
+    }
+
+    // MARK: TEMPORARY code font diagnostic
+
+    // TEMPORARY (Windows gate diagnostic for the code font that never showed; remove once the gate has read it): appends
+    // to %LOCALAPPDATA%\EchoDiar\Logs\notes-font.log the code font name, the box's default font name and the font name
+    // read back from the first code character, after the load's styling, after a read of the text, after the
+    // document's own GetText (restyled again if that changed the name) and on each focus.
+
+    /// <summary>TEMPORARY: one diagnostic line (see above); never throws.</summary>
+    private void LogCodeFont(string when)
+    {
+        try
+        {
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EchoDiar", "Logs",
+                "notes-font.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var at = CodeProbe();
+            File.AppendAllText(path, $"{DateTimeOffset.Now:O} {when} codeFont={CodeFont} default={_defaults?.Name} "
+                + $"at={at} name={(at is { } p ? Document.GetRange(p, p + 1).CharacterFormat.Name : "-")} finalMark={_finalMark}{Environment.NewLine}");
+        }
+        catch (Exception)
+        {
+            // A diagnostic line is never worth a failure.
+        }
+    }
+
+    /// <summary>TEMPORARY: whether the document's own GetText resets the code font (microsoft-ui-xaml issue 9757).</summary>
+    private void ProbeDocumentGetText()
+    {
+        if (CodeProbe() is not { } at) return;
+        var before = Document.GetRange(at, at + 1).CharacterFormat.Name;
+        Document.GetText(TextGetOptions.None, out _);
+        LogCodeFont("after Document.GetText");
+        if (Document.GetRange(at, at + 1).CharacterFormat.Name != before) RestyleAll();
+    }
+
+    /// <summary>TEMPORARY: the first character styled in the code font (a task box, a code span or a code block).</summary>
+    private int? CodeProbe()
+    {
+        if (_parsed is not { } parsed) return null;
+        foreach (var marker in parsed.Result.Markers)
+        {
+            if (marker.Display == MarkerDisplay.Task) return marker.Start;
+        }
+        foreach (var span in parsed.Result.Spans)
+        {
+            if (span.Kind == LiveSpanKind.Code && span.Length > 0) return span.Start;
+        }
+        foreach (var block in parsed.Result.Blocks)
+        {
+            if (block.Kind == LiveBlockKind.CodeBlock && block.Length > 0) return block.Start;
+        }
+        return null;
     }
 
     // MARK: Types

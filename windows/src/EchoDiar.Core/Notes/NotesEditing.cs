@@ -78,12 +78,19 @@ public static class NotesEditing
     /// Wraps the selection in <paramref name="marker"/> (<c>**</c>, <c>*</c> or <c>`</c>), or unwraps it when it is
     /// already wrapped by exactly that marker, just outside or just inside the selection (a longer run of the marker's
     /// character, as <c>**</c> around an italic toggle, is not that marker). An empty selection gets the pair with the
-    /// caret between, or loses an empty pair around the caret. The selection stays on the same text.
+    /// caret between, or loses an empty pair around the caret. The selection stays on the same text. Leading and
+    /// trailing spaces and tabs of the selection (a double-click takes a word with its trailing space) stay outside the
+    /// markers; an all-space selection acts as an empty one at its start.
     /// </summary>
     public static NotesEdit? ToggleWrap(string text, int selStart, int selLength, string marker)
     {
         if (!IsValid(text, selStart, selLength) || marker.Length == 0) return null;
-        var (m, end, c) = (marker.Length, selStart + selLength, marker[0]);
+        var (start, end) = (selStart, selStart + selLength);
+        while (start < end && text[start] is ' ' or '\t') start++;
+        while (end > start && text[end - 1] is ' ' or '\t') end--;
+        if (start == end) end = start = selStart;
+        (selStart, selLength) = (start, end - start);
+        var (m, c) = (marker.Length, marker[0]);
         if (selStart >= m && end + m <= text.Length && Has(text, selStart - m, marker) && Has(text, end, marker)
             && (selStart - m == 0 || text[selStart - m - 1] != c) && (end + m == text.Length || text[end + m] != c))
             return new NotesEdit(selStart - m, selLength + 2 * m, text.Substring(selStart, selLength), selStart - m, selLength);
