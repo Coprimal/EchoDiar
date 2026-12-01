@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-01
+
+### Changed
+
+- The bar that shows while several conversations are selected is a strip under the sidebar header, with a line below it and plain text, instead of a card that looked like an entry. It slides down when it appears and up when it goes (macOS and Windows).
+- A grip sits on its own band between the video and the transcript, to show that the split can be dragged (macOS and Windows).
+
 ## [1.8.1] - 2026-12-01
 
 ### Added
