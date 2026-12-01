@@ -288,6 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     /// The Chat tab of the open conversation's AI panel, with the cursor in its question.
     @objc private func openChat() {
+        guard !notesTookKeyEquivalent() else { return }
         model.requestChat()
         showMainWindow()
     }
@@ -315,7 +316,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc private func checkForUpdates() { updater.checkForUpdates() }
 
-    @objc private func toggleSidebar() { model.toggleSidebar() }
+    @objc private func toggleSidebar() {
+        guard !notesTookKeyEquivalent() else { return }
+        model.toggleSidebar()
+    }
+
+    /// ⌘I and ⌘B typed in the notes editor format its text: a menu that sees the key before the editor hands it over.
+    private func notesTookKeyEquivalent() -> Bool {
+        guard let event = NSApp.currentEvent, event.type == .keyDown,
+              let notes = NSApp.keyWindow?.firstResponder as? NotesMarkdownTextView else { return false }
+        return notes.performKeyEquivalent(with: event)
+    }
 
     /// Focuses the sidebar search of the current page (conversations, or settings on the Settings page).
     @objc private func showSearch() {

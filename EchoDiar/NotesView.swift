@@ -76,8 +76,9 @@ struct NotesEditor: View {
     }
 }
 
-/// Plain text in a scroll view, `inset` from its edges inside it (SwiftUI's `TextEditor` has no such inset on macOS:
-/// padding it moves its scroll bar in too). Typing writes `text`; a new `text` from outside replaces what shows.
+/// The notes' Markdown, styled as it is typed (`NotesMarkdownTextView`), in a scroll view, `inset` from its edges
+/// inside it (SwiftUI's `TextEditor` has no such inset on macOS: padding it moves its scroll bar in too). Typing writes
+/// `text`; a new `text` from outside replaces what shows.
 private struct NotesTextView: NSViewRepresentable {
     @Binding var text: String
     let inset: CGFloat
@@ -85,12 +86,38 @@ private struct NotesTextView: NSViewRepresentable {
     let scrollerInset: CGFloat
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSTextView.scrollableTextView()
+        // TextKit 1, which the live preview's styling and hidden markers need.
+        let storage = NSTextStorage()
+        let layoutManager = NSLayoutManager()
+        storage.addLayoutManager(layoutManager)
+        let container = NSTextContainer(containerSize: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        layoutManager.addTextContainer(container)
+        let textView = NotesMarkdownTextView(frame: .zero, textContainer: container)
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.minSize = .zero
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        let scrollView = NSScrollView()
+        scrollView.hasVerticalScroller = true
         scrollView.drawsBackground = false
         scrollView.autohidesScrollers = true
-        let textView = scrollView.documentView as! NSTextView
+        scrollView.documentView = textView
         textView.isRichText = false
+        textView.usesFontPanel = false
+        textView.usesRuler = false
         textView.allowsUndo = true
+        // What is typed is what `notes.md` holds: no smart quotes or dashes, replacements, corrections, detected links
+        // or images (spell checking only underlines).
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.isAutomaticSpellingCorrectionEnabled = false
+        textView.isAutomaticLinkDetectionEnabled = false
+        textView.isAutomaticDataDetectionEnabled = false
+        textView.importsGraphics = false
+        textView.allowsImageEditing = false
         textView.drawsBackground = false
         textView.font = .preferredFont(forTextStyle: .body)
         textView.textColor = .labelColor
@@ -117,6 +144,9 @@ private struct NotesTextView: NSViewRepresentable {
             guard let textView = notification.object as? NSTextView else { return }
             text.wrappedValue = textView.string
         }
+
+        /// Links open only with ⌘-click (`NotesMarkdownTextView`), never through the text system.
+        func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool { true }
     }
 }
 
