@@ -1094,15 +1094,17 @@ final class AppModel {
     }
 
     /// The recording panel's "Live with <Provider> realtime": the default cloud engine's `liveRealtimeConsent` while
-    /// the current recording shows no live transcript and its settings would start none (auto-transcribe and
-    /// "Transcribe while recording" on, the recording not "screen only", the live source off, realtime waiting for a
-    /// consent, or a local model with none installed). nil otherwise, also while a recording starts (nothing to attach
-    /// to yet) and when the provider has no realtime.
+    /// the current recording (running or paused) shows no live transcript, with auto-transcribe and "Transcribe while
+    /// recording" on and the recording not "screen only", whatever the live source: Settings applies only from the
+    /// next recording, so one picked there meanwhile (realtime included) starts nothing now and the offer stays.
+    /// With no recording, only when the settings would start none (the live source off, realtime waiting for a
+    /// consent, or a local model with none installed). nil otherwise, also while a recording starts (nothing to
+    /// attach to yet) and when the provider has no realtime.
     var liveRealtimeOffer: LiveRealtimeConsent? {
         guard !isStarting, recordingCaptions == nil, recordingTranscriber == nil,
               RecordingSession.autoTranscribes(skips: currentRecordingSkipsTranscription, settings: settings),
               settings.transcribeWhileRecording, let config = defaultCloudConfig,
-              settings.cloudLiveSource == .off || cloudLiveBlock != nil
+              settings.cloudLiveSource == .off || cloudLiveBlock != nil || isRecording
         else { return nil }
         return liveRealtimeConsent(for: config)
     }

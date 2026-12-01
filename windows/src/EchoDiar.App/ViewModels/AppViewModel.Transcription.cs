@@ -836,8 +836,10 @@ public sealed partial class AppViewModel
 
     /// <summary>
     /// The recording page's "Live with &lt;Provider&gt; realtime" (macOS <c>liveRealtimeOffer</c>): the default cloud
-    /// engine's <see cref="LiveRealtimeConsentFor"/> while the current recording shows no live transcript and its settings
-    /// would start none (auto-transcribe and "Transcribe while recording" on, the recording not "screen only", the live
+    /// engine's <see cref="LiveRealtimeConsentFor"/> while the current recording (running or paused) shows no live
+    /// transcript, with auto-transcribe and "Transcribe while recording" on and the recording not "screen only", whatever
+    /// the live source: Settings applies only from the next recording, so one picked there meanwhile (realtime included)
+    /// starts nothing now and the offer stays. With no recording, only when the settings would start none (the live
     /// source off, realtime waiting for a consent, or a local model with none installed). Null otherwise, also while a
     /// recording starts (nothing to attach to yet) and when the provider has no realtime.
     /// </summary>
@@ -849,7 +851,7 @@ public sealed partial class AppViewModel
             if (IsStarting || RecordingCaptions is not null || _recordingTranscriber is not null
                 || !RecordingSession.AutoTranscribes(_recordingSkipsTranscription, settings) || !settings.TranscribeWhileRecording
                 || DefaultCloudConfig is not { } config
-                || (settings.CloudLiveSource != CloudLiveSource.Off && CurrentCloudLiveBlock is null))
+                || (settings.CloudLiveSource != CloudLiveSource.Off && CurrentCloudLiveBlock is null && !IsRecording))
             {
                 return null;
             }
