@@ -733,16 +733,16 @@ struct TranscriptView: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 16)
             }
-            // The chips' bottom padding plus the text's top inset is the space above the chips (12), at the top of the
-            // text; scrolled, the text stops `bottomPadding` below the chips.
+            // The chips' bottom padding is the space above them (12), and the text has no top inset under them: at the
+            // top or scrolled, the text starts 12 pt below the chips.
             MomentsBar(folder: conversation.folder, model: model, help: "Play from this moment",
-                       topPadding: showsVersionMenu ? 8 : 12, bottomPadding: 6, shown: $momentsShown,
+                       topPadding: showsVersionMenu ? 8 : 12, bottomPadding: 12, shown: $momentsShown,
                        onSelect: showMoment)
             Group {
                 if let shownText, shownTranscript?.segments.isEmpty == false {
                     TranscriptTextView(text: shownText, playback: playback, scrollTarget: $scrollTarget,
                                        matches: searchMatches, currentMatch: searchMatches.isEmpty ? nil : searchIndex,
-                                       topInset: momentsShown ? 6 : nil)
+                                       topInset: momentsShown ? 0 : nil)
                 } else if loading {
                     ProgressView()
                 } else {
