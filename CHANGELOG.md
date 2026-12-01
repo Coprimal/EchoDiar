@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-01
+
+### Added
+
+- Live realtime from the recording panel: start a realtime live transcript while recording (macOS and Windows).
+- EchoDiar runs on Intel Macs as well as Apple silicon. On Intel the Qwen3 transcription model and MLX are not offered, and the other providers work as before (macOS).
+
+### Changed
+
+- The video pane is black edge to edge, like the recording-off frame, and the notes panel sits edge to edge on the input surface with the scroll bar flush right (macOS and Windows).
+
+### Fixed
+
+- Undo and Redo are in the Edit menu, so ⌘Z and ⇧⌘Z work (macOS).
+- The transcript starts a clear gap below the moments chips, also while it is scrolled (macOS).
+- The realtime offer stays available when a recording has no live transcript (macOS and Windows).
+
 ## [1.8.0] - 2026-11-30
 
 ### Added
