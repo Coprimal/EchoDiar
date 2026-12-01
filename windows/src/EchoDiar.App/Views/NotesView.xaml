@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The Notes tab of the conversation's AI panel and of the recording page's panel (macOS NotesView.swift with its
-    NotesEditor): the user's own notes (notes.md), which the next summary takes into account, as plain text in a
-    multi-line text box with a hint while it is empty. Until notes.md is read, a placeholder of the same shape stands in
+    NotesEditor): the user's own notes (notes.md), which the next summary takes into account, as plain Markdown in a
+    live-preview editor (NotesMarkdownEditor, a RichEditBox) with a hint while it is empty. Until notes.md is read, a placeholder of the same shape stands in
     for the editor, its ring faded in only once that takes 150 ms; a notes.md that exists but cannot be read shows why
     instead of the editor. Fluent theme resources (Light and Dark).
 -->
@@ -10,7 +10,8 @@
     x:Class="EchoDiar.App.Views.NotesView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:EchoDiar.App">
+    xmlns:local="using:EchoDiar.App"
+    xmlns:views="using:EchoDiar.App.Views">
 
     <UserControl.Resources>
         <!-- The text box's own surface (Fluent TextBox: control fill, control stroke, control corners). -->
@@ -23,13 +24,20 @@
     </UserControl.Resources>
 
     <Grid>
-        <!-- The editor, once notes.md is read (or at once for the recording): Enter starts a new line. -->
-        <TextBox
+        <!--
+            The editor, once notes.md is read (or at once for the recording): Enter starts a new line. Its formatting is
+            the Markdown's own (NotesMarkdownEditor): the built-in formatting keys, spell check and text prediction are off,
+            so nothing changes the text the user typed.
+        -->
+        <views:NotesMarkdownEditor
             x:Name="NotesBox"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Stretch"
             AcceptsReturn="True"
             AutomationProperties.Name="{local:T Text='Notes'}"
+            DisabledFormattingAccelerators="All"
+            IsSpellCheckEnabled="False"
+            IsTextPredictionEnabled="False"
             PlaceholderText="{local:T Text='Your notes. The next summary takes them into account.'}"
             ScrollViewer.VerticalScrollBarVisibility="Auto"
             TextWrapping="Wrap"

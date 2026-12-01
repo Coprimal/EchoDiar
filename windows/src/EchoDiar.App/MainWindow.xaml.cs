@@ -633,7 +633,7 @@ public sealed partial class MainWindow : Window
     {
         if (_closing || _model.IsCapturingHotKey || PopupOpen()) return false;
         var focused = RootGrid.XamlRoot is { } root ? FocusManager.GetFocusedElement(root) : null;
-        if (plain && focused is TextBox) return false;
+        if (plain && InTextInput(focused)) return false;
         var route = _model.Route.Kind;
         switch (action)
         {

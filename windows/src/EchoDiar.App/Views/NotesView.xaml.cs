@@ -15,9 +15,11 @@ namespace EchoDiar.App.Views;
 /// typed for. A <c>notes.md</c> that exists but cannot be read is never edited: a message replaces the editor. For the
 /// recording (<see cref="ShowRecording"/>, the recording page) the editor shows at once with
 /// <see cref="AppViewModel.RecordingNotes"/>, which waits in the model for the recording's folder. <see cref="Detach"/>
-/// (the tab, the conversation or the page goes away) writes what was typed at once. The text box breaks lines with
-/// <c>\r</c>: every text is compared and handed over with <c>\n</c> (<see cref="AppViewModel.NormalizedNotes"/>). Its
-/// host makes one when the tab shows and detaches it when the tab goes, as the recording's chat.
+/// (the tab, the conversation or the page goes away) writes what was typed at once. The editor is a RichEditBox showing
+/// the Markdown as a live preview (<see cref="NotesMarkdownEditor"/>, which also keeps its undo); it breaks lines with
+/// <c>\r</c>: every text is compared and handed over with <c>\n</c> (<see cref="NotesMarkdownEditor.CurrentText"/>), so
+/// a change of formatting alone is never an edit. Its host makes one when the tab shows and detaches it when the tab
+/// goes, as the recording's chat.
 /// </summary>
 public sealed partial class NotesView : UserControl
 {
@@ -115,10 +117,11 @@ public sealed partial class NotesView : UserControl
     private void ShowEditor(string notes)
     {
         _text = AppViewModel.NormalizedNotes(notes);
-        // Raises TextChanged later, with the same text once normalized: no edit.
-        NotesBox.Text = _text;
-        // Undo must never take the editor back before the load (an empty box), which would save over the notes.
-        NotesBox.ClearUndoRedoHistory();
+        // Raises TextChanged later (several times, as it styles), with the same text once normalized: no edit. Undo never
+        // takes the editor back before this text (an empty box), which would save over the notes.
+        NotesBox.Load(_text);
+        // What the editor gives back is what later changes are compared with, so a load alone is never an edit.
+        _text = NotesBox.CurrentText();
         _editable = true;
         ShowPane(NotesBox);
     }
@@ -139,7 +142,7 @@ public sealed partial class NotesView : UserControl
     private void OnTextChanged()
     {
         if (!_editable || _model is not { IsClosing: false } model) return;
-        var text = AppViewModel.NormalizedNotes(NotesBox.Text);
+        var text = NotesBox.CurrentText();
         if (text == _text) return;
         _text = text;
         if (_recording) model.EditRecordingNotes(text);

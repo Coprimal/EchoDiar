@@ -23,7 +23,7 @@
 - **Screen recording** (macOS; Windows in Beta): a display, a window or a region, as a small video beside the transcript.
 - **Transcribe on device** (WhisperKit, Parakeet, Qwen3-ASR, Apple Speech) with speakers and live captions, or with a cloud provider of your choice.
 - **AI summaries and chat** with local or cloud models; answers cite timestamps you can click.
-- **Notes, moments and templates**: your own notes and marked moments next to the transcript, summary templates with checkable action items, saved chat prompts, and export to Markdown, PDF or SRT.
+- **Notes, moments and templates**: your own notes, formatted as Markdown while you type, and marked moments next to the transcript, summary templates with checkable action items, saved chat prompts, and export to Markdown, PDF or SRT.
 - **External access** (off by default): a read-only MCP server for AI apps such as Claude Desktop, `echodiar://` links, and App Intents on macOS.
 - **Meeting detection and calendar triggers** that offer to record and stop when the call ends.
 - **A searchable library** with auto-delete, global shortcuts (⌥⌘R, ⌥⌘P) and automatic updates.
