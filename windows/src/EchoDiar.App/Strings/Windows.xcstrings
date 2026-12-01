@@ -3217,36 +3217,6 @@
         }
       }
     },
-    "Redo" : {
-      "comment" : "Windows only: Views/HotKeyRecorder.cs.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rehacer"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Rétablir"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Làm lại"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重做"
-          }
-        }
-      }
-    },
     "Resize" : {
       "comment" : "Windows only: Views/ConversationView.xaml (the accessible name of the gap that resizes the transcript and the AI panel).",
       "extractionState" : "manual",
@@ -5097,36 +5067,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已由你的组织打开。"
-          }
-        }
-      }
-    },
-    "Undo" : {
-      "comment" : "Windows only: Views/HotKeyRecorder.cs.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deshacer"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Annuler"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Hoàn tác"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤销"
           }
         }
       }
