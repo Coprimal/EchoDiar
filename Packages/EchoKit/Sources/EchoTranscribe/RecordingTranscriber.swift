@@ -36,7 +36,7 @@ import Synchronization
 /// `displayOnly` makes the chunk path display only too (a local live transcript while a cloud engine writes the
 /// transcript after Stop): `finish()` then cancels and returns nil at once, as for Apple Speech.
 ///
-/// Cloud realtime (`init(realtime:engineID:displayOnly:language:)`) streams both channels to the default cloud
+/// Cloud realtime (`init(realtime:engineID:displayOnly:startSample:language:)`) streams both channels to the default cloud
 /// provider through a `RealtimeLiveStream`: its partials become the speaker's tentative text and its finals lines, as
 /// for Apple Speech. `.loading` until a channel's socket is live; `Snapshot.reconnecting` and
 /// `Snapshot.realtimeFailure` tell the rest. Display only, `finish()` cancels the stream at once and returns nil;
@@ -229,8 +229,12 @@ public actor RecordingTranscriber {
     /// (`CloudTranscription.engineID(providerID:)` of the stream's provider). `displayOnly` (the realtime result is
     /// not the transcript) cancels the stream at Stop and returns nil; else `finish()` drains it and returns the
     /// prior. `language` as for the other init, read per block. No model gate, no idle release, no constrained deferral.
+    /// `startSample` is the file position of the first block, in 16 kHz samples per channel: 0 when attached before
+    /// the recording starts, else the writer's `framesWritten` at the attach (`RecordingEngine.attachLiveSink`), which
+    /// counts 16 kHz frames of one sample per channel, the same unit (only `Int64` there), so the stream's times are
+    /// file times. A late start is display only: its prior would miss the audio before the attach.
     public init(
-        realtime stream: RealtimeLiveStream, engineID: String, displayOnly: Bool,
+        realtime stream: RealtimeLiveStream, engineID: String, displayOnly: Bool, startSample: Int = 0,
         language: @escaping @Sendable () -> String?
     ) {
         entry = nil
@@ -241,7 +245,7 @@ public actor RecordingTranscriber {
         deferWhenConstrained = false
         vocabulary = Vocabulary([])
         self.language = language
-        buffer = Mutex(Buffer(maxChunkSeconds: Self.liveMaxChunkSeconds))
+        buffer = Mutex(Buffer(maxChunkSeconds: Self.liveMaxChunkSeconds, startSample: startSample))
         (updates, updatesContinuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
         (wake, wakeContinuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
         snapshot = Snapshot(state: .loading, source: .cloudRealtime, displayOnly: displayOnly)
@@ -936,6 +940,7 @@ public actor RecordingTranscriber {
         let maxQueuedSamples: Int
         var queue: [Item] = []
         var queuedSamples = 0
+        /// File position, per channel, of the next block: from the init's `startSample` (a late realtime attach).
         var samplesSeen = 0
         /// The session loaded once; until then `finish()` has nothing to wait for.
         var loaded = false
@@ -952,9 +957,11 @@ public actor RecordingTranscriber {
         init(
             maxChunkSeconds: Int, shortPauseMinSeconds: Int = SpeechChunker.shortPauseMinSeconds,
             shortPauseFrames: Int = SpeechChunker.shortPauseFrames,
-            maxQueuedSamples: Int = RecordingTranscriber.maxQueuedSeconds * RecordingTranscriber.sampleRate
+            maxQueuedSamples: Int = RecordingTranscriber.maxQueuedSeconds * RecordingTranscriber.sampleRate,
+            startSample: Int = 0
         ) {
             self.maxQueuedSamples = maxQueuedSamples
+            samplesSeen = startSample
             let mic = Channel(chunker: SpeechChunker(maxChunkSeconds: maxChunkSeconds,
                                                      shortPauseMinSeconds: shortPauseMinSeconds,
                                                      shortPauseFrames: shortPauseFrames))

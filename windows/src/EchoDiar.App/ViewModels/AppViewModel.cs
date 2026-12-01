@@ -1071,7 +1071,15 @@ public sealed partial class AppViewModel : ObservableObject
                     _services.Engine.Resume();
                 }
             });
-            if (state == RecordingEngine.State.Paused) _screen.Resume();
+            if (state == RecordingEngine.State.Paused)
+            {
+                _screen.Resume();
+            }
+            else if (_recordingTranscriber is { } late && !ReferenceEquals(late, transcriber))
+            {
+                // Started mid-recording (StartLiveRealtimeNow) while the pause was on its way: its sockets close too.
+                await Task.Run(late.Flush);
+            }
         }
         catch (Exception e)
         {

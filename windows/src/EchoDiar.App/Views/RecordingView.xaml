@@ -384,6 +384,12 @@
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextAlignment="Center"
                         TextWrapping="Wrap" />
+                    <!-- "Live with <Provider> realtime", set in code: starts the cloud live transcript now, after its consent. -->
+                    <Button
+                        x:Name="LiveRealtimeButton"
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Visibility="Collapsed" />
                     <!-- Opens the Settings page the reason names. -->
                     <HyperlinkButton
                         x:Name="OpenSettingsLink"

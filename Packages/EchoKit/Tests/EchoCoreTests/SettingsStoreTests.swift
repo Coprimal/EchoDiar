@@ -14,6 +14,12 @@ struct SettingsStoreTests {
         }
     }
 
+    /// A fresh Intel install (no local MLX) must default to the built-in Apple embedder, which needs no download.
+    @Test func defaultEmbedderFollowsLocalMLX() {
+        #expect(AppSettings.defaultEmbeddingModelID(localMLX: false) == "apple-nl")
+        #expect(AppSettings.defaultEmbeddingModelID(localMLX: true) == "mlx-qwen3-embedding-0.6b")
+    }
+
     @Test(arguments: [#"{"version":1}"#, "{}"])
     func fileMissingNewerKeysDecodesWithDefaults(json: String) throws {
         try withTemporaryStore { store in

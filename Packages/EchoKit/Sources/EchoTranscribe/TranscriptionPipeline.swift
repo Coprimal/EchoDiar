@@ -17,15 +17,18 @@ public actor TranscriptionPipeline {
     public typealias EngineFactory = @Sendable (_ entry: ModelEntry, _ folder: URL, _ vocabulary: Vocabulary)
         -> any TranscriptionEngine
 
-    /// Batch engines by catalog runtime. Apple Speech only on macOS 26+ without `--force-fallbacks`; system
-    /// engines get the Models root as `folder` and ignore it. Only WhisperKit and Apple Speech take the vocabulary.
+    /// Batch engines by catalog runtime. Apple Speech only on macOS 26+ without `--force-fallbacks`; Qwen3 only when
+    /// built with `ECHO_QWEN3` (not in the Intel slice). System engines get the Models root as `folder` and ignore it.
+    /// Only WhisperKit and Apple Speech take the vocabulary.
     public static let engines: [ModelEntry.Runtime: EngineFactory] = {
         var engines: [ModelEntry.Runtime: EngineFactory] = [
             .whisperKit: { WhisperKitEngine(entry: $0, folder: $1, vocabulary: $2) },
             // Parakeet v3 / Ultra; the diarizer is not an ASR entry, so it never resolves here.
             .fluidAudio: { entry, folder, _ in ParakeetEngine(entry: entry, folder: folder) },
-            .speechSwift: { entry, folder, _ in Qwen3ASREngine(entry: entry, folder: folder) },
         ]
+        #if ECHO_QWEN3
+        engines[.speechSwift] = { entry, folder, _ in Qwen3ASREngine(entry: entry, folder: folder) }
+        #endif
         if #available(macOS 26, *), PlatformFeatures.speechAnalyzer {
             engines[.appleSpeech] = { entry, _, vocabulary in AppleSpeechEngine(entry: entry, vocabulary: vocabulary) }
         }

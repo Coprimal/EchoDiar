@@ -42,6 +42,23 @@ internal static class CloudConsent
     };
 
     /// <summary>
+    /// The one dialog of a cloud engine's live realtime (macOS "Send audio to …?" alert on
+    /// <c>AppModel.LiveRealtimeConsent</c>), for the recording page's "Live with &lt;Provider&gt; realtime" and Settings'
+    /// realtime switch: the stream, the upload after Stop and its diarizer, each with its host. Send (read from its click
+    /// by the caller, then <see cref="AppViewModel.ConfirmLiveRealtime"/>) or Cancel, Cancel the default.
+    /// </summary>
+    public static ContentDialog LiveRealtimeDialog(XamlRoot root, LiveRealtimeConsent consent) => new()
+    {
+        XamlRoot = root,
+        Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
+        Title = Loc.Format("Send audio to %@?", consent.ProviderName),
+        Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = consent.Message },
+        PrimaryButtonText = Loc.T("Send"),
+        CloseButtonText = Loc.T("Cancel"),
+        DefaultButton = ContentDialogButton.Close,
+    };
+
+    /// <summary>
     /// The one-time "transcripts leave this PC" confirmation of a cloud embedder (macOS RAGSettingsView.swift's "Send
     /// transcripts to …?" alert and its <c>consentMessage</c>): Understood (allowed, remembered in
     /// <c>cloudEmbeddingConfirmed</c>) or Cancel (nothing is sent), Cancel the default.

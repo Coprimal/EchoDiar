@@ -10,9 +10,15 @@
 # Then hand the .zip to scripts/publish-release.sh to tag + create the GitHub Release
 # (scripts/ship.sh runs the whole chain).
 #
-# EchoDiar is Apple Silicon only: the archive is built with ARCHS=arm64 on the command line
-# (speech-swift's SpeechVAD uses Float16, unavailable on x86_64 macOS, and SPM package targets
-# ignore a project-level ARCHS).
+# EchoDiar ships as a Universal app (arm64 + x86_64) built from two archives, then lipo-merged:
+#   - arm64:  release/EchoDiar.xcarchive, default DerivedData, full feature set.
+#   - x86_64: release/EchoDiar-x86_64.xcarchive, own DerivedData (release/DerivedData-x86_64),
+#     built with ECHODIAR_INTEL_SLICE=1 so Packages/EchoKit/Package.swift drops speech-swift's
+#     Qwen3 ASR (its SpeechVAD uses Float16, unavailable on x86_64 macOS). MLX stays compiled into
+#     the x86_64 slice and is hidden at run time on Intel.
+# ARCHS goes on the command line because SPM package targets ignore a project-level ARCHS.
+# Only Contents/MacOS/EchoDiar and Contents/Helpers/echodiar-mcp are merged: every other Mach-O
+# in the app (Sparkle, libswiftCompatibilitySpan.dylib) is already universal. release/ is gitignored.
 #
 # Prereqs (one-time - see docs/RELEASING.md):
 #   - "Developer ID Application" cert in the login Keychain
@@ -35,6 +41,11 @@ cd "$REPO_ROOT"
 PROJECT="EchoDiar.xcodeproj"
 INFO_PLIST="EchoDiar/Info.plist"
 ARCHIVE="release/EchoDiar.xcarchive"
+ARCHIVE_X86="release/EchoDiar-x86_64.xcarchive"
+DERIVED_X86="release/DerivedData-x86_64"
+APP_X86="$ARCHIVE_X86/Products/Applications/EchoDiar.app"
+# The only arm64-only Mach-O files of the app; step 3a lipo-merges their x86_64 slice in.
+MERGED_EXES=(Contents/MacOS/EchoDiar Contents/Helpers/echodiar-mcp)
 EXPORT_DIR="release/export"
 APP="$EXPORT_DIR/EchoDiar.app"
 MIN_MACOS="15.0"   # EchoDiar's hard minimum (project.yml) - guarded below
@@ -182,18 +193,27 @@ if grep -q "get-task-allow" "$APP_ENTITLEMENTS"; then
 fi
 [[ -n "$VERSION" ]] || { echo "error: no MARKETING_VERSION in the Release build settings" >&2; exit 1; }
 
-echo "==> Building EchoDiar $VERSION (arm64, notary profile: $PROFILE)"
+echo "==> Building EchoDiar $VERSION (Universal: arm64 + x86_64 archives, notary profile: $PROFILE)"
 
-# --- 2. Archive ------------------------------------------------------------
-# Default DerivedData (no -derivedDataPath), so Xcode reuses it and publish-appcast.sh finds
-# Sparkle's generate_appcast under DerivedData/EchoDiar-*. ARCHS=arm64 MUST be on the command
-# line: it is the one override meant for every target (package targets ignore a project-level
-# ARCHS, and speech-swift's Float16 code does not build for x86_64).
-rm -rf "$ARCHIVE" "$EXPORT_DIR"
-xcodebuild -project "$PROJECT" -scheme EchoDiar \
+# --- 2. Archive (arm64, then x86_64) ---------------------------------------
+# arm64: default DerivedData (no -derivedDataPath), so Xcode reuses it and publish-appcast.sh finds
+# Sparkle's generate_appcast under DerivedData/EchoDiar-*. ARCHS MUST be on the command line: it
+# is the one override meant for every target (package targets ignore a project-level ARCHS).
+# env -u: ECHODIAR_INTEL_SLICE must never leak into the arm64 archive (it would drop Qwen3 ASR).
+rm -rf "$ARCHIVE" "$ARCHIVE_X86" "$EXPORT_DIR"
+env -u ECHODIAR_INTEL_SLICE xcodebuild -project "$PROJECT" -scheme EchoDiar \
   -configuration Release \
   -archivePath "$ARCHIVE" \
   ARCHS=arm64 \
+  archive
+# x86_64: ECHODIAR_INTEL_SLICE=1 makes Package.swift drop speech-swift (Qwen3 ASR), whose Float16
+# code does not build for x86_64. Own DerivedData, so this manifest variant never touches the
+# default DerivedData that Xcode's cmd+R uses (release scripts may pin their own path).
+ECHODIAR_INTEL_SLICE=1 xcodebuild -project "$PROJECT" -scheme EchoDiar \
+  -configuration Release \
+  -derivedDataPath "$DERIVED_X86" \
+  -archivePath "$ARCHIVE_X86" \
+  ARCHS=x86_64 \
   archive
 
 # --- 3. Extract the Developer-ID-signed app from the archive ---------------
@@ -206,9 +226,8 @@ ditto "$ARCHIVE/Products/Applications/EchoDiar.app" "$APP"
 # Sanity-gate the extracted app before the (slow) notarization round-trip. Capture codesign
 # output into a var first: piping `codesign | grep -q` trips `set -o pipefail` - grep -q exits
 # on first match, SIGPIPEs codesign (exit 141), and the pipeline is wrongly seen as failed.
-BUILT_ARCHS="$(lipo -archs "$APP/Contents/MacOS/EchoDiar" 2>/dev/null || true)"
-[[ "$BUILT_ARCHS" == "arm64" ]] \
-  || { echo "error: app binary architectures are '${BUILT_ARCHS:-unknown}', expected 'arm64' only" >&2; exit 1; }
+# The signature guards check the arm64 app as the archive signed it, BEFORE the lipo merge (3a):
+# the merge leaves the app's seal stale until step 4 re-signs everything and verifies it again.
 SIGN_INFO="$(codesign -dvvv "$APP" 2>&1)"
 grep -q "Authority=$SIGN_ID" <<<"$SIGN_INFO" \
   || { echo "error: extracted app is not Developer ID signed" >&2; exit 1; }
@@ -230,6 +249,36 @@ SPARKLE_VER="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
   "$APP/Contents/Frameworks/Sparkle.framework/Resources/Info.plist" 2>/dev/null || true)"
 echo "==> Sparkle (embedded): ${SPARKLE_VER:-unknown}"
 echo "==> Extracted Developer-ID-signed arm64 app from archive"
+
+# --- 3a. Merge the x86_64 slice into a Universal app ------------------------
+# lipo each arm64-only executable with its x86_64 twin from the x86_64 archive. The temp file sits
+# in $EXPORT_DIR (same volume, so mv is atomic, and a failed lipo leaves nothing in the bundle).
+[[ -d "$APP_X86" ]] \
+  || { echo "error: x86_64 app not found at $APP_X86 - the x86_64 archive failed" >&2; exit 1; }
+for key in CFBundleShortVersionString CFBundleVersion; do
+  V_ARM="$(/usr/libexec/PlistBuddy -c "Print :$key" "$APP/Contents/Info.plist" 2>/dev/null || true)"
+  V_X86="$(/usr/libexec/PlistBuddy -c "Print :$key" "$APP_X86/Contents/Info.plist" 2>/dev/null || true)"
+  [[ -n "$V_ARM" && "$V_ARM" == "$V_X86" ]] \
+    || { echo "error: $key differs between the archives: arm64 '${V_ARM:-unset}', x86_64 '${V_X86:-unset}'" >&2; exit 1; }
+done
+for exe in "${MERGED_EXES[@]}"; do
+  [[ -f "$APP_X86/$exe" ]] || { echo "error: $exe missing from the x86_64 app ($APP_X86)" >&2; exit 1; }
+  lipo -create "$APP/$exe" "$APP_X86/$exe" -output "$EXPORT_DIR/lipo.tmp"
+  mv -f "$EXPORT_DIR/lipo.tmp" "$APP/$exe"
+  BUILT_ARCHS="$(lipo -archs "$APP/$exe" 2>/dev/null || true)"
+  [[ "$BUILT_ARCHS" == "x86_64 arm64" || "$BUILT_ARCHS" == "arm64 x86_64" ]] \
+    || { echo "error: $exe architectures are '${BUILT_ARCHS:-unknown}', expected exactly arm64 + x86_64" >&2; exit 1; }
+done
+# Qwen3 ASR must be in the arm64 slice and absent from the x86_64 one (ECHODIAR_INTEL_SLICE gate).
+# grep -c, not grep -q in a pipe (SIGPIPE, see above); runs after the arch guard, so a missing
+# slice cannot pass as "0 matches".
+QWEN_ARM="$(strings -arch arm64 "$APP/Contents/MacOS/EchoDiar" | grep -c Qwen3ASREngine || true)"
+QWEN_X86="$(strings -arch x86_64 "$APP/Contents/MacOS/EchoDiar" | grep -c Qwen3ASREngine || true)"
+[[ "${QWEN_ARM:-0}" -gt 0 ]] \
+  || { echo "error: arm64 slice has no Qwen3ASREngine - ECHODIAR_INTEL_SLICE leaked into the arm64 archive?" >&2; exit 1; }
+[[ "${QWEN_X86:-0}" -eq 0 ]] \
+  || { echo "error: x86_64 slice contains Qwen3ASREngine - the x86_64 archive was not built with ECHODIAR_INTEL_SLICE=1" >&2; exit 1; }
+echo "==> Merged the x86_64 slice: Universal app (arm64 + x86_64)"
 
 # --- 3b. Guard against a blank-icon build ----------------------------------
 # assets/logo.icon is compiled by actool (ASSETCATALOG_COMPILER_APPICON_NAME) into Assets.car
@@ -262,7 +311,7 @@ while IFS= read -r item; do
 done <<<"$NESTED"
 codesign --force --options runtime --timestamp --entitlements "$APP_ENTITLEMENTS" \
   --sign "$SIGN_HASH" "$APP"
-codesign --verify --deep --strict "$APP" \
+codesign --verify --deep --strict --all-architectures "$APP" \
   || { echo "error: deep signature verification failed after re-signing nested code" >&2; exit 1; }
 # Every signed object (nested code + app) must carry our team.
 while IFS= read -r item; do
@@ -275,6 +324,17 @@ ENTITLEMENTS="$(codesign -d --entitlements - "$APP" 2>/dev/null || true)"
 if grep -q "get-task-allow" <<<"$ENTITLEMENTS"; then
   echo "error: re-signed app carries get-task-allow - instant notarization reject" >&2; exit 1
 fi
+# Both slices of each merged executable must carry the same (non-empty) entitlements, without
+# get-task-allow (the check above reads only one slice of the app).
+for exe in "${MERGED_EXES[@]}"; do
+  ENT_ARM="$(codesign -d --entitlements - --xml -a arm64 "$APP/$exe" 2>/dev/null || true)"
+  ENT_X86="$(codesign -d --entitlements - --xml -a x86_64 "$APP/$exe" 2>/dev/null || true)"
+  [[ -n "$ENT_ARM" && "$ENT_ARM" == "$ENT_X86" ]] \
+    || { echo "error: $exe entitlements differ between the arm64 and x86_64 slices (or are unreadable)" >&2; exit 1; }
+  if grep -q "get-task-allow" <<<"$ENT_ARM"; then
+    echo "error: $exe carries get-task-allow - instant notarization reject" >&2; exit 1
+  fi
+done
 echo "==> Re-signed nested code + app (Developer ID + timestamp)"
 
 # --- 5. Notarize + staple the app, then ship-zip it ------------------------

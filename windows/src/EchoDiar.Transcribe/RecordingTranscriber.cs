@@ -40,7 +40,7 @@ namespace EchoDiar.Transcribe;
 /// after Stop. <see cref="FinishAsync"/> then cancels and returns null at once, without draining.
 /// </para>
 /// <para>
-/// Cloud realtime (the <see cref="RealtimeLiveStream"/> constructor; Swift <c>init(realtime:engineID:displayOnly:language:)</c>)
+/// Cloud realtime (the <see cref="RealtimeLiveStream"/> constructor; Swift <c>init(realtime:engineID:displayOnly:startSample:language:)</c>)
 /// streams both channels to the default cloud provider: its partials become the speaker's tentative text and its
 /// finals lines, applied in order from a results queue on a background task. <see cref="TranscriberState.Loading"/>
 /// until a channel's socket is live; <see cref="Snapshot.Reconnecting"/> and <see cref="Snapshot.RealtimeFailure"/>
@@ -234,15 +234,20 @@ public sealed class RecordingTranscriber : IAsyncDisposable
     /// <paramref name="engineId"/> is the prior's (<c>cloud:&lt;provider id&gt;</c> of the stream's provider).
     /// <paramref name="displayOnly"/> (the realtime result is not the transcript) cancels the stream at Stop and returns
     /// null; else <see cref="FinishAsync"/> drains it and returns the prior. <paramref name="language"/> as for the
-    /// other constructor, read per block. No model gate, no idle release.
+    /// other constructor, read per block. No model gate, no idle release. <paramref name="startSample"/> is the file
+    /// position of the first block, in 16 kHz samples per channel: 0 when attached before the recording starts, else the
+    /// writer's frames written at the attach (<see cref="Core.Audio.RecordingEngine.AttachLiveSink"/>), which counts
+    /// 16 kHz frames of one sample per channel, the same unit, so the stream's times are file times. A late start is
+    /// display only: its prior would miss the audio before the attach.
     /// </summary>
-    public RecordingTranscriber(RealtimeLiveStream stream, string engineId, bool displayOnly, Func<string?> language)
+    public RecordingTranscriber(
+        RealtimeLiveStream stream, string engineId, bool displayOnly, Func<string?> language, long startSample = 0)
     {
         _realtime = stream;
         _engineId = engineId;
         _language = language;
         _displayOnly = displayOnly;
-        _buffer = new Buffer(LiveMaxChunkSeconds);
+        _buffer = new Buffer(LiveMaxChunkSeconds, startSample: startSample);
     }
 
     /// <summary>
@@ -996,7 +1001,8 @@ public sealed class RecordingTranscriber : IAsyncDisposable
     /// </summary>
     public sealed class Buffer(
         int maxChunkSeconds, int shortPauseMinSeconds = SpeechChunker.ShortPauseMinSeconds,
-        int shortPauseFrames = SpeechChunker.ShortPauseFrames, int maxQueuedSamples = MaxQueuedSeconds * SampleRate)
+        int shortPauseFrames = SpeechChunker.ShortPauseFrames, int maxQueuedSamples = MaxQueuedSeconds * SampleRate,
+        long startSample = 0)
     {
         private readonly Queue<Item> _queue = new();
         private int _queuedSamples;
@@ -1007,7 +1013,8 @@ public sealed class RecordingTranscriber : IAsyncDisposable
         public List<ChannelState> Channels { get; private set; } =
             [new(maxChunkSeconds, shortPauseMinSeconds, shortPauseFrames),
                 new(maxChunkSeconds, shortPauseMinSeconds, shortPauseFrames)];
-        public long SamplesSeen { get; private set; }
+        /// <summary>File position, per channel, of the next block: from <c>startSample</c> (a late realtime attach).</summary>
+        public long SamplesSeen { get; private set; } = startSample;
         /// <summary>The session loaded once; until then <see cref="FinishAsync"/> has nothing to wait for.</summary>
         public bool Loaded { get; set; }
         /// <summary>Between <see cref="Flush"/> and the next block.</summary>

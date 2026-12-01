@@ -187,14 +187,16 @@ struct SettingsSearchItem: Identifiable {
         // AI Providers
         .init(title: "Language models",
               keywords: ["LLM", "MLX", "Apple Foundation Models", "local", "summary", "chat"],
-              tab: .providers, subTab: "localAI", localAIGroup: .languageModels),
+              tab: .providers, subTab: "localAI", localAIGroup: .languageModels,
+              isShown: LocalAIGroup.languageModels.isShown),
         .init(title: "Transcription models",
               keywords: ["download", "Whisper", "speech to text", "local", "fast", "balanced", "quality"],
               tab: .providers, subTab: "localAI", localAIGroup: .transcription),
         .init(title: "Diarization models", keywords: ["speaker model", "speakers", "pyannote", "Nemotron", "download"],
               tab: .providers, subTab: "localAI", localAIGroup: .diarization),
         .init(title: "Embedding models", keywords: ["embedder", "Qwen3", "E5", "BGE-M3", "RAG", "download"],
-              tab: .providers, subTab: "localAI", localAIGroup: .embedding),
+              tab: .providers, subTab: "localAI", localAIGroup: .embedding,
+              isShown: LocalAIGroup.embedding.isShown),
         .init(title: "Local hosts", keywords: ["scan", "custom URL", "server"] + presetNames(.local),
               tab: .providers, subTab: "localAI", localAIGroup: .localHosts),
         .init(title: "Language models", keywords: ["API key", "key", "Keychain", "cloud", "provider", "LLM", "model"]

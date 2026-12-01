@@ -1,3 +1,4 @@
+#if ECHO_QWEN3
 import EchoCore
 import Foundation
 import MLXCommon
@@ -95,3 +96,4 @@ public struct Qwen3ASREngine: TranscriptionEngine {
         return Locale(identifier: "en").localizedString(forLanguageCode: primary)
     }
 }
+#endif

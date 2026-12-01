@@ -242,7 +242,10 @@ public sealed class RecordingEngine : IDisposable
     /// </summary>
     public Action<string>? Log { get; set; }
 
-    /// <summary>Gets each written block (see <see cref="ChannelWriter.LiveSink"/>). Read at <see cref="Start"/>.</summary>
+    /// <summary>
+    /// Gets each written block (see <see cref="ChannelWriter.LiveSink"/>). Read at <see cref="Start"/>; set while
+    /// recording, it does not reach the writer: <see cref="AttachLiveSink"/> does.
+    /// </summary>
     public ChannelWriter.LiveSinkHandler? LiveSink { get; set; }
 
     /// <summary>
@@ -547,6 +550,28 @@ public sealed class RecordingEngine : IDisposable
         ChannelWriter? writer;
         lock (_shared) writer = _sharedWriter;
         return writer?.FileTime(systemRelativeTimeQpc100ns);
+    }
+
+    /// <summary>
+    /// Attaches a sink to the recording in progress (recording or paused), e.g. a live transcript started mid-recording:
+    /// <paramref name="makeSink"/> runs once, inside the writer's lock, with the writer's frames written (16 kHz frames
+    /// of the audio file, paused spans removed: where the sink's first block starts) and its sink takes every later
+    /// block; it is also kept as <see cref="LiveSink"/> (unless the recording stopped meanwhile, so the next
+    /// <see cref="Start"/> cannot reuse it). Returns false, without calling <paramref name="makeSink"/>, when idle.
+    /// <paramref name="makeSink"/> must be cheap and must not call the engine or the writer.
+    /// </summary>
+    public bool AttachLiveSink(Func<long, ChannelWriter.LiveSinkHandler> makeSink)
+    {
+        ChannelWriter? writer;
+        lock (_shared) writer = _sharedWriter;
+        if (writer is null) return false;
+        ChannelWriter.LiveSinkHandler? attached = null;
+        if (!writer.AttachLiveSink(offset => attached = makeSink(offset))) return false;
+        lock (_shared)
+        {
+            if (ReferenceEquals(_sharedWriter, writer)) LiveSink = attached;
+        }
+        return true;
     }
 
     // Inside _gate

@@ -61,7 +61,7 @@ SHA256="${DIGEST#sha256:}"
 [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] \
   || { echo "error: release v$VERSION has no $ASSET_NAME asset with a sha256 digest (got '${DIGEST:-}')" >&2; exit 1; }
 
-# Release builds are arm64 only and need macOS 15 (project.yml). Menu bar app, hence
+# Release builds are Universal (Apple Silicon and Intel) and need macOS 15 (project.yml). Menu bar app, hence
 # uninstall quit. The release also carries Windows packages; the cask uses only the macOS DMG.
 # auto_updates: the app updates itself. zap lists only what the release app writes.
 CASK="$(cat <<EOF
@@ -80,7 +80,6 @@ cask "echodiar" do
   end
 
   auto_updates true
-  depends_on arch: :arm64
   depends_on macos: :sequoia
 
   app "EchoDiar.app"

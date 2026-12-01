@@ -194,6 +194,8 @@ struct RecordingDetailView: View {
     @State private var catchUpSearchFocus = false
     /// The live captions' last jump to a moment (its chip); a new serial each click, so the same moment jumps again.
     @State private var jump: LiveCaptionsJump?
+    /// The "Live with <Provider> realtime" consent being asked, while its alert shows.
+    @State private var liveConsent: AppModel.LiveRealtimeConsent?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The right panel's tabs, in order: the rail's buttons.
@@ -442,6 +444,11 @@ struct RecordingDetailView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                    if let offer = model.liveRealtimeOffer {
+                        Button("Live with \(offer.providerName) realtime") { startLiveRealtime(offer) }
+                            .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.capsule)
+                    }
                     if !model.currentRecordingSkipsTranscription {
                         Button("Open Settings") { openReasonSettings() }
                             .buttonStyle(.link)
@@ -449,6 +456,25 @@ struct RecordingDetailView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .alert(Text("Send audio to \(liveConsent?.providerName ?? "")?"),
+                   isPresented: Binding(get: { liveConsent != nil }, set: { if !$0 { liveConsent = nil } }),
+                   presenting: liveConsent) { consent in
+                // Starts only when the settings still give what the alert shows (`confirmLiveRealtime`).
+                Button("Send") { model.startLiveRealtimeNow(offer: consent) }
+                Button("Cancel", role: .cancel) {}
+            } message: { consent in
+                Text(consent.message)
+            }
+        }
+    }
+
+    /// "Live with <Provider> realtime": starts at once when every consent is given (the loading state shows), else
+    /// asks them all in one alert first.
+    private func startLiveRealtime(_ offer: AppModel.LiveRealtimeConsent) {
+        if offer.missingKeys.isEmpty {
+            model.startLiveRealtimeNow(offer: offer)
+        } else {
+            liveConsent = offer
         }
     }
 
@@ -495,7 +521,12 @@ struct RecordingDetailView: View {
             return noCaptionsReason(settings: settings)
         }
         let name = config.displayName
-        switch model.cloudLiveBlock {
+        let block = model.cloudLiveBlock
+        if model.liveRealtimeOffer != nil, block != .noLiveModel {
+            // The panel's "Live with <Provider> realtime" button does what Settings would.
+            return String(localized: "\(name) transcribes after Stop. Show a live transcript now with \(name) realtime, or with a local model in Settings.")
+        }
+        switch block {
         case .noLiveModel:
             return String(localized: "No installed live model supports this recording's language. Download one in Settings › AI Providers › Local AI.")
         case .realtimeUnsupported:
@@ -527,7 +558,10 @@ struct RecordingDetailView: View {
             return
         } else if !model.settings.autoTranscribe {
             model.openSettings(tab: .recording, subTab: "afterRecording")
-        } else if !model.settings.transcribeWhileRecording {
+        } else if !model.settings.transcribeWhileRecording
+                    || (model.defaultCloudConfig != nil && model.cloudLiveBlock != .noLiveModel) {
+            // A cloud default engine's live source is in Transcription › While recording; a missing live model is
+            // downloaded in Local AI, as its reason says.
             model.openSettings(tab: .transcription)
         } else {
             model.openLocalAI(.transcription)

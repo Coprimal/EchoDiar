@@ -200,7 +200,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// `echodiar://record/start|stop|toggle` may start and stop recordings (`echodiar://open` always works).
     public var urlRecordingCommandsEnabled: Bool
 
-    public static let defaultEmbeddingModelID = "mlx-qwen3-embedding-0.6b"
+    public static let defaultEmbeddingModelID: String = defaultEmbeddingModelID(localMLX: PlatformFeatures.localMLX)
+
+    /// The MLX embedder where local MLX runs, else the built-in Apple embedder (no download).
+    public static func defaultEmbeddingModelID(localMLX: Bool) -> String {
+        localMLX ? "mlx-qwen3-embedding-0.6b" : "apple-nl"
+    }
 
     public init(
         launchAtLogin: Bool = false,
@@ -836,6 +841,16 @@ public enum PlatformFeatures {
     public static var liquidGlass: Bool { macOS26 }
     public static var speechAnalyzer: Bool { macOS26 }
     public static var foundationModels: Bool { macOS26 }
+
+    /// Local MLX models (LLM and embeddings) run only on Apple Silicon: MLX is untested on Intel GPUs, so the
+    /// Intel slice offers cloud LLMs only. A hardware fact, so `--force-fallbacks` does not change it.
+    public static let localMLX: Bool = {
+        #if arch(arm64)
+        return true
+        #else
+        return false
+        #endif
+    }()
 
     private static var macOS26: Bool {
         if #available(macOS 26, *) { return !forceFallbacks }

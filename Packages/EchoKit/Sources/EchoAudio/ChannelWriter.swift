@@ -68,7 +68,7 @@ public final class ChannelWriter: @unchecked Sendable {
     public static let channelCount = 2
 
     /// Called on the writer queue with each newly written block: interleaved samples (ch0 mic, ch1 system),
-    /// frame count, channel count. Read at `start`.
+    /// frame count, channel count. Read at `start`; `attachLiveSink` replaces it later.
     public var liveSink: ((UnsafePointer<Int16>, Int, Int) -> Void)?
     /// Whether the captured app is currently producing output. Read at `start`; called on the writer queue.
     public var isTargetPlayingOutput: (@Sendable () -> Bool)?
@@ -209,6 +209,19 @@ public final class ChannelWriter: @unchecked Sendable {
                 stream.discard()
             }
             try stream.configure(ring: ring, format: format)
+        }
+    }
+
+    /// Replaces the sink while running or paused (a live transcript started mid-recording). In one writer queue turn,
+    /// `makeSink` gets `framesWritten` (16 kHz frames, one sample per channel: the file position of the next block, so
+    /// paused spans are not counted) and its sink takes every block from there, so none falls between the two.
+    /// Returns false, without calling `makeSink`, when not started or stopped.
+    @discardableResult
+    public func attachLiveSink(_ makeSink: (Int64) -> ((UnsafePointer<Int16>, Int, Int) -> Void)?) -> Bool {
+        onQueue {
+            guard state == .running || state == .paused else { return false }
+            sink = makeSink(framesWritten)
+            return true
         }
     }
 

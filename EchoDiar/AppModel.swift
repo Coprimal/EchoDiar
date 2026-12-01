@@ -428,7 +428,8 @@ final class AppModel {
     @ObservationIgnored private var terminateObserver: (any NSObjectProtocol)?
     /// `supportedLanguages(engineID:)` by catalog id, sorted by name once.
     @ObservationIgnored private var languageCache: [String: [String]] = [:]
-    /// The current recording's transcriber, from its start until the `.idle` snapshot; one per recording.
+    /// The current recording's transcriber, from its start (or `startLiveRealtimeNow`) until the `.idle` snapshot; one
+    /// per recording.
     @ObservationIgnored private var recordingTranscriber: RecordingTranscriber?
     /// The current recording's call-app watcher (`beginCallNamesWatch`), until the `.idle` snapshot.
     @ObservationIgnored private var callNamesWatcher: CallNamesWatcher?
@@ -813,6 +814,12 @@ final class AppModel {
     /// `placeholder` is shown until its first snapshot.
     private func attach(_ transcriber: RecordingTranscriber, placeholder: RecordingTranscriber.Snapshot) {
         engine.liveSink = { transcriber.append(interleaved: $0, frames: $1, channels: $2) }
+        wire(transcriber, placeholder: placeholder)
+    }
+
+    /// `attach` without the sink, which `RecordingEngine.attachLiveSink` set for a transcriber started mid-recording
+    /// (`startLiveRealtimeNow`).
+    private func wire(_ transcriber: RecordingTranscriber, placeholder: RecordingTranscriber.Snapshot) {
         recordingTranscriber = transcriber
         #if DEBUG
         harnessTranscriberAttached = true
@@ -836,7 +843,8 @@ final class AppModel {
     ///   transcript with no prior);
     /// - or the default ASR is a cloud engine with the live source "realtime" and `cloudLiveBlock` finds nothing in
     ///   the way: `startRealtimeTranscriber`. When something is, nothing is streamed and there is no live transcript.
-    /// Settings are read here, so a change during a recording applies from the next one.
+    /// Settings are read here, so a change during a recording applies from the next one (but the panel's
+    /// `startLiveRealtimeNow`).
     /// The caller sets `engine.liveSink` to its `append` before `engine.start` (the writer reads the sink once), calls
     /// `flush()` after a pause and `finish()` after the `.idle` snapshot.
     func startRecordingTranscriber(
@@ -905,18 +913,23 @@ final class AppModel {
     private func startRealtimeTranscriber(
         language: String
     ) -> (transcriber: RecordingTranscriber, placeholder: RecordingTranscriber.Snapshot)? {
-        guard let config = defaultCloudConfig, realtimeBlock(config) == nil else { return nil }
-        let providerID = config.id
-        guard let stream = RealtimeLiveStream.make(
-            config: config, diarize: settings.diarization,
-            apiKey: { try KeychainStore.apiKey(forProvider: providerID) ?? "" })
-        else { return nil }
+        guard let config = defaultCloudConfig, realtimeBlock(config) == nil,
+              let stream = realtimeStream(for: config) else { return nil }
         let displayOnly = !settings.realtimeAsFinal
         let transcriber = RecordingTranscriber(
-            realtime: stream, engineID: CloudTranscription.engineID(providerID: providerID), displayOnly: displayOnly
+            realtime: stream, engineID: CloudTranscription.engineID(providerID: config.id), displayOnly: displayOnly
         ) { [engine] in engine.currentLanguage() ?? language }
         Task { await transcriber.start() }
         return (transcriber, .init(state: .loading, source: .cloudRealtime, displayOnly: displayOnly))
+    }
+
+    /// `config`'s realtime stream, its key read in each session's task (never here), speaker labels asked for only
+    /// with "Tell speakers apart"; nil when the provider has no realtime API.
+    private func realtimeStream(for config: ProviderConfig) -> RealtimeLiveStream? {
+        let providerID = config.id
+        return RealtimeLiveStream.make(
+            config: config, diarize: settings.diarization,
+            apiKey: { try KeychainStore.apiKey(forProvider: providerID) ?? "" })
     }
 
     /// The default ASR's cloud config when it is an available cloud engine.
@@ -933,7 +946,7 @@ final class AppModel {
         case realtimeUnsupported
         /// The default cloud transcription (or its cloud diarizer) waits for its one-time confirmation.
         case cloudConsentPending
-        /// The realtime destination is not confirmed (`confirmRealtimeDestination`): nothing is streamed.
+        /// The realtime destination is not confirmed (`confirmLiveRealtime`): nothing is streamed.
         case realtimeConsentPending
     }
 
@@ -996,17 +1009,151 @@ final class AppModel {
             || settings.cloudSTTConfirmed.contains(destination.consentKey)
     }
 
-    /// Remembers the realtime destination of `config` as confirmed, after Settings' consent dialog. Stored under its
-    /// own `rt:` key, so it never confirms the batch upload after Stop, even on a shared origin.
-    func confirmRealtimeDestination(for config: ProviderConfig) {
-        guard let destination = CloudRealtime.destination(for: config) else { return }
-        let key = Self.realtimeConsentKey(destination.consentKey)
-        guard !settings.cloudSTTConfirmed.contains(key) else { return }
-        updateSettings { $0.cloudSTTConfirmed.append(key) }
-    }
-
     /// The realtime consent key stored in `cloudSTTConfirmed`, apart from the batch key it is made from.
     private static func realtimeConsentKey(_ consentKey: String) -> String { "rt:" + consentKey }
+
+    /// Where a cloud engine's live realtime transcript sends audio, for its one consent dialog (the recording panel's
+    /// "Live with <Provider> realtime" and Settings' realtime toggle): the stream while recording, the upload after
+    /// Stop for the transcript, and the cloud diarizer's upload when the Stop job needs one. See
+    /// `liveRealtimeConsent(for:)`.
+    struct LiveRealtimeConsent: Equatable {
+        let providerName: String
+        /// Where the stream goes while recording.
+        let realtimeHost: String
+        /// Where the recording is uploaded after Stop for the transcript.
+        let batchHost: String
+        /// The cloud diarizer's provider name and host, when the Stop job uploads to it too.
+        let diarizerName: String?
+        let diarizerHost: String?
+        /// The `cloudSTTConfirmed` keys not confirmed yet (batch, diarizer, `rt:`); empty when nothing needs asking.
+        let missingKeys: [String]
+
+        /// The dialog's message (its title: "Send audio to <providerName>?"), naming each host and what goes there.
+        var message: String {
+            if let diarizerName, let diarizerHost {
+                return String(localized: "Audio leaves this Mac: while recording, the mic and system channels are streamed live to \(providerName) (\(realtimeHost)); after Stop, the recording is uploaded to \(providerName) (\(batchHost)) for the transcript and to \(diarizerName) (\(diarizerHost)) to tell speakers apart. Each provider bills its part and may keep the audio under its own retention policy. You are asked once per provider and destination.")
+            }
+            return String(localized: "Audio leaves this Mac: while recording, the mic and system channels are streamed live to \(providerName) (\(realtimeHost)); after Stop, the recording is uploaded to \(providerName) (\(batchHost)) for the transcript. Both are billed by the provider, which may keep the audio under its own retention policy. You are asked once per provider and destination.")
+        }
+    }
+
+    /// What `config`'s live realtime sends where, and which of its consents are missing: the batch destination
+    /// (`CloudTranscription.destination(for:)`), the default cloud diarizer's when the Stop job would need it (with
+    /// the batch model's speaker labels, as after a display-only stream, and also with the realtime model's while
+    /// "Use the realtime result as the transcript" is on: `autoEngine`'s rule either way), and the realtime one: its own
+    /// `rt:` key only, so a confirmed batch upload on the same origin does not let this one-click stream start without a
+    /// dialog (`realtimeDestinationConfirmed` still accepts it for a source already on realtime). nil when `config`
+    /// cannot stream realtime or has no valid batch destination.
+    func liveRealtimeConsent(for config: ProviderConfig) -> LiveRealtimeConsent? {
+        guard realtimeAvailable(for: config), let batch = CloudTranscription.destination(for: config),
+              let realtime = CloudRealtime.destination(for: config) else { return nil }
+        let diarizer = cloudDiarizer(besides: config, realtimeFinal: false)
+            ?? (settings.realtimeAsFinal ? cloudDiarizer(besides: config, realtimeFinal: true) : nil)
+        let diarizerDestination = diarizer.flatMap { CloudTranscription.destination(for: $0) }
+        var missing: [String] = []
+        for key in [batch.consentKey, diarizerDestination?.consentKey].compactMap({ $0 })
+        where !settings.cloudSTTConfirmed.contains(key) && !missing.contains(key) {
+            missing.append(key)
+        }
+        let realtimeKey = Self.realtimeConsentKey(realtime.consentKey)
+        if !settings.cloudSTTConfirmed.contains(realtimeKey) { missing.append(realtimeKey) }
+        return LiveRealtimeConsent(
+            providerName: config.displayName, realtimeHost: realtime.host, batchHost: batch.host,
+            diarizerName: diarizerDestination == nil ? nil : diarizer?.displayName,
+            diarizerHost: diarizerDestination?.host, missingKeys: missing)
+    }
+
+    /// The default cloud diarizer the Stop job uploads to besides the cloud ASR `config`, by `autoEngine`'s rule:
+    /// "Tell speakers apart" on, the ASR labels no speakers (its realtime model's streaming labels with
+    /// `realtimeFinal`, else its batch model's), and the default diarizer's diarization model labels them; else nil.
+    private func cloudDiarizer(besides config: ProviderConfig, realtimeFinal: Bool) -> ProviderConfig? {
+        guard settings.diarization,
+              !Self.asrLabelsSpeakers(config, realtimeModel: realtimeFinal ? CloudRealtime.model(for: config) : nil),
+              let providerID = CloudTranscription.providerID(engineID: settings.defaultDiarizerModelID),
+              let diarizer = cloudDiarizerConfigs.first(where: { $0.id == providerID }),
+              CloudTranscription.diarizes(diarizer, model: CloudTranscription.diarizationModel(for: diarizer))
+        else { return nil }
+        return diarizer
+    }
+
+    /// Remembers the missing consents of the default cloud engine's live realtime as confirmed, after its dialog's
+    /// Send, but only when `shown` (what the dialog displayed, or what the panel offered with nothing to ask) is still
+    /// what `liveRealtimeConsent(for:)` finds now: Settings may have changed the engine, the diarizer, "Tell speakers
+    /// apart", "Use the realtime result as the transcript" or a base URL while the dialog was open. Returns false,
+    /// writing nothing, when it changed. Only `shown.missingKeys` are stored. The batch and diarizer keys are the ones
+    /// the Stop job's alert stores, so the cloud runs waiting for exactly those are submitted as if that alert was
+    /// answered Send; runs for other keys stay pending.
+    @discardableResult
+    func confirmLiveRealtime(_ shown: LiveRealtimeConsent) -> Bool {
+        guard let config = defaultCloudConfig, liveRealtimeConsent(for: config) == shown else { return false }
+        guard !shown.missingKeys.isEmpty else { return true }
+        updateSettings { $0.cloudSTTConfirmed.append(contentsOf: shown.missingKeys) }
+        // `rt:` keys match no run.
+        for key in shown.missingKeys { submitPendingCloudRuns(consentKey: key) }
+        return true
+    }
+
+    /// The recording panel's "Live with <Provider> realtime": the default cloud engine's `liveRealtimeConsent` while
+    /// the current recording (running or paused) shows no live transcript, with auto-transcribe and "Transcribe while
+    /// recording" on and the recording not "screen only", whatever the live source: Settings applies only from the
+    /// next recording, so one picked there meanwhile (realtime included) starts nothing now and the offer stays.
+    /// With no recording, only when the settings would start none (the live source off, realtime waiting for a
+    /// consent, or a local model with none installed). nil otherwise, also while a recording starts (nothing to
+    /// attach to yet) and when the provider has no realtime.
+    var liveRealtimeOffer: LiveRealtimeConsent? {
+        guard !isStarting, recordingCaptions == nil, recordingTranscriber == nil,
+              RecordingSession.autoTranscribes(skips: currentRecordingSkipsTranscription, settings: settings),
+              settings.transcribeWhileRecording, let config = defaultCloudConfig,
+              settings.cloudLiveSource == .off || cloudLiveBlock != nil || isRecording
+        else { return nil }
+        return liveRealtimeConsent(for: config)
+    }
+
+    /// The panel's "Live with <Provider> realtime", after its dialog's Send (or at once when `offer` asks nothing):
+    /// confirms the default cloud engine's live realtime (`confirmLiveRealtime(offer)`) and picks realtime as the live
+    /// source, for the next recordings. Does nothing when `offer` is no longer what the settings give (the panel
+    /// offers again). A recording running (or paused) with no live transcript streams from now on: the loading state
+    /// shows at once, the stream's transcriber is attached to the writer off the main actor
+    /// (`RecordingEngine.attachLiveSink` waits for the writer's turn), its times file times from the attach, then it is
+    /// the recording's like one started with it (Stop, a pause and the catch-up reach it). Display only, whatever `realtimeAsFinal` says: it misses the audio
+    /// before the attach, so the Stop job transcribes the whole recording. A recording that ended meanwhile gets none.
+    func startLiveRealtimeNow(offer: LiveRealtimeConsent) {
+        guard confirmLiveRealtime(offer), let config = defaultCloudConfig else { return }
+        setCloudLiveSource(.realtime)
+        guard isRecording, let folder = activeFolder, recordingTranscriber == nil, recordingCaptions == nil,
+              RecordingSession.autoTranscribes(skips: currentRecordingSkipsTranscription, settings: settings),
+              settings.transcribeWhileRecording, realtimeBlock(config) == nil,
+              let stream = realtimeStream(for: config) else { return }
+        let engineID = CloudTranscription.engineID(providerID: config.id)
+        let language = recordingLanguage
+        let placeholder = RecordingTranscriber.Snapshot(state: .loading, source: .cloudRealtime, displayOnly: true)
+        recordingCaptions = placeholder
+        Task {
+            let transcriber = await Task.detached(priority: .userInitiated) { [engine] () -> RecordingTranscriber? in
+                var made: RecordingTranscriber?
+                let attached = engine.attachLiveSink { offset in
+                    let transcriber = RecordingTranscriber(
+                        realtime: stream, engineID: engineID, displayOnly: true, startSample: Int(offset)
+                    ) { [engine] in engine.currentLanguage() ?? language }
+                    made = transcriber
+                    return { transcriber.append(interleaved: $0, frames: $1, channels: $2) }
+                }
+                return attached ? made : nil
+            }.value
+            // The `.idle` snapshot may have been handled meanwhile, with no transcriber to finish: this one never
+            // starts (no socket opened), and the placeholder goes unless a new recording's transcriber replaced it.
+            guard let transcriber, isRecording, activeFolder == folder, recordingTranscriber == nil else {
+                await transcriber?.cancel()
+                if recordingTranscriber == nil { recordingCaptions = nil }
+                return
+            }
+            wire(transcriber, placeholder: placeholder)
+            await transcriber.start()
+            // Paused: shows it like a transcriber the pause flushed. A pause that landed while it attached had no
+            // transcriber to flush: its sockets close now (a second flush changes nothing).
+            if engine.currentSnapshot().state == .paused { await transcriber.flush() }
+        }
+    }
 
     /// The local models the "Live with a local model" picker offers (`cloudLiveModelID`), Apple Speech included on
     /// macOS 26+, in catalog order.
@@ -1016,7 +1163,8 @@ final class AppModel {
     }
 
     /// Picks one live source in cloud mode (off, local model, realtime); leaving realtime turns "Use the realtime
-    /// result as the transcript" off. Confirms nothing: Settings calls `confirmRealtimeDestination` after its dialog.
+    /// result as the transcript" off. Confirms nothing: Settings and the panel call `confirmLiveRealtime` after their
+    /// dialog.
     func setCloudLiveSource(_ source: CloudLiveSource) {
         updateSettings {
             $0.cloudLiveSource = source
@@ -1089,6 +1237,8 @@ final class AppModel {
                 await screenRecording.resume()
             } else {
                 callNamesWatcher?.pause()
+                // Started mid-recording (`startLiveRealtimeNow`) while the pause was on its way: its sockets close too.
+                if let late = recordingTranscriber, late !== transcriber { await late.flush() }
             }
         }
     }
@@ -1764,12 +1914,21 @@ final class AppModel {
     /// providers differ then asks for the second destination.
     func resolvePendingCloudRuns(allowed: Bool) {
         guard let first = pendingCloudRuns.first else { return }
-        let runs = pendingCloudRuns.filter { $0.consentKey == first.consentKey }
-        pendingCloudRuns.removeAll { $0.consentKey == first.consentKey }
-        guard allowed else { return }
+        guard allowed else {
+            pendingCloudRuns.removeAll { $0.consentKey == first.consentKey }
+            return
+        }
         if !settings.cloudSTTConfirmed.contains(first.consentKey) {
             updateSettings { $0.cloudSTTConfirmed.append(first.consentKey) }
         }
+        submitPendingCloudRuns(consentKey: first.consentKey)
+    }
+
+    /// Takes every pending run for the now confirmed `consentKey` off the queue and submits it, but for runs whose
+    /// conversation got a job meanwhile.
+    private func submitPendingCloudRuns(consentKey: String) {
+        let runs = pendingCloudRuns.filter { $0.consentKey == consentKey }
+        pendingCloudRuns.removeAll { $0.consentKey == consentKey }
         for run in runs where !isTranscribing(run.conversationID) {
             submitTranscription(folder: run.folder, engineID: run.engineID, language: run.language, prior: run.prior)
         }
@@ -2476,8 +2635,9 @@ final class AppModel {
         }
     }
 
-    /// The in-app model of LLM catalog entry `entryID`; nil when it is not installed or needs macOS 26. Callers run
-    /// it inside `modelGate` (owner `.llm`); Foundation Models reports why it is unavailable when streaming.
+    /// The in-app model of LLM catalog entry `entryID`; nil when it is not installed, needs macOS 26 or is an MLX model
+    /// on Intel (`PlatformFeatures.localMLX`). Callers run it inside `modelGate` (owner `.llm`); Foundation Models
+    /// reports why it is unavailable when streaming.
     nonisolated func makeLocalProvider(entryID: String) -> (any LLMProvider)? {
         guard let entry = ModelCatalog.entry(id: entryID), entry.kind == .llm else { return nil }
         switch entry.runtime {
@@ -2485,7 +2645,8 @@ final class AppModel {
             guard #available(macOS 26, *), PlatformFeatures.foundationModels else { return nil }
             return AppleFoundationModelProvider()
         case .mlx:
-            guard modelStore.isInstalled(entryID), let folder = modelStore.folder(for: entryID) else { return nil }
+            guard PlatformFeatures.localMLX, modelStore.isInstalled(entryID),
+                  let folder = modelStore.folder(for: entryID) else { return nil }
             return MLXProvider(entryID: entryID, folder: folder, kvReuse: true)
         default:
             return nil
@@ -2496,8 +2657,8 @@ final class AppModel {
 // MARK: - AI tab
 
 extension AppModel {
-    /// Apple Foundation Models (with its unavailable reason), installed MLX models, then the available providers with
-    /// what they need (base URL, saved key).
+    /// Apple Foundation Models (with its unavailable reason), installed MLX models (Apple Silicon only), then the
+    /// available providers with what they need (base URL, saved key).
     var aiProviders: [AIProvider] {
         _ = keychainVersion
         var providers: [AIProvider] = []
@@ -2506,7 +2667,7 @@ extension AppModel {
                 providers.append(AIProvider(
                     id: entry.id, name: entry.displayName, kind: .inApp, defaultModel: entry.id, models: [entry.id],
                     unavailableReason: Self.foundationModelsUnavailableReason))
-            } else if entry.runtime == .mlx, installedModelIDs.contains(entry.id) {
+            } else if entry.runtime == .mlx, PlatformFeatures.localMLX, installedModelIDs.contains(entry.id) {
                 providers.append(AIProvider(
                     id: entry.id, name: entry.displayName, kind: .inApp, defaultModel: entry.id, models: [entry.id]))
             }

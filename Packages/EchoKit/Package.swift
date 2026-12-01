@@ -1,6 +1,10 @@
 // swift-tools-version: 6.1
 import PackageDescription
 
+// Set only by scripts/build-and-notarize.sh for the x86_64 archive of the Universal release: speech-swift's SpeechVAD
+// (behind the Qwen3ASR product) uses Float16, unavailable on x86_64 macOS.
+let intelSlice = Context.environment["ECHODIAR_INTEL_SLICE"] == "1"
+
 let package = Package(
     name: "EchoKit",
     platforms: [.macOS(.v15)],
@@ -51,12 +55,11 @@ let package = Package(
                 "EchoAI",
                 .product(name: "WhisperKit", package: "WhisperKit"),
                 .product(name: "FluidAudio", package: "FluidAudio"),
-                .product(name: "Qwen3ASR", package: "speech-swift"),
-            ],
+            ] + (intelSlice ? [] : [.product(name: "Qwen3ASR", package: "speech-swift")]),
             // FluidAudio's Silero VAD (FluidInference/silero-vad-coreml), loaded from Bundle.module; .copy keeps the
             // compiled .mlmodelc folder as is.
             resources: [.copy("Resources/silero-vad-unified-256ms-v6.2.1.mlmodelc")],
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: [.swiftLanguageMode(.v6)] + (intelSlice ? [] : [.define("ECHO_QWEN3")])
         ),
         .testTarget(
             name: "EchoTranscribeTests",

@@ -71,7 +71,7 @@ struct RAGSettingsView: View {
 
     private var localSection: some View {
         Section {
-            ForEach(ModelCatalog.embedding) { entry in
+            ForEach(AppModel.localEmbeddingEntries) { entry in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     radio(entry.id, name: entry.displayName)
                     Text(entry.displayName)
@@ -195,7 +195,7 @@ struct RAGSettingsView: View {
 
     /// A radio button that picks `id`; `action` replaces the plain pick (API embedders ask for consent first).
     private func radio(_ id: String, name: String, action: (() -> Void)? = nil) -> some View {
-        let selected = model.settings.embeddingModelID == id
+        let selected = model.effectiveEmbeddingModelID == id
         return Button {
             if let action { action() } else { select(id) }
         } label: {
@@ -255,8 +255,8 @@ struct RAGSettingsView: View {
     }
 
     private func askToDownloadIfMissing() {
-        let id = model.settings.embeddingModelID
-        guard let entry = ModelCatalog.embedding.first(where: { $0.id == id }),
+        let id = model.effectiveEmbeddingModelID
+        guard let entry = AppModel.localEmbeddingEntries.first(where: { $0.id == id }),
               !model.installedModelIDs.contains(id), model.downloads[id] == nil
         else { return }
         pendingDownload = entry
