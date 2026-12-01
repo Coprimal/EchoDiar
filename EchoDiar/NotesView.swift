@@ -1,3 +1,4 @@
+import AppKit
 import EchoCore
 import SwiftUI
 
@@ -11,6 +12,8 @@ import SwiftUI
 struct NotesView: View {
     let conversation: Conversation
     let model: AppModel
+    /// On its own card; false in the Notes card of Panel mode, which is the input surface itself (`NotesSplit`).
+    var framed = true
     @State private var text = ""
     /// `notes.md` has been read; until then the editor is not shown.
     @State private var loaded = false
@@ -25,16 +28,16 @@ struct NotesView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding()
-                    .modifier(NotesSurface())
+                    .modifier(NotesSurface(framed: framed))
             } else if loaded {
                 NotesEditor(text: Binding(get: { text }, set: { new in
                     guard loaded, new != text else { return }
                     text = new
                     model.editNotes(new, in: folder)
-                }))
+                }), framed: framed)
             } else {
                 DetailLoadingPane(framed: false)
-                    .modifier(NotesSurface())
+                    .modifier(NotesSurface(framed: framed))
             }
         }
         .task {
@@ -48,37 +51,85 @@ struct NotesView: View {
 }
 
 /// The notes editor of the conversation's Notes tab and the recording's: plain text on the input surface, with a hint
-/// while it is empty.
+/// while it is empty. The text keeps `inset` from the edges inside the scroll view (`NotesTextView`), so the scroll bar
+/// stays on its right edge.
 struct NotesEditor: View {
     @Binding var text: String
+    /// On its own card; false in the Notes card of Panel mode, which is the input surface itself (`NotesSplit`).
+    var framed = true
 
     var body: some View {
-        TextEditor(text: $text)
-            .font(.body)
-            .scrollContentBackground(.hidden)
-            .padding(8)
+        let inset: CGFloat = framed ? 8 : 14
+        // The scroll bar clear of the card's rounded corners.
+        NotesTextView(text: $text, inset: inset, scrollerInset: framed ? 6 : 10)
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     // Lined up with the editor's first line (its text sits 5 pt in from its edge).
                     Text("Your notes. The next summary takes them into account.")
                         .foregroundStyle(.tertiary)
-                        .padding(.leading, 13)
-                        .padding(.top, 8)
+                        .padding(.leading, inset + 5)
+                        .padding(.top, inset)
                         .allowsHitTesting(false)
                 }
             }
-            .modifier(NotesSurface())
+            .modifier(NotesSurface(framed: framed))
     }
 }
 
-/// The solid card the notes are written on, and their placeholder while they load.
+/// Plain text in a scroll view, `inset` from its edges inside it (SwiftUI's `TextEditor` has no such inset on macOS:
+/// padding it moves its scroll bar in too). Typing writes `text`; a new `text` from outside replaces what shows.
+private struct NotesTextView: NSViewRepresentable {
+    @Binding var text: String
+    let inset: CGFloat
+    /// The scroll bar's distance from the top and bottom edges.
+    let scrollerInset: CGFloat
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSTextView.scrollableTextView()
+        scrollView.drawsBackground = false
+        scrollView.autohidesScrollers = true
+        let textView = scrollView.documentView as! NSTextView
+        textView.isRichText = false
+        textView.allowsUndo = true
+        textView.drawsBackground = false
+        textView.font = .preferredFont(forTextStyle: .body)
+        textView.textColor = .labelColor
+        textView.delegate = context.coordinator
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.text = $text
+        scrollView.scrollerInsets = NSEdgeInsets(top: scrollerInset, left: 0, bottom: scrollerInset, right: 0)
+        guard let textView = scrollView.documentView as? NSTextView else { return }
+        textView.textContainerInset = NSSize(width: inset, height: inset)
+        if textView.string != text { textView.string = text }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var text: Binding<String>
+
+        init(text: Binding<String>) { self.text = text }
+
+        func textDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else { return }
+            text.wrappedValue = textView.string
+        }
+    }
+}
+
+/// The solid card the notes are written on, and their placeholder while they load; only the size when not `framed`.
 private struct NotesSurface: ViewModifier {
+    let framed: Bool
+
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(shape.fill(Palette.inputSurface))
-            .overlay(shape.strokeBorder(Palette.surfaceBorder, lineWidth: 1).allowsHitTesting(false))
+            .background(shape.fill(framed ? Palette.inputSurface : .clear))
+            .overlay(shape.strokeBorder(framed ? Palette.surfaceBorder : .clear, lineWidth: 1).allowsHitTesting(false))
     }
 }
 
@@ -86,7 +137,7 @@ private struct NotesSurface: ViewModifier {
 /// with `AppSettings.stackedPanes`, the gap between them dragging to resize them (`AppSettings.notesPanelFraction`,
 /// the same split on every page). Always the same split, the Notes card zero-length while hidden, so showing or hiding
 /// it never builds `main` anew (the chat's scroll and question stay); `notes` is built only while shown, so a hidden
-/// editor never takes the focus. The Notes card holds only the editor.
+/// editor never takes the focus. The Notes card holds only the editor, edge to edge on the input surface.
 struct NotesSplit<Main: View, Notes: View>: View {
     let model: AppModel
     let shown: Bool
@@ -110,7 +161,7 @@ struct NotesSplit<Main: View, Notes: View>: View {
             if shown {
                 notes
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .modifier(GlassCard(cornerRadius: cornerRadius))
+                    .modifier(GlassCard(cornerRadius: cornerRadius, fill: Palette.inputSurface))
             }
         }
         .animation(reduceMotion ? nil : Motion.standard, value: shown)

@@ -100,9 +100,8 @@ struct AIPanelView: View {
                 NotesSplit(model: model, shown: model.settings.notesPanelShown, cornerRadius: 20) {
                     card
                 } notes: {
-                    NotesView(conversation: conversation, model: model)
+                    NotesView(conversation: conversation, model: model, framed: false)
                         .id(conversation.id)
-                        .padding(14)
                 }
             } else {
                 card

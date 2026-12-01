@@ -246,7 +246,7 @@ struct RecordingDetailView: View {
                     NotesSplit(model: model, shown: model.settings.notesPanelShown, cornerRadius: 14) {
                         sidePanel
                     } notes: {
-                        notesEditor
+                        NotesEditor(text: notesText, framed: false)
                     }
                 } else {
                     sidePanel
@@ -289,7 +289,7 @@ struct RecordingDetailView: View {
                 case .catchUp: CatchUpPanel(model: model, framed: false, query: searchingCatchUps ? catchUpQuery : "")
                 case .chat: LiveChatView(model: model, framed: false)
                 // Tab mode only (`shownTab`).
-                case .notes: notesEditor
+                case .notes: NotesEditor(text: notesText).padding(12)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -301,9 +301,8 @@ struct RecordingDetailView: View {
     }
 
     /// Kept by the model, so what is typed outlives the page and waits for the recording's folder.
-    private var notesEditor: some View {
-        NotesEditor(text: Binding(get: { model.recordingNotes }, set: { model.editRecordingNotes($0) }))
-            .padding(12)
+    private var notesText: Binding<String> {
+        Binding(get: { model.recordingNotes }, set: { model.editRecordingNotes($0) })
     }
 
     /// Notes position Panel: Notes is no tab but a card of its own (`NotesSplit`).
