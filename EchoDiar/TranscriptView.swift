@@ -762,13 +762,13 @@ struct TranscriptView: View {
     }
 
     /// `main` (the transcript, or its loading pane) with the video pane above it, or left of it while the two panes
-    /// are stacked (the column is then wide and short), a line between them; alone without a video or when
+    /// are stacked (the column is then wide and short), the panes' grip between them; alone without a video or when
     /// `transcriptVideoLayout` hides it.
     @ViewBuilder
     private func withVideoPane<Main: View>(@ViewBuilder _ main: () -> Main) -> some View {
         if showsVideoPane {
             PaneSplit(vertical: !stacked, firstMinimum: stacked ? 200 : 120, secondMinimum: stacked ? 280 : 160,
-                      lined: true) {
+                      gapFill: Palette.raisedSurface) {
                 VideoPaneView(playback: playback, clip: videoClip, conversationID: conversation.id)
             } second: {
                 main()
@@ -1074,8 +1074,8 @@ private struct SpeakerChipShape: ViewModifier {
 /// them that drags to resize them (a resize pointer over it).
 /// No divider line: unlike `HSplitView` and `VSplitView`, whose divider cannot be hidden, the cards' own edges
 /// separate them, and two short grip lines in the gap's middle show it resizes (a bit brighter on hover and while
-/// dragged). `lined`: two panes of one card (the video and the transcript), a line across the whole card in the gap's
-/// middle instead of the grip. `collapsedSecond`: the second pane is that long (a `CollapsedPanel`) and the first takes
+/// dragged). `gapFill`: the gap's own band, between two panes of one card (the video and the transcript), so neither
+/// pane seems to hold the grip. `collapsedSecond`: the second pane is that long (a `CollapsedPanel`) and the first takes
 /// the rest; the split comes back as it was once it is nil again. With `setCollapsed`, dragging the gap on past the
 /// second pane's minimum, until it would be less than half of it, collapses it, and dragging the collapsed pane out as
 /// far expands it, the pointer then resizing it as usual. `hidesSecond`: the first pane takes the whole space, the gap
@@ -1086,7 +1086,7 @@ struct PaneSplit<First: View, Second: View>: View {
     let vertical: Bool
     let firstMinimum: CGFloat
     let secondMinimum: CGFloat
-    var lined = false
+    var gapFill: Color?
     var collapsedSecond: CGFloat?
     var setCollapsed: ((Bool) -> Void)?
     var hidesSecond = false
@@ -1104,8 +1104,7 @@ struct PaneSplit<First: View, Second: View>: View {
     /// The pointer is over the gap.
     @State private var hovered = false
 
-    /// 9 pt for a line, so its 1 pt sits on the pixel grid.
-    private var gap: CGFloat { lined ? 9 : 10 }
+    private let gap: CGFloat = 10
 
     /// The first pane's share shown: `initialFraction` (when given) unless a drag is in progress.
     private var shownFraction: CGFloat { dragStart == nil ? initialFraction ?? fraction : fraction }
@@ -1132,11 +1131,11 @@ struct PaneSplit<First: View, Second: View>: View {
     /// The gap that drags to resize the panes, with the resize pointer.
     private func resizeGap(length: CGFloat, total: CGFloat) -> some View {
         let thickness = hidesSecond ? 0 : gap
-        return Color.clear
+        return (gapFill ?? .clear)
             .frame(width: vertical ? nil : thickness, height: vertical ? thickness : nil)
             .contentShape(Rectangle())
             // Draws only: the gap keeps the drag and the resize pointer.
-            .overlay { Group { if lined { line } else { grip } }.allowsHitTesting(false) }
+            .overlay { grip.allowsHitTesting(false) }
             .pointerStyle(vertical ? .rowResize : .columnResize)
             .onHover { hovered = $0 }
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
@@ -1183,14 +1182,6 @@ struct PaneSplit<First: View, Second: View>: View {
             }
         }
         .animation(Motion.hover, value: active)
-    }
-
-    /// Across the whole gap (as a `Divider`), brighter on hover and while dragged.
-    private var line: some View {
-        Rectangle()
-            .fill(hovered || dragStart != nil ? Color.white.opacity(0.4) : Color(nsColor: .separatorColor))
-            .frame(width: vertical ? nil : 1, height: vertical ? 1 : nil)
-            .animation(Motion.hover, value: hovered || dragStart != nil)
     }
 
     /// `length` kept between the two minimums; half and half when the space is too small for both.

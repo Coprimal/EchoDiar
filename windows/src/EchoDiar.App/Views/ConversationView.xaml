@@ -61,7 +61,7 @@
 
         <!--
             The transcript's column, one card (macOS b5cdba5): the conversation's video above the transcript, or left of
-            it with Stack Panes (macOS TranscriptView withVideoPane), a lined gap between them that drags to resize them;
+            it with Stack Panes (macOS TranscriptView withVideoPane), a gap with a grip between them that drags to resize them;
             the transcript alone without a video or when "Hide video" hides it. The card clips them to its corners. Its
             rows or columns are set in code (ConversationView.ApplyVideoLayout).
         -->
@@ -76,14 +76,34 @@
                 <views:VideoPaneView x:Name="VideoPane" Visibility="Collapsed" />
 
                 <!--
-                    Between the video and the transcript: a 9 px gap with a line across the whole card in its middle
-                    (PaneSplitter.Lined, macOS PaneSplit(lined: true)), instead of the panes' grip.
+                    Between the video and the transcript: the 10 px gap with the panes' grip (as Splitter's below), on a
+                    band of its own, so neither pane seems to hold the grip (macOS PaneSplit gapFill).
                 -->
                 <views:PaneSplitter
                     x:Name="VideoSplitter"
                     AutomationProperties.Name="{local:T Text='Resize'}"
-                    Lined="True"
-                    Visibility="Collapsed" />
+                    Visibility="Collapsed">
+                    <Grid Background="{ThemeResource SubtleFillColorSecondaryBrush}" Opacity="0.7">
+                        <StackPanel
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="2">
+                            <Rectangle
+                                Width="1"
+                                Height="14"
+                                Fill="{ThemeResource TextFillColorSecondaryBrush}"
+                                RadiusX="0.5"
+                                RadiusY="0.5" />
+                            <Rectangle
+                                Width="1"
+                                Height="14"
+                                Fill="{ThemeResource TextFillColorSecondaryBrush}"
+                                RadiusX="0.5"
+                                RadiusY="0.5" />
+                        </StackPanel>
+                    </Grid>
+                </views:PaneSplitter>
 
                 <views:TranscriptView x:Name="TranscriptPane" Visibility="Collapsed" />
 

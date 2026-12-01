@@ -3,9 +3,7 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Shapes;
 using System.Diagnostics;
 using Windows.UI.ViewManagement;
 using VirtualKey = Windows.System.VirtualKey;
@@ -20,9 +18,7 @@ namespace EchoDiar.App.Views;
 /// both splits half and half instead of overflowing (macOS <c>PaneSplit.clamped</c>). The resize pointer shows over it,
 /// ←/→ (↑/↓) move it by <see cref="KeyStep"/> once it has the focus. Its content (set in XAML, so its brushes follow the
 /// theme) is the grip, two short lines in the middle, turned across the gap: dimmed at rest, full while the pointer is
-/// over the gap, it drags or has the keyboard focus. <see cref="Lined"/> shows a line across the whole gap instead
-/// (macOS <c>PaneSplit(lined: true)</c>, between the video and the transcript in one card): the divider colour,
-/// brighter on the same triggers. Not saved here: 50/50 again for each conversation, unless the host saves what
+/// over the gap, it drags or has the keyboard focus. Not saved here: 50/50 again for each conversation, unless the host saves what
 /// <see cref="Resized"/> reports and gives it back with <see cref="SetFraction"/> (<see cref="NotesSplit"/>), then within
 /// <see cref="FractionRange"/> when one is set. While collapsed (hidden), it keeps nothing. <see cref="SetCollapsed"/> folds the
 /// second pane into a rail of a given number of pixels, the first taking the rest, and puts the split back as it was once expanded
@@ -77,14 +73,6 @@ public sealed partial class PaneSplitter : UserControl
     /// <summary>The grid whose size changes <see cref="Clamp"/> follows.</summary>
     private Grid? _followedGrid;
 
-    private bool _lined;
-
-    /// <summary>The line shown while <see cref="Lined"/>: its root (the whole gap) and the brighter line over the divider.</summary>
-    private (Grid Root, UIElement Bright)? _line;
-
-    /// <summary>The content the view set (the grip), kept while <see cref="Lined"/> replaces it.</summary>
-    private UIElement? _grip;
-
     /// <summary>
     /// The slide going on (<see cref="SetCollapsed"/>'s <c>animate</c>): its clock and the second pane's pixel length
     /// from and to; the rail's thickness for the end state. Null otherwise.
@@ -100,8 +88,6 @@ public sealed partial class PaneSplitter : UserControl
         ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast);
         Loaded += (_, _) =>
         {
-            // After XAML has set the content too, whichever came first.
-            ApplyLined();
             TurnGrip();
             UpdateGrip();
             _followedGrid = ParentGrid;
@@ -140,23 +126,6 @@ public sealed partial class PaneSplitter : UserControl
 
     /// <summary>Between two rows of the parent grid (the panes stacked) instead of two columns.</summary>
     public bool Vertical => _vertical;
-
-    /// <summary>
-    /// A 1 px line across the whole gap, along it, in the divider colour, the strong stroke colour over it while the
-    /// grip would be full (macOS <c>PaneSplit.line</c>), instead of the view's grip; built here, so its brushes are
-    /// ThemeResources that follow Light and Dark.
-    /// </summary>
-    public bool Lined
-    {
-        get => _lined;
-        set
-        {
-            _lined = value;
-            ApplyLined();
-            TurnGrip();
-            UpdateGrip();
-        }
-    }
 
     /// <summary>
     /// The user's drag, or the arrow key that grows the second pane, asks to collapse it (true) or expand it (false); the
@@ -481,53 +450,12 @@ public sealed partial class PaneSplitter : UserControl
     }
 
     /// <summary>
-    /// The line as the content while <see cref="Lined"/>, the view's grip back otherwise. The line is read from XAML so
-    /// its brushes are ThemeResources; its root is transparent, so the whole gap takes the pointer, as the grip's does.
-    /// </summary>
-    private void ApplyLined()
-    {
-        if (_lined)
-        {
-            if (_line is null)
-            {
-                var root = (Grid)XamlReader.Load(
-                    "<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Background='Transparent'>"
-                    + "<Rectangle Fill='{ThemeResource DividerStrokeColorDefaultBrush}' />"
-                    + "<Rectangle Fill='{ThemeResource ControlStrongStrokeColorDefaultBrush}' Opacity='0' />"
-                    + "</Grid>");
-                _line = (root, root.Children[1]);
-            }
-            if (Content != _line.Value.Root)
-            {
-                _grip = Content;
-                Content = _line.Value.Root;
-            }
-        }
-        else if (_line is { } line && Content == line.Root)
-        {
-            Content = _grip;
-            _grip = null;
-        }
-    }
-
-    /// <summary>
     /// The grip's lines (the shapes of the first <see cref="StackPanel"/> in the content) parallel to the edges the gap
     /// moves: side by side and upright between columns, one over the other and lying between rows (macOS
-    /// <c>PaneSplit.grip</c>); with <see cref="Lined"/>, the line upright down the gap or lying across it.
+    /// <c>PaneSplit.grip</c>).
     /// </summary>
     private void TurnGrip()
     {
-        if (_lined && _line is { } lined)
-        {
-            foreach (var shape in lined.Root.Children.OfType<Rectangle>())
-            {
-                shape.Width = _vertical ? double.NaN : 1;
-                shape.Height = _vertical ? 1 : double.NaN;
-                shape.HorizontalAlignment = _vertical ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
-                shape.VerticalAlignment = _vertical ? VerticalAlignment.Center : VerticalAlignment.Stretch;
-            }
-            return;
-        }
         var lines = Content as StackPanel ?? (Content as Panel)?.Children.OfType<StackPanel>().FirstOrDefault();
         if (lines is null) return;
         lines.Orientation = _vertical ? Orientation.Vertical : Orientation.Horizontal;
@@ -540,17 +468,13 @@ public sealed partial class PaneSplitter : UserControl
     }
 
     /// <summary>
-    /// The grip at full opacity while the gap is hovered, dragged or focused with Tab (with <see cref="Lined"/>, the
-    /// brighter line shown over the divider); faded, unless animations are off.
+    /// The grip at full opacity while the gap is hovered, dragged or focused with Tab; faded, unless animations are off.
     /// </summary>
     private void UpdateGrip()
     {
         var active = _hovered || _drag is not null || FocusState == FocusState.Keyboard;
-        var (target, opacity) = _lined && _line is { } line
-            ? (line.Bright, active ? 1.0 : 0)
-            : (Content as UIElement, active ? 1.0 : RestOpacity);
-        if (target is null) return;
+        if (Content is not UIElement target) return;
         target.OpacityTransition = UISettings.AnimationsEnabled ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) } : null;
-        target.Opacity = opacity;
+        target.Opacity = active ? 1.0 : RestOpacity;
     }
 }
