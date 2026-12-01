@@ -41,7 +41,7 @@ struct VideoClip: Equatable, Sendable {
 /// play/pause badge shows that: always while paused, while playing only when the pointer moves over the video, fading
 /// out 1.5 s after it stops. A placeholder of the same card shows at once and its spinner only after 150 ms; "No screen
 /// recording at this point" shows (below the badge) while the play head is outside the recorded picture (a video that
-/// started late or stopped early).
+/// started late or stopped early). The pane is black throughout (placeholder, note, letterbox).
 struct VideoPaneView: View {
     let playback: PlaybackController
     /// nil until `TranscriptView.load()` measured the file.
@@ -66,6 +66,9 @@ struct VideoPaneView: View {
                 badgeVisible: badgeVisible, animatesBadge: !reduceMotion)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Black edge to edge, as the picture's own black ("Screen recording off"): the letterbox around an aspect-fit
+        // picture does not show the card's surface.
+        .background(Color.black)
         // The card it is in clips its corners.
         .clipped()
         .contentShape(Rectangle())
@@ -161,10 +164,10 @@ private struct PictureCover: View {
         ZStack {
             switch cover {
             case .loading:
-                Palette.surface
+                Color.black
                 DelayedSpinner()
             case .outside:
-                Palette.surface
+                Color.black
                 VStack(spacing: 10) {
                     badge
                     Text("No screen recording at this point")
