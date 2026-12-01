@@ -24,6 +24,8 @@ struct TranscriptView: View {
     @State private var versions: [Transcript.Version] = []
     /// The version picked in the version menu; nil is the newest. Older ones are view-only.
     @State private var shownVersion: Int?
+    /// Whether the moments' chips show above the text (`MomentsBar.shown`).
+    @State private var momentsShown = false
     /// The audio file `playback` opened, to reload its segments when another version is shown.
     @State private var audioURL: URL?
     /// The video file `playback` opened, with the span that has a picture; nil without one (or before `load`).
@@ -731,12 +733,16 @@ struct TranscriptView: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 16)
             }
+            // The chips' bottom padding plus the text's top inset is the space above the chips (12), at the top of the
+            // text; scrolled, the text stops `bottomPadding` below the chips.
             MomentsBar(folder: conversation.folder, model: model, help: "Play from this moment",
-                       topPadding: showsVersionMenu ? 8 : 12, onSelect: showMoment)
+                       topPadding: showsVersionMenu ? 8 : 12, bottomPadding: 6, shown: $momentsShown,
+                       onSelect: showMoment)
             Group {
                 if let shownText, shownTranscript?.segments.isEmpty == false {
                     TranscriptTextView(text: shownText, playback: playback, scrollTarget: $scrollTarget,
-                                       matches: searchMatches, currentMatch: searchMatches.isEmpty ? nil : searchIndex)
+                                       matches: searchMatches, currentMatch: searchMatches.isEmpty ? nil : searchIndex,
+                                       topInset: momentsShown ? 6 : nil)
                 } else if loading {
                     ProgressView()
                 } else {

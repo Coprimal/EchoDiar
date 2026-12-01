@@ -132,11 +132,14 @@ struct TranscriptTextView: View {
     /// The transcript search's matches in `text.document.text`, and the index of the current one.
     var matches: [NSRange] = []
     var currentMatch: Int?
+    /// The space above the text at the top of the scroll view; nil keeps the usual one.
+    var topInset: CGFloat?
 
     var body: some View {
         TranscriptTextRepresentable(
             text: text, active: playback.activeSegmentID, playing: playback.isPlaying, scrollTarget: $scrollTarget,
-            matches: matches, currentMatch: currentMatch
+            matches: matches, currentMatch: currentMatch,
+            topInset: topInset ?? TranscriptTextStyle.inset.height
         ) { playback.play(from: $0) }
     }
 }
@@ -149,6 +152,7 @@ private struct TranscriptTextRepresentable: NSViewRepresentable {
     @Binding var scrollTarget: UUID?
     let matches: [NSRange]
     let currentMatch: Int?
+    let topInset: CGFloat
     let play: (Double) -> Void
 
     func makeCoordinator() -> TranscriptTextCoordinator { TranscriptTextCoordinator() }
@@ -159,7 +163,7 @@ private struct TranscriptTextRepresentable: NSViewRepresentable {
         let target = $scrollTarget
         context.coordinator.update(
             text: text, active: active, playing: playing, scrollTarget: scrollTarget,
-            matches: matches, currentMatch: currentMatch, play: play
+            matches: matches, currentMatch: currentMatch, topInset: topInset, play: play
         ) {
             // Not during the view update; nil again, so the same citation scrolls the next time too.
             Task { @MainActor in target.wrappedValue = nil }
@@ -279,9 +283,10 @@ private final class TranscriptTextCoordinator: NSObject, NSTextViewDelegate {
     /// Same rules as the old segment list: Play (or a click on a segment) follows the play head, the user's own
     /// scrolling, a citation and a search result stop following, and a citation scrolls its segment to the middle.
     func update(text: TranscriptText, active: UUID?, playing: Bool, scrollTarget: UUID?,
-                matches: [NSRange], currentMatch: Int?,
+                matches: [NSRange], currentMatch: Int?, topInset: CGFloat,
                 play: @escaping (Double) -> Void, clearTarget: () -> Void) {
         self.play = play
+        textView?.topInset = topInset
         let textChanged = apply(text)
         let index = active.flatMap { text.indexByID[$0] }
         let activeChanged = index != highlight.index
@@ -714,6 +719,18 @@ private final class SegmentFragment: NSTextLayoutFragment {
 private final class TranscriptNSTextView: NSTextView {
     var document: TranscriptDocument?
     var onUserScroll: (() -> Void)?
+    /// The text's distance from the view's top; the bottom keeps `textContainerInset.height`.
+    var topInset = TranscriptTextStyle.inset.height {
+        didSet {
+            guard topInset != oldValue else { return }
+            invalidateTextContainerOrigin()
+            needsDisplay = true
+        }
+    }
+
+    override var textContainerOrigin: NSPoint {
+        NSPoint(x: super.textContainerOrigin.x, y: topInset)
+    }
 
     override var writablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
 

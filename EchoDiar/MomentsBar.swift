@@ -4,8 +4,8 @@ import SwiftUI
 /// The marked moments of the conversation in `folder` (`bookmarks.json`) as a scrolling row of small capsules,
 /// "mm:ss label", by time, each id once: a click calls `onSelect`; the context menu renames or deletes the moment,
 /// shown at once, then written by the model. Read off the main thread when the folder changes and after each mark,
-/// rename or delete (`AppModel.bookmarksRevision`). Nothing at all, `topPadding` included, while there is none (or no
-/// folder).
+/// rename or delete (`AppModel.bookmarksRevision`). Nothing at all, `topPadding` and `bottomPadding` included, while
+/// there is none (or no folder); `shown` tells the host which.
 struct MomentsBar: View {
     let folder: URL?
     let model: AppModel
@@ -13,6 +13,10 @@ struct MomentsBar: View {
     let help: LocalizedStringKey
     /// The space above the row, only while it shows.
     var topPadding: CGFloat = 0
+    /// The space below the row, only while it shows: text scrolled up under the row stops this far below the chips.
+    var bottomPadding: CGFloat = 0
+    /// Set to whether the row shows.
+    var shown: Binding<Bool>?
     let onSelect: (Bookmark) -> Void
 
     @State private var moments: [Bookmark] = []
@@ -30,10 +34,11 @@ struct MomentsBar: View {
         // Always there, so the task also runs while the row is empty.
         VStack(spacing: 0) {
             if !moments.isEmpty {
-                bar.padding(.top, topPadding)
+                bar.padding(.top, topPadding).padding(.bottom, bottomPadding)
             }
         }
         .task(id: Input(folder: folder, revision: model.bookmarksRevision)) { await load() }
+        .onChange(of: moments.isEmpty, initial: true) { _, empty in shown?.wrappedValue = !empty }
     }
 
     private var bar: some View {
