@@ -112,61 +112,67 @@
                     Visibility="Collapsed" />
 
                 <!--
-                    While cards are selected (Ctrl-click, Shift-click): their count, Delete and Cancel, as a command bar above
-                    the list, which moves down to make room (macOS SelectionBar).
+                    While cards are selected (Ctrl-click, Shift-click): their count, Delete and Cancel, as a strip across the
+                    top of the list, flush under the header's line (-8 over the list host's 8 px margin) with a line under it,
+                    not a card (macOS SelectionBar). It slides down as the list moves down to make room, and back up: the host's
+                    height grows from 0 while the bar sits at its bottom, clipped (UpdateSelectionBar).
                 -->
-                <Border
-                    x:Name="SelectionBar"
-                    Margin="16,0,12,8"
-                    Padding="12,4,4,4"
-                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="{StaticResource OverlayCornerRadius}"
+                <Grid
+                    x:Name="SelectionBarHost"
+                    Margin="0,-8,0,8"
                     Visibility="Collapsed">
-                    <Grid ColumnSpacing="4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            x:Name="SelectionCountText"
-                            VerticalAlignment="Center"
-                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                            MaxLines="1"
-                            TextTrimming="CharacterEllipsis"
-                            TextWrapping="NoWrap" />
-                        <Button
-                            x:Name="SelectionDeleteButton"
-                            Grid.Column="1"
-                            Width="32"
-                            Height="32"
-                            Padding="0"
-                            Style="{StaticResource SubtleButtonStyle}"
-                            AutomationProperties.Name="{local:T Text='Delete'}"
-                            ToolTipService.ToolTip="{local:T Text='Delete the audio or the selected conversations'}">
-                            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE74D;" />
-                            <Button.Flyout>
-                                <MenuFlyout x:Name="SelectionDeleteMenu" Placement="BottomEdgeAlignedRight">
-                                    <MenuFlyoutItem x:Name="SelectionDeleteAudioItem" />
-                                    <MenuFlyoutItem x:Name="SelectionDeleteConversationsItem" />
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
-                        <Button
-                            x:Name="SelectionCancelButton"
-                            Grid.Column="2"
-                            Width="32"
-                            Height="32"
-                            Padding="0"
-                            Style="{StaticResource SubtleButtonStyle}"
-                            AutomationProperties.Name="{local:T Text='Cancel'}"
-                            ToolTipService.ToolTip="{local:T Text='Cancel the selection (Esc)'}">
-                            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE711;" />
-                        </Button>
-                    </Grid>
-                </Border>
+                    <Border
+                        x:Name="SelectionBar"
+                        VerticalAlignment="Bottom"
+                        Padding="28,4,16,4"
+                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                        BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                x:Name="SelectionCountText"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource BodyTextBlockStyle}"
+                                MaxLines="1"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="NoWrap" />
+                            <Button
+                                x:Name="SelectionDeleteButton"
+                                Grid.Column="1"
+                                Width="32"
+                                Height="32"
+                                Padding="0"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                AutomationProperties.Name="{local:T Text='Delete'}"
+                                ToolTipService.ToolTip="{local:T Text='Delete the audio or the selected conversations'}">
+                                <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE74D;" />
+                                <Button.Flyout>
+                                    <MenuFlyout x:Name="SelectionDeleteMenu" Placement="BottomEdgeAlignedRight">
+                                        <MenuFlyoutItem x:Name="SelectionDeleteAudioItem" />
+                                        <MenuFlyoutItem x:Name="SelectionDeleteConversationsItem" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                            <Button
+                                x:Name="SelectionCancelButton"
+                                Grid.Column="2"
+                                Width="32"
+                                Height="32"
+                                Padding="0"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                AutomationProperties.Name="{local:T Text='Cancel'}"
+                                ToolTipService.ToolTip="{local:T Text='Cancel the selection (Esc)'}">
+                                <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE711;" />
+                            </Button>
+                        </Grid>
+                    </Border>
+                </Grid>
 
                 <!--
                     "‹ 1–100 of 742 ›" under the cards while there is more than one page (macOS pageBar); the arrows are

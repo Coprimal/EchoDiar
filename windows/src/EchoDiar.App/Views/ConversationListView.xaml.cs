@@ -16,7 +16,9 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using VirtualKey = Windows.System.VirtualKey;
+using UISettings = Windows.UI.ViewManagement.UISettings;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.UI.Core;
@@ -55,6 +57,10 @@ public sealed partial class ConversationListView : UserControl
     private readonly Dictionary<Guid, (ListViewItem Item, AudioImportCard Card)> _importCards = [];
 
     private readonly ListSelection _selection = new();
+    /// <summary>Whether the selection bar shows, or is sliding in (<see cref="SlideSelectionBar"/>).</summary>
+    private bool _selectionBarShown;
+    private Storyboard? _selectionBarSlide;
+    private static readonly UISettings UISettings = new();
     private readonly RecordingCard _card;
 
     /// <summary>The listed conversations, in list order.</summary>
@@ -515,11 +521,60 @@ public sealed partial class ConversationListView : UserControl
     /// <summary>macOS SelectionBar: the count, Delete (disabled when none can be deleted now) and Cancel.</summary>
     private void UpdateSelectionBar()
     {
-        SelectionBar.Visibility = _selection.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
-        if (_selection.IsEmpty) return;
-        var selected = SelectedConversations();
-        RecordingCard.SetText(SelectionCountText, Loc.Format("%lld selected", selected.Count));
-        SelectionDeleteButton.IsEnabled = selected.Any(_model.CanDelete);
+        if (!_selection.IsEmpty)
+        {
+            var selected = SelectedConversations();
+            RecordingCard.SetText(SelectionCountText, Loc.Format("%lld selected", selected.Count));
+            SelectionDeleteButton.IsEnabled = selected.Any(_model.CanDelete);
+        }
+        SlideSelectionBar(!_selection.IsEmpty);
+    }
+
+    /// <summary>
+    /// Shows or hides the selection bar (macOS <c>.move(edge: .top)</c>): the host's height goes from where it is now to
+    /// the bar's, or to 0, with the bar at its bottom, so the bar slides down from under the header's line, and back up,
+    /// as the list moves to make room. At once when Windows animations are off. Only when it changes, so a refresh or
+    /// another Ctrl-click does not replay it; a slide going on stops, from where it was.
+    /// </summary>
+    private void SlideSelectionBar(bool shown)
+    {
+        if (shown == _selectionBarShown) return;
+        _selectionBarShown = shown;
+        var from = SelectionBarHost.Visibility == Visibility.Visible ? SelectionBarHost.ActualHeight : 0;
+        _selectionBarSlide?.Stop();
+        _selectionBarSlide = null;
+        SelectionBarHost.Visibility = Visibility.Visible;
+        if (!UISettings.AnimationsEnabled)
+        {
+            SelectionBarHost.Height = double.NaN;
+            if (!shown) SelectionBarHost.Visibility = Visibility.Collapsed;
+            return;
+        }
+        SelectionBar.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        SelectionBarHost.Height = from;
+        var animation = new DoubleAnimation
+        {
+            From = from,
+            To = shown ? SelectionBar.DesiredSize.Height : 0,
+            Duration = new Duration(TimeSpan.FromMilliseconds(250)),
+            EasingFunction = new ExponentialEase { EasingMode = EasingMode.EaseOut, Exponent = 6 },
+            EnableDependentAnimation = true,
+        };
+        Storyboard.SetTarget(animation, SelectionBarHost);
+        Storyboard.SetTargetProperty(animation, "Height");
+        var slide = new Storyboard();
+        slide.Children.Add(animation);
+        slide.Completed += (_, _) =>
+        {
+            if (!ReferenceEquals(_selectionBarSlide, slide)) return;
+            _selectionBarSlide = null;
+            // The bar's own height from now on (a new text size, …).
+            SelectionBarHost.Height = double.NaN;
+            slide.Stop();
+            if (!shown) SelectionBarHost.Visibility = Visibility.Collapsed;
+        };
+        _selectionBarSlide = slide;
+        slide.Begin();
     }
 
     /// <summary>The audio only (when one that can be deleted has audio) or the conversations; "…" when asked first.</summary>

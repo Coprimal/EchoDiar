@@ -69,13 +69,12 @@ struct ConversationListView: View {
                     SelectionBar(conversations: selectedConversations, model: model, onDelete: { part in
                         if DeleteMenuItems.delete(part, selectedConversations, model) { selection.clear() }
                     }, cancel: { selection.clear() })
-                        .padding(.horizontal, 12)
-                        .padding(.top, 12)
-                        // Cards scrolling under the bar do not show through around it.
-                        .background(Palette.surface)
-                        .transition(cardTransition)
+                        // Slides down from under the header's line, and back up.
+                        .transition(reduceMotion ? .opacity : .move(edge: .top))
                 }
             }
+            // The bar slides within the list, not over the sidebar's header.
+            .clipped()
             .animation(reduceMotion ? nil : Motion.standard, value: selection.isEmpty)
             // Cards that left the list (search filter, deletion) are not selected. A new page is a new list
             // (`.id(page)` at the call site), so its selection starts empty.
@@ -169,7 +168,8 @@ struct ConversationListView: View {
 }
 
 /// The selection's count, a Delete menu (the audio only, the video or the conversations; `onDelete` gets which; each
-/// disabled when no selected conversation it applies to can be deleted now) and Cancel (also Esc), on a raised card.
+/// disabled when no selected conversation it applies to can be deleted now) and Cancel (also Esc), across the top of the
+/// list under the header's line: a darker strip with a line under it, not a card, so it does not read as an entry.
 private struct SelectionBar: View {
     let conversations: [Conversation]
     let model: AppModel
@@ -184,9 +184,9 @@ private struct SelectionBar: View {
         let deletable = conversations.filter { DeleteMenuItems.canDelete($0, model) }
         let withAudio = deletable.contains(where: \.hasAudio)
         let withVideo = deletable.contains(where: \.hasVideo)
-        HStack(spacing: 12) {
+        HStack(spacing: 4) {
             Text("\(conversations.count) selected")
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline)
                 .lineLimit(1)
                 .fixedSize()
             Spacer()
@@ -215,9 +215,14 @@ private struct SelectionBar: View {
             .keyboardShortcut(.cancelAction)
             .help("Cancel the selection (Esc)")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .modifier(GlassCard(cornerRadius: 12, raised: true, fill: Palette.raisedSurface))
+        // The count in line with the cards' text (the list's 12 pt padding plus their 8 pt inset).
+        .padding(.leading, 20)
+        .padding(.trailing, 12)
+        .padding(.vertical, 6)
+        // Opaque, so cards scrolling under it do not show through; darker than the panel, so the buttons stand out.
+        .background(Color.black.opacity(0.2))
+        .background(Palette.surface)
+        .overlay(alignment: .bottom) { Divider() }
     }
 }
 
