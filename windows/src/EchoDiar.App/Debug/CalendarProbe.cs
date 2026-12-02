@@ -465,8 +465,8 @@ internal static class CalendarSeed
     private const string DefaultTitle = "QA seed";
     private const int MaxMinutes = 7 * 24 * 60;
     private const string Usage =
-        "usage: echodiar.exe --seed-event <minutesFromNow> <durationMinutes> [--link <https url>] [--invitee] "
-        + "[--title <text>] [--weekly] | echodiar.exe --seed-event --clear";
+        "usage: EchoDiar.App.exe --seed-event <minutesFromNow> <durationMinutes> [--link <https url>] [--invitee] "
+        + "[--title <text>] [--weekly] | EchoDiar.App.exe --seed-event --clear";
 
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ClearRange = TimeSpan.FromDays(365);

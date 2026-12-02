@@ -69,8 +69,8 @@ public partial class App : Application
         // Off the UI thread: no file work runs there while the window is first shown.
         _ = Task.Run(WriteLaunchProbe);
         // Headless harnesses (--capture-probe, --native-probe, --seed-library, --calendar-probe, --seed-event): no window,
-        // exit when done. They run before the single-instance key, so they also work while the app is open. The alias
-        // echodiar.exe passes its arguments on the process command line.
+        // exit when done. They run before the single-instance key, so they also work while the app is open. The arguments
+        // come on the process command line (Invoke-CommandInDesktopPackage, windows/README.md).
         if (CaptureProbe.TryRun(Environment.GetCommandLineArgs(), Exit)) return;
         if (DebugLibrarySeed.TryRun(Environment.GetCommandLineArgs(), Exit)) return;
         if (CalendarProbe.TryRun(Environment.GetCommandLineArgs(), Exit)) return;

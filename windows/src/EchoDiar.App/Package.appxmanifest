@@ -71,17 +71,10 @@
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
       <Extensions>
-        <uap5:Extension
-          Category="windows.appExecutionAlias"
-          Executable="EchoDiar.App.exe"
-          EntryPoint="Windows.FullTrustApplication">
-          <uap5:AppExecutionAlias>
-            <uap5:ExecutionAlias Alias="echodiar.exe" />
-          </uap5:AppExecutionAlias>
-        </uap5:Extension>
         <!-- The read-only MCP server for AI clients (EchoDiar.Mcp, JSON-RPC on stdin/stdout): a console exe reached only
              through this alias, which the copied client config names (PackageManifestTests). An alias of this
-             application, not an Application of its own: the Store refuses a hidden (AppListEntry="none") Application. -->
+             application, not an Application of its own: the Store refuses a hidden (AppListEntry="none") Application.
+             MakeAppx takes one appExecutionAlias extension per application, so EchoDiar.App.exe has no alias. -->
         <uap5:Extension
           Category="windows.appExecutionAlias"
           Executable="EchoDiar.Mcp.exe"

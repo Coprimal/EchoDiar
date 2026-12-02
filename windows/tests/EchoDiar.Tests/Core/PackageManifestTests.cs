@@ -48,6 +48,17 @@ public sealed class PackageManifestTests
         Assert.Contains("desktop4", ((string?)Manifest.Root!.Attribute("IgnorableNamespaces") ?? "").Split(' '));
     }
 
+    // MakeAppx refuses a second windows.appExecutionAlias extension in one Application (error 80080204), and one
+    // extension names one exe: the App's only alias is the MCP helper's.
+    [Fact]
+    public void DeclaresOneExecutionAliasExtension()
+    {
+        var extension = Assert.Single(Manifest.Descendants(Uap5 + "Extension"),
+            e => (string?)e.Attribute("Category") == "windows.appExecutionAlias");
+        var alias = Assert.Single(extension.Descendants(Uap5 + "ExecutionAlias"));
+        Assert.Equal("echodiar-mcp.exe", (string?)alias.Attribute("Alias"));
+    }
+
     // The Store refuses a headless app (an Application with AppListEntry="none") without Microsoft's HeadlessAppBypass
     // waiver: the 1.8.3 Store upload failed on the former Mcp application.
     [Fact]

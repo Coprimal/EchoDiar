@@ -134,12 +134,14 @@ powershell -c "(New-Object Media.SoundPlayer 'Z:\Downloads\EchoDiarQA\two-voice.
 
 ### DEBUG harness
 
-Debug builds (every CI package) accept headless harness arguments: no window opens and the app exits when done. The app is on the PATH as the `echodiar.exe` execution alias. Stop a running EchoDiar first:
+Debug builds (every CI package) accept headless harness arguments: no window opens and the app exits when done. The app has no execution alias (the package's only one is `echodiar-mcp.exe`), so run its exe inside the package with `Invoke-CommandInDesktopPackage`, which passes the arguments and keeps the package identity. It returns at once; the results are files under `Probes\`. Stop a running EchoDiar first:
 
 ```powershell
 Get-Process EchoDiar* -ErrorAction SilentlyContinue | Stop-Process -Force
-echodiar.exe --capture-probe 10 all
-echodiar.exe --native-probe Z:\Downloads\EchoDiarQA\models
+$pkg = Get-AppxPackage *EchoDiar*
+function echodiar { Invoke-CommandInDesktopPackage -PackageFamilyName $pkg.PackageFamilyName -AppId App -Command (Join-Path $pkg.InstallLocation 'EchoDiar.App.exe') -Args ($args -join ' ') }
+echodiar --capture-probe 10 all
+echodiar --native-probe Z:\Downloads\EchoDiarQA\models
 ```
 
 - `--capture-probe <seconds> <all|pid:N|exe:name.exe>`: records the mic and the system source (`all` = every process except EchoDiar's own, `pid:N` or `exe:name.exe` = that process tree) for that many seconds. Writes `Probes\<yyyyMMdd-HHmmss>\mic.caf`, `system.caf` and `probe-result.json`.
