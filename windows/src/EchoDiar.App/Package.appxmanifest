@@ -79,6 +79,17 @@
             <uap5:ExecutionAlias Alias="echodiar.exe" />
           </uap5:AppExecutionAlias>
         </uap5:Extension>
+        <!-- The read-only MCP server for AI clients (EchoDiar.Mcp, JSON-RPC on stdin/stdout): a console exe reached only
+             through this alias, which the copied client config names (PackageManifestTests). An alias of this
+             application, not an Application of its own: the Store refuses a hidden (AppListEntry="none") Application. -->
+        <uap5:Extension
+          Category="windows.appExecutionAlias"
+          Executable="EchoDiar.Mcp.exe"
+          EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias desktop4:Subsystem="console">
+            <uap5:ExecutionAlias Alias="echodiar-mcp.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
         <!-- echodiar://open?id=<uuid> and echodiar://record/start|stop|toggle (App AppUrl). -->
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="echodiar">
@@ -107,32 +118,6 @@
         <desktop:Extension Category="windows.toastNotificationActivation">
           <desktop:ToastNotificationActivation ToastActivatorCLSID="6656F0EB-4750-4DFE-AB6E-B1E287EF9BA0" />
         </desktop:Extension>
-      </Extensions>
-    </Application>
-    <!-- The read-only MCP server for AI clients (EchoDiar.Mcp, JSON-RPC on stdin/stdout): a console app reached only
-         through its alias, with no Start menu entry. PackageManifestTests guards the alias, which the copied client
-         config names. -->
-    <Application Id="Mcp"
-      Executable="EchoDiar.Mcp.exe"
-      EntryPoint="Windows.FullTrustApplication"
-      desktop4:Subsystem="console"
-      desktop4:SupportsMultipleInstances="true">
-      <uap:VisualElements
-        DisplayName="EchoDiar MCP"
-        Description="EchoDiar MCP server"
-        BackgroundColor="transparent"
-        Square150x150Logo="Assets\Square150x150Logo.png"
-        Square44x44Logo="Assets\Square44x44Logo.png"
-        AppListEntry="none" />
-      <Extensions>
-        <uap5:Extension
-          Category="windows.appExecutionAlias"
-          Executable="EchoDiar.Mcp.exe"
-          EntryPoint="Windows.FullTrustApplication">
-          <uap5:AppExecutionAlias desktop4:Subsystem="console">
-            <uap5:ExecutionAlias Alias="echodiar-mcp.exe" />
-          </uap5:AppExecutionAlias>
-        </uap5:Extension>
       </Extensions>
     </Application>
   </Applications>

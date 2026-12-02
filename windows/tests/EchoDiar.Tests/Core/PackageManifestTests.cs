@@ -35,15 +35,8 @@ public sealed class PackageManifestTests
     }
 
     [Fact]
-    public void McpHelperIsAConsoleExecutionAlias()
+    public void McpHelperIsAConsoleExecutionAliasOfTheMainApplication()
     {
-        var application = Application("Mcp");
-        Assert.Equal("EchoDiar.Mcp.exe", (string?)application.Attribute("Executable"));
-        Assert.Equal("console", (string?)application.Attribute(Desktop4 + "Subsystem"));
-        // MakeAppx refuses a console Application without it (error 80080204): each client runs its own helper.
-        Assert.Equal("true", (string?)application.Attribute(Desktop4 + "SupportsMultipleInstances"));
-        Assert.Equal("none", (string?)application.Element(Uap + "VisualElements")?.Attribute("AppListEntry"));
-
         var alias = Assert.Single(Manifest.Descendants(Uap5 + "ExecutionAlias"),
             a => (string?)a.Attribute("Alias") == "echodiar-mcp.exe");
         var aliases = alias.Parent!;
@@ -51,8 +44,18 @@ public sealed class PackageManifestTests
         var extension = aliases.Parent!;
         Assert.Equal("windows.appExecutionAlias", (string?)extension.Attribute("Category"));
         Assert.Equal("EchoDiar.Mcp.exe", (string?)extension.Attribute("Executable"));
-        Assert.Same(application, extension.Ancestors(Foundation + "Application").Single());
+        Assert.Same(Application("App"), extension.Ancestors(Foundation + "Application").Single());
         Assert.Contains("desktop4", ((string?)Manifest.Root!.Attribute("IgnorableNamespaces") ?? "").Split(' '));
+    }
+
+    // The Store refuses a headless app (an Application with AppListEntry="none") without Microsoft's HeadlessAppBypass
+    // waiver: the 1.8.3 Store upload failed on the former Mcp application.
+    [Fact]
+    public void DeclaresOnlyTheMainApplication()
+    {
+        var application = Assert.Single(Manifest.Descendants(Foundation + "Application"));
+        Assert.Equal("App", (string?)application.Attribute("Id"));
+        Assert.DoesNotContain(Manifest.Descendants(Uap + "VisualElements"), v => v.Attribute("AppListEntry") != null);
     }
 
     [Fact]
