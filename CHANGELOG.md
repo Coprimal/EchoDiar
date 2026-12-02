@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.4] - 2026-12-02
+
+### Changed
+
+- The `echodiar.exe` command alias is gone (Windows). `echodiar-mcp.exe` stays.
+- No changes on macOS in this version.
+
 ### Fixed
 
 - The Microsoft Store accepts the Windows package again: the MCP helper `echodiar-mcp.exe` is an alias of EchoDiar itself instead of a hidden app of its own. MCP client configs copied earlier keep working (Windows).
-
-### Removed
-
-- The `echodiar.exe` command alias (Windows). `echodiar-mcp.exe` stays.
 
 ## [1.8.3] - 2026-12-01
 
