@@ -45,6 +45,9 @@ public sealed class PackageManifestTests
         Assert.Equal("windows.appExecutionAlias", (string?)extension.Attribute("Category"));
         Assert.Equal("EchoDiar.Mcp.exe", (string?)extension.Attribute("Executable"));
         Assert.Same(Application("App"), extension.Ancestors(Foundation + "Application").Single());
+        // MakeAppx refuses a console alias whose Application lacks it (error 80080204). The app stays single-instance
+        // through AppInstance.FindOrRegisterForKey; each MCP client runs its own helper.
+        Assert.Equal("true", (string?)Application("App").Attribute(Desktop4 + "SupportsMultipleInstances"));
         Assert.Contains("desktop4", ((string?)Manifest.Root!.Attribute("IgnorableNamespaces") ?? "").Split(' '));
     }
 

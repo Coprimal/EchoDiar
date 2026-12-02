@@ -47,9 +47,12 @@
   </Resources>
 
   <Applications>
+    <!-- SupportsMultipleInstances: MakeAppx requires it for the console alias below. The app stays single-instance
+         through AppInstance.FindOrRegisterForKey (App.OnLaunched). -->
     <Application Id="App"
       Executable="$targetnametoken$.exe"
-      EntryPoint="$targetentrypoint$">
+      EntryPoint="$targetentrypoint$"
+      desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements
         DisplayName="EchoDiar"
         Description="EchoDiar"
