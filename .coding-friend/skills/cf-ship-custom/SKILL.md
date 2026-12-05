@@ -517,6 +517,14 @@ previous version). No id after ~5 min, a failed run or a missing match → note 
 (`Pages: <what failed>`); never re-run `ship.sh` for it. After the wait a 404 is a real Pages
 failure, not "not live yet". The summary's `(Pages: <curl status>)` is the result of these checks.
 
+Then, only when both feed checks passed and Windows is attached, delete this Mac's orphan builds
+so old versions don't pile up (it refuses while the release, the appcast item or a Windows asset
+is missing): `scripts/clean-local.sh X.Y.Z`. It deletes the older `release/windows/v*/` folders,
+`release/appcast-archives/` and `release/download/`; it keeps the `*.store-submitted` markers,
+`screenshots/`, the `windows-v*-dev` folders, the whole `release/windows/vX.Y.Z/`,
+`release/export/`, `release/DerivedData-x86_64/` and the xcarchives. Otherwise skip it (the
+summary line says `skipped: <why>`); never re-run `ship.sh` for it.
+
 ```
 Shipped (local flow):
   EchoDiar vX.Y.Z — one release, Latest, for macOS and Windows
@@ -526,6 +534,7 @@ Shipped (local flow):
            Feed : https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller (Pages: <curl status>)
   Store  : <the summary line of Step A1's "Store outcomes">
   Homebrew: brew install --cask coprimal/tap/echodiar (or: not updated: <reason>)
+  This Mac: orphan builds deleted, release/ <before> MB -> <after> MB (or: skipped: <why>)
 ```
 
 Before printing it, check the cask (a failed check makes the line `Homebrew: not updated: cask
