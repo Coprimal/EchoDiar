@@ -8,8 +8,9 @@ name: Windows release
 # windows/scripts/release.sh publishes or attaches them from the Mac (docs/RELEASING.md).
 #
 # Triggers:
-#   - push of a tag vX.Y.Z (release channel: the tag publish-release.sh pushes for the macOS release) or
-#     windows-vX.Y.Z-dev (dev channel);
+#   - push of a tag windows-vX.Y.Z-dev (dev channel). A release tag vX.Y.Z does not trigger it: the release channel
+#     is built only by workflow_dispatch, from /cf-ship --remote or its automatic fallback (release.sh dispatches on
+#     the tag);
 #   - workflow_dispatch with version X.Y.Z and channel dev|release (GitHub dispatches only workflows on the default
 #     branch, so this works once the file is on main); it builds the dispatched commit for the tag
 #     windows-v<version>-dev or v<version>, which the release must then be created on. The release channel must be
@@ -45,7 +46,7 @@ name: Windows release
 
 on:
   push:
-    tags: ['windows-v*', 'v*']
+    tags: ['windows-v*']
   workflow_dispatch:
     inputs:
       version:
@@ -333,76 +334,19 @@ jobs:
           msbuild windows/src/EchoDiar.App/EchoDiar.App.csproj /restore /nologo /v:minimal @props
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      # Same check as windows.yml: every native library ships in the .msix for this architecture, and the only
-      # onnxruntime.dll is sherpa-onnx's.
+      # windows/scripts/check-package.ps1, shared with the local release builds: every native library ships in the
+      # .msix for this architecture, the MCP helper and pinned models are there, the only onnxruntime.dll is
+      # sherpa-onnx's, and the Identity matches.
       - name: Check package contents
         run: |
-          function Get-PeMachine([string]$path) {
-            $fs = [IO.File]::OpenRead($path)
-            try {
-              $br = New-Object IO.BinaryReader($fs)
-              if ($br.ReadUInt16() -ne 0x5A4D) { throw "No MZ header: $path" }
-              $fs.Position = 0x3C
-              $fs.Position = $br.ReadInt32()
-              if ($br.ReadUInt32() -ne 0x4550) { throw "No PE signature: $path" }
-              return [int]$br.ReadUInt16()
-            } finally { $fs.Dispose() }
-          }
-          $expected = if ($env:ARCH -eq 'arm64') { 0xAA64 } else { 0x8664 }
           $msix = @(Get-ChildItem -LiteralPath $env:OUT_DIR -Recurse -File -Filter '*.msix' |
             Where-Object { $_.FullName -notmatch '\\Dependencies\\' })
           if ($msix.Count -ne 1) { throw "Expected one .msix under $env:OUT_DIR, found $($msix.Count)" }
-          $root = Join-Path $env:RUNNER_TEMP 'msix-contents'
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          [IO.Compression.ZipFile]::ExtractToDirectory($msix[0].FullName, $root)
-          $rt = "runtimes/win-$env:ARCH"
-          $exact = @("$rt/whisper.dll", "$rt/ggml-whisper.dll", "$rt/ggml-base-whisper.dll", "$rt/ggml-cpu-whisper.dll",
-            'sherpa-onnx-c-api.dll', 'onnxruntime.dll')
-          $llama = @('llama.dll', 'ggml.dll', 'ggml-base.dll', 'ggml-cpu.dll')
-          $files = @()
-          $errors = @()
-          foreach ($rel in $exact) {
-            $path = Join-Path $root $rel
-            if (Test-Path -LiteralPath $path) { $files += Get-Item -LiteralPath $path } else { $errors += "Missing $rel" }
-          }
-          $llamaDir = Join-Path $root "$rt/native"
-          foreach ($name in $llama) {
-            $found = @(if (Test-Path -LiteralPath $llamaDir) { Get-ChildItem -LiteralPath $llamaDir -Recurse -File -Filter $name })
-            if ($found.Count -eq 0) { $errors += "Missing $rt/native/**/$name" } else { $files += $found }
-          }
-          foreach ($file in $files) {
-            $machine = Get-PeMachine $file.FullName
-            $rel = $file.FullName.Substring($root.Length + 1)
-            '{0,-50} 0x{1:X4}' -f $rel, $machine
-            if ($machine -ne $expected) { $errors += ('{0}: machine 0x{1:X4}, expected 0x{2:X4}' -f $rel, $machine, $expected) }
-          }
-          $ort = @(Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'onnxruntime.dll')
-          if ($ort.Count -ne 1) {
-            $errors += "Expected exactly one onnxruntime.dll in the package, found $($ort.Count): " +
-              (($ort | ForEach-Object { $_.FullName.Substring($root.Length + 1) }) -join ', ')
-          } else {
-            $nuget = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget\packages' }
-            $ref = @(Get-ChildItem -Path (Join-Path $nuget "org.k2fsa.sherpa.onnx.runtime.win-$env:ARCH") -Recurse -File -Filter 'onnxruntime.dll' -ErrorAction SilentlyContinue)
-            if ($ref.Count -ne 1) {
-              $errors += "Expected one onnxruntime.dll in the restored org.k2fsa.sherpa.onnx.runtime.win-$env:ARCH package under $nuget, found $($ref.Count)"
-            } else {
-              $pkgVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($ort[0].FullName).FileVersion
-              $refVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($ref[0].FullName).FileVersion
-              "onnxruntime.dll FileVersion: package '$pkgVersion', sherpa-onnx '$refVersion'"
-              if (-not $refVersion -or $pkgVersion -ne $refVersion) {
-                $errors += "onnxruntime.dll FileVersion '$pkgVersion' in the package does not match sherpa-onnx's '$refVersion' (another package's copy won)"
-              }
-            }
-          }
-          [xml]$manifest = Get-Content -Raw (Join-Path $root 'AppxManifest.xml')
-          # GetAttribute: on an XmlElement, .Name would be the element name, not the attribute.
-          $id = $manifest.Package.Identity
-          $idVersion = $id.GetAttribute('Version'); $idPublisher = $id.GetAttribute('Publisher'); $idArch = $id.GetAttribute('ProcessorArchitecture')
-          "Identity: $($id.GetAttribute('Name')) $idVersion $idArch '$idPublisher'"
-          if ($idVersion -ne $env:VERSION4) { $errors += "Identity Version $idVersion, expected $env:VERSION4" }
-          if ($idPublisher -ne $env:PUBLISHER) { $errors += "Identity Publisher '$idPublisher', expected '$env:PUBLISHER'" }
-          if ($idArch -ne $env:ARCH) { $errors += "ProcessorArchitecture $idArch, expected $env:ARCH" }
-          if ($errors) { $errors | ForEach-Object { Write-Host "::error::$_" }; throw "Package contents check failed ($($errors.Count) problems)" }
+          [xml]$props = Get-Content -Raw 'windows/Directory.Packages.props'
+          $node = $props.SelectSingleNode("//PackageVersion[@Include='org.k2fsa.sherpa.onnx']")
+          $sherpa = if ($node) { $node.GetAttribute('Version') }
+          if (-not $sherpa) { throw 'org.k2fsa.sherpa.onnx version not found in windows/Directory.Packages.props' }
+          & ./windows/scripts/check-package.ps1 -Msix $msix[0].FullName -Arch $env:ARCH -Version $env:VERSION4 -Publisher $env:PUBLISHER -SherpaVersion $sherpa
           New-Item -ItemType Directory -Path $env:STAGE_DIR | Out-Null
           Copy-Item -LiteralPath $msix[0].FullName -Destination $env:STAGE_DIR
           'Package contents OK.'
