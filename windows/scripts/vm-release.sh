@@ -7,6 +7,7 @@
 #   windows/scripts/vm-release.sh sign vX.Y.Z --sha <sha> [--out DIR]    # sign, fetch and check
 #   windows/scripts/vm-release.sh clean vX.Y.Z [--stop-vm]               # free the VM's disk
 #   windows/scripts/vm-release.sh clean-ready                            # can clean run now?
+#   windows/scripts/vm-release.sh check-clean                            # no release key left in the VM?
 #
 # ready       never starts or stops the VM: a stopped or suspended VM gives "not ready: stopped". Otherwise checks the
 #             SSD, VMPal (state, Tools, exec, agent control, no controller or mask), no live EchoDiar lock and no
@@ -34,6 +35,8 @@
 #             --stop-vm then shuts the VM down (not forced) unless a live EchoDiar lock or a foreign build process is in
 #             the guest: the caller passes it only when its flow started the VM.
 # clean-ready a light check before clean: VM running and free, Tools connected, no live EchoDiar lock.
+# check-clean runs -Step check-clean alone (after "release key may remain in the Windows VM"), with no key;
+#             exits 3 when it fails.
 #
 # ECHODIAR_WIN_VM names another VM; ECHODIAR_SIGN_TIMEOUT sets the sign exec's timeout (default 30m, at most 30m:
 # check-clean's sign window assumes it).
@@ -63,7 +66,8 @@ USAGE="usage: windows/scripts/vm-release.sh ready
        windows/scripts/vm-release.sh build vX.Y.Z --sha <sha>
        windows/scripts/vm-release.sh sign vX.Y.Z --sha <sha> [--out DIR]
        windows/scripts/vm-release.sh clean vX.Y.Z [--stop-vm]
-       windows/scripts/vm-release.sh clean-ready"
+       windows/scripts/vm-release.sh clean-ready
+       windows/scripts/vm-release.sh check-clean"
 
 usage() { echo "$USAGE" >&2; exit 64; }
 die() { echo "error: $*" >&2; exit 1; }
@@ -78,7 +82,7 @@ SHA=""
 OUT=""
 STOP_VM=false
 case "$CMD" in
-  ready|clean-ready) (( $# == 0 )) || usage ;;
+  ready|clean-ready|check-clean) (( $# == 0 )) || usage ;;
   build|sign|clean)
     (( $# > 0 )) || usage
     TAG="$1"
@@ -500,4 +504,5 @@ case "$CMD" in
   build) cmd_build ;;
   sign) cmd_sign ;;
   clean) cmd_clean ;;
+  check-clean) check_vm; sync_tools; CLEANED=false; check_clean || exit 3; echo "==> no release key left in $VM" ;;
 esac

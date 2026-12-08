@@ -157,6 +157,29 @@ Registration goes through VMPal, in the PC owner's session: Windows refuses `Add
 
 [scripts/check-package.ps1](scripts/check-package.ps1) is the shared contents check of one `.msix` (native DLL architectures, the MCP helper, the pinned model hashes, the single `onnxruntime.dll`, the Identity), for the release workflow's package job and the local release builds.
 
+### Releases
+
+Releases use a third script, [scripts/vm-release.sh](scripts/vm-release.sh): unlike the two above it builds the `.msix` packages and signs them, in the Windows VM, as the release workflow does. `/cf-ship` builds Windows this way by default, through `scripts/windows-leg.sh`:
+
+- `vm-release.sh ready`: can a local release run now (the VM free with no other build running, its disk under 270 GB, the release PFX, the Keychain item holding its password, the certificate pin, the `WINDOWS_PUBLIC_PUBLISHER` variable)? A stopped VM is started first and asked again, then shut down after the release.
+- `vm-release.sh build vX.Y.Z --sha <sha>`: the unsigned Release packages for x64 and ARM64 from a `git archive` of the tag's commit, while macOS builds. No secret; the log is `release/windows/vX.Y.Z.local-build.log`.
+- `vm-release.sh sign vX.Y.Z --sha <sha>`: signs and bundles them, brings the four files back to `release/windows/vX.Y.Z/` and checks them with `release.sh --check`.
+- `vm-release.sh clean vX.Y.Z`: frees the VM's disk (see below).
+
+The release key is in the VM only while signing. `sign` reads the PFX and its password on the Mac into variables that are never exported, printed or written, and passes them to one short exec in the VM. There the PFX is written only to an ACL'd `C:\Build\EchoDiar\release\key-<guid>\` folder for `signtool`, deleted right after signing. A `check-clean` step runs before that exec and always after it (on failure, timeout or interrupt too) and removes any key file or certificate left behind. When it fails, `sign` prints `error: release key may remain in the Windows VM` and exits 3, and the next sign refuses to run until it passes; `vm-release.sh check-clean` runs it again on its own, with no key (start the Windows VM first if the ship shut it down).
+
+GitHub Actions builds Windows instead (the [windows-release.yml](../.github/workflows/windows-release.yml) run of [Releasing and updating](#releasing-and-updating)):
+
+- with `/cf-ship --remote`;
+- when `vm-release.sh ready` is not ready (the ship prints the reason);
+- when the local build or sign fails before any Windows asset was uploaded to the release: the local folder and its marker are deleted first.
+
+Once a Windows asset is on the release (or the assets cannot be listed), a failure stops the ship instead: the bytes of one tag come from one builder. Fix the local build, then re-run `windows/scripts/release.sh --attach vX.Y.Z --yes`. The ship's last Windows line names the builder: built locally in the Windows VM, GitHub Actions (--remote) or GitHub Actions (fallback: <reason>).
+
+`sign` writes the marker `release/windows/vX.Y.Z.local-build` (the tag's commit, then `local`). With it, `release.sh --attach` uses `release/windows/vX.Y.Z/` as it is, with no CI run, but only when the marker names the tag's commit and the folder verifies against its `SHA256SUMS-windows.txt`; otherwise it stops (delete both, then re-run). Without the marker it dispatches the CI run on the tag.
+
+`vm-release.sh clean vX.Y.Z` removes the tag's output and the release build trees under `C:\Build\EchoDiar\release\`, keeps the NuGet cache, and prints the VM's `diskUsedGB` before and after. After a release, `scripts/clean-local.sh X.Y.Z` runs it for that tag and every older tag with a `.local-build` marker or a `.leg` file when `vm-release.sh clean-ready` passes (else it says why it skipped). It deletes an older tag's marker, log and `.leg` files only after that tag's clean succeeded. See the release guide, [docs/RELEASING.md, §3 Windows](../docs/RELEASING.md#3-windows), for the full steps.
+
 ## Testing in a Windows VM
 
 Installing a CI artifact with `vm-install.ps1` is one way to test, with the steps below; [Local Windows build](#local-windows-build) builds and registers the app in the VM from the checkout instead. The Mac's `~/Downloads` shows up in the VM as `Z:\Downloads`.
@@ -270,8 +293,8 @@ Releases are signed with a separate self-signed release certificate (subject `CN
 
 [docs/RELEASING.md, §3 Windows](../docs/RELEASING.md#3-windows) has the full steps, the one-time setup and the rollback. macOS and Windows share one version and one GitHub Release `vX.Y.Z`. In short:
 
-- `/cf-ship` (or `scripts/ship.sh`) ships macOS first. The tag `vX.Y.Z` it pushes runs [.github/workflows/windows-release.yml](../.github/workflows/windows-release.yml) on the release channel: unsigned Release builds for x64 and ARM64, then a `sign` job (the only one with the release key) that signs both packages and bundles them into one signed `EchoDiar_X.Y.Z.0.msixbundle`, then an `assemble` job that stages the signed bundle and the public `EchoDiar.cer`, renders `EchoDiar.appinstaller` from [packaging/EchoDiar.appinstaller.template](packaging/EchoDiar.appinstaller.template) and writes `SHA256SUMS-windows.txt`: four files.
-- The last ship step, [scripts/release.sh](scripts/release.sh) `--attach vX.Y.Z --yes`, approves that run, downloads the four files into `release/windows/vX.Y.Z/`, checks them (signers against the pin), uploads the ones the release lacks (never overwriting) and commits the feed `windows/EchoDiar.appinstaller` on `main`. It is idempotent: when it fails, re-run it.
+- `/cf-ship` (or `scripts/ship.sh`) ships macOS first. By default it builds and signs Windows locally in the Windows VM while macOS builds (see [Releases](#releases)). With `--remote` or the fallback, `release.sh` dispatches [.github/workflows/windows-release.yml](../.github/workflows/windows-release.yml) on the tag `vX.Y.Z` (the tag push does not run it), on the release channel: unsigned Release builds for x64 and ARM64, then a `sign` job (the only one with the release key) that signs both packages and bundles them into one signed `EchoDiar_X.Y.Z.0.msixbundle`, then an `assemble` job that stages the signed bundle and the public `EchoDiar.cer`, renders `EchoDiar.appinstaller` from [packaging/EchoDiar.appinstaller.template](packaging/EchoDiar.appinstaller.template) and writes `SHA256SUMS-windows.txt`: four files.
+- The last ship step, [scripts/release.sh](scripts/release.sh) `--attach vX.Y.Z --yes`, uses the local build (its `.local-build` marker), or approves that run and downloads the four files into `release/windows/vX.Y.Z/`, checks them (signers against the pin), uploads the ones the release lacks (never overwriting) and commits the feed `windows/EchoDiar.appinstaller` on `main`. It is idempotent: when it fails, re-run it.
 - New users install from the Microsoft Store (the [website](https://echodiar.coprimal.dev/docs.html#install-windows), README and release notes link only the Store). This self-signed bundle serves copies installed earlier by importing `EchoDiar.cer` and opening `EchoDiar.appinstaller`; the website tells them how to move to the Store ([docs.html#windows-warnings](https://echodiar.coprimal.dev/docs.html#windows-warnings)).
 - Installed apps update through App Installer from `https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller`, the feed committed on `main` and deployed by the Pages workflow. The website no longer reads it.
 - Dev builds: `scripts/release.sh --dev --version 0.0.N` (N above the CI run number) builds the dev channel (tag `windows-v0.0.N-dev`, dev certificate) through the same jobs, and `--publish` creates a prerelease, never Latest. Its feed's Uri is that prerelease's own `EchoDiar.appinstaller` (App Installer always reads a feed from its Uri), so opening it installs that prerelease, and its installs check that same feed for updates.
