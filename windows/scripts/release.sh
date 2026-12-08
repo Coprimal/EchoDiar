@@ -32,15 +32,19 @@
 #                store-publish failed or was rejected); without the WINDOWS_STORE_* variables it prints "Store not set
 #                up yet", and for a run that built no Store bundle (older than the Store variables) "no Store bundle
 #                for this tag". Idempotent: re-run it to finish.
+#   --check      read-only check of the release files of vX.Y.Z in a folder (default release/windows/vX.Y.Z/; --dir
+#                DIR, a relative DIR being resolved against the current directory): the four files as --attach checks
+#                them, then store/ as --store checks it when the four WINDOWS_STORE_* variables are set. Needs no tag,
+#                release, branch or clean tree; reads the repository variables, writes nothing.
 #
-# The checks (dev and attach) read the downloaded files as data, with an isolated Python (-I), and never run them:
-# exactly the four files and no private key; SHA256SUMS-windows.txt; the bundle (signed, Name, Version, Publisher,
+# The checks (dev, attach and check) read the downloaded files as data, with an isolated Python (-I), and never run
+# them: exactly the four files and no private key; SHA256SUMS-windows.txt; the bundle (signed, Name, Version, Publisher,
 # x64 and arm64, both inner packages signed) and the feed (Version, Publisher, both Uris, update settings); the
 # certificate's subject is the Publisher. Any self-signed key can claim a subject, so the signer is pinned too: the
 # certificate and the signers of the bundle and of each inner package must have the DER SHA-256 pinned at HEAD in
-# windows/packaging/dev-cert.sha256 (dev) or windows/packaging/release-cert.sha256 (attach). The Store check (--store)
-# reads its .msixupload the same way: one unsigned bundle with the Store identity (Name, Publisher and
-# PublisherDisplayName), x64 and arm64, no packageManagement.
+# windows/packaging/dev-cert.sha256 (dev) or windows/packaging/release-cert.sha256 (attach, check). The Store check
+# (--store, --check) reads its .msixupload the same way: one unsigned bundle with the Store identity (Name, Publisher
+# and PublisherDisplayName), x64 and arm64, no packageManagement.
 #
 # Version: X.Y.Z gives the 4-part package version X.Y.Z.0 (each part 0-65535, no leading zeros). Dev builds use
 # 0.0.N, with N above the 0.0.<run>.0 of the windows.yml CI builds; a release uses the version of its tag.
@@ -51,6 +55,7 @@
 #   windows/scripts/release.sh --preflight                                # check the release channel's setup
 #   windows/scripts/release.sh --attach v1.2.0 [--yes]                    # attach Windows to the release v1.2.0
 #   windows/scripts/release.sh --store v1.2.0 [--yes]                     # the Microsoft Store step of v1.2.0
+#   windows/scripts/release.sh --check v1.2.0 [--dir DIR]                 # check v1.2.0's files, read-only
 # --yes answers every prompt (scripts/ship.sh and unattended runs).
 #
 set -euo pipefail
@@ -81,11 +86,15 @@ USAGE="usage: windows/scripts/release.sh --dev --version 0.0.N [--publish] [--ye
        windows/scripts/release.sh --preflight
        windows/scripts/release.sh --attach vX.Y.Z [--yes]
        windows/scripts/release.sh --store vX.Y.Z [--yes]
+       windows/scripts/release.sh --check vX.Y.Z [--dir DIR]
   --dev        build and check a dev build (tag windows-v0.0.N-dev at HEAD); --publish creates its prerelease
   --preflight  read-only check of the release channel's one-time setup ($SETUP_DOC; Store setup: warnings only)
   --attach     approve, check and attach the Windows build of the published release vX.Y.Z; commit its feed
   --store      approve the Store publish of vX.Y.Z's run, download and check its Store bundle
                (release/windows/vX.Y.Z/store/), or print the Partner Center upload steps ($STORE_DOC)
+  --check      read-only check of vX.Y.Z's release files in DIR (default release/windows/vX.Y.Z/ of the repository;
+               a relative DIR is resolved against the current directory), and of DIR/store/ when the
+               WINDOWS_STORE_* variables are set
   --yes        answer every prompt"
 
 usage() { echo "$USAGE" >&2; exit 1; }
@@ -105,6 +114,7 @@ VERSION=""
 TAG=""
 PUBLISH=false
 YES=false
+DIR=""
 set_mode() { [[ -z "$MODE" ]] || usage; MODE="$1"; }
 (( $# > 0 )) || usage
 while (( $# > 0 )); do
@@ -115,6 +125,8 @@ while (( $# > 0 )); do
     --preflight) set_mode preflight ;;
     --attach) (( $# > 1 )) || usage; set_mode attach; TAG="$2"; shift ;;
     --store) (( $# > 1 )) || usage; set_mode store; TAG="$2"; shift ;;
+    --check) (( $# > 1 )) || usage; set_mode check; TAG="$2"; shift ;;
+    --dir) (( $# > 1 )) || usage; [[ -n "$2" ]] || usage; DIR="$2"; shift ;;
     --yes|-y) YES=true ;;
     -h|--help) echo "$USAGE"; exit 0 ;;
     *) usage ;;
@@ -125,6 +137,9 @@ done
 if [[ "$MODE" != dev ]] && [[ -n "$VERSION" || "$PUBLISH" == true ]]; then
   usage   # --version and --publish belong to --dev
 fi
+[[ -z "$DIR" || "$MODE" == check ]] || usage   # --dir belongs to --check
+# A relative --dir is the caller's: resolved before the cd below.
+[[ -z "$DIR" || "$DIR" == /* ]] || DIR="$PWD/$DIR"
 
 cd "$REPO_ROOT"
 
@@ -1310,9 +1325,49 @@ store_release() {
   echo "manual Store upload pending"
 }
 
+# --- 6. --check: the release files of vX.Y.Z in a folder (read-only) ---------
+check_release() {
+  local dir publisher pin bundle bundle_uri vars store_name store_publisher store_display store_product
+
+  [[ "$TAG" =~ ^v(.+)$ ]] || die "--check takes the release tag vX.Y.Z, not '$TAG'"
+  set_version "${BASH_REMATCH[1]}"
+  dir="${DIR:-$REPO_ROOT/release/windows/$TAG}"
+  [[ -d "$dir" ]] || die "$dir is not a folder"
+  gh auth status >/dev/null 2>&1 || die "gh is not authenticated - run 'gh auth login'."
+  # The publisher, pin and Uris as --attach reads and derives them.
+  publisher="$(gh variable get WINDOWS_PUBLIC_PUBLISHER --repo "$GH_REPO" 2>/dev/null || true)"
+  [[ -n "$publisher" && "$publisher" != "$DEV_PUBLISHER" ]] \
+    || die "WINDOWS_PUBLIC_PUBLISHER is not the release certificate's subject: run --preflight ($SETUP_DOC)"
+  pin="$(read_pin "$RELEASE_PIN_FILE")" \
+    || die "$RELEASE_PIN_FILE at HEAD is missing or not 64 lowercase hex characters: run --preflight ($SETUP_DOC)"
+  bundle="EchoDiar_$VERSION4.msixbundle"
+  bundle_uri="https://github.com/$GH_REPO/releases/download/$TAG/$bundle"
+  # One listing, as --store: a failed call must not pass for variables that are not set (a skipped Store check).
+  vars="$(gh variable list --repo "$GH_REPO" --json name,value)" || die "cannot list the repository variables"
+  store_name="$(var_value "$vars" WINDOWS_STORE_IDENTITY_NAME)" || die "cannot read the repository variables"
+  store_publisher="$(var_value "$vars" WINDOWS_STORE_PUBLISHER)" || die "cannot read the repository variables"
+  store_display="$(var_value "$vars" WINDOWS_STORE_PUBLISHER_DISPLAY_NAME)" || die "cannot read the repository variables"
+  store_product="$(var_value "$vars" WINDOWS_STORE_PRODUCT_ID)" || die "cannot read the repository variables"
+
+  echo "==> Checking the release files of $TAG in $dir (read-only)"
+  check_artifact "$dir" EchoDiar.cer "$publisher" "$pin" "$bundle_uri" "$APPINSTALLER_URI"
+  # The workflow builds the Store bundle only with all four set (prepare): then it is part of the release.
+  if [[ -z "$store_name" || -z "$store_publisher" || -z "$store_display" || -z "$store_product" ]]; then
+    [[ ! -e "$dir/store" ]] \
+      || die "$dir/store exists but the WINDOWS_STORE_* variables are not all set: it cannot be checked ($STORE_DOC)"
+    echo "    Store check skipped: the WINDOWS_STORE_* variables are not all set ($STORE_DOC)"
+  else
+    [[ -d "$dir/store" ]] || die "$dir/store is missing: with the WINDOWS_STORE_* variables set, $TAG has a Store bundle"
+    check_store "$dir/store" "$store_name" "$store_publisher" "$store_display" \
+      || die "the Store bundle check failed (see above)"
+  fi
+  echo "OK: $TAG checked in $dir"
+}
+
 case "$MODE" in
   dev) dev_release ;;
   preflight) preflight ;;
   attach) attach ;;
   store) store_release ;;
+  check) check_release ;;
 esac
