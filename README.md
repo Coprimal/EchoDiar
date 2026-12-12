@@ -13,7 +13,7 @@
 
 [Website](https://echodiar.coprimal.dev) · [Download](https://github.com/Coprimal/EchoDiar/releases/latest) · [Docs](https://echodiar.coprimal.dev/docs.html) · [Changelog](CHANGELOG.md)
 
-<img src="assets/poster.jpg" width="100%" alt="EchoDiar: a transcript with speakers and an AI answer that cites timestamps">
+<img src="assets/poster.jpg" width="100%" alt="EchoDiar on macOS and Windows: a meeting with its screen recording, transcript and summary, and a live chat while recording">
 
 </div>
 
