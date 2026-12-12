@@ -768,10 +768,10 @@ func readOnlyMenu(_ menu: NSMenu?) -> NSMenu? {
 // MARK: - Live captions
 
 /// The live captions as one read-only text, so a drag selects across lines and ⌘C copies them as plain text. Each
-/// line is a paragraph "Name: text" (the name bold in the speaker's color), then the open chunks' tentative text in
-/// the secondary color. Updates edit the text in place (new lines appended, dropped lines removed from the front, the
-/// tentative tail replaced), so a selection survives the stream. The text follows its end until the user scrolls up
-/// or a `jump` scrolls it; scrolling back to the bottom follows again.
+/// line is a paragraph laid out as the saved transcript's ("mm:ss  ● Name", the text below), then the open chunks'
+/// tentative text in the secondary color. Updates edit the text in place (new lines appended, dropped lines removed
+/// from the front, the tentative tail replaced), so a selection survives the stream. The text follows its end until
+/// the user scrolls up or a `jump` scrolls it; scrolling back to the bottom follows again.
 struct LiveCaptionsTextView: View {
     let lines: [RecordingTranscriber.Line]
     let tentative: [RecordingTranscriber.Tentative]
@@ -841,10 +841,11 @@ private final class LiveCaptionsCoordinator: NSObject {
     var jumpSerial: Int?
     private var observers: [any NSObjectProtocol] = []
 
-    private static let nameFont = NSFont.boldSystemFont(ofSize: TranscriptTextStyle.bodyFont.pointSize)
+    /// The saved transcript's indent; less space between lines, as no row fill sits around them.
     private static let paragraphStyle: NSParagraphStyle = {
         let paragraph = NSMutableParagraphStyle()
-        paragraph.paragraphSpacing = 4
+        paragraph.headIndent = TranscriptTextStyle.gutter
+        paragraph.paragraphSpacing = 10
         return paragraph
     }()
 
@@ -945,8 +946,8 @@ private final class LiveCaptionsCoordinator: NSObject {
             lengths.removeFirst(dropped)
         }
         for line in added {
-            let paragraph = Self.paragraph(line.speaker, line.text, secondary: false, name: name, color: color,
-                                           separated: !shown.isEmpty)
+            let paragraph = Self.paragraph(line.speaker, line.text, start: line.start, secondary: false, name: name,
+                                           color: color, separated: !shown.isEmpty)
             storage.insert(paragraph, at: linesLength)
             shown.append(line)
             lengths.append(paragraph.length - (shown.count > 1 ? 1 : 0))
@@ -978,8 +979,8 @@ private final class LiveCaptionsCoordinator: NSObject {
         let text = NSMutableAttributedString()
         lengths = []
         for line in lines {
-            let paragraph = Self.paragraph(line.speaker, line.text, secondary: false, name: name, color: color,
-                                           separated: text.length > 0)
+            let paragraph = Self.paragraph(line.speaker, line.text, start: line.start, secondary: false, name: name,
+                                           color: color, separated: text.length > 0)
             lengths.append(paragraph.length - (text.length > 0 ? 1 : 0))
             text.append(paragraph)
         }
@@ -1020,28 +1021,45 @@ private final class LiveCaptionsCoordinator: NSObject {
                              color: (RecordingTranscriber.Speaker) -> NSColor) -> NSAttributedString {
         let tail = NSMutableAttributedString()
         for (index, item) in tentative.enumerated() {
-            tail.append(paragraph(item.speaker, item.text, secondary: true, name: name, color: color,
+            tail.append(paragraph(item.speaker, item.text, start: item.start, secondary: true, name: name, color: color,
                                   separated: separated || index > 0))
         }
         return tail
     }
 
-    /// "Name: text": the name bold in the speaker's color, the text in the label (or secondary) color; after a "\n"
-    /// when `separated`.
-    private static func paragraph(_ speaker: RecordingTranscriber.Speaker, _ text: String, secondary: Bool,
-                                  name: (RecordingTranscriber.Speaker) -> String,
+    /// As the saved transcript (`TranscriptText`): a header "mm:ss  ● Name" (the time secondary, the dot in the
+    /// speaker's color, the name semibold), a line separator, then the text, indented past the time, in the label (or
+    /// secondary) color; after a "\n" when `separated`.
+    private static func paragraph(_ speaker: RecordingTranscriber.Speaker, _ text: String, start: TimeInterval,
+                                  secondary: Bool, name: (RecordingTranscriber.Speaker) -> String,
                                   color: (RecordingTranscriber.Speaker) -> NSColor,
                                   separated: Bool) -> NSAttributedString {
+        let style = TranscriptTextStyle.self
         let body: [NSAttributedString.Key: Any] = [
-            .font: TranscriptTextStyle.bodyFont, .foregroundColor: NSColor.labelColor,
-            .paragraphStyle: paragraphStyle,
+            .font: style.bodyFont, .foregroundColor: NSColor.labelColor, .paragraphStyle: paragraphStyle,
         ]
+        // The header and its line separator in the caption font, so the header line stays caption-high.
+        let header = body.merging([.font: style.captionFont]) { $1 }
+        let time = TranscriptDocument.timestamp(start)
         let string = NSMutableAttributedString(string: separated ? "\n" : "", attributes: body)
-        string.append(NSAttributedString(string: name(speaker), attributes: body.merging([
-            .font: nameFont, .foregroundColor: color(speaker),
+        string.append(NSAttributedString(string: time, attributes: header.merging([
+            .font: style.timeFont, .foregroundColor: NSColor.secondaryLabelColor,
         ]) { $1 }))
-        string.append(NSAttributedString(string: ": ", attributes: body))
-        string.append(NSAttributedString(string: text, attributes: body.merging([
+        // "  ● ": the first space widens so the dot starts where the text below starts.
+        let kern = max(0, style.gutter - style.width(time, font: style.timeFont)
+            - style.width("  ", font: style.captionFont))
+        string.append(NSAttributedString(string: " ", attributes: header.merging([.kern: kern]) { $1 }))
+        string.append(NSAttributedString(string: " ", attributes: header))
+        string.append(NSAttributedString(string: "●", attributes: header.merging([
+            .foregroundColor: color(speaker),
+        ]) { $1 }))
+        string.append(NSAttributedString(string: " ", attributes: header))
+        string.append(NSAttributedString(string: name(speaker), attributes: header.merging([
+            .font: style.nameFont,
+        ]) { $1 }))
+        string.append(NSAttributedString(string: "\u{2028}", attributes: header))
+        string.append(NSAttributedString(string: text.trimmingCharacters(in: .whitespacesAndNewlines),
+                                         attributes: body.merging([
             .foregroundColor: secondary ? NSColor.secondaryLabelColor : NSColor.labelColor,
         ]) { $1 }))
         return string
@@ -1135,10 +1153,12 @@ private final class LiveCaptionsNSTextView: NSTextView {
     override var writablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
 
     /// NSTextView's own `writeSelection(to:type:)` returns false and writes nothing for `.string`, so with `.string`
-    /// as the only writable type a copy would just clear the pasteboard.
+    /// as the only writable type a copy would just clear the pasteboard. A header's line separator copies as "\n".
     override func writeSelection(to pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         guard type == .string else { return super.writeSelection(to: pboard, type: type) }
-        return pboard.setString((string as NSString).substring(with: selectedRange()), forType: .string)
+        let text = (string as NSString).substring(with: selectedRange())
+            .replacingOccurrences(of: "\u{2028}", with: "\n")
+        return pboard.setString(text, forType: .string)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? { readOnlyMenu(super.menu(for: event)) }

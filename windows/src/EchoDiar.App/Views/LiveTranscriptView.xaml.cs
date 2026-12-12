@@ -31,8 +31,11 @@ public sealed partial class LiveTranscriptView : UserControl
     /// <summary>How close to the end still counts as "at the newest line".</summary>
     private const double BottomSlack = 24;
 
-    /// <summary>Between lines, the old rows' spacing.</summary>
-    private static readonly Thickness LineMargin = new(0, 0, 0, 6);
+    /// <summary>Between lines: less than the saved transcript's, as no row fill sits around them.</summary>
+    private static readonly Thickness LineMargin = new(0, 0, 0, 10);
+
+    /// <summary>The header's size, as the saved transcript's.</summary>
+    private const double CaptionFontSize = 12;
 
     private readonly AppViewModel _model;
 
@@ -57,16 +60,24 @@ public sealed partial class LiveTranscriptView : UserControl
     /// </summary>
     private double? _jumpTarget;
 
-    /// <summary>One line's paragraph and the runs whose colors follow the theme.</summary>
-    private sealed record CaptionBlock(Paragraph Paragraph, Run Name, Run Text, RecordingTranscriber.Speaker Speaker);
+    /// <summary>
+    /// One line's paragraph and its runs, in order: the start, the spacer, the dot and name, the text (a line break
+    /// between the name and the text). The start's, name's and text's colors follow the theme.
+    /// </summary>
+    private sealed record CaptionBlock(Paragraph Paragraph, Run[] Runs, RecordingTranscriber.Speaker Speaker)
+    {
+        public Run Time => Runs[0];
+        public Run Name => Runs[2];
+        public Run Text => Runs[3];
+    }
 
     /// <summary>
-    /// A place in the text: a paragraph's index in its blocks, its run (the name, or the ": text" one when
-    /// <c>InText</c>) and a character index in that run. Run-relative: inside one run a
+    /// A place in the text: a paragraph's index in its blocks, its run's index in <see cref="CaptionBlock.Runs"/> and a
+    /// character index in that run. Run-relative: inside one run a
     /// <see cref="TextPointer.Offset"/> step is one character, while a paragraph-relative offset also counts the runs'
     /// element edges, which a pointer round trip does not keep reliably.
     /// </summary>
-    private readonly record struct TextSpot(int Paragraph, bool InText, int Offset);
+    private readonly record struct TextSpot(int Paragraph, int Run, int Offset);
 
     /// <summary>
     /// The selection this view last set and the selection's offsets the text reported right after. While the text still
@@ -237,7 +248,7 @@ public sealed partial class LiveTranscriptView : UserControl
         _shown.RemoveRange(0, dropped);
         foreach (var line in added)
         {
-            var block = NewBlock(line.Speaker, line.Text, tentative: false);
+            var block = NewBlock(line.Speaker, line.Text, line.Start, tentative: false);
             blocks.Insert(_shown.Count, block.Paragraph);
             _shown.Add((line, block));
         }
@@ -248,7 +259,8 @@ public sealed partial class LiveTranscriptView : UserControl
             _tentativeBlocks.Clear();
             foreach (var item in tentative)
             {
-                var block = NewBlock(item.Speaker, item.Text, tentative: true);
+                var block = NewBlock(item.Speaker, item.Text, (double)item.StartSample / RecordingTranscriber.SampleRate,
+                    tentative: true);
                 blocks.Add(block.Paragraph);
                 _tentativeBlocks.Add(block);
             }
@@ -294,23 +306,37 @@ public sealed partial class LiveTranscriptView : UserControl
     }
 
     /// <summary>
-    /// "Name: text": the speaker (the macOS labels "Me" and "Others") semibold in the transcript's color, then the text
-    /// in the body color, or the secondary one when <paramref name="tentative"/>.
+    /// As the saved transcript (<c>TranscriptView.NewBlock</c>): the start <paramref name="seconds"/> (caption size,
+    /// secondary, tabular digits), the dot and the speaker (the macOS labels "Me" and "Others", caption size, semibold,
+    /// in the transcript's color), then the text on the next line, in the body color, or the secondary one when
+    /// <paramref name="tentative"/>.
     /// </summary>
-    private CaptionBlock NewBlock(RecordingTranscriber.Speaker who, string lineText, bool tentative)
+    private CaptionBlock NewBlock(RecordingTranscriber.Speaker who, string lineText, double seconds, bool tentative)
     {
+        var time = new Run
+        {
+            Text = TranscriptViewModel.Timestamp(seconds),
+            FontSize = CaptionFontSize,
+            Foreground = TentativeSwatch.Foreground,
+        };
+        Typography.SetNumeralAlignment(time, FontNumeralAlignment.Tabular);
+        var spacer = new Run { Text = "  ", FontSize = CaptionFontSize };
         var name = new Run
         {
-            Text = Loc.T(who == RecordingTranscriber.Speaker.Me ? "Me" : "Others"),
+            Text = "● " + Loc.T(who == RecordingTranscriber.Speaker.Me ? "Me" : "Others"),
+            FontSize = CaptionFontSize,
             FontWeight = FontWeights.SemiBold,
             Foreground = SpeakerBrush(who),
         };
-        var text = new Run { Text = ": " + lineText.Trim() };
+        var text = new Run { Text = lineText.Trim() };
         if (tentative) text.Foreground = TentativeSwatch.Foreground;
         var paragraph = new Paragraph { Margin = LineMargin };
+        paragraph.Inlines.Add(time);
+        paragraph.Inlines.Add(spacer);
         paragraph.Inlines.Add(name);
+        paragraph.Inlines.Add(new LineBreak());
         paragraph.Inlines.Add(text);
-        return new CaptionBlock(paragraph, name, text, who);
+        return new CaptionBlock(paragraph, [time, spacer, name, text], who);
     }
 
     // Selection
@@ -329,7 +355,7 @@ public sealed partial class LiveTranscriptView : UserControl
     }
 
     private static bool Before(TextSpot a, TextSpot b) =>
-        (a.Paragraph, a.InText ? 1 : 0, a.Offset).CompareTo((b.Paragraph, b.InText ? 1 : 0, b.Offset)) < 0;
+        (a.Paragraph, a.Run, a.Offset).CompareTo((b.Paragraph, b.Run, b.Offset)) < 0;
 
     /// <summary>The selection's <see cref="TextPointer.Offset"/>s, smaller one first; null without its ends.</summary>
     private (int Start, int End)? SelectionOffsets()
@@ -342,8 +368,9 @@ public sealed partial class LiveTranscriptView : UserControl
     private CaptionBlock BlockAt(int index) => index < _shown.Count ? _shown[index].Block : _tentativeBlocks[index - _shown.Count];
 
     /// <summary>
-    /// <paramref name="pointer"/> as the last paragraph starting at or before it, the run it is in (an edge between
-    /// the runs counts as the name's end) and the characters before it in that run.
+    /// <paramref name="pointer"/> as the last paragraph starting at or before it, the last run starting at or before it
+    /// (an edge between two runs counts as the earlier one's end, but for the line break before the text) and the
+    /// characters before it in that run.
     /// </summary>
     private TextSpot Spot(TextPointer pointer)
     {
@@ -352,9 +379,10 @@ public sealed partial class LiveTranscriptView : UserControl
         var index = 0;
         while (index + 1 < blocks.Count && blocks[index + 1].ContentStart.Offset <= offset) index++;
         var block = BlockAt(index);
-        var textStart = block.Text.ContentStart.Offset;
-        if (offset >= textStart) return new TextSpot(index, true, Math.Clamp(offset - textStart, 0, block.Text.Text.Length));
-        return new TextSpot(index, false, Math.Clamp(offset - block.Name.ContentStart.Offset, 0, block.Name.Text.Length));
+        var run = 0;
+        while (run + 1 < block.Runs.Length && block.Runs[run + 1].ContentStart.Offset <= offset) run++;
+        var start = block.Runs[run].ContentStart.Offset;
+        return new TextSpot(index, run, Math.Clamp(offset - start, 0, block.Runs[run].Text.Length));
     }
 
     /// <summary>
@@ -371,7 +399,7 @@ public sealed partial class LiveTranscriptView : UserControl
             if (CaptionText.SelectedText.Length > 0) CaptionText.Select(CaptionText.ContentStart, CaptionText.ContentStart);
             return;
         }
-        if (start.Paragraph < 0) start = new TextSpot(0, false, 0);
+        if (start.Paragraph < 0) start = new TextSpot(0, 0, 0);
         start = Clamped(start);
         end = Clamped(end);
         TextPointer from = Pointer(start), to = Pointer(end);
@@ -386,9 +414,12 @@ public sealed partial class LiveTranscriptView : UserControl
     private TextSpot Clamped(TextSpot spot)
     {
         var count = CaptionText.Blocks.Count;
-        if (spot.Paragraph >= count) return new TextSpot(count - 1, true, BlockAt(count - 1).Text.Text.Length);
-        var block = BlockAt(spot.Paragraph);
-        var run = spot.InText ? block.Text : block.Name;
+        if (spot.Paragraph >= count)
+        {
+            var last = BlockAt(count - 1);
+            return new TextSpot(count - 1, last.Runs.Length - 1, last.Text.Text.Length);
+        }
+        var run = BlockAt(spot.Paragraph).Runs[spot.Run];
         return spot with { Offset = Math.Clamp(spot.Offset, 0, run.Text.Length) };
     }
 
@@ -398,8 +429,7 @@ public sealed partial class LiveTranscriptView : UserControl
     /// </summary>
     private TextPointer Pointer(TextSpot spot)
     {
-        var block = BlockAt(spot.Paragraph);
-        var run = spot.InText ? block.Text : block.Name;
+        var run = BlockAt(spot.Paragraph).Runs[spot.Run];
         if (spot.Offset <= 0) return run.ContentStart;
         if (spot.Offset >= run.Text.Length) return run.ContentEnd;
         return run.ContentStart.GetPositionAtOffset(spot.Offset, LogicalDirection.Forward) ?? run.ContentEnd;
@@ -462,9 +492,14 @@ public sealed partial class LiveTranscriptView : UserControl
     private void ApplyColors()
     {
         if (_model.IsClosing) return;
-        foreach (var (_, block) in _shown) block.Name.Foreground = SpeakerBrush(block.Speaker);
+        foreach (var (_, block) in _shown)
+        {
+            block.Time.Foreground = TentativeSwatch.Foreground;
+            block.Name.Foreground = SpeakerBrush(block.Speaker);
+        }
         foreach (var block in _tentativeBlocks)
         {
+            block.Time.Foreground = TentativeSwatch.Foreground;
             block.Name.Foreground = SpeakerBrush(block.Speaker);
             block.Text.Foreground = TentativeSwatch.Foreground;
         }

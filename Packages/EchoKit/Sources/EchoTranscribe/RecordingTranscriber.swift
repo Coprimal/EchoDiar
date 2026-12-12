@@ -76,6 +76,8 @@ public actor RecordingTranscriber {
         public let speaker: Speaker
         public let text: String
         public let startSample: Int
+        /// `startSample` in seconds of file time, as `Line.start`.
+        public var start: TimeInterval { Double(startSample) / Double(RecordingTranscriber.sampleRate) }
     }
 
     public struct Snapshot: Sendable, Equatable {

@@ -98,8 +98,8 @@
                 VerticalScrollBarVisibility="Auto"
                 Visibility="Collapsed">
                 <!--
-                    One paragraph per line ("Name: text"), then the tentative ones: a drag selects across lines and Ctrl+C
-                    copies plain text. The card's side inset is in its padding, so the text keeps clear of the scroll bar.
+                    One paragraph per line ("mm:ss  ● Name", the text below), then the tentative ones: a drag selects
+                    across lines and Ctrl+C copies plain text. The card's side inset is in its padding, so the text keeps clear of the scroll bar.
                 -->
                 <RichTextBlock
                     x:Name="CaptionText"
