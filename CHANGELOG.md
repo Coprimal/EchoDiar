@@ -7,9 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.5] - 2026-12-13
+
 ### Added
 
 - More AI answer languages: 31 in all, including Simplified and Traditional Chinese. On Auto, the language menu of a conversation shows the language it stands for, such as "Auto · 简体中文" (macOS and Windows).
+- Live captions show timestamps, like the saved transcript (macOS and Windows).
+
+### Changed
+
+- Transcription Settings and AI Settings link to AI Providers for the provider and model choice, and the duplicate Transcription tab under AI Settings is gone (macOS and Windows).
 
 ### Fixed
 
