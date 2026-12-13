@@ -358,6 +358,10 @@
     <value>{0}（约）</value>
     <comment>%@ (approx.)</comment>
   </data>
+  <data name="Arabic" xml:space="preserve">
+    <value>阿拉伯语</value>
+    <comment>Arabic</comment>
+  </data>
   <data name="AsRecorded" xml:space="preserve">
     <value>按录音原样</value>
     <comment>As recorded</comment>
@@ -506,9 +510,9 @@
     <value>自动停止</value>
     <comment>Auto-stop</comment>
   </data>
-  <data name="AutoTheTranscriptSLanguageForSummariesTheQuestionSForAnswers" xml:space="preserve">
-    <value>自动 = 摘要使用转写文本的语言，回答使用问题的语言。</value>
-    <comment>Auto = the transcript's language for summaries, the question's for answers.</comment>
+  <data name="AutoTheTranscriptSLanguageForSummariesAndSuggestedPromptsThe" xml:space="preserve">
+    <value>自动 = 摘要和建议提问使用转写文本的语言，手动输入的问题使用问题的语言。</value>
+    <comment>Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions.</comment>
   </data>
   <data name="Auto_2" xml:space="preserve">
     <value>自动 · {0}</value>
@@ -593,6 +597,10 @@
   <data name="BothVoicesInBothEars" xml:space="preserve">
     <value>双耳都能听到双方声音</value>
     <comment>Both voices in both ears</comment>
+  </data>
+  <data name="BrazilianPortuguese" xml:space="preserve">
+    <value>葡萄牙语（巴西）</value>
+    <comment>Brazilian Portuguese</comment>
   </data>
   <data name="BrowseModels" xml:space="preserve">
     <value>浏览模型</value>
@@ -741,6 +749,14 @@
   <data name="CheckingForUpdates" xml:space="preserve">
     <value>正在检查更新…</value>
     <comment>Checking for updates…</comment>
+  </data>
+  <data name="ChineseSimplified" xml:space="preserve">
+    <value>简体中文</value>
+    <comment>Chinese, Simplified</comment>
+  </data>
+  <data name="ChineseTraditional" xml:space="preserve">
+    <value>繁体中文</value>
+    <comment>Chinese, Traditional</comment>
   </data>
   <data name="ChooseAPlaceOutsideTheConversationSFolder" xml:space="preserve">
     <value>请选择对话文件夹以外的位置。</value>
@@ -1002,9 +1018,17 @@
     <value>剪切</value>
     <comment>Cut</comment>
   </data>
+  <data name="Czech" xml:space="preserve">
+    <value>捷克语</value>
+    <comment>Czech</comment>
+  </data>
   <data name="Daily" xml:space="preserve">
     <value>每天</value>
     <comment>Daily</comment>
+  </data>
+  <data name="Danish" xml:space="preserve">
+    <value>丹麦语</value>
+    <comment>Danish</comment>
   </data>
   <data name="DataFolder" xml:space="preserve">
     <value>数据文件夹</value>
@@ -1309,6 +1333,10 @@
   <data name="DraftTheAgendaForTheNextMeetingFromTheOpenQuestionsTheAction" xml:space="preserve">
     <value>根据未解决的问题、待办事项和尚未讨论完的议题，草拟下次会议的议程。</value>
     <comment>Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.</comment>
+  </data>
+  <data name="Dutch" xml:space="preserve">
+    <value>荷兰语</value>
+    <comment>Dutch</comment>
   </data>
   <data name="EarlierChatsAcrossConversations" xml:space="preserve">
     <value>跨对话的之前聊天</value>
@@ -1618,6 +1646,10 @@
     <value>正在完成…</value>
     <comment>Finishing…</comment>
   </data>
+  <data name="Finnish" xml:space="preserve">
+    <value>芬兰语</value>
+    <comment>Finnish</comment>
+  </data>
   <data name="FloatingIndicator" xml:space="preserve">
     <value>悬浮指示器</value>
     <comment>Floating indicator</comment>
@@ -1662,6 +1694,10 @@
     <value>通用</value>
     <comment>General</comment>
   </data>
+  <data name="German" xml:space="preserve">
+    <value>德语</value>
+    <comment>German</comment>
+  </data>
   <data name="GetAnAPIKey" xml:space="preserve">
     <value>获取 API 密钥</value>
     <comment>Get an API key</comment>
@@ -1698,6 +1734,10 @@
     <value>授予“无障碍”权限…</value>
     <comment>Grant Accessibility…</comment>
   </data>
+  <data name="Greek" xml:space="preserve">
+    <value>希腊语</value>
+    <comment>Greek</comment>
+  </data>
   <data name="HasNoRealtimeTranscriptionYouCanShowALiveTranscriptWithALoca" xml:space="preserve">
     <value>{0} 不提供实时流式转写。你可以在“设置”中使用本地模型显示实时转写。</value>
     <comment>%@ has no realtime transcription. You can show a live transcript with a local model in Settings.</comment>
@@ -1709,6 +1749,10 @@
   <data name="HeadsUpIMRecordingThisCallToTakeNotesTheRecordingStaysOnMyPC" xml:space="preserve">
     <value>提醒一下：我正在录制这次通话以便记笔记。录音会保留在我的电脑上。</value>
     <comment>Heads up: I'm recording this call to take notes. The recording stays on my PC.</comment>
+  </data>
+  <data name="Hebrew" xml:space="preserve">
+    <value>希伯来语</value>
+    <comment>Hebrew</comment>
   </data>
   <data name="HideEchoDiar" xml:space="preserve">
     <value>隐藏 EchoDiar</value>
@@ -1738,6 +1782,10 @@
     <value>突出显示点按</value>
     <comment>Highlight clicks</comment>
   </data>
+  <data name="Hindi" xml:space="preserve">
+    <value>印地语</value>
+    <comment>Hindi</comment>
+  </data>
   <data name="History" xml:space="preserve">
     <value>历史记录</value>
     <comment>History</comment>
@@ -1757,6 +1805,10 @@
   <data name="HuggingFaceDownloads" xml:space="preserve">
     <value>Hugging Face 下载</value>
     <comment>Hugging Face downloads</comment>
+  </data>
+  <data name="Hungarian" xml:space="preserve">
+    <value>匈牙利语</value>
+    <comment>Hungarian</comment>
   </data>
   <data name="IconOnly" xml:space="preserve">
     <value>仅图标</value>
@@ -1829,6 +1881,10 @@
   <data name="IndicatorSize" xml:space="preserve">
     <value>指示器大小</value>
     <comment>Indicator size</comment>
+  </data>
+  <data name="Indonesian" xml:space="preserve">
+    <value>印度尼西亚语</value>
+    <comment>Indonesian</comment>
   </data>
   <data name="InputMonitoring" xml:space="preserve">
     <value>输入监控</value>
@@ -1918,9 +1974,17 @@
     <value>这需要为你的转写文本建立索引，默认在这台电脑上建立。</value>
     <comment>It needs an index of your transcripts, built on this PC by default.</comment>
   </data>
+  <data name="Italian" xml:space="preserve">
+    <value>意大利语</value>
+    <comment>Italian</comment>
+  </data>
   <data name="ItsRuntimeFilesComeUnderTheMicrosoftSoftwareLicenseTerms" xml:space="preserve">
     <value>其运行时文件受 Microsoft 软件许可条款约束。</value>
     <comment>Its runtime files come under the Microsoft Software License Terms.</comment>
+  </data>
+  <data name="Japanese" xml:space="preserve">
+    <value>日语</value>
+    <comment>Japanese</comment>
   </data>
   <data name="Join" xml:space="preserve">
     <value>加入</value>
@@ -1953,6 +2017,10 @@
   <data name="KeyPresses" xml:space="preserve">
     <value>按键显示</value>
     <comment>Key presses</comment>
+  </data>
+  <data name="Korean" xml:space="preserve">
+    <value>韩语</value>
+    <comment>Korean</comment>
   </data>
   <data name="LLMDiarizationTimestampsApproximateSpeakersCanBeMislabeled" xml:space="preserve">
     <value>LLM 说话人分离 — 时间戳为近似值，说话人可能标注错误。</value>
@@ -2249,6 +2317,10 @@
   <data name="MakeANewSummaryTheEarlierOnesStayInTheVersionMenu" xml:space="preserve">
     <value>生成新摘要；之前的摘要会保留在版本菜单中</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
+  </data>
+  <data name="Malay" xml:space="preserve">
+    <value>马来语</value>
+    <comment>Malay</comment>
   </data>
   <data name="MarkMoment" xml:space="preserve">
     <value>标记时间点</value>
@@ -2702,6 +2774,10 @@
     <value>未找到</value>
     <comment>None found</comment>
   </data>
+  <data name="NorwegianBokmL" xml:space="preserve">
+    <value>书面挪威语</value>
+    <comment>Norwegian Bokmål</comment>
+  </data>
   <data name="NotARecognizedMeetingLinkJoinWonTBeOffered" xml:space="preserve">
     <value>不是可识别的会议链接：不会提供“加入”。</value>
     <comment>Not a recognized meeting link: Join won't be offered.</comment>
@@ -3154,9 +3230,17 @@
     <value>播放已停止（{0}）。</value>
     <comment>Playback stopped (%@).</comment>
   </data>
+  <data name="Polish" xml:space="preserve">
+    <value>波兰语</value>
+    <comment>Polish</comment>
+  </data>
   <data name="PortionOfTheScreen" xml:space="preserve">
     <value>部分屏幕</value>
     <comment>Portion of the screen</comment>
+  </data>
+  <data name="Portuguese" xml:space="preserve">
+    <value>葡萄牙语</value>
+    <comment>Portuguese</comment>
   </data>
   <data name="PreparingAudio" xml:space="preserve">
     <value>正在准备音频…</value>
@@ -3562,6 +3646,14 @@
     <value>在访达中显示</value>
     <comment>Reveal in Finder</comment>
   </data>
+  <data name="Romanian" xml:space="preserve">
+    <value>罗马尼亚语</value>
+    <comment>Romanian</comment>
+  </data>
+  <data name="Russian" xml:space="preserve">
+    <value>俄语</value>
+    <comment>Russian</comment>
+  </data>
   <data name="S__3" xml:space="preserve">
     <value>{0}：{1}</value>
     <comment>%@: %@</comment>
@@ -3918,6 +4010,10 @@
     <value>空格键</value>
     <comment>Space</comment>
   </data>
+  <data name="Spanish" xml:space="preserve">
+    <value>西班牙语</value>
+    <comment>Spanish</comment>
+  </data>
   <data name="SpeakerDiarization" xml:space="preserve">
     <value>说话人分离</value>
     <comment>Speaker diarization</comment>
@@ -4166,6 +4262,10 @@
     <value>确定退出</value>
     <comment>Sure to quit</comment>
   </data>
+  <data name="Swedish" xml:space="preserve">
+    <value>瑞典语</value>
+    <comment>Swedish</comment>
+  </data>
   <data name="System" xml:space="preserve">
     <value>系统</value>
     <comment>System</comment>
@@ -4233,6 +4333,10 @@
   <data name="TextGenerationModel" xml:space="preserve">
     <value>文本生成模型</value>
     <comment>Text generation model</comment>
+  </data>
+  <data name="Thai" xml:space="preserve">
+    <value>泰语</value>
+    <comment>Thai</comment>
   </data>
   <data name="TheAITabSModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>AI 标签页的模型。在上方选择一个提供商即可选择其他模型。</value>
@@ -4830,6 +4934,10 @@
     <value>请稍后再试。</value>
     <comment>Try again later.</comment>
   </data>
+  <data name="Turkish" xml:space="preserve">
+    <value>土耳其语</value>
+    <comment>Turkish</comment>
+  </data>
   <data name="TurnOn" xml:space="preserve">
     <value>打开</value>
     <comment>Turn On</comment>
@@ -4889,6 +4997,10 @@
   <data name="URLCommandsCanStartAndStopRecording" xml:space="preserve">
     <value>URL 命令可以开始和停止录音</value>
     <comment>URL commands can start and stop recording</comment>
+  </data>
+  <data name="Ukrainian" xml:space="preserve">
+    <value>乌克兰语</value>
+    <comment>Ukrainian</comment>
   </data>
   <data name="UnavailableDevice" xml:space="preserve">
     <value>不可用的设备</value>

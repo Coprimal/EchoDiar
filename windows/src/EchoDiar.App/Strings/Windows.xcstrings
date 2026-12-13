@@ -727,6 +727,36 @@
         }
       }
     },
+    "Arabic" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Árabe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabe"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Ả Rập"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阿拉伯语"
+          }
+        }
+      }
+    },
     "Audio and transcripts stay on this PC." : {
       "comment" : "Windows only: Views/OnboardingWindow.xaml.",
       "extractionState" : "manual",
@@ -937,32 +967,32 @@
         }
       }
     },
-    "Auto = the transcript's language for summaries, the question's for answers." : {
-      "comment" : "Windows only: Views/Settings/ProvidersSettingsPage.xaml.cs.",
+    "Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions." : {
+      "comment" : "Windows only: Views/Settings/AISettingsPage.xaml.cs.",
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Automático = el idioma de la transcripción para los resúmenes, el de la pregunta para las respuestas."
+            "value" : "Automático = el idioma de la transcripción para los resúmenes y las preguntas sugeridas, el de la pregunta para las preguntas escritas."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Auto = la langue de la transcription pour les résumés, celle de la question pour les réponses."
+            "state" : "translated",
+            "value" : "Auto = la langue de la transcription pour les résumés et les questions suggérées, celle de la question pour les questions saisies."
           }
         },
         "vi" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Tự động = ngôn ngữ của bản chép lời đối với bản tóm tắt, của câu hỏi đối với câu trả lời."
+            "state" : "translated",
+            "value" : "Tự động = ngôn ngữ của bản chép lời đối với bản tóm tắt và câu hỏi gợi ý, của câu hỏi đối với câu hỏi tự gõ."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "自动 = 摘要使用转写文本的语言，回答使用问题的语言。"
+            "value" : "自动 = 摘要和建议提问使用转写文本的语言，手动输入的问题使用问题的语言。"
           }
         }
       }
@@ -993,6 +1023,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "背景虚化不可用。摄像头气泡不显示画面。"
+          }
+        }
+      }
+    },
+    "Brazilian Portuguese" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portugués (Brasil)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portugais (Brésil)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Bồ Đào Nha (Brazil)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "葡萄牙语（巴西）"
           }
         }
       }
@@ -1207,6 +1267,66 @@
         }
       }
     },
+    "Chinese, Simplified" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chino simplificado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinois simplifié"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Trung (Giản thể)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "简体中文"
+          }
+        }
+      }
+    },
+    "Chinese, Traditional" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chino tradicional"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinois traditionnel"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Trung (Phồn thể)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繁体中文"
+          }
+        }
+      }
+    },
     "Cloud diarization failed and no diarization model is installed on this PC." : {
       "comment" : "Windows only: Views/TranscriptView.xaml.cs.",
       "extractionState" : "manual",
@@ -1417,6 +1537,66 @@
         }
       }
     },
+    "Czech" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tchèque"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Séc"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "捷克语"
+          }
+        }
+      }
+    },
+    "Danish" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danois"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Đan Mạch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "丹麦语"
+          }
+        }
+      }
+    },
     "Data sent to %@ leaves this PC." : {
       "comment" : "Windows only: Views/AIPanelView.xaml.cs.",
       "extractionState" : "manual",
@@ -1533,6 +1713,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下载转写模型"
+          }
+        }
+      }
+    },
+    "Dutch" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neerlandés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Néerlandais"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Hà Lan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "荷兰语"
           }
         }
       }
@@ -1837,6 +2047,36 @@
         }
       }
     },
+    "Finnish" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finnois"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Phần Lan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "芬兰语"
+          }
+        }
+      }
+    },
     "Gemini CLI denies every tool and loads no MCP server or extension, unless a system-wide admin policy allows them." : {
       "comment" : "Windows only: EchoDiar.AI/CLIRunner.cs ContainmentNote, shown by Views/AIPanelView.xaml.cs, Views/Settings/ProvidersSettingsPage.xaml.cs.",
       "extractionState" : "manual",
@@ -1863,6 +2103,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gemini CLI 会拒绝所有工具，且不加载任何 MCP 服务器或扩展，除非系统级管理员策略允许它们。"
+          }
+        }
+      }
+    },
+    "German" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alemán"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allemand"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Đức"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "德语"
+          }
+        }
+      }
+    },
+    "Greek" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Griego"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grec"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Hy Lạp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "希腊语"
           }
         }
       }
@@ -1897,6 +2197,96 @@
         }
       }
     },
+    "Hebrew" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hebreo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hébreu"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Do Thái"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "希伯来语"
+          }
+        }
+      }
+    },
+    "Hindi" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hindi"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hindi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Hindi"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "印地语"
+          }
+        }
+      }
+    },
+    "Hungarian" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Húngaro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hongrois"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Hungary"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匈牙利语"
+          }
+        }
+      }
+    },
     "Indexing your conversations on this PC needs this embedding model (%@). You can also pick another model below." : {
       "comment" : "Windows only: Views/Settings/RAGSettingsPage.xaml.cs.",
       "extractionState" : "manual",
@@ -1923,6 +2313,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在这台电脑上为你的对话编入索引需要此嵌入模型（%@）。你也可以在下方选择其他模型。"
+          }
+        }
+      }
+    },
+    "Indonesian" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indonesio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indonésien"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Indonesia"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "印度尼西亚语"
           }
         }
       }
@@ -2077,6 +2497,36 @@
         }
       }
     },
+    "Italian" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Italiano"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Italien"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Italy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "意大利语"
+          }
+        }
+      }
+    },
     "Its runtime files come under the Microsoft Software License Terms." : {
       "comment" : "Windows only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
       "extractionState" : "manual",
@@ -2107,6 +2557,36 @@
         }
       }
     },
+    "Japanese" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japonés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japonais"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Nhật"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日语"
+          }
+        }
+      }
+    },
     "Keeps it at the window's top-right corner." : {
       "comment" : "Windows only: Views/Settings/RecordingSettingsPage.xaml.cs.",
       "extractionState" : "manual",
@@ -2133,6 +2613,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "将它保持在窗口的右上角。"
+          }
+        }
+      }
+    },
+    "Korean" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coreano"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coréen"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Hàn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "韩语"
           }
         }
       }
@@ -2283,6 +2793,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MP4 视频"
+          }
+        }
+      }
+    },
+    "Malay" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malayo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malais"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Mã Lai"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "马来语"
           }
         }
       }
@@ -2583,6 +3123,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未安装实时转写模型。请在“AI 提供商 › 本地 AI”中下载 Whisper 或 Parakeet 模型。"
+          }
+        }
+      }
+    },
+    "Norwegian Bokmål" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noruego bokmal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Norvégien bokmål"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Na Uy (Bokmål)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "书面挪威语"
           }
         }
       }
@@ -3037,6 +3607,66 @@
         }
       }
     },
+    "Polish" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polaco"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polonais"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Ba Lan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "波兰语"
+          }
+        }
+      }
+    },
+    "Portuguese" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portugués"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portugais"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Bồ Đào Nha"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "葡萄牙语"
+          }
+        }
+      }
+    },
     "Press Ctrl+R to start recording." : {
       "comment" : "Windows only: Views/WelcomeView.xaml.cs.",
       "extractionState" : "manual",
@@ -3277,6 +3907,66 @@
         }
       }
     },
+    "Romanian" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rumano"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roumain"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Romania"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "罗马尼亚语"
+          }
+        }
+      }
+    },
+    "Russian" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Russe"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Nga"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "俄语"
+          }
+        }
+      }
+    },
     "Settings cards" : {
       "comment" : "Windows only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
       "extractionState" : "manual",
@@ -3427,6 +4117,36 @@
         }
       }
     },
+    "Spanish" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Español"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espagnol"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Tây Ban Nha"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "西班牙语"
+          }
+        }
+      }
+    },
     "Speaker diarization" : {
       "comment" : "Windows only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
       "extractionState" : "manual",
@@ -3483,6 +4203,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止下载模型、检查更新以及云端和 CLI 提供商。这台电脑上的设备端模型和本地服务器仍可正常使用。"
+          }
+        }
+      }
+    },
+    "Swedish" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sueco"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suédois"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Thụy Điển"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瑞典语"
+          }
+        }
+      }
+    },
+    "Thai" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailandés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thaï"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Thái"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "泰语"
           }
         }
       }
@@ -4951,6 +5731,36 @@
         }
       }
     },
+    "Turkish" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turco"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turc"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Thổ Nhĩ Kỳ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "土耳其语"
+          }
+        }
+      }
+    },
     "Turn on EchoDiar in Windows Settings › Privacy & security › Microphone." : {
       "comment" : "Windows only: Views/OnboardingWindow.xaml.cs.",
       "extractionState" : "manual",
@@ -5067,6 +5877,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已由你的组织打开。"
+          }
+        }
+      }
+    },
+    "Ukrainian" : {
+      "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ucraniano"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukrainien"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếng Ukraina"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乌克兰语"
           }
         }
       }

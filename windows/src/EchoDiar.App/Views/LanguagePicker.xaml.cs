@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using EchoDiar.AI;
 using EchoDiar.App.ViewModels;
 using Microsoft.UI.Xaml.Controls;
 
@@ -14,6 +15,16 @@ public static class LanguageOptions
     public const string Auto = "auto";
     public static readonly IReadOnlyList<string> Pinned = ["en", "fr", "vi"];
     public const int MaxRecent = 5;
+
+    /// <summary>
+    /// The AI answer languages (summaries, catch-ups and chat), after Auto: the pinned ones, then the rest (macOS
+    /// <c>aiLanguages</c>). Chinese is offered as Simplified and Traditional.
+    /// </summary>
+    public static readonly IReadOnlyList<string> AILanguages =
+    [
+        "en", "fr", "vi", "es", "de", "it", "pt", "pt-BR", "nl", "sv", "da", "nb", "fi", "pl", "cs", "ro", "hu", "el",
+        "tr", "ru", "uk", "ar", "he", "hi", "id", "ms", "th", "ja", "ko", "zh-Hans", "zh-Hant",
+    ];
 
     /// <summary>Each code once; <paramref name="selection"/> joins the recent group when no other group has it.</summary>
     public static List<List<string>> Groups(string selection, IEnumerable<string> recent, IEnumerable<string> supported)
@@ -39,6 +50,13 @@ public static class LanguageOptions
             return code;
         }
     }
+
+    /// <summary>
+    /// An AI menu's name for <paramref name="code"/>, in the UI language: one of <see cref="AILanguages"/> by its English
+    /// name, a hand-edited code as is.
+    /// </summary>
+    public static string AIName(string code) =>
+        code == Auto ? Loc.T("Auto") : AILanguages.Contains(code) ? Loc.T(PromptHeadings.EnglishName(code)!) : code;
 
     /// <summary>Compact label ("VI", "ZH" for "zh-Hans"); lists keep <see cref="Name"/>.</summary>
     public static string ShortCode(string code) =>

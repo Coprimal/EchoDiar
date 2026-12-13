@@ -57,7 +57,7 @@ public sealed partial class GlobalChatView : UserControl
         };
 
         ToolTipService.SetToolTip(LanguageButton,
-            Loc.T("Language of summaries and answers (Auto = the transcript's language for summaries, the question's for answers)"));
+            Loc.T("Language of summaries and answers (Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions)"));
         ModelMenu.Opening += (_, _) => BuildModelMenu();
         LanguageMenu.Opening += (_, _) => BuildLanguageMenu();
         TurnOnButton.Click += (_, _) => OpenRagSettings();

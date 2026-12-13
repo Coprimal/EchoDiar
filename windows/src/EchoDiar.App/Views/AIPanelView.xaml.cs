@@ -151,7 +151,7 @@ public sealed partial class AIPanelView : UserControl
         };
 
         ToolTipService.SetToolTip(LanguageButton,
-            Loc.T("Language of summaries and answers (Auto = the transcript's language for summaries, the question's for answers)"));
+            Loc.T("Language of summaries and answers (Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions)"));
         HeaderRow.SizeChanged += (_, _) => FitHeader();
         // The menus and buttons exactly as tall as the tabs' track (macOS MainView.headerHeight), again when the tabs
         // change to their icons; their icons and names stay centred.
@@ -889,7 +889,7 @@ public sealed partial class AIPanelView : UserControl
     }
 
     /// <summary>Sends a saved prompt as the question, through the same path as <see cref="Ask()"/>; the typed question stays as it is.</summary>
-    private void SendPrompt(SavedPrompt prompt) => _panel?.Ask(prompt.Prompt);
+    private void SendPrompt(SavedPrompt prompt) => _panel?.Ask(prompt.Prompt, followsTranscript: true);
 
     // Search
 
@@ -1289,7 +1289,10 @@ public sealed partial class AIPanelView : UserControl
         ModelText.Text = title;
         AutomationProperties.SetName(ModelButton, title);
         var language = _model.Settings.SummaryLanguage;
-        LanguageText.Text = LanguageOptions.ShortCode(language);
+        // On Auto, the transcript's language when it is known (macOS AILanguageMenu.title).
+        LanguageText.Text = language == LanguageOptions.Auto && _panel.TranscriptLanguage is { } code
+            ? Loc.Format("Auto · %@", PromptHeadings.Autonym(code) ?? LanguageOptions.Name(code))
+            : LanguageOptions.ShortCode(language);
         // Shown by FitHeader, which hides it in the narrowest header.
         _hasDataNotes = DataNotes().Count > 0;
         FitHeader();

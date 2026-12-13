@@ -358,6 +358,10 @@
     <value>{0} (ước tính)</value>
     <comment>%@ (approx.)</comment>
   </data>
+  <data name="Arabic" xml:space="preserve">
+    <value>Tiếng Ả Rập</value>
+    <comment>Arabic</comment>
+  </data>
   <data name="AsRecorded" xml:space="preserve">
     <value>Như lúc ghi âm</value>
     <comment>As recorded</comment>
@@ -506,9 +510,9 @@
     <value>Tự động dừng</value>
     <comment>Auto-stop</comment>
   </data>
-  <data name="AutoTheTranscriptSLanguageForSummariesTheQuestionSForAnswers" xml:space="preserve">
-    <value>Tự động = ngôn ngữ của bản chép lời đối với bản tóm tắt, của câu hỏi đối với câu trả lời.</value>
-    <comment>Auto = the transcript's language for summaries, the question's for answers.</comment>
+  <data name="AutoTheTranscriptSLanguageForSummariesAndSuggestedPromptsThe" xml:space="preserve">
+    <value>Tự động = ngôn ngữ của bản chép lời đối với bản tóm tắt và câu hỏi gợi ý, của câu hỏi đối với câu hỏi tự gõ.</value>
+    <comment>Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions.</comment>
   </data>
   <data name="Auto_2" xml:space="preserve">
     <value>Tự động · {0}</value>
@@ -593,6 +597,10 @@
   <data name="BothVoicesInBothEars" xml:space="preserve">
     <value>Cả hai giọng ở cả hai tai</value>
     <comment>Both voices in both ears</comment>
+  </data>
+  <data name="BrazilianPortuguese" xml:space="preserve">
+    <value>Tiếng Bồ Đào Nha (Brazil)</value>
+    <comment>Brazilian Portuguese</comment>
   </data>
   <data name="BrowseModels" xml:space="preserve">
     <value>Duyệt mô hình</value>
@@ -741,6 +749,14 @@
   <data name="CheckingForUpdates" xml:space="preserve">
     <value>Đang kiểm tra bản cập nhật…</value>
     <comment>Checking for updates…</comment>
+  </data>
+  <data name="ChineseSimplified" xml:space="preserve">
+    <value>Tiếng Trung (Giản thể)</value>
+    <comment>Chinese, Simplified</comment>
+  </data>
+  <data name="ChineseTraditional" xml:space="preserve">
+    <value>Tiếng Trung (Phồn thể)</value>
+    <comment>Chinese, Traditional</comment>
   </data>
   <data name="ChooseAPlaceOutsideTheConversationSFolder" xml:space="preserve">
     <value>Hãy chọn một vị trí bên ngoài thư mục của cuộc hội thoại.</value>
@@ -1002,9 +1018,17 @@
     <value>Cắt</value>
     <comment>Cut</comment>
   </data>
+  <data name="Czech" xml:space="preserve">
+    <value>Tiếng Séc</value>
+    <comment>Czech</comment>
+  </data>
   <data name="Daily" xml:space="preserve">
     <value>Hàng ngày</value>
     <comment>Daily</comment>
+  </data>
+  <data name="Danish" xml:space="preserve">
+    <value>Tiếng Đan Mạch</value>
+    <comment>Danish</comment>
   </data>
   <data name="DataFolder" xml:space="preserve">
     <value>Thư mục dữ liệu</value>
@@ -1309,6 +1333,10 @@
   <data name="DraftTheAgendaForTheNextMeetingFromTheOpenQuestionsTheAction" xml:space="preserve">
     <value>Soạn chương trình cho cuộc họp tiếp theo dựa trên các câu hỏi còn bỏ ngỏ, các việc cần làm và các chủ đề chưa bàn xong.</value>
     <comment>Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.</comment>
+  </data>
+  <data name="Dutch" xml:space="preserve">
+    <value>Tiếng Hà Lan</value>
+    <comment>Dutch</comment>
   </data>
   <data name="EarlierChatsAcrossConversations" xml:space="preserve">
     <value>Các cuộc trò chuyện trước trên mọi cuộc hội thoại</value>
@@ -1618,6 +1646,10 @@
     <value>Đang hoàn tất…</value>
     <comment>Finishing…</comment>
   </data>
+  <data name="Finnish" xml:space="preserve">
+    <value>Tiếng Phần Lan</value>
+    <comment>Finnish</comment>
+  </data>
   <data name="FloatingIndicator" xml:space="preserve">
     <value>Chỉ báo nổi</value>
     <comment>Floating indicator</comment>
@@ -1662,6 +1694,10 @@
     <value>Chung</value>
     <comment>General</comment>
   </data>
+  <data name="German" xml:space="preserve">
+    <value>Tiếng Đức</value>
+    <comment>German</comment>
+  </data>
   <data name="GetAnAPIKey" xml:space="preserve">
     <value>Lấy khoá API</value>
     <comment>Get an API key</comment>
@@ -1698,6 +1734,10 @@
     <value>Cấp quyền Trợ năng…</value>
     <comment>Grant Accessibility…</comment>
   </data>
+  <data name="Greek" xml:space="preserve">
+    <value>Tiếng Hy Lạp</value>
+    <comment>Greek</comment>
+  </data>
   <data name="HasNoRealtimeTranscriptionYouCanShowALiveTranscriptWithALoca" xml:space="preserve">
     <value>{0} không có chép lời thời gian thực. Bạn có thể hiển thị bản chép lời trực tiếp bằng một mô hình cục bộ trong Cài đặt.</value>
     <comment>%@ has no realtime transcription. You can show a live transcript with a local model in Settings.</comment>
@@ -1709,6 +1749,10 @@
   <data name="HeadsUpIMRecordingThisCallToTakeNotesTheRecordingStaysOnMyPC" xml:space="preserve">
     <value>Xin lưu ý: tôi đang ghi âm cuộc gọi này để ghi chú. Bản ghi âm được lưu giữ trên máy tính của tôi.</value>
     <comment>Heads up: I'm recording this call to take notes. The recording stays on my PC.</comment>
+  </data>
+  <data name="Hebrew" xml:space="preserve">
+    <value>Tiếng Do Thái</value>
+    <comment>Hebrew</comment>
   </data>
   <data name="HideEchoDiar" xml:space="preserve">
     <value>Ẩn EchoDiar</value>
@@ -1738,6 +1782,10 @@
     <value>Làm nổi bật các lần bấm chuột</value>
     <comment>Highlight clicks</comment>
   </data>
+  <data name="Hindi" xml:space="preserve">
+    <value>Tiếng Hindi</value>
+    <comment>Hindi</comment>
+  </data>
   <data name="History" xml:space="preserve">
     <value>Lịch sử</value>
     <comment>History</comment>
@@ -1757,6 +1805,10 @@
   <data name="HuggingFaceDownloads" xml:space="preserve">
     <value>Tải về từ Hugging Face</value>
     <comment>Hugging Face downloads</comment>
+  </data>
+  <data name="Hungarian" xml:space="preserve">
+    <value>Tiếng Hungary</value>
+    <comment>Hungarian</comment>
   </data>
   <data name="IconOnly" xml:space="preserve">
     <value>Chỉ biểu tượng</value>
@@ -1829,6 +1881,10 @@
   <data name="IndicatorSize" xml:space="preserve">
     <value>Kích thước chỉ báo</value>
     <comment>Indicator size</comment>
+  </data>
+  <data name="Indonesian" xml:space="preserve">
+    <value>Tiếng Indonesia</value>
+    <comment>Indonesian</comment>
   </data>
   <data name="InputMonitoring" xml:space="preserve">
     <value>Giám sát đầu vào</value>
@@ -1918,9 +1974,17 @@
     <value>Cần có chỉ mục các bản chép lời của bạn, mặc định được tạo trên máy tính này.</value>
     <comment>It needs an index of your transcripts, built on this PC by default.</comment>
   </data>
+  <data name="Italian" xml:space="preserve">
+    <value>Tiếng Italy</value>
+    <comment>Italian</comment>
+  </data>
   <data name="ItsRuntimeFilesComeUnderTheMicrosoftSoftwareLicenseTerms" xml:space="preserve">
     <value>Các tệp runtime của thư viện này tuân theo Điều khoản cấp phép phần mềm của Microsoft.</value>
     <comment>Its runtime files come under the Microsoft Software License Terms.</comment>
+  </data>
+  <data name="Japanese" xml:space="preserve">
+    <value>Tiếng Nhật</value>
+    <comment>Japanese</comment>
   </data>
   <data name="Join" xml:space="preserve">
     <value>Tham gia</value>
@@ -1953,6 +2017,10 @@
   <data name="KeyPresses" xml:space="preserve">
     <value>Phím bấm</value>
     <comment>Key presses</comment>
+  </data>
+  <data name="Korean" xml:space="preserve">
+    <value>Tiếng Hàn</value>
+    <comment>Korean</comment>
   </data>
   <data name="LLMDiarizationTimestampsApproximateSpeakersCanBeMislabeled" xml:space="preserve">
     <value>Phân biệt người nói bằng LLM — dấu thời gian chỉ gần đúng, người nói có thể bị gắn nhãn sai.</value>
@@ -2249,6 +2317,10 @@
   <data name="MakeANewSummaryTheEarlierOnesStayInTheVersionMenu" xml:space="preserve">
     <value>Tạo bản tóm tắt mới; các bản trước vẫn còn trong menu phiên bản</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
+  </data>
+  <data name="Malay" xml:space="preserve">
+    <value>Tiếng Mã Lai</value>
+    <comment>Malay</comment>
   </data>
   <data name="MarkMoment" xml:space="preserve">
     <value>Đánh dấu thời điểm</value>
@@ -2702,6 +2774,10 @@
     <value>Không tìm thấy</value>
     <comment>None found</comment>
   </data>
+  <data name="NorwegianBokmL" xml:space="preserve">
+    <value>Tiếng Na Uy (Bokmål)</value>
+    <comment>Norwegian Bokmål</comment>
+  </data>
   <data name="NotARecognizedMeetingLinkJoinWonTBeOffered" xml:space="preserve">
     <value>Không phải liên kết cuộc họp được nhận diện: sẽ không có nút Tham gia.</value>
     <comment>Not a recognized meeting link: Join won't be offered.</comment>
@@ -3154,9 +3230,17 @@
     <value>Đã dừng phát ({0}).</value>
     <comment>Playback stopped (%@).</comment>
   </data>
+  <data name="Polish" xml:space="preserve">
+    <value>Tiếng Ba Lan</value>
+    <comment>Polish</comment>
+  </data>
   <data name="PortionOfTheScreen" xml:space="preserve">
     <value>Một phần màn hình</value>
     <comment>Portion of the screen</comment>
+  </data>
+  <data name="Portuguese" xml:space="preserve">
+    <value>Tiếng Bồ Đào Nha</value>
+    <comment>Portuguese</comment>
   </data>
   <data name="PreparingAudio" xml:space="preserve">
     <value>Đang chuẩn bị âm thanh…</value>
@@ -3562,6 +3646,14 @@
     <value>Hiển thị trong Finder</value>
     <comment>Reveal in Finder</comment>
   </data>
+  <data name="Romanian" xml:space="preserve">
+    <value>Tiếng Romania</value>
+    <comment>Romanian</comment>
+  </data>
+  <data name="Russian" xml:space="preserve">
+    <value>Tiếng Nga</value>
+    <comment>Russian</comment>
+  </data>
   <data name="S__3" xml:space="preserve">
     <value>{0}: {1}</value>
     <comment>%@: %@</comment>
@@ -3918,6 +4010,10 @@
     <value>Phím cách</value>
     <comment>Space</comment>
   </data>
+  <data name="Spanish" xml:space="preserve">
+    <value>Tiếng Tây Ban Nha</value>
+    <comment>Spanish</comment>
+  </data>
   <data name="SpeakerDiarization" xml:space="preserve">
     <value>Phân biệt người nói</value>
     <comment>Speaker diarization</comment>
@@ -4166,6 +4262,10 @@
     <value>Chắc chắn thoát</value>
     <comment>Sure to quit</comment>
   </data>
+  <data name="Swedish" xml:space="preserve">
+    <value>Tiếng Thụy Điển</value>
+    <comment>Swedish</comment>
+  </data>
   <data name="System" xml:space="preserve">
     <value>Hệ thống</value>
     <comment>System</comment>
@@ -4233,6 +4333,10 @@
   <data name="TextGenerationModel" xml:space="preserve">
     <value>Mô hình tạo văn bản</value>
     <comment>Text generation model</comment>
+  </data>
+  <data name="Thai" xml:space="preserve">
+    <value>Tiếng Thái</value>
+    <comment>Thai</comment>
   </data>
   <data name="TheAITabSModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>Mô hình của tab AI. Chọn một nhà cung cấp ở trên để chọn mô hình khác.</value>
@@ -4830,6 +4934,10 @@
     <value>Hãy thử lại sau.</value>
     <comment>Try again later.</comment>
   </data>
+  <data name="Turkish" xml:space="preserve">
+    <value>Tiếng Thổ Nhĩ Kỳ</value>
+    <comment>Turkish</comment>
+  </data>
   <data name="TurnOn" xml:space="preserve">
     <value>Bật</value>
     <comment>Turn On</comment>
@@ -4889,6 +4997,10 @@
   <data name="URLCommandsCanStartAndStopRecording" xml:space="preserve">
     <value>Lệnh URL có thể bắt đầu và dừng ghi âm</value>
     <comment>URL commands can start and stop recording</comment>
+  </data>
+  <data name="Ukrainian" xml:space="preserve">
+    <value>Tiếng Ukraina</value>
+    <comment>Ukrainian</comment>
   </data>
   <data name="UnavailableDevice" xml:space="preserve">
     <value>Thiết bị không khả dụng</value>

@@ -382,6 +382,10 @@
     <value>{0} (aprox.)</value>
     <comment>%@ (approx.)</comment>
   </data>
+  <data name="Arabic" xml:space="preserve">
+    <value>Árabe</value>
+    <comment>Arabic</comment>
+  </data>
   <data name="AsRecorded" xml:space="preserve">
     <value>Como se grabó</value>
     <comment>As recorded</comment>
@@ -530,9 +534,9 @@
     <value>Detención automática</value>
     <comment>Auto-stop</comment>
   </data>
-  <data name="AutoTheTranscriptSLanguageForSummariesTheQuestionSForAnswers" xml:space="preserve">
-    <value>Automático = el idioma de la transcripción para los resúmenes, el de la pregunta para las respuestas.</value>
-    <comment>Auto = the transcript's language for summaries, the question's for answers.</comment>
+  <data name="AutoTheTranscriptSLanguageForSummariesAndSuggestedPromptsThe" xml:space="preserve">
+    <value>Automático = el idioma de la transcripción para los resúmenes y las preguntas sugeridas, el de la pregunta para las preguntas escritas.</value>
+    <comment>Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions.</comment>
   </data>
   <data name="Auto_2" xml:space="preserve">
     <value>Automático · {0}</value>
@@ -617,6 +621,10 @@
   <data name="BothVoicesInBothEars" xml:space="preserve">
     <value>Ambas voces en ambos oídos</value>
     <comment>Both voices in both ears</comment>
+  </data>
+  <data name="BrazilianPortuguese" xml:space="preserve">
+    <value>Portugués (Brasil)</value>
+    <comment>Brazilian Portuguese</comment>
   </data>
   <data name="BrowseModels" xml:space="preserve">
     <value>Explorar modelos</value>
@@ -765,6 +773,14 @@
   <data name="CheckingForUpdates" xml:space="preserve">
     <value>Buscando actualizaciones…</value>
     <comment>Checking for updates…</comment>
+  </data>
+  <data name="ChineseSimplified" xml:space="preserve">
+    <value>Chino simplificado</value>
+    <comment>Chinese, Simplified</comment>
+  </data>
+  <data name="ChineseTraditional" xml:space="preserve">
+    <value>Chino tradicional</value>
+    <comment>Chinese, Traditional</comment>
   </data>
   <data name="ChooseAPlaceOutsideTheConversationSFolder" xml:space="preserve">
     <value>Elige una ubicación fuera de la carpeta de la conversación.</value>
@@ -1030,9 +1046,17 @@
     <value>Cortar</value>
     <comment>Cut</comment>
   </data>
+  <data name="Czech" xml:space="preserve">
+    <value>Checo</value>
+    <comment>Czech</comment>
+  </data>
   <data name="Daily" xml:space="preserve">
     <value>Cada día</value>
     <comment>Daily</comment>
+  </data>
+  <data name="Danish" xml:space="preserve">
+    <value>Danés</value>
+    <comment>Danish</comment>
   </data>
   <data name="DataFolder" xml:space="preserve">
     <value>Carpeta de datos</value>
@@ -1362,6 +1386,10 @@
     <value>Redacta el orden del día de la próxima reunión a partir de las preguntas abiertas, las tareas pendientes y los temas que quedaron sin terminar.</value>
     <comment>Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.</comment>
   </data>
+  <data name="Dutch" xml:space="preserve">
+    <value>Neerlandés</value>
+    <comment>Dutch</comment>
+  </data>
   <data name="EarlierChatsAcrossConversations" xml:space="preserve">
     <value>Chats anteriores de todas las conversaciones</value>
     <comment>Earlier chats across conversations</comment>
@@ -1670,6 +1698,10 @@
     <value>Finalizando…</value>
     <comment>Finishing…</comment>
   </data>
+  <data name="Finnish" xml:space="preserve">
+    <value>Finés</value>
+    <comment>Finnish</comment>
+  </data>
   <data name="FloatingIndicator" xml:space="preserve">
     <value>Indicador flotante</value>
     <comment>Floating indicator</comment>
@@ -1714,6 +1746,10 @@
     <value>General</value>
     <comment>General</comment>
   </data>
+  <data name="German" xml:space="preserve">
+    <value>Alemán</value>
+    <comment>German</comment>
+  </data>
   <data name="GetAnAPIKey" xml:space="preserve">
     <value>Obtener una clave de API</value>
     <comment>Get an API key</comment>
@@ -1750,6 +1786,10 @@
     <value>Conceder Accesibilidad…</value>
     <comment>Grant Accessibility…</comment>
   </data>
+  <data name="Greek" xml:space="preserve">
+    <value>Griego</value>
+    <comment>Greek</comment>
+  </data>
   <data name="HasNoRealtimeTranscriptionYouCanShowALiveTranscriptWithALoca" xml:space="preserve">
     <value>{0} no tiene transcripción en tiempo real. Puedes mostrar una transcripción en directo con un modelo local en Ajustes.</value>
     <comment>%@ has no realtime transcription. You can show a live transcript with a local model in Settings.</comment>
@@ -1761,6 +1801,10 @@
   <data name="HeadsUpIMRecordingThisCallToTakeNotesTheRecordingStaysOnMyPC" xml:space="preserve">
     <value>Aviso: estoy grabando esta llamada para tomar notas. La grabación se queda en mi PC.</value>
     <comment>Heads up: I'm recording this call to take notes. The recording stays on my PC.</comment>
+  </data>
+  <data name="Hebrew" xml:space="preserve">
+    <value>Hebreo</value>
+    <comment>Hebrew</comment>
   </data>
   <data name="HideEchoDiar" xml:space="preserve">
     <value>Ocultar EchoDiar</value>
@@ -1790,6 +1834,10 @@
     <value>Resaltar los clics</value>
     <comment>Highlight clicks</comment>
   </data>
+  <data name="Hindi" xml:space="preserve">
+    <value>Hindi</value>
+    <comment>Hindi</comment>
+  </data>
   <data name="History" xml:space="preserve">
     <value>Historial</value>
     <comment>History</comment>
@@ -1809,6 +1857,10 @@
   <data name="HuggingFaceDownloads" xml:space="preserve">
     <value>Descargas de Hugging Face</value>
     <comment>Hugging Face downloads</comment>
+  </data>
+  <data name="Hungarian" xml:space="preserve">
+    <value>Húngaro</value>
+    <comment>Hungarian</comment>
   </data>
   <data name="IconOnly" xml:space="preserve">
     <value>Solo el icono</value>
@@ -1885,6 +1937,10 @@
   <data name="IndicatorSize" xml:space="preserve">
     <value>Tamaño del indicador</value>
     <comment>Indicator size</comment>
+  </data>
+  <data name="Indonesian" xml:space="preserve">
+    <value>Indonesio</value>
+    <comment>Indonesian</comment>
   </data>
   <data name="InputMonitoring" xml:space="preserve">
     <value>Monitorización de los dispositivos de entrada</value>
@@ -1974,9 +2030,17 @@
     <value>Necesita un índice de tus transcripciones, que por omisión se crea en este PC.</value>
     <comment>It needs an index of your transcripts, built on this PC by default.</comment>
   </data>
+  <data name="Italian" xml:space="preserve">
+    <value>Italiano</value>
+    <comment>Italian</comment>
+  </data>
   <data name="ItsRuntimeFilesComeUnderTheMicrosoftSoftwareLicenseTerms" xml:space="preserve">
     <value>Sus archivos de runtime están sujetos a los Términos de licencia del software de Microsoft.</value>
     <comment>Its runtime files come under the Microsoft Software License Terms.</comment>
+  </data>
+  <data name="Japanese" xml:space="preserve">
+    <value>Japonés</value>
+    <comment>Japanese</comment>
   </data>
   <data name="Join" xml:space="preserve">
     <value>Unirse</value>
@@ -2009,6 +2073,10 @@
   <data name="KeyPresses" xml:space="preserve">
     <value>Pulsaciones de teclas</value>
     <comment>Key presses</comment>
+  </data>
+  <data name="Korean" xml:space="preserve">
+    <value>Coreano</value>
+    <comment>Korean</comment>
   </data>
   <data name="LLMDiarizationTimestampsApproximateSpeakersCanBeMislabeled" xml:space="preserve">
     <value>Diarización por LLM — marcas de tiempo aproximadas, los hablantes pueden quedar mal etiquetados.</value>
@@ -2349,6 +2417,10 @@
   <data name="MakeANewSummaryTheEarlierOnesStayInTheVersionMenu" xml:space="preserve">
     <value>Crear un nuevo resumen; los anteriores se quedan en el menú de versiones</value>
     <comment>Make a new summary; the earlier ones stay in the version menu</comment>
+  </data>
+  <data name="Malay" xml:space="preserve">
+    <value>Malayo</value>
+    <comment>Malay</comment>
   </data>
   <data name="MarkMoment" xml:space="preserve">
     <value>Marcar momento</value>
@@ -2806,6 +2878,10 @@
     <value>No se ha encontrado ninguno</value>
     <comment>None found</comment>
   </data>
+  <data name="NorwegianBokmL" xml:space="preserve">
+    <value>Noruego bokmal</value>
+    <comment>Norwegian Bokmål</comment>
+  </data>
   <data name="NotARecognizedMeetingLinkJoinWonTBeOffered" xml:space="preserve">
     <value>No es un enlace de reunión reconocido: no se ofrecerá "Unirse".</value>
     <comment>Not a recognized meeting link: Join won't be offered.</comment>
@@ -3258,9 +3334,17 @@
     <value>La reproducción se ha detenido ({0}).</value>
     <comment>Playback stopped (%@).</comment>
   </data>
+  <data name="Polish" xml:space="preserve">
+    <value>Polaco</value>
+    <comment>Polish</comment>
+  </data>
   <data name="PortionOfTheScreen" xml:space="preserve">
     <value>Parte de la pantalla</value>
     <comment>Portion of the screen</comment>
+  </data>
+  <data name="Portuguese" xml:space="preserve">
+    <value>Portugués</value>
+    <comment>Portuguese</comment>
   </data>
   <data name="PreparingAudio" xml:space="preserve">
     <value>Preparando el audio…</value>
@@ -3666,6 +3750,14 @@
     <value>Mostrar en Finder</value>
     <comment>Reveal in Finder</comment>
   </data>
+  <data name="Romanian" xml:space="preserve">
+    <value>Rumano</value>
+    <comment>Romanian</comment>
+  </data>
+  <data name="Russian" xml:space="preserve">
+    <value>Ruso</value>
+    <comment>Russian</comment>
+  </data>
   <data name="S__3" xml:space="preserve">
     <value>{0}: {1}</value>
     <comment>%@: %@</comment>
@@ -4022,6 +4114,10 @@
     <value>Espacio</value>
     <comment>Space</comment>
   </data>
+  <data name="Spanish" xml:space="preserve">
+    <value>Español</value>
+    <comment>Spanish</comment>
+  </data>
   <data name="SpeakerDiarization" xml:space="preserve">
     <value>Diarización de hablantes</value>
     <comment>Speaker diarization</comment>
@@ -4270,6 +4366,10 @@
     <value>Sí, salir</value>
     <comment>Sure to quit</comment>
   </data>
+  <data name="Swedish" xml:space="preserve">
+    <value>Sueco</value>
+    <comment>Swedish</comment>
+  </data>
   <data name="System" xml:space="preserve">
     <value>Sistema</value>
     <comment>System</comment>
@@ -4337,6 +4437,10 @@
   <data name="TextGenerationModel" xml:space="preserve">
     <value>Modelo de generación de texto</value>
     <comment>Text generation model</comment>
+  </data>
+  <data name="Thai" xml:space="preserve">
+    <value>Tailandés</value>
+    <comment>Thai</comment>
   </data>
   <data name="TheAITabSModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>El modelo de la pestaña IA. Elige un proveedor arriba para elegir otro.</value>
@@ -4998,6 +5102,10 @@
     <value>Inténtalo de nuevo más tarde.</value>
     <comment>Try again later.</comment>
   </data>
+  <data name="Turkish" xml:space="preserve">
+    <value>Turco</value>
+    <comment>Turkish</comment>
+  </data>
   <data name="TurnOn" xml:space="preserve">
     <value>Activar</value>
     <comment>Turn On</comment>
@@ -5057,6 +5165,10 @@
   <data name="URLCommandsCanStartAndStopRecording" xml:space="preserve">
     <value>Los comandos URL pueden iniciar y detener la grabación</value>
     <comment>URL commands can start and stop recording</comment>
+  </data>
+  <data name="Ukrainian" xml:space="preserve">
+    <value>Ucraniano</value>
+    <comment>Ukrainian</comment>
   </data>
   <data name="UnavailableDevice" xml:space="preserve">
     <value>Dispositivo no disponible</value>

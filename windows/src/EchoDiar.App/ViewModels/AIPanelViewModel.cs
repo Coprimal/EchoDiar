@@ -46,6 +46,9 @@ public sealed class AIPanelViewModel
 
     public Transcript? Transcript { get; private set; }
 
+    /// <summary>The transcript's dominant language, worked out once per read for the language menu's "Auto · 简体中文".</summary>
+    public string? TranscriptLanguage { get; private set; }
+
     /// <summary>Every kept summary, oldest first.</summary>
     public IReadOnlyList<SummaryVersion> Summaries { get; private set; } = [];
 
@@ -306,6 +309,7 @@ public sealed class AIPanelViewModel
         }
         if (generation != _loadGeneration || !_attached || _model.IsClosing) return;
         Transcript = transcript;
+        TranscriptLanguage = transcript is null ? null : OutputLanguage.DominantLanguage(transcript);
         Summaries = versions;
         Checks = checks;
         Chat = chat.Messages;
@@ -379,16 +383,19 @@ public sealed class AIPanelViewModel
     /// <summary>Summarize and Re-summarize (macOS <c>start(.summary)</c>).</summary>
     public void Summarize() => Start(AIJobKind.Summary, null);
 
-    /// <summary>Asks <paramref name="question"/>; false when it cannot run now (macOS <c>ask</c>).</summary>
-    public bool Ask(string question)
+    /// <summary>
+    /// Asks <paramref name="question"/>; false when it cannot run now (macOS <c>ask</c>). <paramref name="followsTranscript"/>:
+    /// a suggested prompt, answered in the transcript's language on Auto (a typed question is answered in its own).
+    /// </summary>
+    public bool Ask(string question, bool followsTranscript = false)
     {
         var text = question.Trim();
         if (!CanRun(AIPurpose.Chat) || text.Length == 0) return false;
-        Start(AIJobKind.Question, text);
+        Start(AIJobKind.Question, text, followsTranscript);
         return true;
     }
 
-    private void Start(AIJobKind kind, string? question)
+    private void Start(AIJobKind kind, string? question, bool followsTranscript = false)
     {
         var purpose = kind == AIJobKind.Summary ? AIPurpose.Summary : AIPurpose.Chat;
         if (!CanRun(purpose) || Conversation is not { } conversation || Transcript is not { } transcript
@@ -399,7 +406,7 @@ public sealed class AIPanelViewModel
             ? Checklist.Marked(newest.Text, newestChecks)
             : newest?.Text;
         _model.StartAIJob(kind, question, conversation, transcript, summary, Chat, provider, Providers.AIModelFor(provider, purpose),
-            kind == AIJobKind.Summary ? TemplateId : null);
+            kind == AIJobKind.Summary ? TemplateId : null, followsTranscript);
     }
 
     /// <summary>
