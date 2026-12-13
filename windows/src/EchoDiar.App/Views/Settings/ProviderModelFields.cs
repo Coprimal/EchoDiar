@@ -668,8 +668,7 @@ internal sealed class CloudModelField
 /// not offered (no longer installed or configured, or not for that language) stays listed, so the menu is never blank.
 /// A cloud default shows the "Audio leaves this PC" caution below the label. The host places <see cref="Card"/> and calls
 /// <see cref="Update"/> when it shows and on <see cref="ModelsViewModel.StatesChanged"/> (installs, the defaults, the
-/// cloud configs and keys, the next recording's language). Used by Settings › Transcription and AI Settings ›
-/// Transcription.
+/// cloud configs and keys, the next recording's language). Used by Settings › Transcription.
 /// </summary>
 internal sealed class DefaultEnginePicker
 {

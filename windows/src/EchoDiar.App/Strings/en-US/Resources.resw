@@ -150,6 +150,10 @@
     <value>Add it to Claude Desktop's config file, then restart Claude Desktop.</value>
     <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
   </data>
+  <data name="AddOrChangeTheProvidersWhoseModelsAreListedHere" xml:space="preserve">
+    <value>Add or change the providers whose models are listed here.</value>
+    <comment>Add or change the providers whose models are listed here.</comment>
+  </data>
   <data name="AddPrompt" xml:space="preserve">
     <value>Add Prompt</value>
     <comment>Add Prompt</comment>
@@ -1325,6 +1329,14 @@
   <data name="DownloadInAIProvidersLocalAI" xml:space="preserve">
     <value>Download in AI Providers › Local AI</value>
     <comment>Download in AI Providers › Local AI</comment>
+  </data>
+  <data name="DownloadLocalDiarizationModels" xml:space="preserve">
+    <value>Download local diarization models.</value>
+    <comment>Download local diarization models.</comment>
+  </data>
+  <data name="DownloadLocalModelsOrSetUpACloudProvider" xml:space="preserve">
+    <value>Download local models, or set up a cloud provider.</value>
+    <comment>Download local models, or set up a cloud provider.</comment>
   </data>
   <data name="DownloadTheEmbeddingModelInSettingsAIProvidersLocalAI" xml:space="preserve">
     <value>Download the embedding model in Settings › AI Providers › Local AI</value>
@@ -3001,6 +3013,10 @@
   <data name="OpenAConversation" xml:space="preserve">
     <value>Open a conversation</value>
     <comment>Open a conversation</comment>
+  </data>
+  <data name="OpenAIProviders" xml:space="preserve">
+    <value>Open AI Providers</value>
+    <comment>Open AI Providers</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode denies every tool, but MCP servers in your OpenCode config still start (their tools are denied).</value>

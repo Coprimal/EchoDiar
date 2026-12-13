@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The Transcription tab: the default language with the transcribe-while-recording switch and deleting the audio
 /// after transcription, the default transcription model (with the cloud engine's live options), the custom vocabulary,
-/// and speaker separation with the default diarizer. The local models are downloaded in AI Providers › Local AI.
+/// and speaker separation with the default diarizer. The local models are downloaded in AI Providers › Local AI and
+/// the cloud engines set up in AI Providers › Cloud: a row under each picker opens them.
 struct ModelsSettingsView: View {
     let model: AppModel
 
@@ -14,6 +15,9 @@ struct ModelsSettingsView: View {
             generalSection
             Section("Transcription model") {
                 DefaultEnginePicker(kind: .asr, model: model)
+                AIProvidersLinkRow(
+                    model: model, caption: "Download local models, or set up a cloud provider.",
+                    localAI: .transcription, cloud: true)
                 if let config = model.defaultCloudConfig { CloudLiveOptions(config: config, model: model) }
             }
             VocabularySection(model: model)
@@ -21,6 +25,7 @@ struct ModelsSettingsView: View {
                 SpeakerSeparationToggle(model: model)
                 if model.settings.diarization { SpeakerCountPicker(model: model) }
                 DefaultEnginePicker(kind: .diarization, model: model)
+                AIProvidersLinkRow(model: model, caption: "Download local diarization models.", localAI: .diarization)
             }
         }
         .formStyle(.grouped)
@@ -156,8 +161,7 @@ struct ModelTierSections: View {
 /// The default transcription model (`.asr`) or diarizer (`.diarization`) of new recordings: the installed local models
 /// of that kind (Set default needs an installed model) that can transcribe the next recording's language
 /// (`ModelRow.unsupportedNote`), then the configured cloud engines. A default that is not offered (no longer installed
-/// or configured, or not for that language) stays listed, so the picker is never blank. Used by the Transcription page
-/// and AI Settings › Transcription.
+/// or configured, or not for that language) stays listed, so the picker is never blank. Used by the Transcription page.
 struct DefaultEnginePicker: View {
     let kind: ModelEntry.Kind
     let model: AppModel

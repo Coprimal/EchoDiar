@@ -140,6 +140,9 @@ public sealed partial class TranscriptionSettingsPage : UserControl
         NewTermBox.TextChanged += (_, _) => RefreshAddTerm();
         NewTermBox.KeyDown += OnNewTermKeyDown;
         AddTermButton.Click += (_, _) => AddTerm();
+        TranscriptionLocalAIButton.Click += (_, _) => _model.OpenLocalAI(ProvidersSettingsPage.TranscriptionGroup);
+        TranscriptionCloudButton.Click += (_, _) => _model.OpenSettings(SettingsSearch.Providers, ProvidersSettingsPage.CloudTab);
+        DiarizationLocalAIButton.Click += (_, _) => _model.OpenLocalAI(ProvidersSettingsPage.DiarizationGroup);
         DiarizationToggle.Toggled += (_, _) => Set(() => _settings.Diarization = DiarizationToggle.IsOn);
         SpeakerCountCombo.SelectionChanged += (_, _) =>
         {
@@ -342,7 +345,7 @@ public sealed partial class TranscriptionSettingsPage : UserControl
         ["xai"] = "~$0.10/h", ["speechmatics"] = "~$0.38/h", ["soniox"] = "~$0.10/h", ["gladia"] = "~€0.27/h",
     };
 
-    /// <summary>The speech-to-text APIs' names (macOS <c>speechToTextNames</c>), also AI Settings › Transcription's keywords.</summary>
+    /// <summary>The speech-to-text APIs' names (macOS <c>speechToTextNames</c>).</summary>
     internal static IEnumerable<string> SpeechToTextNames() =>
         ProviderConfig.Presets().Where(p => p.Kind == ProviderKind.SpeechToText).Select(p => p.DisplayName);
 
@@ -360,13 +363,13 @@ public sealed partial class TranscriptionSettingsPage : UserControl
     }
 
     /// <summary>
-    /// "Transcription model" (macOS <c>Section("Transcription model")</c>): the default engine's picker, then the default
-    /// cloud engine's "While recording" group when the default is an available cloud engine.
+    /// "Transcription model" (macOS <c>Section("Transcription model")</c>): the default engine's picker, the AI Providers
+    /// card, then the default cloud engine's "While recording" group when the default is an available cloud engine.
     /// </summary>
     private void RefreshCloud()
     {
         if (Closing) return;
-        List<UIElement> children = [_asrPicker.Card];
+        List<UIElement> children = [_asrPicker.Card, TranscriptionProvidersCard];
         if (_model.DefaultCloudConfig is { } config)
         {
             _live.Update(config);

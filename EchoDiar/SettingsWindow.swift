@@ -39,8 +39,7 @@ enum SettingsTab: CaseIterable, Identifiable {
              .init(id: "cli", title: "CLIs")]
         case .aiSettings:
             [.init(id: "chat", title: "Chat"), .init(id: "summary", title: "Summary"),
-             .init(id: "catchUp", title: "Catch-up"), .init(id: "transcription", title: "Transcription"),
-             .init(id: "library", title: "Library chat")]
+             .init(id: "catchUp", title: "Catch-up"), .init(id: "library", title: "Library chat")]
         case .storage:
             [.init(id: "usage", title: "Usage"), .init(id: "audio", title: "Audio"),
              .init(id: "autoDelete", title: "Auto-delete")]
@@ -70,6 +69,28 @@ struct SectionHeader: View {
                 .fontWeight(.regular)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// A row that opens AI Providers, where what the pickers above it offer is set up: Local AI on `localAI`'s group
+/// and/or Cloud, or, with neither, AI Providers on the inner tab picked last.
+struct AIProvidersLinkRow: View {
+    let model: AppModel
+    let caption: LocalizedStringKey
+    var localAI: LocalAIGroup?
+    var cloud = false
+
+    var body: some View {
+        LabeledContent {
+            HStack {
+                if let localAI { Button("Local AI") { model.openLocalAI(localAI) } }
+                if cloud { Button("Cloud") { model.openSettings(tab: .providers, subTab: "cloud") } }
+                if localAI == nil && !cloud { Button("Open AI Providers") { model.openSettings(tab: .providers) } }
+            }
+        } label: {
+            Text("AI Providers")
+            Text(caption)
         }
     }
 }

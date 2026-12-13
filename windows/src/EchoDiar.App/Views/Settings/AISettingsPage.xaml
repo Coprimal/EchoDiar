@@ -6,10 +6,9 @@
     - Summary: the summary model (purpose summary), the default template, the AI answer language (the same setting as
       Chat's), then the user's own templates (rows and their editor made in code).
     - Catch-up (macOS catchUpSection): where "Catch up" runs while recording; pickers filled in code.
-    - Transcription (macOS AISettingsView transcription): the default transcription model and the default diarization
-      model (DefaultEnginePicker, made in code), the same settings as Settings › Transcription's.
     - Library chat: RAGSettingsPage (macOS RAGSettingsView), placed in code.
-    The providers themselves are set up in AI Providers. Each searchable element's Tag is its search entry's title
+    The providers themselves are set up in AI Providers, which a card under each model opens (macOS
+    AIProvidersLinkRow). Each searchable element's Tag is its search entry's title
     (SearchEntries), so a search result can bring it into view; the Summary tab's language card is found as Chat's is,
     as the search looks among the shown rows only.
 -->
@@ -31,17 +30,6 @@
             TargetType="TextBlock">
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <!-- The default engine pickers' cloud caution (DefaultEnginePicker), as in TranscriptionSettingsPage.xaml. -->
-        <Style
-            x:Key="CautionNoteStyle"
-            BasedOn="{StaticResource NoteStyle}"
-            TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
-        </Style>
-        <Style x:Key="CautionIconStyle" TargetType="FontIcon">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
         </Style>
         <Style x:Key="SuccessIconStyle" TargetType="FontIcon">
             <Setter Property="FontSize" Value="14" />
@@ -83,6 +71,9 @@
                                 MaxWidth="420"
                                 AutomationProperties.Name="{local:T Text='Chat model'}"
                                 PlaceholderText="{local:T Text='No AI model'}" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard Description="{local:T Text='Add or change the providers whose models are listed here.'}" Header="{local:T Text='AI Providers'}">
+                            <Button x:Name="ChatProvidersButton" Content="{local:T Text='Open AI Providers'}" />
                         </controls:SettingsCard>
                         <controls:SettingsCard
                             Description="{local:T Text='Earlier messages sent with each question.'}"
@@ -147,6 +138,9 @@
                                 MaxWidth="420"
                                 AutomationProperties.Name="{local:T Text='Summary model'}"
                                 PlaceholderText="{local:T Text='No AI model'}" />
+                        </controls:SettingsCard>
+                        <controls:SettingsCard Description="{local:T Text='Add or change the providers whose models are listed here.'}" Header="{local:T Text='AI Providers'}">
+                            <Button x:Name="SummaryProvidersButton" Content="{local:T Text='Open AI Providers'}" />
                         </controls:SettingsCard>
                         <controls:SettingsCard
                             Description="{local:T Text='Concise: the main points, with every decision and action item.'}"
@@ -237,6 +231,9 @@
                         </controls:SettingsCard>
                         <!-- A picked cloud API: its key status (header and content set in code). -->
                         <controls:SettingsCard x:Name="CatchUpKeyCard" Visibility="Collapsed" />
+                        <controls:SettingsCard Description="{local:T Text='Add or change the providers whose models are listed here.'}" Header="{local:T Text='AI Providers'}">
+                            <Button x:Name="CatchUpProvidersButton" Content="{local:T Text='Open AI Providers'}" />
+                        </controls:SettingsCard>
                         <!-- As the AI pane's data notes, for the provider a catch-up runs on. -->
                         <Grid
                             x:Name="CatchUpLeavesRow"
@@ -300,23 +297,6 @@
                                 Style="{StaticResource NoteStyle}"
                                 Text="{local:T Text='In-app models are not offered: the live transcript holds the model during a recording.'}" />
                         </Grid>
-                    </StackPanel>
-
-                    <!-- Transcription (macOS AISettingsView transcription): the default engine pickers, made in code. -->
-                    <StackPanel
-                        x:Name="TranscriptionPanel"
-                        Spacing="4"
-                        Visibility="Collapsed">
-                        <TextBlock
-                            Margin="1,4,0,4"
-                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                            Text="{local:T Text='Transcription model'}" />
-                        <StackPanel x:Name="TranscriptionModelHost" />
-                        <TextBlock
-                            Margin="1,24,0,4"
-                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                            Text="{local:T Text='Speakers'}" />
-                        <StackPanel x:Name="DiarizationModelHost" />
                     </StackPanel>
                 </Grid>
             </Grid>

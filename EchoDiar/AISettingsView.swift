@@ -3,14 +3,14 @@ import EchoCore
 import SwiftUI
 
 /// The AI Settings tab, in inner tabs: the chat model with the chat context and the answer language, the summary model,
-/// catch-up while recording, the default transcription and diarization models (the Transcription page's settings), and
-/// Library chat (`RAGSettingsView`). The providers themselves are set up in AI Providers.
+/// catch-up while recording, and Library chat (`RAGSettingsView`). The providers themselves are set up in AI Providers,
+/// which a row under each model opens.
 struct AISettingsView: View {
     let model: AppModel
 
     /// Ids in `SettingsTab.aiSettings.subTabs`; picked in the toolbar.
     private enum Tab: String {
-        case chat, summary, catchUp, transcription, library
+        case chat, summary, catchUp, library
     }
 
     private var tab: Tab { model.settingsSubTab(.aiSettings).flatMap(Tab.init) ?? .chat }
@@ -23,13 +23,6 @@ struct AISettingsView: View {
         switch tab {
         case .library:
             RAGSettingsView(model: model)
-        case .transcription:
-            Form {
-                Section("Transcription model") { DefaultEnginePicker(kind: .asr, model: model) }
-                Section("Speakers") { DefaultEnginePicker(kind: .diarization, model: model) }
-            }
-            .formStyle(.grouped)
-            .task { model.refreshInstalledModels() }
         case .chat, .summary, .catchUp:
             Form {
                 switch tab {
@@ -54,6 +47,7 @@ struct AISettingsView: View {
             AIModelPicker(
                 model: model, purpose: .chat, title: "Chat model",
                 caption: "Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.")
+            providersLink
             // How many earlier messages each chat question carries, for every provider.
             LabeledContent {
                 Picker("Chat context", selection: model.setting(\.chatContextMessages)) {
@@ -82,6 +76,7 @@ struct AISettingsView: View {
             AIModelPicker(
                 model: model, purpose: .summary, title: "Summary model",
                 caption: "Used for new summaries. The model menu in the Summary tab changes it too.")
+            providersLink
             Picker(selection: model.setting(\.summaryLength)) {
                 lengthOptions
             } label: {
@@ -219,6 +214,11 @@ struct AISettingsView: View {
         }
     }
 
+    /// Under a model picker: AI Providers, where the models it offers come from.
+    private var providersLink: some View {
+        AIProvidersLinkRow(model: model, caption: "Add or change the providers whose models are listed here.")
+    }
+
     /// The options of an `AnswerLength` picker.
     @ViewBuilder private var lengthOptions: some View {
         Text("Concise").tag(AnswerLength.concise)
@@ -273,6 +273,7 @@ struct AISettingsView: View {
                     Text("The Summary model. Pick a provider above to choose another.")
                 }
             }
+            providersLink
             // As the AI pane's data notes, for the provider a catch-up runs on.
             if let note = model.catchUpProvider?.leavesMacNote {
                 Label(note, systemImage: "info.circle")

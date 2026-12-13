@@ -150,6 +150,10 @@
     <value>Añádela al archivo de configuración de Claude Desktop y reinicia Claude Desktop.</value>
     <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
   </data>
+  <data name="AddOrChangeTheProvidersWhoseModelsAreListedHere" xml:space="preserve">
+    <value>Añade o cambia los proveedores cuyos modelos aparecen aquí.</value>
+    <comment>Add or change the providers whose models are listed here.</comment>
+  </data>
   <data name="AddPrompt" xml:space="preserve">
     <value>Añadir prompt</value>
     <comment>Add Prompt</comment>
@@ -1325,6 +1329,14 @@
   <data name="DownloadInAIProvidersLocalAI" xml:space="preserve">
     <value>Descargar en Proveedores de IA › IA local</value>
     <comment>Download in AI Providers › Local AI</comment>
+  </data>
+  <data name="DownloadLocalDiarizationModels" xml:space="preserve">
+    <value>Descarga modelos locales de diarización.</value>
+    <comment>Download local diarization models.</comment>
+  </data>
+  <data name="DownloadLocalModelsOrSetUpACloudProvider" xml:space="preserve">
+    <value>Descarga modelos locales o configura un proveedor en la nube.</value>
+    <comment>Download local models, or set up a cloud provider.</comment>
   </data>
   <data name="DownloadTheEmbeddingModelInSettingsAIProvidersLocalAI" xml:space="preserve">
     <value>Descarga el modelo de embeddings en Ajustes › Proveedores de IA › IA local</value>
@@ -3001,6 +3013,10 @@
   <data name="OpenAConversation" xml:space="preserve">
     <value>Abrir una conversación</value>
     <comment>Open a conversation</comment>
+  </data>
+  <data name="OpenAIProviders" xml:space="preserve">
+    <value>Abrir Proveedores de IA</value>
+    <comment>Open AI Providers</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode deniega todas las herramientas, pero los servidores MCP de tu configuración de OpenCode se siguen iniciando (sus herramientas se deniegan).</value>

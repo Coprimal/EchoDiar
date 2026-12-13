@@ -247,12 +247,6 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Re-summarize from the start each time",
               keywords: ["catch up", "incremental", "whole recording", "from start"],
               tab: .aiSettings, subTab: "catchUp"),
-        .init(title: "Default transcription model",
-              keywords: ["default engine", "Whisper", "Parakeet", "Apple Speech", "cloud", "speech to text"]
-              + speechToTextNames, tab: .aiSettings, subTab: "transcription"),
-        .init(title: "Default diarization model",
-              keywords: ["diarization", "speakers", "speaker model", "pyannote", "Nemotron", "cloud"],
-              tab: .aiSettings, subTab: "transcription"),
         .init(title: "Ask across conversations", keywords: ["RAG", "global chat", "library", "search", "index"],
               tab: .aiSettings, subTab: "library"),
         .init(title: "Embedding model", keywords: ["embedder", "Qwen3", "E5", "BGE-M3", "Apple", "API", "RAG"],

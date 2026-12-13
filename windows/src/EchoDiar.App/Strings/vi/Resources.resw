@@ -150,6 +150,10 @@
     <value>Thêm cấu hình này vào tệp cấu hình của Claude Desktop, rồi khởi động lại Claude Desktop.</value>
     <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
   </data>
+  <data name="AddOrChangeTheProvidersWhoseModelsAreListedHere" xml:space="preserve">
+    <value>Thêm hoặc đổi các nhà cung cấp có mô hình được liệt kê ở đây.</value>
+    <comment>Add or change the providers whose models are listed here.</comment>
+  </data>
   <data name="AddPrompt" xml:space="preserve">
     <value>Thêm lời nhắc</value>
     <comment>Add Prompt</comment>
@@ -1273,6 +1277,14 @@
   <data name="DownloadInAIProvidersLocalAI" xml:space="preserve">
     <value>Tải về trong Nhà cung cấp AI › AI cục bộ</value>
     <comment>Download in AI Providers › Local AI</comment>
+  </data>
+  <data name="DownloadLocalDiarizationModels" xml:space="preserve">
+    <value>Tải về mô hình phân biệt người nói cục bộ.</value>
+    <comment>Download local diarization models.</comment>
+  </data>
+  <data name="DownloadLocalModelsOrSetUpACloudProvider" xml:space="preserve">
+    <value>Tải về mô hình cục bộ, hoặc thiết lập một nhà cung cấp đám mây.</value>
+    <comment>Download local models, or set up a cloud provider.</comment>
   </data>
   <data name="DownloadTheEmbeddingModelInSettingsAIProvidersLocalAI" xml:space="preserve">
     <value>Tải về mô hình nhúng trong Cài đặt › Nhà cung cấp AI › AI cục bộ</value>
@@ -2897,6 +2909,10 @@
   <data name="OpenAConversation" xml:space="preserve">
     <value>Mở một cuộc hội thoại</value>
     <comment>Open a conversation</comment>
+  </data>
+  <data name="OpenAIProviders" xml:space="preserve">
+    <value>Mở Nhà cung cấp AI</value>
+    <comment>Open AI Providers</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode từ chối mọi công cụ, nhưng các máy chủ MCP trong cấu hình OpenCode của bạn vẫn khởi động (các công cụ của chúng bị từ chối).</value>

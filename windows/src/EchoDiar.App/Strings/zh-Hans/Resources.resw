@@ -150,6 +150,10 @@
     <value>将其添加到 Claude Desktop 的配置文件中，然后重新启动 Claude Desktop。</value>
     <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
   </data>
+  <data name="AddOrChangeTheProvidersWhoseModelsAreListedHere" xml:space="preserve">
+    <value>添加或更改此处所列模型的提供商。</value>
+    <comment>Add or change the providers whose models are listed here.</comment>
+  </data>
   <data name="AddPrompt" xml:space="preserve">
     <value>添加提示词</value>
     <comment>Add Prompt</comment>
@@ -1273,6 +1277,14 @@
   <data name="DownloadInAIProvidersLocalAI" xml:space="preserve">
     <value>在“AI 提供商 › 本地 AI”中下载</value>
     <comment>Download in AI Providers › Local AI</comment>
+  </data>
+  <data name="DownloadLocalDiarizationModels" xml:space="preserve">
+    <value>下载本地说话人分离模型。</value>
+    <comment>Download local diarization models.</comment>
+  </data>
+  <data name="DownloadLocalModelsOrSetUpACloudProvider" xml:space="preserve">
+    <value>下载本地模型，或设置云端提供商。</value>
+    <comment>Download local models, or set up a cloud provider.</comment>
   </data>
   <data name="DownloadTheEmbeddingModelInSettingsAIProvidersLocalAI" xml:space="preserve">
     <value>在“设置 › AI 提供商 › 本地 AI”中下载嵌入模型</value>
@@ -2897,6 +2909,10 @@
   <data name="OpenAConversation" xml:space="preserve">
     <value>打开一个对话</value>
     <comment>Open a conversation</comment>
+  </data>
+  <data name="OpenAIProviders" xml:space="preserve">
+    <value>打开“AI 提供商”</value>
+    <comment>Open AI Providers</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode 会拒绝所有工具，但你的 OpenCode 配置中的 MCP 服务器仍会启动（其工具会被拒绝）。</value>

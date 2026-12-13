@@ -150,6 +150,10 @@
     <value>Ajoutez-la au fichier de configuration de Claude Desktop, puis redémarrez Claude Desktop.</value>
     <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
   </data>
+  <data name="AddOrChangeTheProvidersWhoseModelsAreListedHere" xml:space="preserve">
+    <value>Ajoutez ou changez les fournisseurs dont les modèles sont listés ici.</value>
+    <comment>Add or change the providers whose models are listed here.</comment>
+  </data>
   <data name="AddPrompt" xml:space="preserve">
     <value>Ajouter un prompt</value>
     <comment>Add Prompt</comment>
@@ -1325,6 +1329,14 @@
   <data name="DownloadInAIProvidersLocalAI" xml:space="preserve">
     <value>Télécharger dans Fournisseurs d’IA › IA locale</value>
     <comment>Download in AI Providers › Local AI</comment>
+  </data>
+  <data name="DownloadLocalDiarizationModels" xml:space="preserve">
+    <value>Téléchargez des modèles locaux de diarisation.</value>
+    <comment>Download local diarization models.</comment>
+  </data>
+  <data name="DownloadLocalModelsOrSetUpACloudProvider" xml:space="preserve">
+    <value>Téléchargez des modèles locaux ou configurez un fournisseur cloud.</value>
+    <comment>Download local models, or set up a cloud provider.</comment>
   </data>
   <data name="DownloadTheEmbeddingModelInSettingsAIProvidersLocalAI" xml:space="preserve">
     <value>Téléchargez le modèle d’embedding dans Réglages › Fournisseurs d’IA › IA locale</value>
@@ -3001,6 +3013,10 @@
   <data name="OpenAConversation" xml:space="preserve">
     <value>Ouvrir une conversation</value>
     <comment>Open a conversation</comment>
+  </data>
+  <data name="OpenAIProviders" xml:space="preserve">
+    <value>Ouvrir Fournisseurs d’IA</value>
+    <comment>Open AI Providers</comment>
   </data>
   <data name="OpenCodeDeniesEveryToolButMCPServersInYourOpenCodeConfigStil" xml:space="preserve">
     <value>OpenCode refuse tous les outils, mais les serveurs MCP de votre configuration OpenCode démarrent quand même (leurs outils sont refusés).</value>
