@@ -22,6 +22,8 @@ struct AIPanelView: View {
     /// How Summary and Chat slide into each other (`TranscriptView`'s tab transition).
     let transition: AnyTransition
     @State private var transcript: Transcript?
+    /// The transcript's dominant language, worked out once per load for the language menu's "Auto · 简体中文".
+    @State private var transcriptLanguage: String?
     @State private var summary: String?
     /// Every kept summary, oldest first; `summary` is the newest.
     @State private var summaries: [SummaryVersion] = []
@@ -853,7 +855,9 @@ struct AIPanelView: View {
 
     /// The header's language menu, the "i" and, on Chat, "Start a fresh chat" and History.
     @ViewBuilder private func headerButtons(padding: CGFloat?, languageLabel: Bool, tight: Bool) -> some View {
-        AILanguageMenu(model: model, height: Self.menuHeight, showsLabel: languageLabel, horizontalPadding: padding)
+        AILanguageMenu(
+            model: model, height: Self.menuHeight, showsLabel: languageLabel, horizontalPadding: padding,
+            resolvedLanguage: transcriptLanguage)
         if !tight { dataNotesButton(height: Self.menuHeight) }
         if model.detailTab == .chat {
             freshChatButton
@@ -1175,6 +1179,7 @@ struct AIPanelView: View {
         }
         guard !Task.isCancelled else { return }
         (transcript, summaries, summary, chat) = (loaded, versions, versions.last?.text, messages)
+        transcriptLanguage = loaded.flatMap { OutputLanguage.dominantLanguage(of: $0) }
         self.checks = checks
         catchUps = catchUpLog?.catchUps ?? []
         leaveEmptyCatchUpTab()
@@ -1218,7 +1223,9 @@ struct AIPanelView: View {
         if catchUps.isEmpty && model.detailTab == .catchUp { model.detailTab = .summary }
     }
 
-    private func start(_ kind: AppModel.AIJob.Kind) {
+    /// `followsTranscript`: a suggested prompt, answered in the transcript's language on Auto (a typed question is
+    /// answered in its own).
+    private func start(_ kind: AppModel.AIJob.Kind, followsTranscript: Bool = false) {
         let purpose: AppModel.AIPurpose = kind == .summary ? .summary : .chat
         guard let transcript, let provider = model.currentAIProvider(for: purpose) else { return }
         // The chat sees the newest summary's ticks (its own `[x]` while they are unread).
@@ -1227,7 +1234,7 @@ struct AIPanelView: View {
         model.startAIJob(
             kind, conversation: conversation, transcript: transcript, summary: markedSummary, history: chat,
             provider: provider, model: model.aiModel(for: provider, purpose: purpose),
-            template: kind == .summary ? templateID : nil)
+            template: kind == .summary ? templateID : nil, followsTranscript: followsTranscript)
     }
 
     private func ask() {
@@ -1240,7 +1247,7 @@ struct AIPanelView: View {
     /// Sends a saved prompt as the question, through the same path as `ask`; the typed question stays as it is.
     private func send(_ prompt: SavedPrompt) {
         guard canRun else { return }
-        start(.question(prompt.prompt))
+        start(.question(prompt.prompt), followsTranscript: true)
     }
 
     /// The summary prompt with the conversation's notes, read off the main thread (after any save still running).
@@ -1441,6 +1448,18 @@ struct AILanguageMenu: View {
     var showsLabel = true
     /// nil: `CompactMenu`'s own.
     var horizontalPadding: CGFloat? = nil
+    /// The transcript's language, which Auto stands for: on Auto the label reads "Auto · 简体中文". nil (unknown, or a
+    /// menu with no transcript such as global chat) keeps plain "Auto".
+    var resolvedLanguage: String? = nil
+
+    /// The label's text: the setting's short code, or "Auto · <autonym>" when Auto has a known transcript language.
+    private var title: String {
+        let setting = model.settings.summaryLanguage
+        guard setting == LanguageOptions.auto, let code = resolvedLanguage else {
+            return LanguageOptions.shortCode(setting)
+        }
+        return String(localized: "Auto · \(PromptHeadings.autonym(for: code) ?? LanguageOptions.name(code))")
+    }
 
     var body: some View {
         Menu {
@@ -1451,30 +1470,28 @@ struct AILanguageMenu: View {
             .labelsHidden()
         } label: {
             if showsLabel {
-                AIMenuLabel(title: LanguageOptions.shortCode(model.settings.summaryLanguage), systemImage: "globe")
+                AIMenuLabel(title: title, systemImage: "globe")
             } else {
                 HStack(spacing: 3) {
                     Image(systemName: "globe")
                     MenuChevron()
                 }
                 .accessibilityLabel("Language")
-                .accessibilityValue(Text(verbatim: LanguageOptions.shortCode(model.settings.summaryLanguage)))
+                .accessibilityValue(Text(verbatim: title))
             }
         }
         .modifier(CompactMenu(maxWidth: nil, height: height, horizontalPadding: horizontalPadding))
-        .help("Language of summaries and answers (Auto = the transcript's language for summaries, the question's for answers)")
+        .help("Language of summaries and answers (Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions)")
     }
 
-    /// The languages offered, then `current` when it is none of them (also Settings › AI Settings' "AI answer
-    /// language").
-    @ViewBuilder
+    /// Auto, the pinned languages, `current` when it is none of the offered ones, then the other AI languages, in
+    /// `LanguageOptions` order (also Settings › AI Settings' "AI answer language").
     static func options(_ current: String) -> some View {
-        Text("Auto").tag("auto")
-        Text("English").tag("en")
-        Text("French").tag("fr")
-        Text("Vietnamese").tag("vi")
-        if !["auto", "en", "fr", "vi"].contains(current) {
-            Text(current).tag(current)
+        let groups = LanguageOptions.groups(selection: current, recent: [], supported: LanguageOptions.aiLanguages)
+        return ForEach(groups, id: \.self) { group in
+            Section {
+                ForEach(group, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+            }
         }
     }
 

@@ -510,6 +510,10 @@
     <value>自动 = 摘要使用转写文本的语言，回答使用问题的语言。</value>
     <comment>Auto = the transcript's language for summaries, the question's for answers.</comment>
   </data>
+  <data name="Auto_2" xml:space="preserve">
+    <value>自动 · {0}</value>
+    <comment>Auto · %@</comment>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>自动</value>
     <comment>Automatic</comment>
@@ -1987,6 +1991,10 @@
     <comment>Language of summaries and answers</comment>
   </data>
   <data name="LanguageOfSummariesAndAnswersAutoTheTranscriptSLanguageForSu" xml:space="preserve">
+    <value>摘要和回答的语言（自动 = 摘要和建议提问使用转写文本的语言，手动输入的问题使用问题的语言）</value>
+    <comment>Language of summaries and answers (Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions)</comment>
+  </data>
+  <data name="LanguageOfSummariesAndAnswersAutoTheTranscriptSLanguageForSu_2" xml:space="preserve">
     <value>摘要和回答的语言（自动 = 摘要使用转写文本的语言，回答使用问题的语言）</value>
     <comment>Language of summaries and answers (Auto = the transcript's language for summaries, the question's for answers)</comment>
   </data>

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- More AI answer languages: 31 in all, including Simplified and Traditional Chinese. On Auto, the language menu of a conversation shows the language it stands for, such as "Auto · 简体中文" (macOS and Windows).
+
+### Fixed
+
+- Summaries and suggested prompts follow the transcript's language, headings included, also when the transcript has no detected language; catch-ups too when the recording's language is set ([#8](https://github.com/Coprimal/EchoDiar/issues/8)) (macOS and Windows).
+
 ## [1.8.4] - 2026-12-02
 
 ### Changed

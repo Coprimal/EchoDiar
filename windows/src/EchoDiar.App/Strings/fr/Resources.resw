@@ -534,6 +534,10 @@
     <value>Auto = la langue de la transcription pour les résumés, celle de la question pour les réponses.</value>
     <comment>Auto = the transcript's language for summaries, the question's for answers.</comment>
   </data>
+  <data name="Auto_2" xml:space="preserve">
+    <value>Auto · {0}</value>
+    <comment>Auto · %@</comment>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>Automatique</value>
     <comment>Automatic</comment>
@@ -2043,6 +2047,10 @@
     <comment>Language of summaries and answers</comment>
   </data>
   <data name="LanguageOfSummariesAndAnswersAutoTheTranscriptSLanguageForSu" xml:space="preserve">
+    <value>Langue des résumés et des réponses (Auto = la langue de la transcription pour les résumés et les questions suggérées, celle de la question pour les questions saisies)</value>
+    <comment>Language of summaries and answers (Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions)</comment>
+  </data>
+  <data name="LanguageOfSummariesAndAnswersAutoTheTranscriptSLanguageForSu_2" xml:space="preserve">
     <value>Langue des résumés et des réponses (Auto = la langue de la transcription pour les résumés, celle de la question pour les réponses)</value>
     <comment>Language of summaries and answers (Auto = the transcript's language for summaries, the question's for answers)</comment>
   </data>

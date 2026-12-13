@@ -510,6 +510,10 @@
     <value>Tự động = ngôn ngữ của bản chép lời đối với bản tóm tắt, của câu hỏi đối với câu trả lời.</value>
     <comment>Auto = the transcript's language for summaries, the question's for answers.</comment>
   </data>
+  <data name="Auto_2" xml:space="preserve">
+    <value>Tự động · {0}</value>
+    <comment>Auto · %@</comment>
+  </data>
   <data name="Automatic" xml:space="preserve">
     <value>Tự động</value>
     <comment>Automatic</comment>
@@ -1987,6 +1991,10 @@
     <comment>Language of summaries and answers</comment>
   </data>
   <data name="LanguageOfSummariesAndAnswersAutoTheTranscriptSLanguageForSu" xml:space="preserve">
+    <value>Ngôn ngữ của bản tóm tắt và câu trả lời (Tự động = ngôn ngữ của bản chép lời đối với bản tóm tắt và câu hỏi gợi ý, của câu hỏi đối với câu hỏi tự gõ)</value>
+    <comment>Language of summaries and answers (Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions)</comment>
+  </data>
+  <data name="LanguageOfSummariesAndAnswersAutoTheTranscriptSLanguageForSu_2" xml:space="preserve">
     <value>Ngôn ngữ của bản tóm tắt và câu trả lời (Tự động = ngôn ngữ của bản chép lời đối với bản tóm tắt, của câu hỏi đối với câu trả lời)</value>
     <comment>Language of summaries and answers (Auto = the transcript's language for summaries, the question's for answers)</comment>
   </data>
