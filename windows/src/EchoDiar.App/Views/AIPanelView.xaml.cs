@@ -1290,8 +1290,8 @@ public sealed partial class AIPanelView : UserControl
         AutomationProperties.SetName(ModelButton, title);
         var language = _model.Settings.SummaryLanguage;
         // On Auto, the transcript's language when it is known (macOS AILanguageMenu.title).
-        LanguageText.Text = language == LanguageOptions.Auto && _panel.TranscriptLanguage is { } code
-            ? Loc.Format("Auto · %@", PromptHeadings.Autonym(code) ?? LanguageOptions.Name(code))
+        LanguageText.Text = language == LanguageOptions.Auto && _panel.TranscriptLanguage is not null
+            ? LanguageOptions.AutoName(_panel.TranscriptLanguage)
             : LanguageOptions.ShortCode(language);
         // Shown by FitHeader, which hides it in the narrowest header.
         _hasDataNotes = DataNotes().Count > 0;
@@ -1485,7 +1485,7 @@ public sealed partial class AIPanelView : UserControl
             LanguageMenu.Items.Clear();
             return;
         }
-        AIMenus.FillLanguageMenu(LanguageMenu, _panel.Providers, _model.Settings.SummaryLanguage);
+        AIMenus.FillLanguageMenu(LanguageMenu, _panel.Providers, _model.Settings.SummaryLanguage, _panel.TranscriptLanguage);
     }
 
     /// <summary>
@@ -1504,7 +1504,7 @@ public sealed partial class AIPanelView : UserControl
             MoreMenu.Items.Add(fresh);
         }
         var language = new MenuFlyoutSubItem { Text = Loc.T("Language"), Icon = new FontIcon { Glyph = "\uE774" } };
-        AIMenus.FillLanguageMenu(language.Items, _panel.Providers, _model.Settings.SummaryLanguage);
+        AIMenus.FillLanguageMenu(language.Items, _panel.Providers, _model.Settings.SummaryLanguage, _panel.TranscriptLanguage);
         MoreMenu.Items.Add(language);
         if (chat)
         {

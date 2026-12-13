@@ -879,7 +879,7 @@ struct AIPanelView: View {
                     .disabled(chat.isEmpty || questionJob != nil)
             }
             Picker(selection: AILanguageMenu.languageBinding(model)) {
-                AILanguageMenu.options(model.settings.summaryLanguage)
+                AILanguageMenu.options(model.settings.summaryLanguage, resolvedLanguage: transcriptLanguage)
             } label: {
                 Label("Language", systemImage: "globe")
             }
@@ -1455,16 +1455,20 @@ struct AILanguageMenu: View {
     /// The label's text: the setting's short code, or "Auto · <autonym>" when Auto has a known transcript language.
     private var title: String {
         let setting = model.settings.summaryLanguage
-        guard setting == LanguageOptions.auto, let code = resolvedLanguage else {
-            return LanguageOptions.shortCode(setting)
-        }
+        guard setting == LanguageOptions.auto, resolvedLanguage != nil else { return LanguageOptions.shortCode(setting) }
+        return Self.autoName(resolvedLanguage)
+    }
+
+    /// "Auto · 简体中文" with a known transcript language `resolved`, else "Auto".
+    static func autoName(_ resolved: String?) -> String {
+        guard let code = resolved else { return LanguageOptions.name(LanguageOptions.auto) }
         return String(localized: "Auto · \(PromptHeadings.autonym(for: code) ?? LanguageOptions.name(code))")
     }
 
     var body: some View {
         Menu {
             Picker("Language", selection: Self.languageBinding(model)) {
-                Self.options(model.settings.summaryLanguage)
+                Self.options(model.settings.summaryLanguage, resolvedLanguage: resolvedLanguage)
             }
             .pickerStyle(.inline)
             .labelsHidden()
@@ -1485,12 +1489,15 @@ struct AILanguageMenu: View {
     }
 
     /// Auto, the pinned languages, `current` when it is none of the offered ones, then the other AI languages, in
-    /// `LanguageOptions` order (also Settings › AI Settings' "AI answer language").
-    static func options(_ current: String) -> some View {
+    /// `LanguageOptions` order (also Settings › AI Settings' "AI answer language"). Auto reads "Auto · 简体中文" with a
+    /// known transcript language `resolvedLanguage`.
+    static func options(_ current: String, resolvedLanguage: String? = nil) -> some View {
         let groups = LanguageOptions.groups(selection: current, recent: [], supported: LanguageOptions.aiLanguages)
         return ForEach(groups, id: \.self) { group in
             Section {
-                ForEach(group, id: \.self) { Text(LanguageOptions.name($0)).tag($0) }
+                ForEach(group, id: \.self) { code in
+                    Text(code == LanguageOptions.auto ? autoName(resolvedLanguage) : LanguageOptions.name(code)).tag(code)
+                }
             }
         }
     }

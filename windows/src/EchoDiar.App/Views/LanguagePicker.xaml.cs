@@ -58,6 +58,11 @@ public static class LanguageOptions
     public static string AIName(string code) =>
         code == Auto ? Loc.T("Auto") : AILanguages.Contains(code) ? Loc.T(PromptHeadings.EnglishName(code)!) : code;
 
+    /// <summary>"Auto · 简体中文" with a known transcript language <paramref name="resolved"/>, else "Auto" (macOS
+    /// <c>AILanguageMenu.autoName</c>).</summary>
+    public static string AutoName(string? resolved) =>
+        resolved is null ? Loc.T("Auto") : Loc.Format("Auto · %@", PromptHeadings.Autonym(resolved) ?? Name(resolved));
+
     /// <summary>Compact label ("VI", "ZH" for "zh-Hans"); lists keep <see cref="Name"/>.</summary>
     public static string ShortCode(string code) =>
         code == Auto ? Loc.T("Auto") : (code.Split('-', '_')[0] is { Length: > 0 } primary ? primary : code).ToUpperInvariant();

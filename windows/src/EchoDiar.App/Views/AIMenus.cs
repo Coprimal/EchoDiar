@@ -74,13 +74,15 @@ internal static class AIMenus
 
     /// <summary>
     /// Auto, the pinned languages, a hand-edited code, then the other <see cref="LanguageOptions.AILanguages"/>, between
-    /// separators (macOS <c>AILanguageMenu</c>).
+    /// separators (macOS <c>AILanguageMenu</c>). Auto reads "Auto · 简体中文" with a known transcript language
+    /// <paramref name="resolved"/>.
     /// </summary>
-    public static void FillLanguageMenu(MenuFlyout menu, ProvidersViewModel providers, string selection) =>
-        FillLanguageMenu(menu.Items, providers, selection);
+    public static void FillLanguageMenu(MenuFlyout menu, ProvidersViewModel providers, string selection, string? resolved = null) =>
+        FillLanguageMenu(menu.Items, providers, selection, resolved);
 
     /// <summary>The same languages into <paramref name="items"/>: a menu's, or a submenu's (the AI panel's "⋮").</summary>
-    public static void FillLanguageMenu(IList<MenuFlyoutItemBase> items, ProvidersViewModel providers, string selection)
+    public static void FillLanguageMenu(
+        IList<MenuFlyoutItemBase> items, ProvidersViewModel providers, string selection, string? resolved = null)
     {
         items.Clear();
         foreach (var group in LanguageOptions.Groups(selection, [], LanguageOptions.AILanguages))
@@ -88,7 +90,8 @@ internal static class AIMenus
             if (items.Count > 0) items.Add(new MenuFlyoutSeparator());
             foreach (var code in group)
             {
-                var item = new RadioMenuFlyoutItem { Text = LanguageOptions.AIName(code), GroupName = "SummaryLanguage", IsChecked = code == selection };
+                var text = code == LanguageOptions.Auto ? LanguageOptions.AutoName(resolved) : LanguageOptions.AIName(code);
+                var item = new RadioMenuFlyoutItem { Text = text, GroupName = "SummaryLanguage", IsChecked = code == selection };
                 item.Click += (_, _) =>
                 {
                     if (providers.SummaryLanguage != code) providers.SummaryLanguage = code;
