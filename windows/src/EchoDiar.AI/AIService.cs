@@ -202,20 +202,23 @@ public sealed class AIService(ModelLoadGate gate)
     /// contexts), the saved <paramref name="summary"/> and the last <paramref name="historyLimit"/> messages of
     /// <paramref name="history"/> (0 or less = all of them); then appends the question and the answer to
     /// <c>chat.json</c>. <paramref name="providerID"/> is saved with the answer. <paramref name="language"/> is the
-    /// response-language setting (<c>"auto"</c> = the question's); <paramref name="length"/>, how long the answer is.
+    /// response-language setting (<c>"auto"</c> = the question's language; with <paramref name="followsTranscript"/>,
+    /// for a chip, the transcript's, as for a summary); <paramref name="length"/>, how long the answer is.
     /// </summary>
     public IAsyncEnumerable<AIUpdate> Ask(
         string question, Conversation conversation, Transcript transcript, string? summary,
         IReadOnlyList<ChatLog.Message> history, int historyLimit, ILLMProvider provider, string providerID, string model,
         string language, CancellationToken cancellationToken = default, Guid? jobId = null,
-        AnswerLength length = AnswerLength.Full)
+        AnswerLength length = AnswerLength.Full, bool followsTranscript = false)
     {
         var asked = DateTimeOffset.UtcNow;
         var vocabulary = SpellingVocabulary();
         return RunAsync(jobId, provider, model, async (backend, yield, job) =>
         {
             var turns = Turns(history, historyLimit);
-            var answerLanguage = OutputLanguage.Answer(language);
+            var answerLanguage = followsTranscript
+                ? OutputLanguage.Resolve(language, transcript)
+                : OutputLanguage.Answer(language);
             var context = await provider.ContextWindowAsync(model, job.Token);
             var excerpts = TranscriptChunker.QuestionExcerpts(
                 conversation, transcript, question, summary, PlanningContext(context, vocabulary), turns, answerLanguage,

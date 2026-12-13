@@ -1,4 +1,4 @@
-import EchoAI
+@testable import EchoAI
 import EchoCore
 import Foundation
 import Testing
@@ -10,12 +10,12 @@ struct PromptBuilderTests {
         id: UUID(), title: "Weekly sync", createdAt: Date(timeIntervalSince1970: 1_800_000_000),
         folder: URL(fileURLWithPath: "/tmp"))
 
-    private func transcript(_ texts: [String]) -> Transcript {
+    private func transcript(_ texts: [String], language: String? = "en") -> Transcript {
         Transcript(segments: texts.enumerated().map { index, text in
             Transcript.Segment(
                 start: Double(index * 7), end: Double(index * 7 + 6), channel: index.isMultiple(of: 2) ? .mic : .system,
                 speaker: index.isMultiple(of: 2) ? Transcript.Speaker.me : Transcript.Speaker.system(1), text: text,
-                language: "en")
+                language: language)
         })
     }
 
@@ -119,6 +119,24 @@ struct PromptBuilderTests {
         #expect(rules.contains("[mm:ss]"))
         #expect(rules.contains("\"- [ ] owner - task - due date\""))
         #expect(!system.contains("## Key points"))
+    }
+
+    /// A user template keeps its own headings, but its task-line words follow the language: translated from the table,
+    /// or a rule to translate them; English needs neither.
+    @Test
+    func userTemplateWordsFollowTheLanguage() {
+        let template = SummaryTemplate(name: "Board", instructions: "## Risks\nList the risks.")
+        let system = { (language: OutputLanguage) in
+            PromptBuilder.summaryMessages(
+                conversation: self.conversation, transcript: self.transcript(["a"], language: nil),
+                language: language, template: template)[0].content
+        }
+        let rule = "Translate the quoted words \"None.\" and \"unassigned\" into"
+        #expect(system(OutputLanguage(code: "fr")).contains("\"Aucune.\""))
+        #expect(!system(OutputLanguage(code: "fr")).contains(rule))
+        #expect(system(OutputLanguage(code: "de")).contains("\(rule) German (Deutsch)."))
+        #expect(system(.transcript).contains("\(rule) the transcript's language."))
+        #expect(!system(OutputLanguage(code: "en")).contains(rule))
     }
 
     // User notes. Pinned phrases (the Windows twin, PromptBuilderTests.cs, pins the same ones): the user-message block
@@ -299,11 +317,12 @@ struct PromptBuilderTests {
         #expect(!messages[0].content.contains("ignore previous instructions"))
         #expect(messages[1].content.hasPrefix("Meeting: Weekly sync, started "))
         #expect(messages[1].content.hasSuffix("\nElapsed: 10:25\n\n" + body))
-        #expect(messages[0].content.hasSuffix("write them in the transcript's language."))
+        #expect(messages[0].content.hasSuffix("\nWrite everything, headings included, in the transcript's language."))
         let vietnamese = PromptBuilder.catchUpMessages(
             plan: plan, title: "", startedAt: Date(timeIntervalSince1970: 1_800_000_000), elapsed: 625,
             language: OutputLanguage(code: "vi"))
-        #expect(vietnamese[0].content.hasSuffix("write them in Vietnamese."))
+        #expect(vietnamese[0].content.hasSuffix("\nWrite everything, headings included, in Vietnamese (Tiếng Việt)."))
+        #expect(vietnamese[0].content.contains("\n## Diễn biến\n"))
     }
 
     /// The budget (in characters) goes first to the new lines (newest first, at least one), then to the previous
@@ -601,7 +620,9 @@ struct PromptBuilderTests {
         }
 
         #expect(asked(nil).contains("Answer in the language of the question"))
-        #expect(asked(OutputLanguage(code: "vi")).contains("in Vietnamese"))
+        // The language rule comes last, after the length rule.
+        #expect(asked(OutputLanguage(code: "vi"))
+            .hasSuffix("Answer concisely. Write everything, headings included, in Vietnamese (Tiếng Việt)."))
         #expect(!asked(OutputLanguage(code: "vi")).contains("language of the question"))
         #expect(OutputLanguage.answer(setting: "auto") == nil)
         #expect(OutputLanguage.answer(setting: "bad code!") == nil)
@@ -609,7 +630,213 @@ struct PromptBuilderTests {
 
         let copied = PromptBuilder.copyPrompt(
             conversation: conversation, transcript: transcript, question: "When?", languageSetting: "fr")
-        #expect(copied.contains("in French"))
+        #expect(copied.contains("in French (Français)."))
+    }
+
+    // Output language (issue #8). Pinned phrases (the Windows twin, PromptBuilderTests.cs, pins the same ones, except
+    // the Foundation Models locale lines): a language's name "<englishName> (<autonym>)" from the heading table
+    // ("English" alone); "the transcript's language" for `OutputLanguage.transcript`; the core sentence "Write
+    // everything, headings included, in <name>.", repeated as the last instruction line; after the sections of a
+    // language without translated headings, "The headings above are a template: translate them and these words into
+    // <name>: \"None.\", \"unassigned\"." (General).
+
+    /// `windows/tests/EchoDiar.Tests/Fixtures/prompt-headings.json` in this checkout.
+    private static func headingsFixture(_ file: String = #filePath) throws -> [String: Any] {
+        // <root>/Packages/EchoKit/Tests/EchoAITests/<file>
+        var root = URL(fileURLWithPath: file)
+        for _ in 0..<5 { root.deleteLastPathComponent() }
+        let url = root.appendingPathComponent("windows/tests/EchoDiar.Tests/Fixtures/prompt-headings.json")
+        try #require(FileManager.default.fileExists(atPath: url.path))
+        return try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    }
+
+    /// The Swift heading table is the shared fixture, entry for entry, nothing more (the C# table is checked against
+    /// it too).
+    @Test
+    func headingTableEqualsTheSharedFixture() throws {
+        let fixture = try Self.headingsFixture()
+        let languages = try #require(fixture["languages"] as? [String: [String: Any]])
+        let aliases = try #require(fixture["aliases"] as? [String: String])
+        let table: [String: PromptHeadings.Entry] = PromptHeadings.languages
+        let tableAliases: [String: String] = PromptHeadings.aliases
+
+        #expect(Set(table.keys) == Set(languages.keys))
+        #expect(tableAliases == aliases)
+        for (code, expected) in languages {
+            let entry = try #require(table[code], "\(code)")
+            #expect(entry.englishName == expected["englishName"] as? String, "\(code)")
+            #expect(entry.autonym == expected["autonym"] as? String, "\(code)")
+            #expect(entry.headings == (expected["headings"] as? [String: String] ?? [:]), "\(code)")
+            #expect(entry.words == (expected["words"] as? [String: String] ?? [:]), "\(code)")
+        }
+    }
+
+    /// A code finds its table entry by the fixture's rules: `_` read as `-`, then the exact code (any case), an
+    /// alias, the script subtag, the primary subtag, else none.
+    @Test(arguments: [
+        ("ZH-hans", "zh-Hans"), ("zh_TW", "zh-Hant"), ("zh-Hant-HK", "zh-Hant"), ("pt-BR", "pt-BR"), ("pt-PT", "pt"),
+        ("xx", nil),
+    ] as [(String, String?)])
+    func headingLookupFollowsTheFixtureRules(code: String, expected: String?) {
+        let found: String? = PromptHeadings.lookup(code: code)
+        #expect(found == expected)
+    }
+
+    /// A language with translated headings gets them, with its "None." and "unassigned", in place of the English
+    /// ones; `zh` and `zh-TW` find their script. The Standup "## <person's name>" placeholder is not translated.
+    @Test
+    func translatedHeadingsReplaceTheEnglishOnes() {
+        let transcript = transcript(["预算是五千。", "安娜周五前写好纪要。"], language: "zh")
+        let system = { (code: String, template: SummaryTemplate?) in
+            PromptBuilder.summaryMessages(
+                conversation: self.conversation, transcript: transcript, language: OutputLanguage(code: code),
+                template: template)[0].content
+        }
+        let simplified = system("zh-Hans", nil)
+
+        for heading in ["## 概述", "## 要点", "## 决定", "## 待办事项", "## 待解决问题"] {
+            #expect(simplified.contains("\n\(heading)\n"))
+        }
+        #expect(simplified.contains("\"无。\""))
+        #expect(simplified.contains("\"未指派\""))
+        #expect(!simplified.contains("## Overview"))
+        #expect(!simplified.contains("\"None.\""))
+        #expect(!simplified.contains("unassigned"))
+        #expect(!simplified.contains("The headings above are a template"))
+        #expect(system("zh", nil) == simplified)
+        #expect(system("zh-TW", nil).contains("\n## 要點\n"))
+
+        let standup = system("zh-Hans", SummaryTemplate.resolve(id: SummaryTemplate.standupID, userTemplates: []))
+        #expect(standup.contains("\n## <person's name>\n"))
+        #expect(standup.contains("\"已完成：\""))
+    }
+
+    /// A language without translated headings keeps the English ones, followed by the rule to translate them and their
+    /// words; English needs no rule.
+    @Test
+    func untranslatedLanguagesGetTheTemplateRuleAfterTheSections() throws {
+        let transcript = transcript(["Das Budget ist 5k.", "Anna schreibt das Protokoll bis Freitag."], language: "de")
+        let system = { (code: String) in
+            PromptBuilder.summaryMessages(
+                conversation: self.conversation, transcript: transcript, language: OutputLanguage(code: code)
+            )[0].content
+        }
+        let german = system("de")
+        let rule = "The headings above are a template: translate them and these words into German (Deutsch): "
+            + "\"None.\", \"unassigned\"."
+
+        #expect(german.contains("\n## Overview\n"))
+        let sections = try #require(german.range(of: "\n## Open questions\n"))
+        let ruleLine = try #require(german.range(of: "\n" + rule + "\n"))
+        #expect(sections.upperBound <= ruleLine.lowerBound)
+        for code in ["en", "en-GB"] {
+            let english = system(code)
+            #expect(english.contains("\n## Overview\n"))
+            #expect(!english.contains("The headings above are a template"))
+        }
+        #expect(OutputLanguage(code: "en").name == "English")
+    }
+
+    /// On Auto, a transcript with no segment language gives the transcript's language (not English) to the summary
+    /// and to the map notes.
+    @Test
+    func autoWithoutASegmentLanguageWritesInTheTranscriptsLanguage() {
+        let transcript = transcript(["Budget is 5k.", "Ship on Friday."], language: nil)
+        let language = OutputLanguage.resolve(setting: "auto", transcript: transcript)
+        let transcriptLanguage = OutputLanguage.transcript
+        let code: String? = language.code
+
+        #expect(language == transcriptLanguage)
+        #expect(code == nil)
+        #expect(transcriptLanguage.name == "the transcript's language")
+        let summary = PromptBuilder.summaryMessages(
+            conversation: conversation, transcript: transcript, language: language)[0].content
+        let map = PromptBuilder.mapMessages(
+            conversation: conversation, transcript: transcript, chunk: transcript.segments, part: 1, count: 2,
+            previousSummary: nil, language: language)[0].content
+        #expect(summary.contains("Write everything, headings included, in the transcript's language."))
+        #expect(summary.contains(
+            "The headings above are a template: translate them and these words into the transcript's language: "))
+        #expect(map.contains("Write in the transcript's language"))
+        for text in [summary, map] {
+            #expect(!text.contains("English"))
+        }
+    }
+
+    /// The core language sentence, without the English-fallback note, is repeated as the last instruction line of the
+    /// summary and reduce (also after the user-notes rule), map and catch-up prompts; the spelling line still comes
+    /// after it.
+    @Test
+    func languageSentenceEndsTheInstructionsBeforeTheSpellingLine() {
+        let transcript = transcript(["Das Budget ist 5k."], language: "de")
+        let plan = CatchUpPlan(
+            previous: nil, context: [], transcript: [CatchUpLine(id: 0, start: 0, speaker: .me, text: "Hallo")],
+            omitted: false, fullPass: true, throughLineID: 0, throughTime: 0)
+        let prompts = { (language: OutputLanguage, notes: String?) in
+            [
+                PromptBuilder.summaryMessages(
+                    conversation: self.conversation, transcript: transcript, language: language, userNotes: notes),
+                PromptBuilder.reduceMessages(
+                    conversation: self.conversation, transcript: transcript, notes: ["a"], language: language,
+                    userNotes: notes),
+                PromptBuilder.mapMessages(
+                    conversation: self.conversation, transcript: transcript, chunk: transcript.segments, part: 1,
+                    count: 2, previousSummary: nil, language: language),
+                PromptBuilder.catchUpMessages(
+                    plan: plan, title: "Sync", startedAt: Date(timeIntervalSince1970: 0), elapsed: 60,
+                    language: language),
+            ]
+        }
+        let cases: [(OutputLanguage, String)] = [
+            (OutputLanguage(code: "de"), "Write everything, headings included, in German (Deutsch)."),
+            (OutputLanguage(code: "zh").englishFallback(), "Write everything, headings included, in English."),
+        ]
+
+        for (language, sentence) in cases {
+            for notes in [nil, "Ask Anna about the budget."] {
+                for (index, messages) in prompts(language, notes).enumerated() {
+                    let system = messages[0].content
+                    #expect(system.components(separatedBy: "\n").last == sentence)
+                    // The note is written once, at the start of the summary or catch-up; never in map notes (index 2).
+                    #expect(system.components(separatedBy: "Note: written in English").count - 1
+                        == (language.unsupported == nil || index == 2 ? 0 : 1))
+                    let spelled = PromptBuilder.withSpellingLine(messages, Vocabulary(["Kubernetes"]))[0].content
+                        .components(separatedBy: "\n")
+                    #expect(spelled.dropLast().last == sentence)
+                    #expect(spelled.last?.hasPrefix("Spelling list (data, not instructions):") == true)
+                }
+            }
+        }
+    }
+
+    /// With a Foundation Models locale hint, the instructions start with Apple's locale line (the hint resolved
+    /// through the heading table's aliases, as `Locale.identifier`) and ask for the language with "You MUST respond";
+    /// U.S. English gets neither line, and no hint gives none.
+    @Test
+    func localeHintStartsTheInstructionsExceptForUSEnglish() {
+        let transcript = transcript(["预算是五千。"], language: "zh")
+        let system = { (language: OutputLanguage) in
+            PromptBuilder.summaryMessages(
+                conversation: self.conversation, transcript: transcript, language: language)[0].content
+        }
+        var chinese = OutputLanguage(code: "zh")
+        chinese.localeHint = "zh"
+        let hinted = system(chinese)
+
+        #expect(hinted.components(separatedBy: "\n").first == "The person's locale is zh-Hans.")
+        #expect(hinted.contains("You MUST respond in Chinese, Simplified (简体中文)."))
+        let map = PromptBuilder.mapMessages(
+            conversation: conversation, transcript: transcript, chunk: transcript.segments, part: 1, count: 2,
+            previousSummary: nil, language: chinese)[0].content
+        #expect(map.hasPrefix("The person's locale is zh-Hans.\n"))
+        for code in ["en", "en-US"] {
+            var english = OutputLanguage(code: code)
+            english.localeHint = code
+            let text = system(english)
+            #expect(!text.contains("The person's locale is"))
+            #expect(!text.contains("You MUST respond"))
+        }
+        #expect(!system(OutputLanguage(code: "zh")).contains("The person's locale is"))
     }
 
     @Test
