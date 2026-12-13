@@ -1,5 +1,8 @@
 <Project Sdk="Uno.Sdk">
-  <!-- EchoDiar for Linux: Uno head (Skia desktop, X11 host). -->
+  <!-- EchoDiar for Linux: Uno head (Skia desktop, X11 host) compiling the Windows app's sources, linked from
+       windows/src/EchoDiar.App. Linux-only files sit next to this file: Program.cs, Shims/ (WinAppSDK shims and shadow
+       types), Debug/DebugProbeStubs.cs, and the replacement twins at the same relative path as the Windows file they
+       replace (spikes/decisions.md 1.1, at most 6). -->
   <PropertyGroup>
     <TargetFramework>net10.0-desktop</TargetFramework>
     <OutputType>Exe</OutputType>
@@ -8,8 +11,82 @@
     <RootNamespace>EchoDiar.App</RootNamespace>
     <ApplicationTitle>EchoDiar</ApplicationTitle>
     <ApplicationId>dinh.thi.EchoDiar</ApplicationId>
+    <!-- VideoPaneView's MediaPlayerElement (libVLC through LibVLCSharp, spike 1.9). -->
+    <UnoFeatures>MediaPlayerElement</UnoFeatures>
     <!-- Development-time packages built against Uno 6's assemblies (uno#24297); not wanted in the app. -->
     <UnoDisableHotDesign>true</UnoDisableHotDesign>
     <UnoDisableMCPSupport>true</UnoDisableMCPSupport>
+    <!-- Shims/: shadow types with the same full name as Uno's not-implemented types (CS0436 by design). The linked views'
+         nullable warnings: Uno's generated code is less annotated than WinAppSDK's. -->
+    <NoWarn>$(NoWarn);CS0436;CS8600;CS8602;CS8603;CS8604;CS8625</NoWarn>
+    <AppSrc>$(MSBuildThisFileDirectory)../../../windows/src/EchoDiar.App/</AppSrc>
   </PropertyGroup>
+
+  <!-- Rollback flag for screen recording (Features.ScreenRecording), as in windows/src/EchoDiar.App/EchoDiar.App.csproj:
+       -p:EchoDiarScreenRecording=false hides the capture entry points; recorded videos keep playing. -->
+  <PropertyGroup>
+    <EchoDiarScreenRecording Condition="'$(EchoDiarScreenRecording)' == ''">true</EchoDiarScreenRecording>
+    <DefineConstants Condition="'$(EchoDiarScreenRecording)' == 'true'">$(DefineConstants);SCREEN_RECORDING</DefineConstants>
+  </PropertyGroup>
+
+  <!-- Windows App files replaced on Linux: the replacement twins (same relative path here) and the Windows-only Debug
+       probes (stubs in Debug/DebugProbeStubs.cs). -->
+  <ItemGroup>
+    <LinuxReplaced Include="Services/WindowFrames.cs" />
+    <LinuxReplaced Include="Views/OnboardingWindow.xaml.cs" />
+    <LinuxReplaced Include="ViewModels/AppViewModel.cs" />
+    <LinuxReplaced Include="Debug/CaptureProbe.cs" />
+    <LinuxReplaced Include="Debug/CalendarProbe.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(AppSrc)**/*.cs" Exclude="$(AppSrc)bin/**;$(AppSrc)obj/**;@(LinuxReplaced->'$(AppSrc)%(Identity)')"
+      Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <ApplicationDefinition Include="$(AppSrc)App.xaml" Link="App.xaml" />
+    <Page Include="$(AppSrc)**/*.xaml" Exclude="$(AppSrc)App.xaml;$(AppSrc)bin/**;$(AppSrc)obj/**"
+      Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Uno's ResourceLoader (x:Uid, Loc.T) reads them as PRIResource; the ResourceManager shim (Loc plurals) reads the
+         same files loose, from Strings/<language>/Resources.resw next to the binary. -->
+    <PRIResource Include="$(AppSrc)Strings/**/*.resw" Link="Strings/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="$(AppSrc)Strings/**/*.resw" Link="Strings/%(RecursiveDir)%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- ms-appx:///Assets/... and the Acknowledgements page's license text. -->
+    <Content Include="$(AppSrc)Assets/**" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Content Include="$(AppSrc)Licenses/ThirdPartyNotices.txt" Link="Licenses/ThirdPartyNotices.txt" />
+  </ItemGroup>
+
+  <!-- Uno.Sdk's implicit global usings that WinUI does not have: they make AppInstance and FileAttributes ambiguous
+       (CS0104). Removed in a target, since the SDK adds them after the project file is read. -->
+  <Target Name="EchoDiarRemoveUnoUsings" BeforeTargets="GenerateGlobalUsings">
+    <ItemGroup>
+      <Using Remove="Windows.ApplicationModel" />
+      <Using Remove="Windows.Storage" />
+      <Using Remove="Windows.Networking.Connectivity" />
+    </ItemGroup>
+  </Target>
+
+  <!-- MediaPlayerElement also brings VideoLAN.LibVLC.Windows (303 MB of Windows libVLC under libvlc/win-*). Linux uses
+       the system's or the AppImage's libVLC (spikes/decisions.md 1.9), so it is dropped before Uno.Sdk resolves its
+       implicit packages (added after the project file is read, as the usings above). -->
+  <Target Name="EchoDiarDropWindowsLibVlc" BeforeTargets="UnoImplicitPackages">
+    <ItemGroup>
+      <_UnoProjectSystemPackageReference Remove="VideoLAN.LibVLC.Windows" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../windows/src/EchoDiar.AI/EchoDiar.AI.csproj" />
+    <!-- Also brings LLamaSharp.Backend.Cpu's build props, which copy this RuntimeIdentifier's llama.cpp natives. -->
+    <ProjectReference Include="../../../windows/src/EchoDiar.LocalLLM/EchoDiar.LocalLLM.csproj" />
+    <!-- The MCP helper (echodiar-mcp): its executable, dll, deps.json and runtimeconfig.json are copied next to the
+         EchoDiar binary, so it runs on the app's runtime files. -->
+    <ProjectReference Include="../EchoDiar.Linux.Mcp/EchoDiar.Linux.Mcp.csproj" />
+    <ProjectReference Include="../../../windows/src/EchoDiar.Transcribe/EchoDiar.Transcribe.csproj" />
+    <ProjectReference Include="../EchoDiar.Platform.Linux/EchoDiar.Platform.Linux.csproj" />
+    <ProjectReference Include="../../ThirdParty/CommunityToolkit.SettingsControls/CommunityToolkit.SettingsControls.csproj" />
+  </ItemGroup>
 </Project>

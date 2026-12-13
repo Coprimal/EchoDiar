@@ -1,0 +1,30 @@
+<Project Sdk="Uno.Sdk">
+  <!-- Linux twin of windows/src/EchoDiar.Platform: same assembly name, namespaces and public API, so the linked App
+       sources compile unchanged. Uno, not plain net10.0: public signatures use Windows.Graphics.RectInt32 and
+       Windows.UI.Color. Platform-neutral sources are linked from windows/src; the rest are Linux types (stubs until
+       their owner task, marked LINUX-STUB). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-desktop</TargetFramework>
+    <OutputType>Library</OutputType>
+    <UnoSingleProject>true</UnoSingleProject>
+    <AssemblyName>EchoDiar.Platform</AssemblyName>
+    <RootNamespace>EchoDiar.Platform</RootNamespace>
+    <!-- Development-time packages built against Uno 6's assemblies (uno#24297); not wanted in the app. -->
+    <UnoDisableHotDesign>true</UnoDisableHotDesign>
+    <UnoDisableMCPSupport>true</UnoDisableMCPSupport>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <WindowsPlatformSrc>$(MSBuildThisFileDirectory)../../../windows/src/EchoDiar.Platform/</WindowsPlatformSrc>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(WindowsPlatformSrc)System/ILaunchAtLogin.cs" Link="System/ILaunchAtLogin.cs" />
+    <Compile Include="$(WindowsPlatformSrc)Audio/AudioCompressor.cs" Link="Audio/AudioCompressor.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../windows/src/EchoDiar.Core/EchoDiar.Core.csproj" />
+    <ProjectReference Include="../../../windows/src/EchoDiar.AI/EchoDiar.AI.csproj" />
+  </ItemGroup>
+</Project>

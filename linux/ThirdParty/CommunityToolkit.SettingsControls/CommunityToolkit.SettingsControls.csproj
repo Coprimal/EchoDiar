@@ -1,0 +1,21 @@
+<Project Sdk="Uno.Sdk">
+  <!-- Vendored MIT source (LICENSE.md) of CommunityToolkit SettingsControls v8.3.260402-preview2 (SettingsCard,
+       SettingsExpander, their helpers, Themes/Generic.xaml, plus ControlSizeTrigger, IsEqualStateTrigger,
+       IsNullOrEmptyStateTrigger and WeakEventListener), built against Uno 7: every NuGet build references Uno 5.5's
+       'Uno' assembly, which Uno 7 renamed (CS0012; spikes/1-uno.md (c)). Same assembly name as the package, so the App's
+       XAML namespaces and Generic.xaml's ms-appx:/// paths resolve unchanged. Drop it for the package once a NuGet
+       release supports Uno 7 (CommunityToolkit/Windows PR #880). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-desktop</TargetFramework>
+    <OutputType>Library</OutputType>
+    <UnoSingleProject>true</UnoSingleProject>
+    <AssemblyName>CommunityToolkit.WinUI.Controls.SettingsControls</AssemblyName>
+    <RootNamespace>CommunityToolkit.WinUI.Controls</RootNamespace>
+    <!-- Development-time packages built against Uno 6's assemblies (uno#24297); not wanted in the app. -->
+    <UnoDisableHotDesign>true</UnoDisableHotDesign>
+    <UnoDisableMCPSupport>true</UnoDisableMCPSupport>
+    <!-- Upstream source, kept as is: it is not nullable-annotated, uses obsolete members and Uno's not-implemented ones. -->
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS1591;CS8632;CS0618;Uno0001</NoWarn>
+  </PropertyGroup>
+</Project>

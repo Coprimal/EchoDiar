@@ -10,8 +10,13 @@ linux/
   Directory.Build.props         imports ../windows/Directory.Build.props; Uno0001 stays a warning
   Directory.Packages.props      imports ../windows/Directory.Packages.props, plus Linux-only versions
   EchoDiar.Linux.slnx           windows/src Core, AI, Transcribe, LocalLLM + the Linux projects
-  src/EchoDiar.Linux.App/       Uno head (app id dinh.thi.EchoDiar, assembly EchoDiar); a hello
-                                window for now, Program.cs handles --smoke
+  src/EchoDiar.Linux.App/       Uno head (app id dinh.thi.EchoDiar, assembly EchoDiar): links the
+                                sources of windows/src/EchoDiar.App; Shims/, Debug/DebugProbeStubs.cs
+                                and the replacement twins (same relative path) are Linux-only;
+                                Program.cs handles --smoke
+  ThirdParty/CommunityToolkit.SettingsControls/
+                                vendored MIT source of the SettingsControls package (its NuGet builds
+                                fail on Uno 7), same assembly name
   scripts/vmlock.sh             the Linux VM lock (one Linux VM at a time)
   scripts/buildvm.sh            from the Mac: builds, tests and publishes in the Linux build VMs
   scripts/vm-deploy.sh          from the Mac: copies a build into the Linux test VM, optionally launches it

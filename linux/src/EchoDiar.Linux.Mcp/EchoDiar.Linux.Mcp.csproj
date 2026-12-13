@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- echodiar-mcp for Linux: the read-only MCP server for AI clients, windows/src/EchoDiar.Mcp's Program.cs linked
+       unchanged. Plain net10.0 console (no Uno); PackageShim.cs gives it Package.Current.Id.Version. The Linux head
+       references it, so its executable, dll, deps.json and runtimeconfig.json land next to the EchoDiar binary.
+       Self-contained only with a RuntimeIdentifier: the head is framework-dependent in the gate's RID-less build (a
+       self-contained exe here would fail the SDK's executable reference check, NETSDK1151), and its self-contained
+       publish passes its RuntimeIdentifier and SelfContained down to this exe as global properties. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>echodiar-mcp</AssemblyName>
+    <RootNamespace>EchoDiar.Mcp</RootNamespace>
+    <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../../windows/src/EchoDiar.Mcp/Program.cs" Link="Program.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../windows/src/EchoDiar.Core/EchoDiar.Core.csproj" />
+  </ItemGroup>
+</Project>
