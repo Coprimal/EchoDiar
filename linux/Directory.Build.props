@@ -1,0 +1,7 @@
+<Project>
+  <Import Project="../windows/Directory.Build.props" />
+
+  <PropertyGroup>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);Uno0001</WarningsNotAsErrors>
+  </PropertyGroup>
+</Project>

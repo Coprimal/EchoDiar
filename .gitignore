@@ -58,6 +58,8 @@ sparkle_private_key*
 # Windows port build output
 windows/**/bin/
 windows/**/obj/
+linux/**/bin/
+linux/**/obj/
 windows/**/AppPackages/
 *.pfx
 /docs

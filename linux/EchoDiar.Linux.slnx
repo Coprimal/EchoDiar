@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/shared/">
+    <Project Path="../windows/src/EchoDiar.AI/EchoDiar.AI.csproj" />
+    <Project Path="../windows/src/EchoDiar.Core/EchoDiar.Core.csproj" />
+    <Project Path="../windows/src/EchoDiar.LocalLLM/EchoDiar.LocalLLM.csproj" />
+    <Project Path="../windows/src/EchoDiar.Transcribe/EchoDiar.Transcribe.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/EchoDiar.Linux.App/EchoDiar.Linux.App.csproj" />
+  </Folder>
+</Solution>

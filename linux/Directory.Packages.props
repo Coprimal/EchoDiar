@@ -1,0 +1,8 @@
+<Project>
+  <Import Project="../windows/Directory.Packages.props" />
+
+  <!-- Linux-only packages. -->
+  <ItemGroup>
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
+  </ItemGroup>
+</Project>
