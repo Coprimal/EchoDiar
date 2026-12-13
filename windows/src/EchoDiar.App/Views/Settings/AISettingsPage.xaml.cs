@@ -60,10 +60,6 @@ public sealed partial class AISettingsPage : UserControl
         .. RAGSettingsPage.SearchEntries,
     ];
 
-    /// <summary>The summary languages offered (macOS <c>AILanguageMenu</c>), plus a hand-edited one.</summary>
-    private static readonly (string Code, string Name)[] Languages =
-        [("auto", "Auto"), ("en", "English"), ("fr", "French"), ("vi", "Vietnamese")];
-
     private readonly AppViewModel _model;
     private readonly ProvidersViewModel _providers;
 
@@ -117,7 +113,7 @@ public sealed partial class AISettingsPage : UserControl
         InitializeComponent();
         _library = new RAGSettingsPage(model);
         LibraryHost.Children.Add(_library);
-        var languageNote = Loc.T("Auto = the transcript's language for summaries, the question's for answers.");
+        var languageNote = Loc.T("Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions.");
         ChatLanguageCard.Description = languageNote;
         SummaryLanguageCard.Description = languageNote;
         _chatModel = new ModelPicker(ChatModelCombo, _providers, AIPurpose.Chat, () => _syncing);
@@ -255,16 +251,12 @@ public sealed partial class AISettingsPage : UserControl
     private void RefreshLanguages(ComboBox combo)
     {
         var selection = _providers.SummaryLanguage;
-        List<string> codes = [.. Languages.Select(l => l.Code)];
-        if (!codes.Contains(selection)) codes.Add(selection);
+        List<string> codes = [.. LanguageOptions.Groups(selection, [], LanguageOptions.AILanguages).SelectMany(g => g)];
         if (!_languageCodes.TryGetValue(combo, out var listed) || !codes.SequenceEqual(listed))
         {
             _languageCodes[combo] = listed = codes;
             combo.Items.Clear();
-            foreach (var code in codes)
-            {
-                combo.Items.Add(Languages.FirstOrDefault(l => l.Code == code).Name is { } name ? Loc.T(name) : code);
-            }
+            foreach (var code in codes) combo.Items.Add(LanguageOptions.AIName(code));
         }
         combo.SelectedIndex = listed.IndexOf(selection);
     }

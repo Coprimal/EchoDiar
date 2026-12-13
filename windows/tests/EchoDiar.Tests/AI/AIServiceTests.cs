@@ -350,6 +350,40 @@ public sealed class AIServiceTests : IDisposable
             window.Skip(1).Select(m => m.Content));
     }
 
+    // On Auto, a chip (followsTranscript) answers in the transcript's language, like a summary; a typed question still
+    // answers in the question's language.
+    [Fact]
+    public async Task ChipOnAutoAnswersInTheTranscriptsLanguage()
+    {
+        var conversation = MakeConversation();
+        var transcript = new Transcript
+        {
+            Segments =
+            [
+                new Transcript.Segment
+                {
+                    Start = 0, End = 6, Channel = TranscriptChannel.Mic, Speaker = Transcript.Speaker.Me,
+                    Text = "我们周五发布，预算是五千。", Language = "zh",
+                },
+            ],
+        };
+        List<string> systems = [];
+        foreach (var followsTranscript in new[] { true, false })
+        {
+            var provider = new FakeProvider("周五发布。", context: 128_000);
+            await Collect(new AIService(new ModelLoadGate()).Ask(
+                "Summarize the key points.", conversation, transcript, summary: null, [], historyLimit: 0, provider,
+                providerID: "fake", model: "fake", language: "auto", cancellationToken: Ct,
+                followsTranscript: followsTranscript));
+            systems.Add(Assert.IsAssignableFrom<IReadOnlyList<LLMMessage>>(provider.LastReceived)[0].Content);
+        }
+
+        Assert.Contains("Chinese, Simplified (简体中文)", systems[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("Answer in the language of the question.", systems[0], StringComparison.Ordinal);
+        Assert.Contains("Answer in the language of the question.", systems[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("Chinese", systems[1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task LibraryQuestionSendsTheNumberedSourcesAndSavesTheReferences()
     {

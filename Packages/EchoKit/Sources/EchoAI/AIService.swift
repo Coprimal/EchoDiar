@@ -136,18 +136,22 @@ public actor AIService {
     /// Streams the answer to `question`, sent with the transcript (or its BM25 excerpts on small contexts), the saved
     /// `summary` and the last `historyLimit` messages of `history` (0 or less = all of them); then appends the
     /// question and the answer to `chat.json`. `providerID` is saved with the answer. `language` is the
-    /// response-language setting (`"auto"` = the question's); `length`, how long the answer is.
+    /// response-language setting (`"auto"` = the question's language; with `followsTranscript`, for a chip, the
+    /// transcript's, as for a summary); `length`, how long the answer is.
     public nonisolated func ask(
         question: String, conversation: Conversation, transcript: Transcript, summary: String?,
         history: [ChatLog.Message], historyLimit: Int, provider: any LLMProvider, providerID: String, model: String,
-        language: String, length: AnswerLength = .full, jobID: UUID = UUID()
+        language: String, length: AnswerLength = .full, followsTranscript: Bool = false, jobID: UUID = UUID()
     ) -> AsyncThrowingStream<Update, Error> {
         let asked = Date()
         let vocabulary = vocabulary.withLock { $0 }
         let warmKey = WarmModel.Key(conversation: conversation.id, providerID: providerID, model: model)
         return job(id: jobID, provider: provider, model: model, warmKey: warmKey) { [self] backend, yield, isStopped in
             let turns = Self.turns(history, limit: historyLimit)
-            let language = Self.answerLanguage(setting: language, provider: provider)
+            let language = (followsTranscript
+                ? OutputLanguage.resolve(setting: language, transcript: transcript)
+                : OutputLanguage.answer(setting: language))
+                .map { Self.writable($0, provider: provider, localeHint: true) }
             let context = await provider.contextWindow(model: model)
             let excerpts = TranscriptChunker.questionExcerpts(
                 conversation: conversation, transcript: transcript, question: question, summary: summary,
@@ -270,13 +274,22 @@ public actor AIService {
         PromptBuilder.historyTurns(history, limit: limit)
     }
 
-    /// The response-language `setting`, English when Foundation Models cannot write it.
+    /// The response-language `setting`, English when Foundation Models cannot write it; no locale hint.
     private static func answerLanguage(setting: String, provider: any LLMProvider) -> OutputLanguage? {
-        var language = OutputLanguage.answer(setting: setting)
-        if #available(macOS 26, *), let foundation = provider as? AppleFoundationModelProvider,
-           let asked = language, !foundation.supports(language: asked.code) {
-            language = asked.englishFallback()
-        }
+        OutputLanguage.answer(setting: setting).map { writable($0, provider: provider, localeHint: false) }
+    }
+
+    /// `language` as `provider` can write it: with Foundation Models, English (`englishFallback`) when it cannot
+    /// write `language`'s code, else with `localeHint` the code as the locale hint. Unchanged for other providers and
+    /// for `.transcript` (no code to check).
+    private static func writable(
+        _ language: OutputLanguage, provider: any LLMProvider, localeHint: Bool
+    ) -> OutputLanguage {
+        guard #available(macOS 26, *), let foundation = provider as? AppleFoundationModelProvider,
+              let code = language.code else { return language }
+        guard foundation.supports(language: code) else { return language.englishFallback() }
+        var language = language
+        if localeHint { language.localeHint = code }
         return language
     }
 
@@ -396,11 +409,8 @@ public actor AIService {
         yield: @escaping @Sendable (Update) -> Void
     ) async throws -> String {
         guard !transcript.segments.isEmpty else { throw LLMError.provider("The transcript is empty.") }
-        var language = OutputLanguage.resolve(setting: setting, transcript: transcript)
-        if #available(macOS 26, *), let foundation = provider as? AppleFoundationModelProvider,
-           !foundation.supports(language: language.code) {
-            language = language.englishFallback()
-        }
+        let language = writable(
+            OutputLanguage.resolve(setting: setting, transcript: transcript), provider: provider, localeHint: true)
         let context = await provider.contextWindow(model: model)
         let planning = planningContext(context, vocabulary)
         let userNotes = TranscriptChunker.cappedUserNotes(userNotes, contextWindow: planning)

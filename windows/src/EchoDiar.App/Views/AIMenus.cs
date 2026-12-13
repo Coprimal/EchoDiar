@@ -15,10 +15,6 @@ namespace EchoDiar.App.Views;
 /// </summary>
 internal static class AIMenus
 {
-    /// <summary>The summary languages offered (macOS <c>AILanguageMenu</c>), plus a hand-edited one.</summary>
-    private static readonly (string Code, string Name)[] Languages =
-        [("auto", "Auto"), ("en", "English"), ("fr", "French"), ("vi", "Vietnamese")];
-
     /// <summary>
     /// The model button's label for <paramref name="purpose"/>: an in-app model's name, else the picked model, else the
     /// provider's name.
@@ -76,24 +72,32 @@ internal static class AIMenus
         menu.Items.Add(choose);
     }
 
-    /// <summary>Auto, English, French, Vietnamese, and a hand-edited code (macOS <c>AILanguageMenu</c>).</summary>
-    public static void FillLanguageMenu(MenuFlyout menu, ProvidersViewModel providers, string selection) =>
-        FillLanguageMenu(menu.Items, providers, selection);
+    /// <summary>
+    /// Auto, the pinned languages, a hand-edited code, then the other <see cref="LanguageOptions.AILanguages"/>, between
+    /// separators (macOS <c>AILanguageMenu</c>). Auto reads "Auto · 简体中文" with a known transcript language
+    /// <paramref name="resolved"/>.
+    /// </summary>
+    public static void FillLanguageMenu(MenuFlyout menu, ProvidersViewModel providers, string selection, string? resolved = null) =>
+        FillLanguageMenu(menu.Items, providers, selection, resolved);
 
     /// <summary>The same languages into <paramref name="items"/>: a menu's, or a submenu's (the AI panel's "⋮").</summary>
-    public static void FillLanguageMenu(IList<MenuFlyoutItemBase> items, ProvidersViewModel providers, string selection)
+    public static void FillLanguageMenu(
+        IList<MenuFlyoutItemBase> items, ProvidersViewModel providers, string selection, string? resolved = null)
     {
         items.Clear();
-        var choices = Languages.Select(l => (l.Code, Name: Loc.T(l.Name))).ToList();
-        if (choices.All(c => c.Code != selection)) choices.Add((selection, selection));
-        foreach (var (code, name) in choices)
+        foreach (var group in LanguageOptions.Groups(selection, [], LanguageOptions.AILanguages))
         {
-            var item = new RadioMenuFlyoutItem { Text = name, GroupName = "SummaryLanguage", IsChecked = code == selection };
-            item.Click += (_, _) =>
+            if (items.Count > 0) items.Add(new MenuFlyoutSeparator());
+            foreach (var code in group)
             {
-                if (providers.SummaryLanguage != code) providers.SummaryLanguage = code;
-            };
-            items.Add(item);
+                var text = code == LanguageOptions.Auto ? LanguageOptions.AutoName(resolved) : LanguageOptions.AIName(code);
+                var item = new RadioMenuFlyoutItem { Text = text, GroupName = "SummaryLanguage", IsChecked = code == selection };
+                item.Click += (_, _) =>
+                {
+                    if (providers.SummaryLanguage != code) providers.SummaryLanguage = code;
+                };
+                items.Add(item);
+            }
         }
     }
 

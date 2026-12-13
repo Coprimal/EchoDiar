@@ -24,6 +24,8 @@ struct ProviderRequestTests {
         #expect(body["stream"] as? Bool == true)
         let sent = try #require(body["messages"] as? [[String: String]])
         #expect(sent.filter { $0["content"]?.contains(transcript) == true }.map { $0["role"] } == ["user"])
+        // The output language goes only in the system message, never as a request field.
+        #expect(body["language"] == nil)
         expectSecretsOnlyWhereAllowed(request)
     }
 
@@ -51,6 +53,8 @@ struct ProviderRequestTests {
         #expect(body["stream"] as? Bool == true)
         #expect(body["system"] as? String == "Summarize the meeting.")
         #expect(body["messages"] as? [[String: String]] == [["role": "user", "content": transcript]])
+        // The output language goes only in the system message, never as a request field.
+        #expect(body["language"] == nil)
         expectSecretsOnlyWhereAllowed(request)
     }
 

@@ -33,6 +33,8 @@ public sealed class ProviderRequestTests
         // OpenAI's newer models reject max_tokens.
         Assert.Equal(100, body["max_completion_tokens"]!.GetValue<int>());
         Assert.False(body.ContainsKey("max_tokens"));
+        // The output language goes only in the system message, never as a request field.
+        Assert.False(body.ContainsKey("language"));
         ExpectSecretsOnlyWhereAllowed(request);
     }
 
@@ -80,6 +82,8 @@ public sealed class ProviderRequestTests
         Assert.Equal(100, body["max_tokens"]!.GetValue<int>());
         Assert.Equal("Summarize the meeting.", body["system"]!.GetValue<string>());
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""[{"role":"user","content":"{{Transcript}}"}]"""), body["messages"]));
+        // The output language goes only in the system message, never as a request field.
+        Assert.False(body.ContainsKey("language"));
         ExpectSecretsOnlyWhereAllowed(request);
     }
 

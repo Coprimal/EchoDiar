@@ -2810,7 +2810,8 @@ extension AppModel {
     /// the default template setting). A conversation's first summary also names it, unless the user did.
     func startAIJob(
         _ kind: AIJob.Kind, conversation: Conversation, transcript: Transcript, summary: String?,
-        history: [ChatLog.Message], provider: AIProvider, model: String, template: String? = nil
+        history: [ChatLog.Message], provider: AIProvider, model: String, template: String? = nil,
+        followsTranscript: Bool = false
     ) {
         // Before the stream: building it starts the job. Not for a conversation being deleted: its answer would
         // recreate the folder going to the Trash.
@@ -2862,7 +2863,7 @@ extension AppModel {
                 question: question, conversation: conversation, transcript: transcript, summary: summary,
                 history: history, historyLimit: settings.chatContextMessages, provider: client,
                 providerID: provider.id, model: model, language: settings.summaryLanguage,
-                length: settings.chatLength, jobID: jobID)
+                length: settings.chatLength, followsTranscript: followsTranscript, jobID: jobID)
             makeSummary = nil
         }
         let task = Task { [weak self] in

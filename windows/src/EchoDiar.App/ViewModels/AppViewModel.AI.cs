@@ -224,7 +224,8 @@ public sealed partial class AppViewModel
     /// </summary>
     public void StartAIJob(
         AIJobKind kind, string? question, Conversation conversation, Transcript transcript, string? summary,
-        IReadOnlyList<ChatLog.Message> history, AIProviderInfo provider, string model, string? template = null)
+        IReadOnlyList<ChatLog.Message> history, AIProviderInfo provider, string model, string? template = null,
+        bool followsTranscript = false)
     {
         if (_closing || AIJobs.EntryFor(conversation.Id) is not null
             || _deletingConversationIds.Contains(conversation.Id)
@@ -260,7 +261,7 @@ public sealed partial class AppViewModel
         job.Work = RunAIJobAsync(kind, question, conversation, transcript, summary, history, provider, config, model,
             settings.SummaryLanguage, settings.ChatContextMessages,
             kind == AIJobKind.Summary ? settings.SummaryLength : settings.ChatLength, summaryTemplate, namesConversation,
-            notesWritten, job);
+            notesWritten, job, followsTranscript);
     }
 
     /// <summary>
@@ -271,7 +272,7 @@ public sealed partial class AppViewModel
         AIJobKind kind, string? question, Conversation conversation, Transcript transcript, string? summary,
         IReadOnlyList<ChatLog.Message> history, AIProviderInfo provider, ProviderConfig? config, string model,
         string language, int historyLimit, AnswerLength length, SummaryTemplate? template, bool namesConversation,
-        Task? notesWritten, AIJob job)
+        Task? notesWritten, AIJob job, bool followsTranscript)
     {
         var id = conversation.Id;
         var cancel = job.Cancel;
@@ -298,7 +299,7 @@ public sealed partial class AppViewModel
                 ? _services.AI.Summarize(conversation, transcript, client, provider.Id, model, language, cancel.Token,
                     job.JobId, length, template)
                 : _services.AI.Ask(question!, conversation, transcript, summary, history, historyLimit, client, provider.Id,
-                    model, language, cancel.Token, job.JobId, length);
+                    model, language, cancel.Token, job.JobId, length, followsTranscript: followsTranscript);
             await StreamAIJobAsync(id, job, stream, cancel.Token);
             finishedClient = client;
         }

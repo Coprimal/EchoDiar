@@ -366,6 +366,34 @@ struct AIServiceTests {
         })
     }
 
+    /// On Auto, a chip (`followsTranscript`) answers in the transcript's language, like a summary; a typed question
+    /// still answers in the question's language.
+    @Test
+    func chipOnAutoAnswersInTheTranscriptsLanguage() async throws {
+        let conversation = try makeConversation()
+        defer { try? FileManager.default.removeItem(at: conversation.folder) }
+        let transcript = Transcript(segments: [
+            Transcript.Segment(
+                start: 0, end: 6, channel: .mic, speaker: Transcript.Speaker.me, text: "我们周五发布，预算是五千。",
+                language: "zh"),
+        ])
+        var systems: [String] = []
+        for followsTranscript in [true, false] {
+            let provider = FakeProvider(reply: "周五发布。", context: 128_000)
+            let answer = AIService(gate: ModelLoadGate()).ask(
+                question: "Summarize the key points.", conversation: conversation, transcript: transcript,
+                summary: nil, history: [], historyLimit: 0, provider: provider, providerID: "fake", model: "fake",
+                language: "auto", followsTranscript: followsTranscript)
+            for try await _ in answer {}
+            systems.append(try #require(provider.received.withLock { $0.last?.first }).content)
+        }
+
+        #expect(systems[0].contains("Chinese, Simplified (简体中文)"))
+        #expect(!systems[0].contains("Answer in the language of the question."))
+        #expect(systems[1].contains("Answer in the language of the question."))
+        #expect(!systems[1].contains("Chinese"))
+    }
+
     @Test
     func libraryQuestionSendsTheNumberedSourcesAndSavesTheReferences() async throws {
         // Not created yet, as the global chat's folder on the first question.

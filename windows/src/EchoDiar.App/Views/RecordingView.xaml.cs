@@ -212,7 +212,7 @@ public sealed partial class RecordingView : UserControl
         };
         CatchUpSearchBox.AddHandler(KeyDownEvent, new KeyEventHandler(OnCatchUpSearchKeyDown), handledEventsToo: true);
         ToolTipService.SetToolTip(PanelLanguageButton,
-            Loc.T("Language of summaries and answers (Auto = the transcript's language for summaries, the question's for answers)"));
+            Loc.T("Language of summaries and answers (Auto = the transcript's language for summaries and suggested prompts, the question's language for typed questions)"));
         PanelModelMenu.Opening += (_, _) => AIMenus.FillModelMenu(PanelModelMenu, _model.ProvidersModel, AIPurpose.CatchUp,
             () => _model.OpenSettings(SettingsSearch.Providers, ProvidersSettingsPage.CloudTab));
         PanelLanguageMenu.Opening += (_, _) =>

@@ -7,6 +7,12 @@ enum LanguageOptions {
     static let auto = "auto"
     static let pinned = ["en", "fr", "vi"]
     static let maxRecent = 5
+    /// The AI answer languages (summaries, catch-ups and chat), after Auto: the pinned ones, then the rest. Chinese is
+    /// offered as Simplified and Traditional.
+    static let aiLanguages = [
+        "en", "fr", "vi", "es", "de", "it", "pt", "pt-BR", "nl", "sv", "da", "nb", "fi", "pl", "cs", "ro", "hu", "el",
+        "tr", "ru", "uk", "ar", "he", "hi", "id", "ms", "th", "ja", "ko", "zh-Hans", "zh-Hant",
+    ]
 
     /// Each code once; `selection` joins the recent group when no other group has it.
     static func groups(selection: String, recent: [String], supported: [String]) -> [[String]] {
@@ -18,11 +24,14 @@ enum LanguageOptions {
     }
 
     /// The name in the app's UI language, first letter capitalized ("français" is "Français"); the code itself when the
-    /// system has no name for it. Not `Locale.current`: that follows the region format, not the UI language.
+    /// system has no name for it. Not `Locale.current`: that follows the region format, not the UI language. A code
+    /// with a script or region ("zh-Hans", "pt-BR") is named in full, so the two Chinese scripts differ.
     static func name(_ code: String) -> String {
         guard code != auto else { return String(localized: "Auto") }
         let locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
-        guard let name = locale.localizedString(forLanguageCode: code) else { return code }
+        let localized = code.contains("-") || code.contains("_")
+            ? locale.localizedString(forIdentifier: code) : locale.localizedString(forLanguageCode: code)
+        guard let name = localized else { return code }
         return name.prefix(1).capitalized(with: locale) + name.dropFirst()
     }
 
