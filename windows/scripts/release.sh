@@ -2,10 +2,12 @@
 #
 # release.sh - Build, check and publish the Windows app of EchoDiar (docs/RELEASING.md).
 #
-# Runs on the Mac. The build happens on GitHub Actions (.github/workflows/windows-release.yml), started by a tag push.
-# Its artifact EchoDiar-<tag> holds four files: EchoDiar_X.Y.Z.0.msixbundle, the App Installer feed
-# EchoDiar.appinstaller, the public certificate (EchoDiar.cer; EchoDiarDev.cer on the dev channel) and
-# SHA256SUMS-windows.txt. Modes:
+# Runs on the Mac. The build happens on GitHub Actions (.github/workflows/windows-release.yml), started by a dev tag
+# push or, for a release, a dispatch on its tag; a release may instead be built and signed locally in the Windows VM
+# by windows/scripts/vm-release.sh sign, which writes release/windows/<tag>/ and the marker
+# release/windows/<tag>.local-build (the tag's commit, then "local"). The workflow's artifact EchoDiar-<tag> holds
+# four files: EchoDiar_X.Y.Z.0.msixbundle, the App Installer feed EchoDiar.appinstaller, the public certificate
+# (EchoDiar.cer; EchoDiarDev.cer on the dev channel) and SHA256SUMS-windows.txt. Modes:
 #   --dev        pushes the tag windows-vX.Y.Z-dev at HEAD (any branch: a tag rather than a dispatch, because GitHub
 #                dispatches only workflows that are on the default branch), watches the run, downloads the artifact
 #                into release/windows/<tag>/ (gitignored) and checks it. With --publish it then creates the GitHub
@@ -15,11 +17,15 @@
 #                WINDOWS_PUBLIC_PUBLISHER and the pinned release certificate. /cf-ship runs it before it builds.
 #                The Microsoft Store setup (the WINDOWS_STORE_* variables; with WINDOWS_STORE_PUBLISH 'true', the
 #                windows-store-publish environment's secrets) only warns (docs/RELEASING.md §3.3).
-#   --attach     the Windows step of scripts/ship.sh, once the release vX.Y.Z is published. Its tag, pushed by
-#                publish-release.sh, started the workflow on the release channel: this approves that run's
-#                windows-release-signing deployment (running /cf-ship is the approval), waits for it, downloads the
-#                artifact into release/windows/vX.Y.Z/, checks it, uploads the assets the release lacks and commits
-#                the feed windows/EchoDiar.appinstaller on main (pages.yml serves it). Idempotent: re-run it to finish.
+#   --attach     the Windows step of scripts/ship.sh, once the release vX.Y.Z is published. With the marker
+#                release/windows/vX.Y.Z.local-build (vm-release.sh sign), it uses that local build: the marker must
+#                name the tag's commit and release/windows/vX.Y.Z/ must verify against its SHA256SUMS-windows.txt,
+#                else it stops (never CI with a local build left behind). Otherwise it finds the tag's workflow run,
+#                or dispatches one on the tag (channel release) at once, approves that run's
+#                windows-release-signing deployment (running /cf-ship is the approval), waits for it and downloads the
+#                artifact into release/windows/vX.Y.Z/. Then it checks the files, uploads the assets the release lacks
+#                and commits the feed windows/EchoDiar.appinstaller on main (pages.yml serves it). Idempotent: re-run
+#                it to finish.
 #                It judges only the jobs it needs (prepare, the sideload package legs, sign, assemble): the Store jobs
 #                of the run (package store legs, store, store-publish) failing or waiting never block it. To rerun a
 #                failed needed job it rejects a waiting windows-store-publish deployment (GitHub reruns only a
@@ -31,16 +37,22 @@
 #                Store by CI" or the Partner Center upload steps ending with "manual Store upload pending" (also when
 #                store-publish failed or was rejected); without the WINDOWS_STORE_* variables it prints "Store not set
 #                up yet", and for a run that built no Store bundle (older than the Store variables) "no Store bundle
-#                for this tag". Idempotent: re-run it to finish.
+#                for this tag". For a local build (the marker release/windows/vX.Y.Z.local-build) it uses no run: it
+#                checks release/windows/vX.Y.Z/store/ and prints the Partner Center upload steps (CI never publishes
+#                a local build). Idempotent: re-run it to finish.
+#   --check      read-only check of the release files of vX.Y.Z in a folder (default release/windows/vX.Y.Z/; --dir
+#                DIR, a relative DIR being resolved against the current directory): the four files as --attach checks
+#                them, then store/ as --store checks it when the four WINDOWS_STORE_* variables are set. Needs no tag,
+#                release, branch or clean tree; reads the repository variables, writes nothing.
 #
-# The checks (dev and attach) read the downloaded files as data, with an isolated Python (-I), and never run them:
-# exactly the four files and no private key; SHA256SUMS-windows.txt; the bundle (signed, Name, Version, Publisher,
+# The checks (dev, attach and check) read the downloaded files as data, with an isolated Python (-I), and never run
+# them: exactly the four files and no private key; SHA256SUMS-windows.txt; the bundle (signed, Name, Version, Publisher,
 # x64 and arm64, both inner packages signed) and the feed (Version, Publisher, both Uris, update settings); the
 # certificate's subject is the Publisher. Any self-signed key can claim a subject, so the signer is pinned too: the
 # certificate and the signers of the bundle and of each inner package must have the DER SHA-256 pinned at HEAD in
-# windows/packaging/dev-cert.sha256 (dev) or windows/packaging/release-cert.sha256 (attach). The Store check (--store)
-# reads its .msixupload the same way: one unsigned bundle with the Store identity (Name, Publisher and
-# PublisherDisplayName), x64 and arm64, no packageManagement.
+# windows/packaging/dev-cert.sha256 (dev) or windows/packaging/release-cert.sha256 (attach, check). The Store check
+# (--store, --check) reads its .msixupload the same way: one unsigned bundle with the Store identity (Name, Publisher
+# and PublisherDisplayName), x64 and arm64, no packageManagement.
 #
 # Version: X.Y.Z gives the 4-part package version X.Y.Z.0 (each part 0-65535, no leading zeros). Dev builds use
 # 0.0.N, with N above the 0.0.<run>.0 of the windows.yml CI builds; a release uses the version of its tag.
@@ -51,6 +63,7 @@
 #   windows/scripts/release.sh --preflight                                # check the release channel's setup
 #   windows/scripts/release.sh --attach v1.2.0 [--yes]                    # attach Windows to the release v1.2.0
 #   windows/scripts/release.sh --store v1.2.0 [--yes]                     # the Microsoft Store step of v1.2.0
+#   windows/scripts/release.sh --check v1.2.0 [--dir DIR]                 # check v1.2.0's files, read-only
 # --yes answers every prompt (scripts/ship.sh and unattended runs).
 #
 set -euo pipefail
@@ -81,11 +94,17 @@ USAGE="usage: windows/scripts/release.sh --dev --version 0.0.N [--publish] [--ye
        windows/scripts/release.sh --preflight
        windows/scripts/release.sh --attach vX.Y.Z [--yes]
        windows/scripts/release.sh --store vX.Y.Z [--yes]
+       windows/scripts/release.sh --check vX.Y.Z [--dir DIR]
   --dev        build and check a dev build (tag windows-v0.0.N-dev at HEAD); --publish creates its prerelease
   --preflight  read-only check of the release channel's one-time setup ($SETUP_DOC; Store setup: warnings only)
   --attach     approve, check and attach the Windows build of the published release vX.Y.Z; commit its feed
+               (a local build of windows/scripts/vm-release.sh sign is attached as it is, without CI)
   --store      approve the Store publish of vX.Y.Z's run, download and check its Store bundle
-               (release/windows/vX.Y.Z/store/), or print the Partner Center upload steps ($STORE_DOC)
+               (release/windows/vX.Y.Z/store/), or print the Partner Center upload steps ($STORE_DOC); for a
+               local build, check its store/ and print the upload steps
+  --check      read-only check of vX.Y.Z's release files in DIR (default release/windows/vX.Y.Z/ of the repository;
+               a relative DIR is resolved against the current directory), and of DIR/store/ when the
+               WINDOWS_STORE_* variables are set
   --yes        answer every prompt"
 
 usage() { echo "$USAGE" >&2; exit 1; }
@@ -105,6 +124,7 @@ VERSION=""
 TAG=""
 PUBLISH=false
 YES=false
+DIR=""
 set_mode() { [[ -z "$MODE" ]] || usage; MODE="$1"; }
 (( $# > 0 )) || usage
 while (( $# > 0 )); do
@@ -115,6 +135,8 @@ while (( $# > 0 )); do
     --preflight) set_mode preflight ;;
     --attach) (( $# > 1 )) || usage; set_mode attach; TAG="$2"; shift ;;
     --store) (( $# > 1 )) || usage; set_mode store; TAG="$2"; shift ;;
+    --check) (( $# > 1 )) || usage; set_mode check; TAG="$2"; shift ;;
+    --dir) (( $# > 1 )) || usage; [[ -n "$2" ]] || usage; DIR="$2"; shift ;;
     --yes|-y) YES=true ;;
     -h|--help) echo "$USAGE"; exit 0 ;;
     *) usage ;;
@@ -125,6 +147,9 @@ done
 if [[ "$MODE" != dev ]] && [[ -n "$VERSION" || "$PUBLISH" == true ]]; then
   usage   # --version and --publish belong to --dev
 fi
+[[ -z "$DIR" || "$MODE" == check ]] || usage   # --dir belongs to --check
+# A relative --dir is the caller's: resolved before the cd below.
+[[ -z "$DIR" || "$DIR" == /* ]] || DIR="$PWD/$DIR"
 
 cd "$REPO_ROOT"
 
@@ -789,11 +814,12 @@ mine, theirs = parts(sys.argv[1], "the package version"), parts(current, "origin
 print("older" if theirs < mine else "same" if theirs == mine else "newer", current)
 PY
 
-# Sets RUN to the newest run of the tag (RUNS_PY); fails when there is none yet.
+# Sets RUN to the newest run of the tag (RUNS_PY); fails when there is none yet (status 1) or when the runs cannot be
+# listed or read (status 2).
 find_run() {
   local json
-  json="$(gh api "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=50" 2>/dev/null)" || return 1
-  RUN="$("$PYTHON" -I -c "$RUNS_PY" "$TAG" "$SHA" "$WORKFLOW_PATH" <<<"$json")" || return 1
+  json="$(gh api "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=50" 2>/dev/null)" || return 2
+  RUN="$("$PYTHON" -I -c "$RUNS_PY" "$TAG" "$SHA" "$WORKFLOW_PATH" <<<"$json")" || return 2
   [[ -n "$RUN" ]]
 }
 
@@ -902,7 +928,7 @@ rerun() {
 attach() {
   local dirty subject publisher pin bundle bundle_uri out name assets missing feed_main feed_state feed_version
   local reran_failed=false reran_all=false live expired upload=() hashes=() files=()
-  local verdict state rerun_arg failed_jobs store_failed="-" store_pending="-"
+  local verdict state rerun_arg failed_jobs store_failed="-" store_pending="-" marker local_sha found=0
 
   # Guards, in this order. Nothing but fetches happens before the prompt.
   [[ "$TAG" =~ ^v(.+)$ ]] || die "--attach takes the release tag vX.Y.Z, not '$TAG'"
@@ -944,25 +970,44 @@ attach() {
   bundle_uri="https://github.com/$GH_REPO/releases/download/$TAG/$bundle"
   out="$REPO_ROOT/release/windows/$TAG"
   files=("$bundle" "EchoDiar.appinstaller" "EchoDiar.cer" "$SUMS")
+  # A local build (vm-release.sh sign) is attached only for the tag's commit.
+  marker="$out.local-build"
+  if [[ -e "$marker" ]]; then
+    local_sha="$(head -n 1 "$marker")" || die "cannot read $marker"
+    [[ "$local_sha" == "$SHA" ]] \
+      || die "local build of ${local_sha:-nothing} does not match $TAG: delete release/windows/$TAG and $TAG.local-build"
+  fi
 
   echo "About to attach the Windows app to the release $TAG:"
   echo "  commit  : $SHA (on main)"
   echo "  subject : $subject"
   echo "  version : $VERSION4, publisher '$publisher'"
   echo "  output  : $out"
-  echo "  then    : approve this tag's $WORKFLOW run ($RELEASE_ENV), upload the missing assets, commit $FEED on main"
+  if [[ -e "$marker" ]]; then
+    echo "  then    : use the local build ($TAG.local-build), upload the missing assets, commit $FEED on main"
+  else
+    echo "  then    : approve this tag's $WORKFLOW run ($RELEASE_ENV), upload the missing assets, commit $FEED on main"
+  fi
   echo
   confirm "Attach?" || { echo "aborted."; exit 1; }
 
-  # Run & download. A folder that already verifies (an earlier --attach) is reused as it is: a rebuild would sign
-  # new bytes, which no longer match assets already uploaded.
+  # Run & download. A folder that already verifies (an earlier --attach, or the local build) is reused as it is: a
+  # rebuild would sign new bytes, which no longer match assets already uploaded. A local build that does not verify
+  # stops here: CI must not build next to its leftovers (store/).
   if [[ -f "$out/$SUMS" ]] && (cd "$out" && shasum -a 256 -c --status --strict "$SUMS") >/dev/null 2>&1; then
     echo "==> $out already verifies against its $SUMS: not downloading again (delete it to download again)"
+  elif [[ -e "$marker" ]]; then
+    die "local build of $TAG is incomplete: delete release/windows/$TAG and $TAG.local-build, then re-run"
   else
     echo "==> Looking for the $WORKFLOW run of $TAG (${SHA:0:7})"
     RUN=""
-    if ! poll_run; then
-      echo "==> No run after 5 minutes: dispatching $WORKFLOW on $TAG (channel release)"
+    # The release tag's push starts no run: dispatch one at once when the tag has none (one listing first, so a
+    # re-run never dispatches a second run, which would wait behind the first in the workflow's concurrency group).
+    find_run || found=$?
+    if (( found == 2 )); then
+      die "cannot list the $WORKFLOW runs of $TAG: re-run --attach"
+    elif (( found == 1 )); then
+      echo "==> No run yet: dispatching $WORKFLOW on $TAG (channel release)"
       gh workflow run "$WORKFLOW" --repo "$GH_REPO" --ref "$TAG" -f "version=$VERSION" -f channel=release \
         || die "gh workflow run failed"
       poll_run || die "no $WORKFLOW run for $TAG after the dispatch: https://github.com/$GH_REPO/actions/workflows/$WORKFLOW"
@@ -1201,7 +1246,7 @@ check_store() { "$PYTHON" -I -c "$STORE_PY" "$1" "$VERSION4" "$2" "$3" "$4"; }
 
 store_release() {
   local vars store_name store_publisher store_display store_product out upload_name verdict state rerun_arg failed_jobs store_failed store_pending
-  local store_job publish_job live
+  local store_job publish_job live marker
 
   # Guards. Nothing but fetches happens before the prompt. No branch or clean tree needed: nothing is committed.
   [[ "$TAG" =~ ^v(.+)$ ]] || die "--store takes the release tag vX.Y.Z, not '$TAG'"
@@ -1233,14 +1278,38 @@ store_release() {
   fi
 
   out="$REPO_ROOT/release/windows/$TAG/store"
+  # The marker of vm-release.sh sign, next to the tag's folder (as --attach reads it).
+  marker="$REPO_ROOT/release/windows/$TAG.local-build"
   upload_name="EchoDiar_${VERSION4}_x64_arm64.msixupload"
   echo "About to finish the Microsoft Store step of $TAG:"
   echo "  commit   : $SHA (on main)"
   echo "  identity : $store_name $VERSION4, publisher '$store_publisher' ('$store_display')"
   echo "  output   : $out/$upload_name"
-  echo "  then     : approve this tag's store-publish job ($STORE_ENV) if it waits, check the Store bundle"
+  if [[ -e "$marker" ]]; then
+    echo "  then     : check the Store bundle of the local build ($TAG.local-build), print the upload steps"
+  else
+    echo "  then     : approve this tag's store-publish job ($STORE_ENV) if it waits, check the Store bundle"
+  fi
   echo
   confirm "Continue?" || { echo "aborted."; exit 1; }
+
+  # A local build: its store/ is checked as it is; no run, and CI never publishes it.
+  if [[ -e "$marker" ]]; then
+    echo "==> $TAG was built locally ($TAG.local-build): checking $out"
+    [[ -d "$out" ]] || die "$out is missing: the local build of $TAG has no Store bundle"
+    check_store "$out" "$store_name" "$store_publisher" "$store_display" || die "the Store bundle check failed (see above)"
+    echo
+    if [[ "$(var_value "$vars" WINDOWS_STORE_PUBLISH)" == true ]]; then
+      echo "warning: WINDOWS_STORE_PUBLISH is 'true', but CI publishing is not used for local builds: CI did not submit $TAG" >&2
+    fi
+    echo "$TAG was built locally: upload it in Partner Center."
+    echo "  1. https://partner.microsoft.com/dashboard > Apps and games > EchoDiar > Start update"
+    echo "     (or open the pending submission)"
+    echo "  2. Packages > upload $out/$upload_name"
+    echo "  3. Save, then Submit to the Store (certification can take up to 3 business days)"
+    echo "manual Store upload pending"
+    return 0
+  fi
 
   # The run: --attach found or started it; this mode never dispatches or reruns.
   echo "==> Looking for the $WORKFLOW run of $TAG (${SHA:0:7})"
@@ -1310,9 +1379,49 @@ store_release() {
   echo "manual Store upload pending"
 }
 
+# --- 6. --check: the release files of vX.Y.Z in a folder (read-only) ---------
+check_release() {
+  local dir publisher pin bundle bundle_uri vars store_name store_publisher store_display store_product
+
+  [[ "$TAG" =~ ^v(.+)$ ]] || die "--check takes the release tag vX.Y.Z, not '$TAG'"
+  set_version "${BASH_REMATCH[1]}"
+  dir="${DIR:-$REPO_ROOT/release/windows/$TAG}"
+  [[ -d "$dir" ]] || die "$dir is not a folder"
+  gh auth status >/dev/null 2>&1 || die "gh is not authenticated - run 'gh auth login'."
+  # The publisher, pin and Uris as --attach reads and derives them.
+  publisher="$(gh variable get WINDOWS_PUBLIC_PUBLISHER --repo "$GH_REPO" 2>/dev/null || true)"
+  [[ -n "$publisher" && "$publisher" != "$DEV_PUBLISHER" ]] \
+    || die "WINDOWS_PUBLIC_PUBLISHER is not the release certificate's subject: run --preflight ($SETUP_DOC)"
+  pin="$(read_pin "$RELEASE_PIN_FILE")" \
+    || die "$RELEASE_PIN_FILE at HEAD is missing or not 64 lowercase hex characters: run --preflight ($SETUP_DOC)"
+  bundle="EchoDiar_$VERSION4.msixbundle"
+  bundle_uri="https://github.com/$GH_REPO/releases/download/$TAG/$bundle"
+  # One listing, as --store: a failed call must not pass for variables that are not set (a skipped Store check).
+  vars="$(gh variable list --repo "$GH_REPO" --json name,value)" || die "cannot list the repository variables"
+  store_name="$(var_value "$vars" WINDOWS_STORE_IDENTITY_NAME)" || die "cannot read the repository variables"
+  store_publisher="$(var_value "$vars" WINDOWS_STORE_PUBLISHER)" || die "cannot read the repository variables"
+  store_display="$(var_value "$vars" WINDOWS_STORE_PUBLISHER_DISPLAY_NAME)" || die "cannot read the repository variables"
+  store_product="$(var_value "$vars" WINDOWS_STORE_PRODUCT_ID)" || die "cannot read the repository variables"
+
+  echo "==> Checking the release files of $TAG in $dir (read-only)"
+  check_artifact "$dir" EchoDiar.cer "$publisher" "$pin" "$bundle_uri" "$APPINSTALLER_URI"
+  # The workflow builds the Store bundle only with all four set (prepare): then it is part of the release.
+  if [[ -z "$store_name" || -z "$store_publisher" || -z "$store_display" || -z "$store_product" ]]; then
+    [[ ! -e "$dir/store" ]] \
+      || die "$dir/store exists but the WINDOWS_STORE_* variables are not all set: it cannot be checked ($STORE_DOC)"
+    echo "    Store check skipped: the WINDOWS_STORE_* variables are not all set ($STORE_DOC)"
+  else
+    [[ -d "$dir/store" ]] || die "$dir/store is missing: with the WINDOWS_STORE_* variables set, $TAG has a Store bundle"
+    check_store "$dir/store" "$store_name" "$store_publisher" "$store_display" \
+      || die "the Store bundle check failed (see above)"
+  fi
+  echo "OK: $TAG checked in $dir"
+}
+
 case "$MODE" in
   dev) dev_release ;;
   preflight) preflight ;;
   attach) attach ;;
   store) store_release ;;
+  check) check_release ;;
 esac

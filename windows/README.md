@@ -20,6 +20,9 @@ windows/
   src/EchoDiar.App/             WinUI 3 app, single-project MSIX, win-x64 + win-arm64
   tests/EchoDiar.Tests/         net10.0 xUnit v3 tests for Core, plus the cross-platform Fixtures/
   scripts/vm-install.ps1        installs a CI build in a Windows VM
+  scripts/vm-build.sh           from the Mac: builds (and registers) the app in the Windows VM, through vm-build.ps1
+  scripts/pc-build.sh           from the Mac: builds and registers the x64 app on the x64 build PC, through pc-build.ps1
+  scripts/check-package.ps1     the package contents check of one .msix
   scripts/qa-fixtures.sh        makes the QA audio and model fixtures on the Mac
   scripts/release.sh            from the Mac: dev builds (--dev), the release channel check (--preflight) and
                                 the Windows step of a release (--attach)
@@ -41,7 +44,7 @@ Interfaces that Platform implements live in Core. CsWin32 types stay `internal` 
 ## Prerequisites
 
 - .NET 10 SDK. On the Mac it is used as `~/.dotnet/dotnet` (installed with `dotnet-install.sh`).
-- macOS can build and test Core and EchoDiar.Tests only. Platform, App and the MSIX target Windows and build on Windows (in practice on GitHub Actions, see [CI](#ci)).
+- macOS can build and test Core and EchoDiar.Tests only. Platform, App and the MSIX target Windows and build on Windows: locally in the Windows VM or on the x64 build PC (see [Local Windows build](#local-windows-build)), or on CI (see [CI](#ci)).
 - Swift toolchain (Xcode) for the cross-platform fixture test in `Packages/EchoKit`.
 
 ## Tests
@@ -89,11 +92,99 @@ RUN=$(gh run list --workflow windows.yml --branch main --limit 1 --json database
 gh run download "$RUN" -n EchoDiar-win-arm64 -D ~/Downloads/EchoDiar-win/$RUN
 ```
 
+## Local Windows build
+
+The WinUI build needs Windows (its XAML compiler, `makepri.exe` and `mt.exe` are Windows-only), so instead of waiting for CI the Mac can build this checkout on a Windows machine. Two scripts, both run from the Mac:
+
+- [scripts/vm-build.sh](scripts/vm-build.sh): in the Windows VM (ARM64), the daily loop.
+- [scripts/pc-build.sh](scripts/pc-build.sh): on the x64 build PC, a real x64 PC.
+
+Both build with `dotnet build`, not MSBuild: the MSBuild of Visual Studio Build Tools 17.x cannot build net10.0. They make no `.msix` and sign nothing: a copy of the build output folder is registered (in the VM with `-Install`) as a development (loose-layout) package. Registering replaces any other install of the `dinh.thi.EchoDiar` package, a signed dev or CI install included; the library in `%LOCALAPPDATA%\EchoDiar` stays (see [Data root](#data-root)).
+
+Both set `NUGET_PACKAGES` with a trailing backslash: `NuGetPackageRoot` is used as is, and without the separator EchoDiar.LocalLLM's `Content Remove` of LLamaSharp's other-platform natives does not match, so they leak into the output and a packaging build fails in MakeAppx with 0x8007007b.
+
+### In the Windows VM
+
+```sh
+windows/scripts/vm-build.sh -Install -Launch                 # Debug arm64 app, registered and started
+windows/scripts/vm-build.sh -Arch x64 -Install -Launch       # x64 cross-build (runs emulated)
+windows/scripts/vm-build.sh -Arch both -Configuration Release
+windows/scripts/vm-build.sh -NoApp -Test                     # tests only
+```
+
+- `-Arch arm64|x64|both` (default `arm64`): x64 is cross-built on the ARM64 VM and runs there emulated.
+- `-Configuration Debug|Release` (default `Debug`).
+- `-Install`: registers the built layout (arm64 for `-Arch arm64` and `both`, x64 for `-Arch x64`). Refused with `-NoApp`.
+- `-Launch`: starts the installed app after a successful build, in its own exec (the window shows in about 10 s).
+- `-Test`: also runs EchoDiar.Tests (with the filter of [Tests](#tests)) and EchoDiar.Platform.Tests in the VM.
+- `-NoApp`: skips the app build (with `-Test`: tests only).
+
+What it does:
+
+1. Checks, before copying anything, that the VM is ready: the external SSD it lives on is mounted, VMPal Tools are connected, commands can run, and no other agent uses it (VMPal's controller free, no mask). A stopped or suspended VM is started; the script never stops it (it prints how to). Anything else fails with `not ready: ...`.
+2. Mirrors the tracked and untracked, not ignored `windows/` sources to `~/Downloads/EchoDiarBuild-src` (the VM's `Z:\Downloads\EchoDiarBuild-src`), keeping timestamps so the build stays incremental.
+3. Runs [scripts/vm-build.ps1](scripts/vm-build.ps1) in the VM: `robocopy /MIR` onto `C:\Build\EchoDiar\src` (`bin` and `obj` stay; builds run on `C:`, never on `Z:`), `dotnet build` per architecture, a fresh copy of the output folder to `C:\Build\EchoDiar\layout\<arch>` with a check of the native DLLs' architecture, then the registration with `-Install`.
+
+One EchoDiar build at a time: a second one stops with `busy: ...` while `C:\Build\EchoDiar\.lock` belongs to a running build (a stale lock is replaced). The script also refuses while another project's build (MSBuild, dotnet, cargo, ...) runs in the VM, and leaves no MSBuild or compiler server running afterwards. `ECHODIAR_WIN_VM` names another VM.
+
+Measured in the VM: an incremental arm64 build, registration and launch take about 40 s, a cold build with the NuGet cache filled about 1 min, the first build (NuGet download) about 2.5 min. Both test projects run there (`-NoApp -Test`).
+
+In the VM, everything lives under `C:\Build\EchoDiar\`:
+
+- `src\`: the mirror of the sources, with every `bin\` and `obj\`.
+- `nuget\`: the NuGet package cache (`NUGET_PACKAGES`). Keep it.
+- `layout\<arch>\`: the registered layouts.
+
+To free the VM's disk (after a milestone or a release), delete the build output and keep `nuget\`:
+
+```powershell
+Get-ChildItem C:\Build\EchoDiar\src\windows -Directory -Recurse -Include bin,obj | Remove-Item -Recurse -Force
+```
+
+### On the x64 build PC
+
+```sh
+windows/scripts/pc-build.sh            # Debug x64 app, built and registered
+windows/scripts/pc-build.sh -Test      # also runs EchoDiar.Tests there
+windows/scripts/pc-build.sh -Launch    # then starts the app on the PC's desktop
+```
+
+It always builds the Debug x64 app. The link to the PC is slow, so the sources do not go over it: the PC's own clone checks out the base commit from origin, the merge base with the branch's upstream (else with `origin/main`), which must be pushed. Over ssh the script sends a patch of every `windows/` change since that base, committed or not, untracked files included (made with a temporary index; the real one is not touched). A patch over 5 MB is refused: push, then run again. [scripts/pc-build.ps1](scripts/pc-build.ps1) applies it and builds, everything under `C:\thi` on the PC: the clone `C:\thi\EchoDiar`, the .NET SDK in `C:\thi\dotnet`, the NuGet cache `C:\thi\nuget` and the layout `C:\thi\build\layout`. The scripts install nothing on the PC.
+
+Registration goes through VMPal, in the PC owner's session: Windows refuses `Add-AppxPackage` from an ssh (network) logon. So the PC must be listed in VMPal as a Remote computer; when VMPal is not connected to it, the script connects it and disconnects it again at the end. A patch build and registration take about 50 s. Use `-Launch` only when the PC's owner agrees: it opens the window on their desktop. `ECHODIAR_PC_SSH` names another ssh host, `ECHODIAR_PC_VMPAL` another VMPal entry.
+
+### Package contents check
+
+[scripts/check-package.ps1](scripts/check-package.ps1) is the shared contents check of one `.msix` (native DLL architectures, the MCP helper, the pinned model hashes, the single `onnxruntime.dll`, the Identity), for the release workflow's package job and the local release builds.
+
+### Releases
+
+Releases use a third script, [scripts/vm-release.sh](scripts/vm-release.sh): unlike the two above it builds the `.msix` packages and signs them, in the Windows VM, as the release workflow does. `/cf-ship` builds Windows this way by default, through `scripts/windows-leg.sh`:
+
+- `vm-release.sh ready`: can a local release run now (the VM free with no other build running, its disk under 270 GB, the release PFX, the Keychain item holding its password, the certificate pin, the `WINDOWS_PUBLIC_PUBLISHER` variable)? A stopped VM is started first and asked again, then shut down after the release.
+- `vm-release.sh build vX.Y.Z --sha <sha>`: the unsigned Release packages for x64 and ARM64 from a `git archive` of the tag's commit, while macOS builds. No secret; the log is `release/windows/vX.Y.Z.local-build.log`.
+- `vm-release.sh sign vX.Y.Z --sha <sha>`: signs and bundles them, brings the four files back to `release/windows/vX.Y.Z/` and checks them with `release.sh --check`.
+- `vm-release.sh clean vX.Y.Z`: frees the VM's disk (see below).
+
+The release key is in the VM only while signing. `sign` reads the PFX and its password on the Mac into variables that are never exported, printed or written, and passes them to one short exec in the VM. There the PFX is written only to an ACL'd `C:\Build\EchoDiar\release\key-<guid>\` folder for `signtool`, deleted right after signing. A `check-clean` step runs before that exec and always after it (on failure, timeout or interrupt too) and removes any key file or certificate left behind. When it fails, `sign` prints `error: release key may remain in the Windows VM` and exits 3, and the next sign refuses to run until it passes; `vm-release.sh check-clean` runs it again on its own, with no key (start the Windows VM first if the ship shut it down).
+
+GitHub Actions builds Windows instead (the [windows-release.yml](../.github/workflows/windows-release.yml) run of [Releasing and updating](#releasing-and-updating)):
+
+- with `/cf-ship --remote`;
+- when `vm-release.sh ready` is not ready (the ship prints the reason);
+- when the local build or sign fails before any Windows asset was uploaded to the release: the local folder and its marker are deleted first.
+
+Once a Windows asset is on the release (or the assets cannot be listed), a failure stops the ship instead: the bytes of one tag come from one builder. Fix the local build, then re-run `windows/scripts/release.sh --attach vX.Y.Z --yes`. The ship's last Windows line names the builder: built locally in the Windows VM, GitHub Actions (--remote) or GitHub Actions (fallback: <reason>).
+
+`sign` writes the marker `release/windows/vX.Y.Z.local-build` (the tag's commit, then `local`). With it, `release.sh --attach` uses `release/windows/vX.Y.Z/` as it is, with no CI run, but only when the marker names the tag's commit and the folder verifies against its `SHA256SUMS-windows.txt`; otherwise it stops (delete both, then re-run). Without the marker it dispatches the CI run on the tag.
+
+`vm-release.sh clean vX.Y.Z` removes the tag's output and the release build trees under `C:\Build\EchoDiar\release\`, keeps the NuGet cache, and prints the VM's `diskUsedGB` before and after. After a release, `scripts/clean-local.sh X.Y.Z` runs it for that tag and every older tag with a `.local-build` marker or a `.leg` file when `vm-release.sh clean-ready` passes (else it says why it skipped). It deletes an older tag's marker, log and `.leg` files only after that tag's clean succeeded. See the release guide, [docs/RELEASING.md, §3 Windows](../docs/RELEASING.md#3-windows), for the full steps.
+
 ## Testing in a Windows VM
 
-The VM only installs and runs CI artifacts. Never copy the source, build, or install an SDK inside it. The Mac's `~/Downloads` shows up in the VM as `Z:\Downloads`.
+Installing a CI artifact with `vm-install.ps1` is one way to test, with the steps below; [Local Windows build](#local-windows-build) builds and registers the app in the VM from the checkout instead. The Mac's `~/Downloads` shows up in the VM as `Z:\Downloads`.
 
-1. Download the artifact as above.
+1. Download the artifact as in [CI](#ci).
 2. In an elevated (administrator) PowerShell, trust the dev certificate (`LocalMachine\TrustedPeople`), once per certificate:
 
    ```powershell
@@ -202,8 +293,8 @@ Releases are signed with a separate self-signed release certificate (subject `CN
 
 [docs/RELEASING.md, §3 Windows](../docs/RELEASING.md#3-windows) has the full steps, the one-time setup and the rollback. macOS and Windows share one version and one GitHub Release `vX.Y.Z`. In short:
 
-- `/cf-ship` (or `scripts/ship.sh`) ships macOS first. The tag `vX.Y.Z` it pushes runs [.github/workflows/windows-release.yml](../.github/workflows/windows-release.yml) on the release channel: unsigned Release builds for x64 and ARM64, then a `sign` job (the only one with the release key) that signs both packages and bundles them into one signed `EchoDiar_X.Y.Z.0.msixbundle`, then an `assemble` job that stages the signed bundle and the public `EchoDiar.cer`, renders `EchoDiar.appinstaller` from [packaging/EchoDiar.appinstaller.template](packaging/EchoDiar.appinstaller.template) and writes `SHA256SUMS-windows.txt`: four files.
-- The last ship step, [scripts/release.sh](scripts/release.sh) `--attach vX.Y.Z --yes`, approves that run, downloads the four files into `release/windows/vX.Y.Z/`, checks them (signers against the pin), uploads the ones the release lacks (never overwriting) and commits the feed `windows/EchoDiar.appinstaller` on `main`. It is idempotent: when it fails, re-run it.
+- `/cf-ship` (or `scripts/ship.sh`) ships macOS first. By default it builds and signs Windows locally in the Windows VM while macOS builds (see [Releases](#releases)). With `--remote` or the fallback, `release.sh` dispatches [.github/workflows/windows-release.yml](../.github/workflows/windows-release.yml) on the tag `vX.Y.Z` (the tag push does not run it), on the release channel: unsigned Release builds for x64 and ARM64, then a `sign` job (the only one with the release key) that signs both packages and bundles them into one signed `EchoDiar_X.Y.Z.0.msixbundle`, then an `assemble` job that stages the signed bundle and the public `EchoDiar.cer`, renders `EchoDiar.appinstaller` from [packaging/EchoDiar.appinstaller.template](packaging/EchoDiar.appinstaller.template) and writes `SHA256SUMS-windows.txt`: four files.
+- The last ship step, [scripts/release.sh](scripts/release.sh) `--attach vX.Y.Z --yes`, uses the local build (its `.local-build` marker), or approves that run and downloads the four files into `release/windows/vX.Y.Z/`, checks them (signers against the pin), uploads the ones the release lacks (never overwriting) and commits the feed `windows/EchoDiar.appinstaller` on `main`. It is idempotent: when it fails, re-run it.
 - New users install from the Microsoft Store (the [website](https://echodiar.coprimal.dev/docs.html#install-windows), README and release notes link only the Store). This self-signed bundle serves copies installed earlier by importing `EchoDiar.cer` and opening `EchoDiar.appinstaller`; the website tells them how to move to the Store ([docs.html#windows-warnings](https://echodiar.coprimal.dev/docs.html#windows-warnings)).
 - Installed apps update through App Installer from `https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller`, the feed committed on `main` and deployed by the Pages workflow. The website no longer reads it.
 - Dev builds: `scripts/release.sh --dev --version 0.0.N` (N above the CI run number) builds the dev channel (tag `windows-v0.0.N-dev`, dev certificate) through the same jobs, and `--publish` creates a prerelease, never Latest. Its feed's Uri is that prerelease's own `EchoDiar.appinstaller` (App Installer always reads a feed from its Uri), so opening it installs that prerelease, and its installs check that same feed for updates.
@@ -218,4 +309,4 @@ Releases are signed with a separate self-signed release certificate (subject `CN
 
 ## Build cache
 
-The macOS shared caches (the shared Cargo target dir, Xcode's DerivedData) do not apply here. .NET builds into each project's `bin/` and `obj/`, and NuGet uses its default per-user package cache (`~/.nuget/packages`, `%USERPROFILE%\.nuget\packages` on Windows). There is no repo `nuget.config`.
+The macOS shared caches (the shared Cargo target dir, Xcode's DerivedData) do not apply here. .NET builds into each project's `bin/` and `obj/`, and NuGet uses its default per-user package cache (`~/.nuget/packages`, `%USERPROFILE%\.nuget\packages` on Windows). There is no repo `nuget.config`. Local Windows builds set `NUGET_PACKAGES` to their own package cache: `C:\Build\EchoDiar\nuget\` in the Windows VM and `C:\thi\nuget\` on the x64 build PC (see [Local Windows build](#local-windows-build)).

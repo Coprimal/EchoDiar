@@ -46,6 +46,10 @@ scripts/vm-test.sh --args "--force-fallbacks"   # pass arguments to the app
 
 The script builds Debug on this Mac, zips the app with `ditto`, copies it into `~/EchoDiarQA` in the VM, unzips it there and launches it with `open`. Nothing is ever built inside the VM. It needs VMPal with agent control turned on for the test VM (the VM id is set at the top of the script).
 
+## Windows build
+
+The Windows app can't build on a Mac. Build it locally in the Windows VM (`windows/scripts/vm-build.sh`) or on the x64 build PC (`windows/scripts/pc-build.sh`), or let CI build it. See [Local Windows build](windows/README.md#local-windows-build) for details.
+
 ## Tests
 
 ```sh

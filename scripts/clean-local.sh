@@ -11,6 +11,13 @@
 # It keeps the *.store-submitted markers, release/windows/screenshots/, the windows-v*-dev
 # folders, the whole release/windows/vX.Y.Z/ (its store/ bundle may still be uploaded by hand),
 # release/export/, release/DerivedData-x86_64/ and the xcarchives.
+# Windows legs (release/windows/vA.B.C.local-build markers and vA.B.C.leg files, also --remote and
+# fallback ones): when the Windows VM passes vm-release.sh's light clean check, frees each older such tag
+# and vX.Y.Z in the VM (vm-release.sh clean: its trees and the variant bin/obj; the NuGet cache stays),
+# and deletes an older tag's .local-build, .local-build.log, .leg and .leg.status only after its clean
+# succeeded (vX.Y.Z's stay). When the VM part is skipped (says why) or a tag's clean fails, that tag's
+# files stay, so the next run retries it.
+# ECHODIAR_SKIP_VM_CLEAN=<reason> skips the VM part (e.g. another session holds the Windows VM).
 #
 # Usage:
 #   scripts/clean-local.sh X.Y.Z
@@ -47,3 +54,46 @@ for d in release/windows/v*/ release/appcast-archives/ release/download/; do
 done
 shopt -u nullglob
 echo "release: $((${before:-0} / 1024)) MB -> $(($(du -sk release | cut -f1) / 1024)) MB (kept release/windows/$TAG, release/export)"
+
+# vA.B.C as one number, to order tags (each part at most 65535, as vm-release.sh checks).
+tag_num() {
+  [[ "$1" =~ ^v([0-9]{1,5})\.([0-9]{1,5})\.([0-9]{1,5})$ ]] || return 1
+  echo $(( (10#${BASH_REMATCH[1]} * 65536 + 10#${BASH_REMATCH[2]}) * 65536 + 10#${BASH_REMATCH[3]} ))
+}
+release_num="$(tag_num "$TAG")"
+older=()
+shopt -s nullglob
+for m in release/windows/v*.local-build release/windows/v*.leg; do
+  t="${m#release/windows/}"
+  t="${t%.local-build}"
+  t="${t%.leg}"
+  n="$(tag_num "$t")" || continue
+  (( n < release_num )) || continue
+  [[ " ${older[*]-} " == *" $t "* ]] || older+=("$t")
+done
+shopt -u nullglob
+# The light check (no disk or key checks): cleanup still runs when the VM's disk is nearly full.
+skipped=""
+if [ -n "${ECHODIAR_SKIP_VM_CLEAN:-}" ]; then
+  skipped="$ECHODIAR_SKIP_VM_CLEAN"
+elif reason="$(windows/scripts/vm-release.sh clean-ready 2>&1 >/dev/null)"; then
+  for t in ${older[@]+"${older[@]}"} "$TAG"; do
+    if ! windows/scripts/vm-release.sh clean "$t"; then
+      echo "warning: VM cleanup of $t failed: kept its release/windows/$t.* files for the next run" >&2
+    elif [[ "$t" != "$TAG" ]]; then
+      echo "delete release/windows/$t.local-build (and its .local-build.log, .leg, .leg.status)"
+      rm -f "release/windows/$t.local-build" "release/windows/$t.local-build.log" "release/windows/$t.leg" \
+        "release/windows/$t.leg.status"
+    fi
+  done
+else
+  reason="${reason##*not ready: }"
+  skipped="${reason:-unknown}"
+fi
+if [ -n "$skipped" ]; then
+  if (( ${#older[@]} > 0 )); then
+    echo "VM cleanup skipped: $skipped (kept the release/windows/ files of ${older[*]} for the next run)"
+  else
+    echo "VM cleanup skipped: $skipped"
+  fi
+fi
