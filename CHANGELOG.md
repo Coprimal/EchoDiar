@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Summaries and suggested prompts follow the transcript's language, headings included, also when the transcript has no detected language; catch-ups too when the recording's language is set ([#8](https://github.com/Coprimal/EchoDiar/issues/8)) (macOS and Windows).
+- Summaries and suggested prompts follow the transcript's language, headings included, also when the transcript has no detected language (Chinese, Simplified or Traditional, Japanese, Korean, Thai, Greek and Hebrew are then recognised by their script); catch-ups too when the recording's language is set ([#8](https://github.com/Coprimal/EchoDiar/issues/8)) (macOS and Windows).
 
 ## [1.8.4] - 2026-12-02
 

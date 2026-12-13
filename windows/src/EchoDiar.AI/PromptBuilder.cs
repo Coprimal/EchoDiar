@@ -89,7 +89,10 @@ public sealed partial record OutputLanguage(string? Code, string? Unsupported = 
 
     internal static bool IsLanguageCode(string text) => LanguageCodeRegex().IsMatch(text);
 
-    /// <summary>The primary language subtag with the most text, from the segments' <c>language</c> fields.</summary>
+    /// <summary>
+    /// The primary language subtag with the most text, from the segments' <c>language</c> fields; with none, the
+    /// language of the text's script (<see cref="ScriptLanguage"/>).
+    /// </summary>
     public static string? DominantLanguage(Transcript transcript)
     {
         var weights = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -100,7 +103,68 @@ public sealed partial record OutputLanguage(string? Code, string? Unsupported = 
             weights[primary] = weights.GetValueOrDefault(primary) + Math.Max(Encoding.UTF8.GetByteCount(segment.Text), 1);
         }
         // The most text; on a tie the smallest code (Swift's max(by:) comparator).
-        return weights.OrderByDescending(w => w.Value).ThenBy(w => w.Key, StringComparer.Ordinal).Select(w => w.Key).FirstOrDefault();
+        return weights.OrderByDescending(w => w.Value).ThenBy(w => w.Key, StringComparer.Ordinal).Select(w => w.Key).FirstOrDefault()
+            ?? ScriptLanguage(transcript.Segments.Select(segment => segment.Text));
+    }
+
+    /// <summary>
+    /// The scripts that one language writes (Han is Chinese unless kana come with it): code point ranges, identical in
+    /// the macOS app's <c>OutputLanguage.scripts</c>.
+    /// </summary>
+    private static readonly (string Language, (int First, int Last)[] Ranges)[] Scripts =
+    [
+        ("ja", [(0x3040, 0x30FF), (0x31F0, 0x31FF), (0xFF66, 0xFF9D)]),
+        ("zh", [(0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF), (0x20000, 0x3134F)]),
+        ("ko", [(0x1100, 0x11FF), (0x3130, 0x318F), (0xAC00, 0xD7AF)]),
+        ("th", [(0x0E00, 0x0E7F)]),
+        ("el", [(0x0370, 0x03FF), (0x1F00, 0x1FFF)]),
+        ("he", [(0x0590, 0x05FF)]),
+    ];
+
+    /// <summary>
+    /// Common characters that differ between Traditional and Simplified Chinese, in pairs (identical in the macOS app's
+    /// <c>OutputLanguage.traditionalHan</c> / <c>simplifiedHan</c>).
+    /// </summary>
+    private static readonly HashSet<int> TraditionalHan = [.. "這們個說會來時對為後國學長開問還給經發現過".EnumerateRunes().Select(rune => rune.Value)];
+    private static readonly HashSet<int> SimplifiedHan = [.. "这们个说会来时对为后国学长开问还给经发现过".EnumerateRunes().Select(rune => rune.Value)];
+
+    /// <summary>
+    /// The language whose script has most of the letters of <paramref name="texts"/>: Japanese when kana are at least
+    /// a fifth of its kana and Han; Chinese, Traditional (<c>zh-Hant</c>) when it has more of <see cref="TraditionalHan"/>
+    /// than of <see cref="SimplifiedHan"/>; null when no such script has more than half the letters (Latin, Cyrillic,
+    /// Arabic text).
+    /// </summary>
+    internal static string? ScriptLanguage(IEnumerable<string> texts)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        int letters = 0, traditional = 0, simplified = 0;
+        foreach (var rune in string.Concat(texts).EnumerateRunes())
+        {
+            if (!Rune.IsLetter(rune)) continue;
+            letters++;
+            if (TraditionalHan.Contains(rune.Value)) traditional++;
+            if (SimplifiedHan.Contains(rune.Value)) simplified++;
+            foreach (var (language, ranges) in Scripts)
+            {
+                if (!ranges.Any(range => rune.Value >= range.First && rune.Value <= range.Last)) continue;
+                counts[language] = counts.GetValueOrDefault(language) + 1;
+                break;
+            }
+        }
+        // Han with kana among it is Japanese; a few kana in Chinese text are not.
+        int kana = counts.GetValueOrDefault("ja"), han = counts.GetValueOrDefault("zh");
+        if (kana > 0 && kana * 5 >= kana + han)
+        {
+            counts["ja"] = kana + han;
+            counts.Remove("zh");
+        }
+        else
+        {
+            counts.Remove("ja");
+        }
+        // At most one script has more than half the letters.
+        var winner = counts.Where(count => count.Value * 2 > letters).Select(count => count.Key).FirstOrDefault();
+        return winner == "zh" && traditional > simplified ? "zh-Hant" : winner;
     }
 
     private static bool IsAuto(string setting) => setting.ToLowerInvariant() == "auto";

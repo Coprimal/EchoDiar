@@ -763,6 +763,22 @@ struct PromptBuilderTests {
         }
     }
 
+    /// On Auto, a transcript with no segment language takes the language of its script when one language uses it (Han
+    /// without kana is Chinese); a segment language still wins, and Latin text keeps the transcript's language.
+    @Test(arguments: [
+        (["预算是五千。", "Me 周三之前完成。"], "zh"), (["這個預算是五千。", "我們週三之前完成。"], "zh-Hant"),
+        (["予算は五千です。", "金曜日に出荷します。"], "ja"),
+        (["예산은 오천입니다.", "금요일에 출시합니다."], "ko"), (["งบประมาณห้าพัน"], "th"),
+        (["Ο προϋπολογισμός είναι πέντε χιλιάδες."], "el"), (["התקציב הוא חמשת אלפים."], "he"),
+        (["Budget is 5k.", "预算"], nil), (["Бюджет пять тысяч."], nil),
+    ] as [([String], String?)])
+    func autoWithoutASegmentLanguageTakesTheScriptsLanguage(texts: [String], expected: String?) {
+        let detected = OutputLanguage.resolve(setting: "auto", transcript: transcript(texts, language: nil))
+
+        #expect(detected.code == expected)
+        #expect(OutputLanguage.resolve(setting: "auto", transcript: transcript(texts, language: "fr")).code == "fr")
+    }
+
     /// The core language sentence, without the English-fallback note, is repeated as the last instruction line of the
     /// summary and reduce (also after the user-notes rule), map and catch-up prompts; the spelling line still comes
     /// after it.

@@ -80,7 +80,8 @@ public struct OutputLanguage: Equatable, Sendable {
         text.wholeMatch(of: /[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*/) != nil
     }
 
-    /// The primary language subtag with the most text, from the segments' `language` fields.
+    /// The primary language subtag with the most text, from the segments' `language` fields; with none, the language
+    /// of the text's script (`scriptLanguage`).
     public static func dominantLanguage(of transcript: Transcript) -> String? {
         var weights: [String: Int] = [:]
         for segment in transcript.segments {
@@ -89,6 +90,52 @@ public struct OutputLanguage: Equatable, Sendable {
             weights[primary, default: 0] += max(segment.text.utf8.count, 1)
         }
         return weights.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+            ?? scriptLanguage(of: transcript.segments.map(\.text))
+    }
+
+    /// The scripts that one language writes (Han is Chinese unless kana come with it): code point ranges, identical in
+    /// the Windows app's `OutputLanguage.ScriptLanguage`.
+    private static let scripts: [(language: String, ranges: [ClosedRange<UInt32>])] = [
+        ("ja", [0x3040...0x30FF, 0x31F0...0x31FF, 0xFF66...0xFF9D]),
+        ("zh", [0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0x20000...0x3134F]),
+        ("ko", [0x1100...0x11FF, 0x3130...0x318F, 0xAC00...0xD7AF]),
+        ("th", [0x0E00...0x0E7F]),
+        ("el", [0x0370...0x03FF, 0x1F00...0x1FFF]),
+        ("he", [0x0590...0x05FF]),
+    ]
+
+    /// Common characters that differ between Traditional and Simplified Chinese, in pairs (identical in the Windows
+    /// app's `OutputLanguage.TraditionalHan` / `SimplifiedHan`).
+    private static let traditionalHan = Set("這們個說會來時對為後國學長開問還給經發現過".unicodeScalars.map(\.value))
+    private static let simplifiedHan = Set("这们个说会来时对为后国学长开问还给经发现过".unicodeScalars.map(\.value))
+
+    /// The language whose script has most of the letters of `texts`: Japanese when kana are at least a fifth of its
+    /// kana and Han; Chinese, Traditional (`zh-Hant`) when it has more of `traditionalHan` than of `simplifiedHan`; nil
+    /// when no such script has more than half the letters (Latin, Cyrillic, Arabic text).
+    static func scriptLanguage(of texts: [String]) -> String? {
+        var counts: [String: Int] = [:]
+        var (letters, traditional, simplified) = (0, 0, 0)
+        for scalar in texts.joined().unicodeScalars {
+            switch scalar.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter: letters += 1
+            default: continue
+            }
+            if traditionalHan.contains(scalar.value) { traditional += 1 }
+            if simplifiedHan.contains(scalar.value) { simplified += 1 }
+            if let script = scripts.first(where: { $0.ranges.contains { $0.contains(scalar.value) } }) {
+                counts[script.language, default: 0] += 1
+            }
+        }
+        // Han with kana among it is Japanese; a few kana in Chinese text are not.
+        let (kana, han) = (counts["ja", default: 0], counts["zh", default: 0])
+        if kana > 0, kana * 5 >= kana + han {
+            (counts["ja"], counts["zh"]) = (kana + han, nil)
+        } else {
+            counts["ja"] = nil
+        }
+        // At most one script has more than half the letters.
+        let language = counts.first { $0.value * 2 > letters }?.key
+        return language == "zh" && traditional > simplified ? "zh-Hant" : language
     }
 }
 

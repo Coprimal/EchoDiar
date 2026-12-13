@@ -651,6 +651,26 @@ public sealed class PromptBuilderTests
         }
     }
 
+    // On Auto, a transcript with no segment language takes the language of its script when one language uses it (Han
+    // without kana is Chinese); a segment language still wins, and Latin text keeps the transcript's language.
+    [Theory]
+    [InlineData(new[] { "预算是五千。", "Me 周三之前完成。" }, "zh")]
+    [InlineData(new[] { "這個預算是五千。", "我們週三之前完成。" }, "zh-Hant")]
+    [InlineData(new[] { "予算は五千です。", "金曜日に出荷します。" }, "ja")]
+    [InlineData(new[] { "예산은 오천입니다.", "금요일에 출시합니다." }, "ko")]
+    [InlineData(new[] { "งบประมาณห้าพัน" }, "th")]
+    [InlineData(new[] { "Ο προϋπολογισμός είναι πέντε χιλιάδες." }, "el")]
+    [InlineData(new[] { "התקציב הוא חמשת אלפים." }, "he")]
+    [InlineData(new[] { "Budget is 5k.", "预算" }, null)]
+    [InlineData(new[] { "Бюджет пять тысяч." }, null)]
+    public void AutoWithoutASegmentLanguageTakesTheScriptsLanguage(string[] texts, string? expected)
+    {
+        var detected = OutputLanguage.Resolve("auto", MakeTranscript(texts, language: null));
+
+        Assert.Equal(expected, detected.Code);
+        Assert.Equal("fr", OutputLanguage.Resolve("auto", MakeTranscript(texts, language: "fr")).Code);
+    }
+
     // A language with translated headings gets them, with its "None." and "unassigned", in place of the English ones;
     // zh and zh-TW find their script. The Standup "## <person's name>" placeholder is not translated.
     [Fact]
