@@ -1052,22 +1052,30 @@ struct AIPanelView: View {
         model.summaryTemplateID(for: conversation.id, shown: shownSummary?.template)
     }
 
-    /// The summary template: the built-ins, then the user's own; a pick is kept for this conversation.
+    /// The summary template: the built-ins, then the user's own; a pick is kept for this conversation. Disabled, and
+    /// named "Custom prompt", while the user's own summary prompt replaces the templates.
     private var templateMenu: some View {
         let current = templateID
         let userTemplates = model.settings.summaryTemplates
-        return Menu {
-            ForEach(SummaryTemplate.builtIns) { template in templateItem(template, current: current) }
-            if !userTemplates.isEmpty {
-                Divider()
-                ForEach(userTemplates) { template in templateItem(template, current: current) }
+        let custom = model.settings.customPrompts.summary.active != nil
+        let shown = custom ? SummaryTemplate.customPromptID : current
+        // The help sits on a wrapper: a disabled menu may show none of its own.
+        return HStack(spacing: 0) {
+            Menu {
+                ForEach(SummaryTemplate.builtIns) { template in templateItem(template, current: current) }
+                if !userTemplates.isEmpty {
+                    Divider()
+                    ForEach(userTemplates) { template in templateItem(template, current: current) }
+                }
+            } label: {
+                AIMenuLabel(title: SummaryTemplate.displayName(id: shown, userTemplates: userTemplates),
+                            systemImage: "list.bullet.rectangle")
             }
-        } label: {
-            AIMenuLabel(title: SummaryTemplate.displayName(id: current, userTemplates: userTemplates),
-                        systemImage: "list.bullet.rectangle")
+            .modifier(CompactMenu(maxWidth: 160, height: BottomBarButtonStyle.height))
+            .disabled(custom)
         }
-        .modifier(CompactMenu(maxWidth: 160, height: BottomBarButtonStyle.height))
-        .help("Template of the summary")
+        .help(custom ? Text("A custom summary prompt is on (Settings › AI Settings › Summary).")
+                     : Text("Template of the summary"))
     }
 
     private func templateItem(_ template: SummaryTemplate, current: String) -> some View {
@@ -1260,7 +1268,8 @@ struct AIPanelView: View {
             let prompt = PromptBuilder.copyPrompt(
                 conversation: conversation, transcript: transcript, question: nil,
                 languageSetting: settings.summaryLanguage, summaryLength: settings.summaryLength,
-                chatLength: settings.chatLength, template: template, userNotes: notes)
+                chatLength: settings.chatLength, template: template, userNotes: notes,
+                summaryPrompt: settings.customPrompts.summary.active)
             // Transient (nspasteboard.org) and this Mac only: clipboard managers and Universal Clipboard skip the
             // transcript.
             let pasteboard = NSPasteboard.general
@@ -1521,10 +1530,12 @@ extension SummaryTemplate {
         }
     }
 
-    /// The shown name of the template with `id`; "Custom" for an id this Mac does not know (a user template made on
-    /// the other OS, or deleted).
+    /// The shown name of the template with `id`; "Custom prompt" for `customPromptID` (a summary written with the
+    /// user's own summary prompt), "Custom" for an id this Mac does not know (a user template made on the other OS,
+    /// or deleted).
     static func displayName(id: String, userTemplates: [SummaryTemplate]) -> String {
-        (builtIns + userTemplates).first { $0.id == id }?.displayName ?? String(localized: "Custom")
+        if id == customPromptID { return String(localized: "Custom prompt") }
+        return (builtIns + userTemplates).first { $0.id == id }?.displayName ?? String(localized: "Custom")
     }
 }
 

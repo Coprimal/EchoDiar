@@ -2855,7 +2855,7 @@ extension AppModel {
                     model: model, language: settings.summaryLanguage, length: settings.summaryLength,
                     template: SummaryTemplate.resolve(
                         id: template ?? settings.defaultSummaryTemplateID, userTemplates: settings.summaryTemplates),
-                    jobID: jobID)
+                    jobID: jobID, systemPrompt: settings.customPrompts.summary.active)
             }
             summariesWaitingForNotes.insert(jobID)
         case .question(let question):
@@ -2863,7 +2863,8 @@ extension AppModel {
                 question: question, conversation: conversation, transcript: transcript, summary: summary,
                 history: history, historyLimit: settings.chatContextMessages, provider: client,
                 providerID: provider.id, model: model, language: settings.summaryLanguage,
-                length: settings.chatLength, followsTranscript: followsTranscript, jobID: jobID)
+                length: settings.chatLength, followsTranscript: followsTranscript, jobID: jobID,
+                systemPrompt: settings.customPrompts.chat.active)
             makeSummary = nil
         }
         let task = Task { [weak self] in
@@ -3142,6 +3143,8 @@ extension AppModel {
         let language = OutputLanguage.catchUp(setting: settings.summaryLanguage, recordingLanguage: recordingLanguage)
         let fromStart = settings.catchUpFromStart
         let length = settings.catchUpLength
+        // The user's own catch-up prompt replaces the built-in one, spelling line included.
+        let customPrompt = settings.customPrompts.catchUp.active
         Task { [weak self, aiService] in
             let lines = await transcriber.finalizedLines(after: nil).map {
                 CatchUpLine(id: $0.id, start: $0.start, speaker: $0.speaker == .me ? .me : .others, text: $0.text)
@@ -3163,17 +3166,19 @@ extension AppModel {
             }
             let maxCharacters = Self.catchUpCharacters(
                 contextWindow: context, lines: lines, title: title, startedAt: startedAt, elapsed: elapsed,
-                language: language, length: length, vocabulary: Vocabulary(settings.vocabulary))
+                language: language, length: length,
+                vocabulary: Vocabulary(customPrompt == nil ? settings.vocabulary : []), systemPrompt: customPrompt)
             guard let plan = CatchUpPlan.make(
                 lines: lines, log: log, fromStart: fromStart, maxCharacters: maxCharacters) else {
                 recordingCatchUps = log.catchUps
                 return failCatchUp(jobID, String(localized: "Nothing new since the last catch-up"))
             }
             let messages = PromptBuilder.catchUpMessages(
-                plan: plan, title: title, startedAt: startedAt, elapsed: elapsed, language: language, length: length)
+                plan: plan, title: title, startedAt: startedAt, elapsed: elapsed, language: language, length: length,
+                systemPrompt: customPrompt)
             let stream = aiService.catchUp(
                 plan: plan, messages: messages, provider: client, providerID: provider.id, model: model,
-                elapsed: elapsed, folder: folder, jobID: jobID)
+                elapsed: elapsed, folder: folder, jobID: jobID, spellingLine: customPrompt == nil)
             do {
                 for try await update in stream { applyCatchUpUpdate(update, jobID: jobID) }
             } catch {
@@ -3194,16 +3199,18 @@ extension AppModel {
     /// The characters of live lines that fit `contextWindow` beside the catch-up's instructions, header and
     /// `vocabulary`'s spelling line (which `AIService.catchUp` adds), as the summaries count them
     /// (`TranscriptChunker`: UTF-8 bytes / 4 per token, 20% kept for the answer); characters per byte of `lines`'
-    /// text, so accented and CJK text count as many tokens as for a summary.
+    /// text, so accented and CJK text count as many tokens as for a summary. `systemPrompt`: the user's custom
+    /// instructions, sized in place of the built-in ones.
     private static func catchUpCharacters(
         contextWindow: Int, lines: [CatchUpLine], title: String, startedAt: Date, elapsed: Double,
-        language: OutputLanguage?, length: AnswerLength, vocabulary: Vocabulary
+        language: OutputLanguage?, length: AnswerLength, vocabulary: Vocabulary, systemPrompt: String?
     ) -> Int {
         let empty = CatchUpPlan(
             previous: nil, context: [], transcript: [], omitted: true, fullPass: true, throughLineID: -1,
             throughTime: 0)
         let instructions = PromptBuilder.withSpellingLine(PromptBuilder.catchUpMessages(
-            plan: empty, title: title, startedAt: startedAt, elapsed: elapsed, language: language, length: length
+            plan: empty, title: title, startedAt: startedAt, elapsed: elapsed, language: language, length: length,
+            systemPrompt: systemPrompt
         ), vocabulary).reduce(0) { $0 + TranscriptChunker.estimateTokens($1.content) }
         let bytes = TranscriptChunker.budget(contextWindow: contextWindow, instructionTokens: instructions) * 4
         let textBytes = lines.reduce(0) { $0 + $1.text.utf8.count }
@@ -3307,6 +3314,8 @@ extension AppModel {
         let language = OutputLanguage.answer(setting: settings.summaryLanguage)
         let history = PromptBuilder.historyTurns(liveChatMessages, limit: settings.chatContextMessages)
         let length = settings.catchUpLength
+        // The user's own live chat prompt replaces the built-in one, spelling line included.
+        let customPrompt = settings.customPrompts.liveChat.active
         Task { [weak self, aiService] in
             let lines = await transcriber.finalizedLines(after: nil).map {
                 CatchUpLine(id: $0.id, start: $0.start, speaker: $0.speaker == .me ? .me : .others, text: $0.text)
@@ -3329,14 +3338,14 @@ extension AppModel {
             let maxCharacters = LiveChatPlan.characterBudget(
                 contextWindow: context, lines: lines, title: title, startedAt: startedAt, elapsed: elapsed,
                 question: question, history: history, language: language, length: length,
-                vocabulary: Vocabulary(settings.vocabulary))
+                vocabulary: Vocabulary(customPrompt == nil ? settings.vocabulary : []), systemPrompt: customPrompt)
             let plan = LiveChatPlan.make(lines: lines, catchUps: log.catchUps, maxCharacters: maxCharacters)
             let messages = PromptBuilder.liveQuestionMessages(
                 plan: plan, title: title, startedAt: startedAt, elapsed: elapsed, question: question,
-                history: history, language: language, length: length)
+                history: history, language: language, length: length, systemPrompt: customPrompt)
             let stream = aiService.askLive(
                 question: question, messages: messages, provider: client, providerID: provider.id, model: model,
-                folder: folder, jobID: jobID)
+                folder: folder, jobID: jobID, spellingLine: customPrompt == nil)
             do {
                 for try await update in stream { applyLiveChatUpdate(update, jobID: jobID) }
             } catch {
