@@ -26,8 +26,7 @@ public static class MeetingApps
         new("Tencent Meeting", ["wemeetapp.exe"]),
         new("VooV Meeting", ["voovmeeting.exe"]),
         new("WeCom", ["wxwork.exe", "wxworkweb.exe"]),
-        new("Feishu", ["feishu.exe", "feishumeeting.exe"]),
-        new("Lark", ["lark.exe", "larkmeeting.exe"]),
+        new("Feishu / Lark", ["feishu.exe", "feishumeeting.exe", "lark.exe", "larkmeeting.exe"]),
         new("DingTalk", ["dingtalk.exe", "dingtalkmain.exe", "dingtalkmeeting.exe"]),
 
         new("Google Chrome", ["chrome.exe"], IsBrowser: true),

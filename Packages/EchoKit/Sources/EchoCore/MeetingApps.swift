@@ -40,9 +40,11 @@ public enum MeetingApps {
         MeetingApp(name: "Tencent Meeting", bundleIDs: ["com.tencent.meeting"]),
         MeetingApp(name: "VooV Meeting", bundleIDs: ["com.tencent.tencentmeeting"]),
         MeetingApp(name: "WeCom", bundleIDs: ["com.tencent.WeWorkMac"]),
-        // The feishu.cn download, then the Mac App Store build.
-        MeetingApp(name: "Feishu", bundleIDs: ["com.electron.lark", "com.bytedance.macos.feishu"]),
-        MeetingApp(name: "Lark", bundleIDs: ["com.larksuite.larkApp"]),
+        // One app under two names: the feishu.cn download (Lark's downloads may share its id), the Mac App Store
+        // build, then Lark.
+        MeetingApp(
+            name: "Feishu / Lark",
+            bundleIDs: ["com.electron.lark", "com.bytedance.macos.feishu", "com.larksuite.larkApp"]),
         MeetingApp(name: "DingTalk", bundleIDs: ["com.alibaba.DingTalkMac"]),
     ]
 

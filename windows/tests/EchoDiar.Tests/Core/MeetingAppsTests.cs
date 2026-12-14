@@ -9,8 +9,8 @@ public sealed class MeetingAppsTests
     [Theory]
     [InlineData("WeMeetApp.exe", "Tencent Meeting")]
     [InlineData("wxwork.exe", "WeCom")]
-    [InlineData("Feishu.exe", "Feishu")]
-    [InlineData("lark.exe", "Lark")]
+    [InlineData("Feishu.exe", "Feishu / Lark")]
+    [InlineData("lark.exe", "Feishu / Lark")]
     [InlineData("DingTalk.exe", "DingTalk")]
     public void ChineseMeetingAppsAreKnown(string exe, string name)
     {

@@ -7,9 +7,9 @@ struct MeetingAppsTests {
     @Test(arguments: [
         ("com.tencent.meeting", "Tencent Meeting"),
         ("com.tencent.WeWorkMac", "WeCom"),
-        ("com.electron.lark", "Feishu"),
-        ("com.bytedance.macos.feishu", "Feishu"),
-        ("com.larksuite.larkApp", "Lark"),
+        ("com.electron.lark", "Feishu / Lark"),
+        ("com.bytedance.macos.feishu", "Feishu / Lark"),
+        ("com.larksuite.larkApp", "Feishu / Lark"),
         ("com.alibaba.DingTalkMac", "DingTalk"),
     ])
     func chineseMeetingAppsAreKnown(bundleID: String, name: String) throws {
