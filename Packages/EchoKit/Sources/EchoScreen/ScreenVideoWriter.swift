@@ -8,10 +8,11 @@ public enum ScreenVideoWriterError: Error, Sendable, Equatable {
     case writerFailed
 }
 
-/// Writes a video-only HEVC file at constant quality, in real time, on the audio file's time base: every frame is
-/// re-timed to its file time (paused spans already removed), the session starts at zero so the first frame sits at its
-/// file time, and the file ends at the file time given to `finish(at:)`. Fragmented every 10 s, so a killed process
-/// leaves a readable file. Settings as measured in the spike (docs/research/2026-11-23-screen-recording-spike).
+/// Writes a video-only HEVC file at constant quality (an average bit rate on Intel Macs), in real time, on the audio
+/// file's time base: every frame is re-timed to its file time (paused spans already removed), the session starts at
+/// zero so the first frame sits at its file time, and the file ends at the file time given to `finish(at:)`.
+/// Fragmented every 10 s, so a killed process leaves a readable file. Settings as measured in the spike
+/// (docs/research/2026-11-23-screen-recording-spike).
 ///
 /// Not thread-safe: the owner calls it from one serial queue.
 public final class ScreenVideoWriter {
@@ -20,21 +21,28 @@ public final class ScreenVideoWriter {
     private var lastFileTime = CMTime.invalid
 
     public init(url: URL, width: Int, height: Int, fps: Int, quality: Double, fileType: AVFileType) throws {
-        writer = try AVAssetWriter(outputURL: url, fileType: fileType)
+        let writer = try AVAssetWriter(outputURL: url, fileType: fileType)
+        self.writer = writer
         writer.movieFragmentInterval = CMTime(value: 10, timescale: 1)
-        let settings: [String: Any] = [
-            AVVideoCodecKey: AVVideoCodecType.hevc,
-            AVVideoWidthKey: width,
-            AVVideoHeightKey: height,
-            AVVideoCompressionPropertiesKey: [
-                AVVideoQualityKey: quality,
-                AVVideoMaxKeyFrameIntervalDurationKey: 10,
-                AVVideoExpectedSourceFrameRateKey: fps,
-            ],
-        ]
-        guard writer.canApply(outputSettings: settings, forMediaType: .video) else {
-            throw ScreenVideoWriterError.settingsRejected
+        func outputSettings(_ rate: [String: Any]) -> [String: Any] {
+            [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoWidthKey: width,
+                AVVideoHeightKey: height,
+                AVVideoCompressionPropertiesKey: rate.merging([
+                    AVVideoMaxKeyFrameIntervalDurationKey: 10,
+                    AVVideoExpectedSourceFrameRateKey: fps,
+                ]) { $1 },
+            ]
         }
+        // Constant quality is an Apple silicon encoder feature: Intel Macs refuse `AVVideoQualityKey`, so they get an
+        // average bit rate that grows with the quality (0.016 to 0.038 bits per pixel).
+        let bitRate = Double(width * height * max(fps, 1)) * quality * 0.04
+        let candidates = [
+            outputSettings([AVVideoQualityKey: quality]), outputSettings([AVVideoAverageBitRateKey: Int(bitRate)]),
+        ]
+        guard let settings = candidates.first(where: { writer.canApply(outputSettings: $0, forMediaType: .video) })
+        else { throw ScreenVideoWriterError.settingsRejected }
         input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = true
         writer.add(input)
