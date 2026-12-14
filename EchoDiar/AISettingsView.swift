@@ -28,7 +28,10 @@ struct AISettingsView: View {
                 switch tab {
                 case .chat: chatSection
                 case .summary: summarySection
-                default: catchUpSection
+                default:
+                    catchUpSection
+                    catchUpPromptSection
+                    liveChatPromptSection
                 }
             }
             .formStyle(.grouped)
@@ -69,6 +72,17 @@ struct AISettingsView: View {
             languagePicker
         }
         savedPromptsSection
+        CustomPromptSection(
+            prompt: model.setting(\.customPrompts.chat), title: "Custom prompt",
+            description: "Your own instructions for questions in the Chat tab, in place of EchoDiar's.",
+            warning: "Your prompt replaces EchoDiar's meeting chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.",
+            dataTags: chatDataTags,
+            note: "While your prompt is on, Answer length and AI answer language do not apply to meeting chat."
+        ) {
+            let settings = model.settings
+            return PromptBuilder.questionSystemPrompt(
+                language: OutputLanguage.answer(setting: settings.summaryLanguage), length: settings.chatLength)
+        }
     }
 
     @ViewBuilder private var summarySection: some View {
@@ -84,10 +98,95 @@ struct AISettingsView: View {
                 Text("Summary length")
                 Text("Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.")
             }
+            .disabled(customSummaryPromptActive)
             defaultTemplatePicker
+                .disabled(customSummaryPromptActive)
             languagePicker
         }
         userTemplatesSection
+        CustomPromptSection(
+            prompt: model.setting(\.customPrompts.summary), title: "Custom prompt",
+            description: "Your own instructions for new summaries, in place of EchoDiar's.",
+            warning: "Your prompt replaces EchoDiar's summary prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.",
+            dataTags: summaryDataTags,
+            note: "While your prompt is on, Summary length and Default template are turned off, and AI answer language does not apply to summaries."
+        ) {
+            let settings = model.settings
+            return PromptBuilder.summarySystemPrompt(
+                languageSetting: settings.summaryLanguage, length: settings.summaryLength,
+                template: SummaryTemplate.resolve(
+                    id: settings.defaultSummaryTemplateID, userTemplates: settings.summaryTemplates))
+        }
+    }
+
+    /// The summary pickers do not apply: the custom summary prompt is on and not blank.
+    private var customSummaryPromptActive: Bool {
+        model.settings.customPrompts.summary.active != nil
+    }
+
+    // MARK: - Custom prompts
+
+    /// Where a summary's data arrives, as `PromptBuilder.summaryMessages` and `reduceMessages` send it.
+    private var summaryDataTags: String {
+        let transcript = "<transcript>"
+        let notes = "<notes>"
+        let userNotes = "<user_notes>"
+        return String(localized: "The meeting arrives in the user message in a \(transcript) block. For a long recording, notes on its parts made by EchoDiar's note-taking step arrive in a \(notes) block instead. Your own notes on the meeting follow in a \(userNotes) block when there are any.")
+    }
+
+    /// Where a meeting chat question's data arrives, as `PromptBuilder.questionMessages` sends it.
+    private var chatDataTags: String {
+        let transcript = "<transcript>"
+        let summary = "<summary>"
+        let question = "Question:"
+        return String(localized: "The meeting arrives in the user message in a \(transcript) block, after its summary in a \(summary) block when there is one. Each question arrives on a line of its own, as \(question) followed by the question.")
+    }
+
+    /// Where a catch-up's data arrives, as `PromptBuilder.catchUpMessages` sends it.
+    private var catchUpDataTags: String {
+        let transcript = "<transcript>"
+        let previous = "<previous_catch_up>"
+        let context = "<context>"
+        return String(localized: "The lines to cover arrive in the user message in a \(transcript) block, after the previous catch-up in a \(previous) block and the lines just before it in a \(context) block when there is one.")
+    }
+
+    /// Where a question's data arrives while recording, as `PromptBuilder.liveQuestionMessages` sends it.
+    private var liveChatDataTags: String {
+        let transcript = "<transcript>"
+        let catchUps = "<catch_ups>"
+        let now = "Now: [mm:ss]"
+        let question = "Question:"
+        return String(localized: "The live transcript arrives in the user message in a \(transcript) block, after the earlier catch-ups in a \(catchUps) block when there are any. Each question arrives as \(question) followed by the question, just after a line \(now) with the time elapsed.")
+    }
+
+    private var catchUpPromptSection: some View {
+        CustomPromptSection(
+            prompt: model.setting(\.customPrompts.catchUp), title: "Custom catch-up prompt",
+            description: "Your own instructions for catch-ups, in place of EchoDiar's.",
+            warning: "Your prompt replaces EchoDiar's catch-up prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.",
+            dataTags: catchUpDataTags,
+            note: "While your prompt is on, Catch-up length and AI answer language do not apply to catch-ups."
+        ) {
+            let settings = model.settings
+            return PromptBuilder.catchUpSystemPrompt(
+                language: OutputLanguage.catchUp(
+                    setting: settings.summaryLanguage, recordingLanguage: model.recordingLanguage),
+                length: settings.catchUpLength)
+        }
+    }
+
+    private var liveChatPromptSection: some View {
+        CustomPromptSection(
+            prompt: model.setting(\.customPrompts.liveChat), title: "Custom live chat prompt",
+            description: "Your own instructions for questions in the Chat tab while recording, in place of EchoDiar's.",
+            warning: "Your prompt replaces EchoDiar's live chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.",
+            dataTags: liveChatDataTags,
+            note: "While your prompt is on, Catch-up length and AI answer language do not apply to questions while recording."
+        ) {
+            let settings = model.settings
+            return PromptBuilder.liveQuestionSystemPrompt(
+                language: OutputLanguage.answer(setting: settings.summaryLanguage), length: settings.catchUpLength)
+        }
     }
 
     // MARK: - Saved prompts
@@ -458,6 +557,116 @@ private struct SavedPromptEditor: View {
 
     private func trimmed(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// One AI feature's custom system prompt (`CustomPrompt`): the switch, a preview of its first line, "Edit…" (opens
+/// `CustomPromptEditor`), then the warning, where the data arrives, the output formats and the settings that stop
+/// applying. `dataTags` is a localized sentence with the literal tags as arguments, shown verbatim (no Markdown).
+struct CustomPromptSection: View {
+    @Binding var prompt: CustomPrompt
+    let title: LocalizedStringKey
+    let description: LocalizedStringKey
+    let warning: LocalizedStringKey
+    let dataTags: String
+    let note: LocalizedStringKey
+    /// EchoDiar's own prompt for the feature, built from the current settings.
+    let starter: () -> String
+
+    /// On the Edit button, not a row of a list: this section is shown twice on the Catch-up tab.
+    @State private var editing = false
+
+    var body: some View {
+        Section {
+            Toggle("Use my own prompt", isOn: $prompt.isOn)
+            LabeledContent {
+                Button("Edit…") { editing = true }
+                    .sheet(isPresented: $editing) {
+                        CustomPromptEditor(title: title, text: prompt.text, starter: starter) { prompt.text = $0 }
+                    }
+            } label: {
+                if let firstLine {
+                    Text(verbatim: firstLine).lineLimit(1).truncationMode(.tail)
+                } else {
+                    Text("Empty: EchoDiar's prompt is used.").foregroundStyle(.secondary)
+                }
+            }
+            Label(warning, systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.secondary)
+            Text(verbatim: dataTags)
+                .foregroundStyle(.secondary)
+            Text(verbatim: formats)
+                .foregroundStyle(.secondary)
+            Text(note)
+                .foregroundStyle(.secondary)
+        } header: {
+            SectionHeader(title: title, description: description)
+        }
+    }
+
+    /// The first non-blank line of the prompt; nil when it is blank.
+    private var firstLine: String? {
+        prompt.text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty }
+    }
+
+    /// One sentence for every feature, with the formats as untranslated arguments.
+    private var formats: String {
+        let checklist = "- [ ] owner - task - due date"
+        let timestamp = "[mm:ss]"
+        let citation = "[n mm:ss]"
+        return String(localized: "The action-item checklist (\(checklist)), clickable \(timestamp) timestamps and \(citation) citations work only if your prompt asks for those formats.")
+    }
+}
+
+/// A custom prompt's text in a monospaced editor, with EchoDiar's own prompt as a starting point; Save is off while
+/// the text is longer than `CustomPrompt.maxBytes`. Saved as typed (`CustomPrompt.active` trims it).
+struct CustomPromptEditor: View {
+    let title: LocalizedStringKey
+    let starter: () -> String
+    let save: (String) -> Void
+    @State private var text: String
+    @Environment(\.dismiss) private var dismiss
+
+    init(title: LocalizedStringKey, text: String, starter: @escaping () -> String, save: @escaping (String) -> Void) {
+        self.title = title
+        self.starter = starter
+        self.save = save
+        _text = State(initialValue: text)
+    }
+
+    var body: some View {
+        let bytes = text.utf8.count
+        let tooLong = bytes > CustomPrompt.maxBytes
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.title3.weight(.semibold))
+            TextEditor(text: $text)
+                .font(.body.monospaced())
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.inputSurface))
+            if tooLong {
+                Text("Too long: \(bytes) of \(CustomPrompt.maxBytes) bytes. EchoDiar's limit keeps room for the meeting in small models.")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            HStack {
+                Button("Start from EchoDiar's prompt") { text = starter() }
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    save(text)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(tooLong)
+            }
+        }
+        .padding(20)
+        .frame(width: 600, height: 480)
+        .buttonBorderShape(.capsule)
     }
 }
 

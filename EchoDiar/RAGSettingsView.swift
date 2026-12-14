@@ -21,6 +21,7 @@ struct RAGSettingsView: View {
             statusSection
             localSection
             apiSection
+            customPromptSection
         }
         .formStyle(.grouped)
         .alert(
@@ -302,6 +303,30 @@ struct RAGSettingsView: View {
 
     private static func host(_ config: ProviderConfig) -> String {
         URL(string: config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines))?.host() ?? config.baseURL
+    }
+
+    // MARK: - Custom prompt
+
+    private var customPromptSection: some View {
+        CustomPromptSection(
+            prompt: model.setting(\.customPrompts.library), title: "Custom prompt",
+            description: "Your own instructions for Library chat questions, in place of EchoDiar's.",
+            warning: "Your prompt replaces EchoDiar's library chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.",
+            dataTags: dataTags,
+            note: "While your prompt is on, Answer length and AI answer language (AI Settings › Chat) do not apply to Library chat."
+        ) {
+            let settings = model.settings
+            return PromptBuilder.libraryQuestionSystemPrompt(
+                language: OutputLanguage.answer(setting: settings.summaryLanguage), length: settings.chatLength)
+        }
+    }
+
+    /// Where a library question's data arrives, as `PromptBuilder.libraryQuestionMessages` sends it.
+    private var dataTags: String {
+        let sources = "<sources>"
+        let source = "<source n=\"…\">"
+        let question = "Question:"
+        return String(localized: "The sources arrive in the user message in a \(sources) block, one \(source) block per conversation. Each question arrives as \(question) followed by the question.")
     }
 
     // MARK: - Index

@@ -219,8 +219,10 @@ public sealed partial class AppViewModel
             }
             var question = run.Question;
             List<LLMMessage> messages;
-            // The spelling line AIService.AskLiveAsync adds to the system message.
-            var vocabulary = new Vocabulary(Settings.Vocabulary ?? []);
+            // The user's own live chat prompt replaces the built-in one, spelling line included.
+            var customPrompt = Settings.CustomPrompts.LiveChat.Active;
+            // The spelling line AIService.AskLiveAsync adds to the system message (none with the user's own prompt).
+            var vocabulary = new Vocabulary(customPrompt is null ? Settings.Vocabulary ?? [] : []);
             try
             {
                 messages = await Task.Run(async () =>
@@ -232,10 +234,12 @@ public sealed partial class AppViewModel
                     var startedAt = RecordingSession.Read(folder).StartedAt;
                     var context = await client.ContextWindowAsync(model);
                     var maxCharacters = LiveChatPlan.CharacterBudget(
-                        context, lines, title, startedAt, elapsed, question, history, language, length, vocabulary);
+                        context, lines, title, startedAt, elapsed, question, history, language, length, vocabulary,
+                        systemPrompt: customPrompt);
                     var plan = LiveChatPlan.Make(lines, catchUps, maxCharacters);
                     return PromptBuilder.LiveQuestionMessages(
-                        plan, title, startedAt, elapsed, question, history, language, length);
+                        plan, title, startedAt, elapsed, question, history, language, length,
+                        systemPrompt: customPrompt);
                 });
             }
             catch (Exception e)
@@ -253,7 +257,9 @@ public sealed partial class AppViewModel
             }
             try
             {
-                var stream = _services.AI.AskLiveAsync(question, messages, client, provider.Id, model, folder, jobId: run.JobId);
+                var stream = _services.AI.AskLiveAsync(
+                    question, messages, client, provider.Id, model, folder, jobId: run.JobId,
+                    spellingLine: customPrompt is null);
                 await StreamLiveChatAsync(run, stream);
             }
             catch (Exception e)

@@ -253,8 +253,10 @@ public sealed partial class AppViewModel
             CatchUpLog log;
             CatchUpPlan? plan;
             List<LLMMessage>? messages;
-            // The spelling line AIService.CatchUpAsync adds to the system message.
-            var vocabulary = new Vocabulary(Settings.Vocabulary ?? []);
+            // The user's own catch-up prompt replaces the built-in one, spelling line included.
+            var customPrompt = Settings.CustomPrompts.CatchUp.Active;
+            // The spelling line AIService.CatchUpAsync adds to the system message (none with the user's own prompt).
+            var vocabulary = new Vocabulary(customPrompt is null ? Settings.Vocabulary ?? [] : []);
             try
             {
                 (log, plan, messages) = await Task.Run(async () =>
@@ -266,11 +268,12 @@ public sealed partial class AppViewModel
                     var startedAt = RecordingSession.Read(folder).StartedAt;
                     var context = await client.ContextWindowAsync(model);
                     var maxCharacters = CatchUpCharacters(
-                        context, finalized, title, startedAt, elapsed, language, length, vocabulary);
+                        context, finalized, title, startedAt, elapsed, language, length, vocabulary, customPrompt);
                     var planned = CatchUpPlan.Make(finalized, saved, fromStart, maxCharacters);
                     var sent = planned is null
                         ? null
-                        : PromptBuilder.CatchUpMessages(planned, title, startedAt, elapsed, language, length);
+                        : PromptBuilder.CatchUpMessages(
+                            planned, title, startedAt, elapsed, language, length, systemPrompt: customPrompt);
                     return (saved, planned, sent);
                 });
             }
@@ -296,7 +299,8 @@ public sealed partial class AppViewModel
             try
             {
                 var stream = _services.AI.CatchUpAsync(
-                    plan, messages, client, provider.Id, model, elapsed, folder, jobId: run.JobId);
+                    plan, messages, client, provider.Id, model, elapsed, folder, jobId: run.JobId,
+                    spellingLine: customPrompt is null);
                 await StreamCatchUpAsync(run, stream);
             }
             catch (Exception e)
@@ -332,16 +336,18 @@ public sealed partial class AppViewModel
     /// and <paramref name="vocabulary"/>'s spelling line (which <see cref="AIService.CatchUpAsync"/> adds), as the
     /// summaries count them (<see cref="TranscriptChunker"/>: UTF-8 bytes / 4 per token, 20% kept for the answer);
     /// characters (text elements, as <see cref="CatchUpPlan.Make"/> counts them) per byte of <paramref name="lines"/>'
-    /// text, so accented and CJK text count as many tokens as for a summary.
+    /// text, so accented and CJK text count as many tokens as for a summary. <paramref name="systemPrompt"/>: the
+    /// user's custom instructions, sized in place of the built-in ones.
     /// </summary>
     private static int CatchUpCharacters(
         int contextWindow, IReadOnlyList<CatchUpLine> lines, string title, DateTimeOffset startedAt, double elapsed,
-        OutputLanguage? language, AnswerLength length, Vocabulary vocabulary)
+        OutputLanguage? language, AnswerLength length, Vocabulary vocabulary, string? systemPrompt)
     {
         var empty = new CatchUpPlan(
             null, Context: [], Transcript: [], Omitted: true, FullPass: true, ThroughLineID: -1, ThroughTime: 0);
         var instructions = PromptBuilder.WithSpellingLine(
-                PromptBuilder.CatchUpMessages(empty, title, startedAt, elapsed, language, length), vocabulary)
+                PromptBuilder.CatchUpMessages(
+                    empty, title, startedAt, elapsed, language, length, systemPrompt: systemPrompt), vocabulary)
             .Sum(m => TranscriptChunker.EstimateTokens(m.Content));
         var bytes = TranscriptChunker.Budget(contextWindow, instructions) * 4;
         var textBytes = lines.Sum(l => Encoding.UTF8.GetByteCount(l.Text));

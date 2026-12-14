@@ -34,11 +34,15 @@ public static partial class LibraryChat
     /// <summary>
     /// What the prompt holds besides the sources (macOS <c>libraryAnswer</c>): its instructions (about 600 tokens), the
     /// last <paramref name="historyLimit"/> messages of <paramref name="history"/> (0 or less = all) and the question.
+    /// <paramref name="systemPrompt"/>: the user's custom library chat prompt (null = built-in), measured in place of
+    /// the built-in instructions.
     /// </summary>
-    public static int PromptTokens(string question, IReadOnlyList<ChatLog.Message> history, int historyLimit)
+    public static int PromptTokens(
+        string question, IReadOnlyList<ChatLog.Message> history, int historyLimit, string? systemPrompt = null)
     {
         var kept = historyLimit > 0 ? history.Skip(Math.Max(history.Count - historyLimit, 0)) : history;
-        return kept.Aggregate(InstructionTokens + TranscriptChunker.EstimateTokens(question),
+        var instructions = systemPrompt is null ? InstructionTokens : TranscriptChunker.EstimateTokens(systemPrompt);
+        return kept.Aggregate(instructions + TranscriptChunker.EstimateTokens(question),
             (total, message) => total + TranscriptChunker.EstimateTokens(message.Text));
     }
 

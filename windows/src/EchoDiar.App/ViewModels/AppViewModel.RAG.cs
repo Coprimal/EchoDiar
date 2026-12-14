@@ -547,11 +547,15 @@ public sealed partial class AppViewModel
                 .ToList(), token);
             var limit = settings.ChatContextMessages;
             var hits = await _services.Index.SearchAsync(question, vector, LibrarySearchLimit, token);
-            // Besides the sources: the instructions, history and question, and the spelling line AIService.AskLibrary adds.
+            // The user's own library chat prompt replaces the built-in instructions, spelling line included.
+            var customPrompt = settings.CustomPrompts.Library.Active;
+            // Besides the sources: the instructions, history and question, and the spelling line AIService.AskLibrary
+            // adds (only to the built-in instructions).
+            var spellingTokens = customPrompt is null
+                ? PromptBuilder.SpellingLineTokens(new Vocabulary(settings.Vocabulary ?? []))
+                : 0;
             var budget = TranscriptChunker.Budget(
-                context,
-                LibraryChat.PromptTokens(question, history, limit)
-                    + PromptBuilder.SpellingLineTokens(new Vocabulary(settings.Vocabulary ?? [])));
+                context, LibraryChat.PromptTokens(question, history, limit, systemPrompt: customPrompt) + spellingTokens);
             var (sources, references) = LibraryChat.Sources(hits, Conversations, budget);
             if (token.IsCancellationRequested || _closing) return;
             if (job.Status is not null)
@@ -561,7 +565,7 @@ public sealed partial class AppViewModel
             }
             await StreamAIJobAsync(null, job, _services.AI.AskLibrary(
                 question, sources, references, history, limit, client, provider.Id, model, settings.SummaryLanguage, folder,
-                token, job.JobId, settings.ChatLength), token);
+                token, job.JobId, settings.ChatLength, systemPrompt: customPrompt), token);
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {

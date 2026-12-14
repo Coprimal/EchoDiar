@@ -66,6 +66,10 @@
     <value>Một nhà cung cấp đám mây nhận các bản chép lời và bản tóm tắt để lập chỉ mục, cùng mỗi câu hỏi.</value>
     <comment>A cloud provider receives the transcripts and summaries to index, and each question.</comment>
   </data>
+  <data name="ACustomSummaryPromptIsOnSettingsAISettingsSummary" xml:space="preserve">
+    <value>Đang bật lời nhắc tóm tắt tuỳ chỉnh (Cài đặt › Cài đặt AI › Bản tóm tắt).</value>
+    <comment>A custom summary prompt is on (Settings › AI Settings › Summary).</comment>
+  </data>
   <data name="AHintForTellingTheSystemAudioSSpeakersApart" xml:space="preserve">
     <value>Gợi ý để phân biệt người nói trong âm thanh hệ thống.</value>
     <comment>A hint for telling the system audio's speakers apart.</comment>
@@ -1014,9 +1018,21 @@
     <value>Tuỳ chỉnh</value>
     <comment>Custom</comment>
   </data>
+  <data name="CustomCatchUpPrompt" xml:space="preserve">
+    <value>Lời nhắc tóm tắt nhanh tuỳ chỉnh</value>
+    <comment>Custom catch-up prompt</comment>
+  </data>
+  <data name="CustomLiveChatPrompt" xml:space="preserve">
+    <value>Lời nhắc trò chuyện trực tiếp tuỳ chỉnh</value>
+    <comment>Custom live chat prompt</comment>
+  </data>
   <data name="CustomOpenAICompatibleEndpoints" xml:space="preserve">
     <value>Endpoint tuỳ chỉnh tương thích OpenAI</value>
     <comment>Custom OpenAI-compatible endpoints</comment>
+  </data>
+  <data name="CustomPrompt" xml:space="preserve">
+    <value>Lời nhắc tuỳ chỉnh</value>
+    <comment>Custom prompt</comment>
   </data>
   <data name="CustomURL" xml:space="preserve">
     <value>URL tuỳ chỉnh</value>
@@ -1525,6 +1541,10 @@
   <data name="EmbeddingModels" xml:space="preserve">
     <value>Mô hình nhúng</value>
     <comment>Embedding models</comment>
+  </data>
+  <data name="EmptyEchoDiarSPromptIsUsed" xml:space="preserve">
+    <value>Trống: dùng lời nhắc của EchoDiar.</value>
+    <comment>Empty: EchoDiar's prompt is used.</comment>
   </data>
   <data name="EmptyTheCLISDefault" xml:space="preserve">
     <value>Để trống = mặc định của CLI</value>
@@ -4070,6 +4090,10 @@
     <value>Bắt đầu cuộc trò chuyện mới</value>
     <comment>Start a fresh chat</comment>
   </data>
+  <data name="StartFromEchoDiarSPrompt" xml:space="preserve">
+    <value>Bắt đầu từ lời nhắc của EchoDiar</value>
+    <comment>Start from EchoDiar's prompt</comment>
+  </data>
   <data name="StartOrStopRecording" xml:space="preserve">
     <value>Bắt đầu hoặc dừng ghi âm</value>
     <comment>Start or stop recording</comment>
@@ -4358,6 +4382,10 @@
     <value>Khoá API được gửi qua http không mã hoá đến {0}. Hãy dùng https, hoặc một máy chủ trên máy tính này.</value>
     <comment>The API key is sent unencrypted over http to %@. Use https, or a host on this PC.</comment>
   </data>
+  <data name="TheActionItemChecklistClickableTimestampsAndCitationsWorkOnl" xml:space="preserve">
+    <value>Danh sách việc cần làm ({0}), dấu thời gian {1} bấm được và trích dẫn {2} chỉ hoạt động nếu lời nhắc của bạn yêu cầu các định dạng đó.</value>
+    <comment>The action-item checklist (%@), clickable %@ timestamps and %@ citations work only if your prompt asks for those formats.</comment>
+  </data>
   <data name="TheApp" xml:space="preserve">
     <value>Ứng dụng</value>
     <comment>The app</comment>
@@ -4494,6 +4522,22 @@
     <value>Bản dựng này thiếu văn bản giấy phép.</value>
     <comment>The license text is missing from this build.</comment>
   </data>
+  <data name="TheLinesToCoverArriveInTheUserMessageInABlockAfterThePreviou" xml:space="preserve">
+    <value>Các dòng cần tóm tắt nằm trong tin nhắn của người dùng, trong khối {0}, sau bản tóm tắt nhanh trước đó trong khối {1} và các dòng ngay trước chúng trong khối {2}, nếu có.</value>
+    <comment>The lines to cover arrive in the user message in a %@ block, after the previous catch-up in a %@ block and the lines just before it in a %@ block when there is one.</comment>
+  </data>
+  <data name="TheLiveTranscriptArrivesInTheUserMessageInABlockAfterTheEarl" xml:space="preserve">
+    <value>Bản chép lời trực tiếp nằm trong tin nhắn của người dùng, trong khối {0}, sau các bản tóm tắt nhanh trước đó trong khối {1}, nếu có. Mỗi câu hỏi có dạng {2} kèm theo câu hỏi, ngay sau một dòng {3} ghi thời gian đã trôi qua.</value>
+    <comment>The live transcript arrives in the user message in a %@ block, after the earlier catch-ups in a %@ block when there are any. Each question arrives as %@ followed by the question, just after a line %@ with the time elapsed.</comment>
+  </data>
+  <data name="TheMeetingArrivesInTheUserMessageInABlockAfterItsSummaryInAB" xml:space="preserve">
+    <value>Cuộc họp nằm trong tin nhắn của người dùng, trong khối {0}, sau bản tóm tắt của cuộc họp trong khối {1}, nếu có. Mỗi câu hỏi nằm trên một dòng riêng, có dạng {2} kèm theo câu hỏi.</value>
+    <comment>The meeting arrives in the user message in a %@ block, after its summary in a %@ block when there is one. Each question arrives on a line of its own, as %@ followed by the question.</comment>
+  </data>
+  <data name="TheMeetingArrivesInTheUserMessageInABlockForALongRecordingNo" xml:space="preserve">
+    <value>Cuộc họp nằm trong tin nhắn của người dùng, trong khối {0}. Với bản ghi âm dài, thay vào đó là các ghi chú về từng phần do bước ghi chú của EchoDiar tạo ra, nằm trong khối {1}. Ghi chú riêng của bạn về cuộc họp nằm tiếp theo trong khối {2}, nếu có.</value>
+    <comment>The meeting arrives in the user message in a %@ block. For a long recording, notes on its parts made by EchoDiar's note-taking step arrive in a %@ block instead. Your own notes on the meeting follow in a %@ block when there are any.</comment>
+  </data>
   <data name="TheMeetingHasEndedStopRecording" xml:space="preserve">
     <value>Cuộc họp đã kết thúc — dừng ghi âm?</value>
     <comment>The meeting has ended — stop recording?</comment>
@@ -4605,6 +4649,10 @@
   <data name="TheShortcutCouldNotBeSetUpErrorD" xml:space="preserve">
     <value>Không thể thiết lập phím tắt (lỗi {0}).</value>
     <comment>The shortcut could not be set up (error %d).</comment>
+  </data>
+  <data name="TheSourcesArriveInTheUserMessageInABlockOneBlockPerConversat" xml:space="preserve">
+    <value>Các nguồn nằm trong tin nhắn của người dùng, trong khối {0}, mỗi hội thoại một khối {1}. Mỗi câu hỏi có dạng {2} kèm theo câu hỏi.</value>
+    <comment>The sources arrive in the user message in a %@ block, one %@ block per conversation. Each question arrives as %@ followed by the question.</comment>
   </data>
   <data name="TheSummaryModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>Mô hình tóm tắt. Chọn một nhà cung cấp ở trên để chọn mô hình khác.</value>
@@ -4805,6 +4853,10 @@
   <data name="Tomorrow" xml:space="preserve">
     <value>Ngày mai</value>
     <comment>Tomorrow</comment>
+  </data>
+  <data name="TooLongLldOfLldBytesEchoDiarSLimitKeepsRoomForTheMeetingInSm" xml:space="preserve">
+    <value>Quá dài: {0} trên {1} byte. Giới hạn của EchoDiar giữ đủ chỗ cho cuộc họp trong các mô hình nhỏ.</value>
+    <comment>Too long: %lld of %lld bytes. EchoDiar's limit keeps room for the meeting in small models.</comment>
   </data>
   <data name="Total" xml:space="preserve">
     <value>Tổng</value>
@@ -5102,6 +5154,10 @@
     <value>Dùng Ctrl hoặc Alt cùng với phím.</value>
     <comment>Use Ctrl or Alt with the key.</comment>
   </data>
+  <data name="UseMyOwnPrompt" xml:space="preserve">
+    <value>Dùng lời nhắc của tôi</value>
+    <comment>Use my own prompt</comment>
+  </data>
   <data name="UseOrWithTheKey" xml:space="preserve">
     <value>Dùng ⌘, ⌥ hoặc ⌃ cùng với phím.</value>
     <comment>Use ⌘, ⌥ or ⌃ with the key.</comment>
@@ -5298,6 +5354,26 @@
     <value>Khi ghi âm, EchoDiar đọc danh sách người tham gia của ứng dụng gọi điện ngay trên máy Mac này, qua quyền Trợ năng, để đặt tên những người nói khác.</value>
     <comment>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</comment>
   </data>
+  <data name="WhileYourPromptIsOnAnswerLengthAndAIAnswerLanguageAISettings" xml:space="preserve">
+    <value>Khi lời nhắc của bạn đang bật, Độ dài câu trả lời và Ngôn ngữ trả lời của AI (Cài đặt AI › Trò chuyện) không áp dụng cho Trò chuyện thư viện.</value>
+    <comment>While your prompt is on, Answer length and AI answer language (AI Settings › Chat) do not apply to Library chat.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnAnswerLengthAndAIAnswerLanguageDoNotApply" xml:space="preserve">
+    <value>Khi lời nhắc của bạn đang bật, Độ dài câu trả lời và Ngôn ngữ trả lời của AI không áp dụng cho trò chuyện về cuộc họp.</value>
+    <comment>While your prompt is on, Answer length and AI answer language do not apply to meeting chat.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnCatchUpLengthAndAIAnswerLanguageDoNotAppl" xml:space="preserve">
+    <value>Khi lời nhắc của bạn đang bật, Độ dài tóm tắt nhanh và Ngôn ngữ trả lời của AI không áp dụng cho các bản tóm tắt nhanh.</value>
+    <comment>While your prompt is on, Catch-up length and AI answer language do not apply to catch-ups.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnCatchUpLengthAndAIAnswerLanguageDoNotAppl_2" xml:space="preserve">
+    <value>Khi lời nhắc của bạn đang bật, Độ dài tóm tắt nhanh và Ngôn ngữ trả lời của AI không áp dụng cho câu hỏi trong khi ghi âm.</value>
+    <comment>While your prompt is on, Catch-up length and AI answer language do not apply to questions while recording.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnSummaryLengthAndDefaultTemplateAreTurnedO" xml:space="preserve">
+    <value>Khi lời nhắc của bạn đang bật, Độ dài bản tóm tắt và Mẫu mặc định bị tắt, và Ngôn ngữ trả lời của AI không áp dụng cho bản tóm tắt.</value>
+    <comment>While your prompt is on, Summary length and Default template are turned off, and AI answer language does not apply to summaries.</comment>
+  </data>
   <data name="WhisperTranscription" xml:space="preserve">
     <value>Chép lời Whisper</value>
     <comment>Whisper transcription</comment>
@@ -5398,9 +5474,49 @@
     <value>Ghi chú của bạn. Bản tóm tắt tiếp theo sẽ tính đến chúng.</value>
     <comment>Your notes. The next summary takes them into account.</comment>
   </data>
+  <data name="YourOwnInstructionsForCatchUpsInPlaceOfEchoDiarS" xml:space="preserve">
+    <value>Hướng dẫn riêng của bạn cho các bản tóm tắt nhanh, thay cho hướng dẫn của EchoDiar.</value>
+    <comment>Your own instructions for catch-ups, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForLibraryChatQuestionsInPlaceOfEchoDiarS" xml:space="preserve">
+    <value>Hướng dẫn riêng của bạn cho câu hỏi trong Trò chuyện thư viện, thay cho hướng dẫn của EchoDiar.</value>
+    <comment>Your own instructions for Library chat questions, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForNewSummariesInPlaceOfEchoDiarS" xml:space="preserve">
+    <value>Hướng dẫn riêng của bạn cho các bản tóm tắt mới, thay cho hướng dẫn của EchoDiar.</value>
+    <comment>Your own instructions for new summaries, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForQuestionsInTheChatTabInPlaceOfEchoDiar" xml:space="preserve">
+    <value>Hướng dẫn riêng của bạn cho câu hỏi trong tab Trò chuyện, thay cho hướng dẫn của EchoDiar.</value>
+    <comment>Your own instructions for questions in the Chat tab, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForQuestionsInTheChatTabWhileRecordingInP" xml:space="preserve">
+    <value>Hướng dẫn riêng của bạn cho câu hỏi trong tab Trò chuyện khi đang ghi âm, thay cho hướng dẫn của EchoDiar.</value>
+    <comment>Your own instructions for questions in the Chat tab while recording, in place of EchoDiar's.</comment>
+  </data>
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>Đã đạt giới hạn phiên trực tiếp trong gói {0} của bạn.</value>
     <comment>Your %@ plan's limit on live sessions was reached.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSCatchUpPromptEntirelyItIsTheOnlyI" xml:space="preserve">
+    <value>Lời nhắc của bạn thay thế hoàn toàn lời nhắc tóm tắt nhanh của EchoDiar: đó là hướng dẫn duy nhất mà mô hình nhận được. EchoDiar không thêm quy tắc nào về ngôn ngữ, độ dài, mẫu hay định dạng, và cơ chế bảo vệ chống lại các hướng dẫn ẩn trong dữ liệu là một phần trong lời nhắc của chính EchoDiar.</value>
+    <comment>Your prompt replaces EchoDiar's catch-up prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSLibraryChatPromptEntirelyItIsTheO" xml:space="preserve">
+    <value>Lời nhắc của bạn thay thế hoàn toàn lời nhắc Trò chuyện thư viện của EchoDiar: đó là hướng dẫn duy nhất mà mô hình nhận được. EchoDiar không thêm quy tắc nào về ngôn ngữ, độ dài, mẫu hay định dạng, và cơ chế bảo vệ chống lại các hướng dẫn ẩn trong dữ liệu là một phần trong lời nhắc của chính EchoDiar.</value>
+    <comment>Your prompt replaces EchoDiar's library chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSLiveChatPromptEntirelyItIsTheOnly" xml:space="preserve">
+    <value>Lời nhắc của bạn thay thế hoàn toàn lời nhắc trò chuyện trực tiếp của EchoDiar: đó là hướng dẫn duy nhất mà mô hình nhận được. EchoDiar không thêm quy tắc nào về ngôn ngữ, độ dài, mẫu hay định dạng, và cơ chế bảo vệ chống lại các hướng dẫn ẩn trong dữ liệu là một phần trong lời nhắc của chính EchoDiar.</value>
+    <comment>Your prompt replaces EchoDiar's live chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSMeetingChatPromptEntirelyItIsTheO" xml:space="preserve">
+    <value>Lời nhắc của bạn thay thế hoàn toàn lời nhắc trò chuyện về cuộc họp của EchoDiar: đó là hướng dẫn duy nhất mà mô hình nhận được. EchoDiar không thêm quy tắc nào về ngôn ngữ, độ dài, mẫu hay định dạng, và cơ chế bảo vệ chống lại các hướng dẫn ẩn trong dữ liệu là một phần trong lời nhắc của chính EchoDiar.</value>
+    <comment>Your prompt replaces EchoDiar's meeting chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSSummaryPromptEntirelyItIsTheOnlyI" xml:space="preserve">
+    <value>Lời nhắc của bạn thay thế hoàn toàn lời nhắc tóm tắt của EchoDiar: đó là hướng dẫn duy nhất mà mô hình nhận được. EchoDiar không thêm quy tắc nào về ngôn ngữ, độ dài, mẫu hay định dạng, và cơ chế bảo vệ chống lại các hướng dẫn ẩn trong dữ liệu là một phần trong lời nhắc của chính EchoDiar.</value>
+    <comment>Your prompt replaces EchoDiar's summary prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
   </data>
   <data name="YourTemplates" xml:space="preserve">
     <value>Mẫu của bạn</value>

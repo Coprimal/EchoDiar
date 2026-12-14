@@ -77,13 +77,16 @@ public static class TranscriptChunker
     /// Swift <c>summaryPlan(conversation:transcript:language:length:template:userNotes:contextWindow:)</c>.
     /// <paramref name="template"/> is the one the prompt uses (null = General); <paramref name="userNotes"/>, the user's
     /// own notes sent with the summary prompt (null = none). Both are in the single pass and reduce prompts measured here,
-    /// not in the map prompts.
+    /// not in the map prompts. <paramref name="systemPrompt"/>: the user's custom summary prompt (null = built-in),
+    /// measured in the single pass, not the maps.
     /// </summary>
     public static SummaryPlan PlanSummary(
         Conversation conversation, Transcript transcript, OutputLanguage language, int contextWindow,
-        AnswerLength length = AnswerLength.Full, SummaryTemplate? template = null, string? userNotes = null)
+        AnswerLength length = AnswerLength.Full, SummaryTemplate? template = null, string? userNotes = null,
+        string? systemPrompt = null)
     {
-        var single = PromptBuilder.SummaryMessages(conversation, transcript, language, length, template, userNotes);
+        var single = PromptBuilder.SummaryMessages(
+            conversation, transcript, language, length, template, userNotes, systemPrompt);
         if (Tokens(single) <= Budget(contextWindow, 0)) return new SummaryPlan.SinglePass();
         var lines = LineTokens(transcript.Segments, transcript);
         var map = PromptBuilder.MapMessages(
@@ -98,14 +101,24 @@ public static class TranscriptChunker
     /// Consecutive groups of notes to reduce together, each fitting the budget when it can. A group holds at least two
     /// notes (one when only one is left), so each round shrinks the list; repeat until one group is left, whose reduce
     /// is the summary. <paramref name="template"/> and <paramref name="userNotes"/> as in <see cref="PlanSummary"/>.
+    /// <paramref name="systemPrompt"/>: the final reduce's custom prompt (null = built-in); when set, the rounds are
+    /// sized for the larger of it and the built-in General, <see cref="AnswerLength.Full"/> reduce the intermediate
+    /// rounds use, since this call does not know which round is the last.
     /// </summary>
     public static List<List<string>> ReduceGroups(
         IReadOnlyList<string> notes, Conversation conversation, Transcript transcript, OutputLanguage language,
         int contextWindow, AnswerLength length = AnswerLength.Full, SummaryTemplate? template = null,
-        string? userNotes = null)
+        string? userNotes = null, string? systemPrompt = null)
     {
-        var instructions = PromptBuilder.ReduceMessages(conversation, transcript, [], language, length, template, userNotes);
-        var limit = Budget(contextWindow, Tokens(instructions));
+        var instructionTokens = Tokens(PromptBuilder.ReduceMessages(
+            conversation, transcript, [], language, systemPrompt is null ? length : AnswerLength.Full,
+            systemPrompt is null ? template : null, userNotes));
+        if (systemPrompt is not null)
+        {
+            instructionTokens = Math.Max(instructionTokens, Tokens(PromptBuilder.ReduceMessages(
+                conversation, transcript, [], language, userNotes: userNotes, systemPrompt: systemPrompt)));
+        }
+        var limit = Budget(contextWindow, instructionTokens);
         var groups = new List<List<string>>();
         var group = new List<string>();
         var used = 0;
@@ -165,14 +178,17 @@ public static class TranscriptChunker
     /// <summary>
     /// The transcript parts to send with a question: the whole transcript when it fits, else the BM25 top chunks that
     /// fit (next to the saved summary and the chat <paramref name="history"/>), merged and in time order.
+    /// <paramref name="systemPrompt"/>: the user's custom chat prompt (null = built-in), measured in place of the
+    /// built-in instructions.
     /// </summary>
     public static List<List<Transcript.Segment>> QuestionExcerpts(
         Conversation conversation, Transcript transcript, string question, string? summary, int contextWindow,
-        IReadOnlyList<LLMMessage>? history = null, OutputLanguage? language = null, AnswerLength length = AnswerLength.Full)
+        IReadOnlyList<LLMMessage>? history = null, OutputLanguage? language = null,
+        AnswerLength length = AnswerLength.Full, string? systemPrompt = null)
     {
         var empty = transcript with { Segments = [] };
         var instructions = PromptBuilder.QuestionMessages(
-            conversation, empty, [], summary, question, history, language, length);
+            conversation, empty, [], summary, question, history, language, length, systemPrompt);
         var limit = Budget(contextWindow, Tokens(instructions));
         var segments = transcript.Segments;
         var lines = LineTokens(segments, transcript);

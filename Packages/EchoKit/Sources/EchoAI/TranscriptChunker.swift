@@ -57,13 +57,14 @@ public enum TranscriptChunker {
 
     /// `template` is the one the prompt uses (nil = General); `userNotes`, the user's own notes sent with the summary
     /// prompt (nil = none). Both are in the single pass and reduce prompts measured here, not in the map prompts.
+    /// `systemPrompt`: the user's custom summary prompt (nil = built-in), measured in the single pass, not the maps.
     public static func summaryPlan(
         conversation: Conversation, transcript: Transcript, language: OutputLanguage, length: AnswerLength = .full,
-        template: SummaryTemplate? = nil, userNotes: String? = nil, contextWindow: Int
+        template: SummaryTemplate? = nil, userNotes: String? = nil, contextWindow: Int, systemPrompt: String? = nil
     ) -> SummaryPlan {
         let single = PromptBuilder.summaryMessages(
             conversation: conversation, transcript: transcript, language: language, length: length, template: template,
-            userNotes: userNotes)
+            userNotes: userNotes, systemPrompt: systemPrompt)
         if tokens(single) <= budget(contextWindow: contextWindow, instructionTokens: 0) { return .singlePass }
         let lines = lineTokens(transcript.segments, transcript: transcript)
         let map = PromptBuilder.mapMessages(
@@ -75,15 +76,24 @@ public enum TranscriptChunker {
 
     /// Consecutive groups of notes to reduce together, each fitting the budget when it can. A group holds at
     /// least two notes (one when only one is left), so each round shrinks the list; repeat until one group is left,
-    /// whose reduce is the summary. `template` and `userNotes` as in `summaryPlan`.
+    /// whose reduce is the summary. `template` and `userNotes` as in `summaryPlan`. `systemPrompt`: the final reduce's
+    /// custom prompt (nil = built-in); when set, the rounds are sized for the larger of it and the built-in General,
+    /// `full` reduce the intermediate rounds use, since this call does not know which round is the last.
     public static func reduceGroups(
         notes: [String], conversation: Conversation, transcript: Transcript, language: OutputLanguage,
-        length: AnswerLength = .full, template: SummaryTemplate? = nil, userNotes: String? = nil, contextWindow: Int
+        length: AnswerLength = .full, template: SummaryTemplate? = nil, userNotes: String? = nil, contextWindow: Int,
+        systemPrompt: String? = nil
     ) -> [[String]] {
-        let instructions = PromptBuilder.reduceMessages(
-            conversation: conversation, transcript: transcript, notes: [], language: language, length: length,
-            template: template, userNotes: userNotes)
-        let limit = budget(contextWindow: contextWindow, instructionTokens: tokens(instructions))
+        var instructionTokens = tokens(PromptBuilder.reduceMessages(
+            conversation: conversation, transcript: transcript, notes: [], language: language,
+            length: systemPrompt == nil ? length : .full, template: systemPrompt == nil ? template : nil,
+            userNotes: userNotes))
+        if let systemPrompt {
+            instructionTokens = max(instructionTokens, tokens(PromptBuilder.reduceMessages(
+                conversation: conversation, transcript: transcript, notes: [], language: language, userNotes: userNotes,
+                systemPrompt: systemPrompt)))
+        }
+        let limit = budget(contextWindow: contextWindow, instructionTokens: instructionTokens)
         var groups: [[String]] = []
         var group: [String] = []
         var used = 0
@@ -133,16 +143,18 @@ public enum TranscriptChunker {
     // MARK: Q&A
 
     /// The transcript parts to send with a question: the whole transcript when it fits, else the BM25 top chunks
-    /// that fit (next to the saved summary and the chat `history`), merged and in time order.
+    /// that fit (next to the saved summary and the chat `history`), merged and in time order. `systemPrompt`: the
+    /// user's custom chat prompt (nil = built-in), measured in place of the built-in instructions.
     public static func questionExcerpts(
         conversation: Conversation, transcript: Transcript, question: String, summary: String?, contextWindow: Int,
-        history: [LLMMessage] = [], language: OutputLanguage? = nil, length: AnswerLength = .full
+        history: [LLMMessage] = [], language: OutputLanguage? = nil, length: AnswerLength = .full,
+        systemPrompt: String? = nil
     ) -> [[Transcript.Segment]] {
         var empty = transcript
         empty.segments = []
         let instructions = PromptBuilder.questionMessages(
             conversation: conversation, transcript: empty, excerpts: [], summary: summary, question: question,
-            history: history, language: language, length: length)
+            history: history, language: language, length: length, systemPrompt: systemPrompt)
         let limit = budget(contextWindow: contextWindow, instructionTokens: tokens(instructions))
         let lines = lineTokens(transcript.segments, transcript: transcript)
         if lines.reduce(0, +) <= limit { return [transcript.segments] }

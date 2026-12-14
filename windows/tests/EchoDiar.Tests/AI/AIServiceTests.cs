@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
 using EchoDiar.AI;
+using EchoDiar.Core;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
+using EchoDiar.Core.Settings;
 
 namespace EchoDiar.Tests.AI;
 
@@ -25,6 +27,11 @@ public sealed class AIServiceTests : IDisposable
         public IReadOnlyList<LLMMessage>? LastReceived
         {
             get { lock (_lock) return _received.Count > 0 ? _received[^1] : null; }
+        }
+
+        public List<IReadOnlyList<LLMMessage>> Received
+        {
+            get { lock (_lock) return [.. _received]; }
         }
 
         public async IAsyncEnumerable<string> StreamAsync(
@@ -226,6 +233,45 @@ public sealed class AIServiceTests : IDisposable
         var versions = Conversation.ReadSummaryVersions(conversation.Folder);
         Assert.Equal(["fake"], versions.Select(v => v.Provider));
         Assert.Equal([false], versions.Select(v => v.Stopped));
+    }
+
+    [Fact]
+    public async Task CustomSummaryPromptReplacesTheFinalReduceSystemMessageOnly()
+    {
+        var conversation = MakeConversation();
+        // Notes this long need intermediate reduces on this context.
+        var reply = string.Concat(Enumerable.Repeat("Summary: the roadmap was reviewed item by item [00:07]. ", 30));
+        var provider = new FakeProvider(reply, context: 1_500);
+        var service = new AIService(new ModelLoadGate());
+        var vocabulary = new Vocabulary(["Kubernetes"]);
+        service.SetSpellingTerms(["Kubernetes"]);
+        var spelling = "\n" + vocabulary.SpellingLine;
+        const string custom = "My own prompt";
+        var transcript = MakeTranscript(120);
+        var general = PromptBuilder.WithSpellingLine(PromptBuilder.ReduceMessages(
+            conversation, transcript, [], OutputLanguage.Resolve("en", transcript)), vocabulary)[0].Content;
+
+        var updates = await Collect(service.Summarize(
+            conversation, transcript, provider, providerID: "fake", model: "fake", language: "en",
+            cancellationToken: Ct, template: SummaryTemplate.BuiltIns[2], systemPrompt: custom));
+
+        var statuses = updates.Where(u => u.Kind == AIUpdateKind.Status).Select(u => u.Value).ToList();
+        var systems = provider.Received
+            .Select(messages => messages.FirstOrDefault(m => m.Role == LLMRole.System)?.Content ?? "").ToList();
+        Assert.Equal(statuses.Count, systems.Count);
+        var maps = statuses.Zip(systems).Where(p => p.First.StartsWith("Reading part", StringComparison.Ordinal))
+            .Select(p => p.Second).ToList();
+        var merges = statuses.Zip(systems).Where(p => p.First.StartsWith("Merging notes", StringComparison.Ordinal))
+            .Select(p => p.Second).ToList();
+        Assert.True(maps.Count > 1);
+        Assert.All(maps, system => Assert.EndsWith(spelling, system, StringComparison.Ordinal));
+        // The rounds before the last stay built-in: General, with the spelling line.
+        Assert.NotEmpty(merges);
+        Assert.All(merges, system => Assert.Equal(general, system));
+        Assert.Equal("Writing the summary…", statuses[^1]);
+        Assert.Equal(custom, systems[^1]);
+        var versions = Conversation.ReadSummaryVersions(conversation.Folder);
+        Assert.Equal([SummaryTemplate.CustomPromptID], versions.Select(v => v.Template));
     }
 
     [Fact]
