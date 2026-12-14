@@ -16,8 +16,19 @@ public static class DBus
     public delegate void MessageBody(ref MessageWriter writer);
 
     private static readonly Lock s_lock = new();
+    private static readonly TaskCompletionSource s_portalRegistration = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static Task<DBusConnection>? s_session;
     private static Task<DBusConnection>? s_system;
+
+    /// <summary>
+    /// Completes once the app's <c>org.freedesktop.host.portal.Registry.Register</c> call on the session connection has
+    /// ended, whether it worked or not (the App's DesktopRegistration, at each start of the main instance). A portal
+    /// call made before it would leave the connection without an app id (spike 1.4), so portal sessions wait for it.
+    /// </summary>
+    public static Task PortalRegistration => s_portalRegistration.Task;
+
+    /// <summary>Completes <see cref="PortalRegistration"/>; later calls do nothing.</summary>
+    public static void PortalRegistrationEnded() => s_portalRegistration.TrySetResult();
 
     /// <summary>The shared session connection. Throws (from the task) when there is no session bus.</summary>
     public static Task<DBusConnection> SessionAsync()

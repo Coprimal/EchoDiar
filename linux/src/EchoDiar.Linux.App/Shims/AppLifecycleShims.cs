@@ -338,6 +338,10 @@ namespace EchoDiar.App
             {
                 Log($"portal registration failed: {e.Message}");
             }
+            finally
+            {
+                DBus.PortalRegistrationEnded(); // GlobalHotKeys' portal session waits for it
+            }
         }
 
         private static void UpdateUserEntry()

@@ -41,8 +41,8 @@ public enum ShellHelperState
 /// <para>
 /// One process-wide client: the extension serves one client at a time and a new connection replaces the current one.
 /// The socket is held only while it is needed, since the extension polls the pointer while a client is connected: while
-/// <see cref="ButtonPressed"/> or <see cref="WindowGeometryChanged"/> has a handler, and for 10 s after the last
-/// request. Before it trusts the socket, the server's <c>SO_PEERCRED</c> pid must be the pid owning
+/// <see cref="ButtonPressed"/>, <see cref="WindowGeometryChanged"/> or <see cref="WindowClosed"/> has a handler, and for
+/// 10 s after the last request. Before it trusts the socket, the server's <c>SO_PEERCRED</c> pid must be the pid owning
 /// <c>org.gnome.Shell</c>; the extension in turn accepts only the process owning <c>dinh.thi.EchoDiar</c>, which the
 /// single-instance service (AppInstance) claims on the shared session connection; this class never claims it. That
 /// check (and the extension's exe-name check) keeps out other users and programs that do not try to pose as EchoDiar; it
@@ -55,9 +55,9 @@ public enum ShellHelperState
 /// extension active again (<c>ExtensionStateChanged</c>). An access denial or a protocol mismatch waits 60 s.
 /// </para>
 /// <para>
-/// Threading: everything runs on the thread pool. <see cref="StateChanged"/>, <see cref="ButtonPressed"/> and
-/// <see cref="WindowGeometryChanged"/> are raised on a background thread (handlers dispatch to the UI themselves); a
-/// handler that throws is logged. Nothing here throws into callers: an unavailable helper, a timeout or a failure is
+/// Threading: everything runs on the thread pool. <see cref="StateChanged"/>, <see cref="ButtonPressed"/>,
+/// <see cref="WindowGeometryChanged"/> and <see cref="WindowClosed"/> are raised on a background thread (handlers dispatch
+/// to the UI themselves); a handler that throws is logged. Nothing here throws into callers: an unavailable helper, a timeout or a failure is
 /// null. Window titles are untrusted: never logged here.
 /// </para>
 /// </summary>
@@ -105,6 +105,7 @@ public static class ShellHelper
     private static Timer? s_idle;
     private static Action<ShellButtonPressed>? s_buttonPressed;
     private static Action<ShellWindowGeometryChanged>? s_geometryChanged;
+    private static Action<ShellWindowClosed>? s_windowClosed;
 
     /// <summary>The last known state; the first read starts the check (<see cref="ShellHelperState.Checking"/> until it
     /// ends, then <see cref="StateChanged"/>).</summary>
@@ -132,12 +133,20 @@ public static class ShellHelper
         remove => Unsubscribe(() => s_buttonPressed -= value);
     }
 
-    /// <summary>A normal or dialog window moved or was resized (a drag sends a stream: coalesce). Background thread.
-    /// Keeps the client connected while it has a handler, as <see cref="ButtonPressed"/>.</summary>
+    /// <summary>A normal or dialog window moved, was resized (a drag sends a stream: coalesce), or was minimized or
+    /// restored. Background thread. Keeps the client connected while it has a handler, as <see cref="ButtonPressed"/>.</summary>
     public static event Action<ShellWindowGeometryChanged>? WindowGeometryChanged
     {
         add => Subscribe(() => s_geometryChanged += value);
         remove => Unsubscribe(() => s_geometryChanged -= value);
+    }
+
+    /// <summary>A normal or dialog window was closed. Background thread. Keeps the client connected while it has a
+    /// handler, as <see cref="ButtonPressed"/>. An extension loaded before this event existed never sends it.</summary>
+    public static event Action<ShellWindowClosed>? WindowClosed
+    {
+        add => Subscribe(() => s_windowClosed += value);
+        remove => Unsubscribe(() => s_windowClosed -= value);
     }
 
     /// <summary>The normal and dialog windows, bottom to top; null when the helper is unavailable or does not answer
@@ -369,7 +378,8 @@ public static class ShellHelper
         }
     }
 
-    private static bool HasSubscribers => s_buttonPressed is not null || s_geometryChanged is not null; // under s_lock
+    private static bool HasSubscribers =>
+        s_buttonPressed is not null || s_geometryChanged is not null || s_windowClosed is not null; // under s_lock
 
     private static void Subscribe(Action change)
     {
@@ -413,6 +423,11 @@ public static class ShellHelper
                 Action<ShellWindowGeometryChanged>? geometry;
                 lock (s_lock) geometry = s_geometryChanged;
                 Raise(geometry, changed);
+                break;
+            case ShellWindowClosed closed:
+                Action<ShellWindowClosed>? closes;
+                lock (s_lock) closes = s_windowClosed;
+                Raise(closes, closed);
                 break;
             case ShellErrorReply error:
                 Log($"the helper reported {error.Error}");

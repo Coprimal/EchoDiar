@@ -59,6 +59,10 @@ public sealed class ShellHelperContractTests
         Assert.Equal(new ShellWindowGeometryChanged(FirefoxWindow, 43),
             Parse($$"""{"signal":"WindowGeometryChanged","window":{{Firefox}},"t":43}"""));
 
+    [Fact]
+    public void ParsesAClosedWindow() =>
+        Assert.Equal(new ShellWindowClosed(7, 44), Parse("""{"signal":"WindowClosed","window":7,"t":44}"""));
+
     [Theory]
     [InlineData("""{"error":"AccessDenied"}""", null, ShellHelperError.AccessDenied)]
     [InlineData("""{"id":null,"error":"BadRequest"}""", null, ShellHelperError.BadRequest)]
@@ -82,6 +86,8 @@ public sealed class ShellHelperContractTests
     [InlineData("""{"signal":"ButtonPressed","button":"left","x":1.5,"y":2,"window":null,"t":1}""")]
     [InlineData("""{"signal":"WindowGeometryChanged","window":{"id":1,"title":"a","wmClass":"b","pid":1,"rect":[1,2,3],"monitor":0,"client":"wayland","minimized":false,"focused":false},"t":1}""")]
     [InlineData("""{"signal":"WindowGeometryChanged","window":{"id":1,"title":"a","wmClass":"b","pid":1,"rect":[1,2,3,4],"monitor":0,"client":"mir","minimized":false,"focused":false},"t":1}""")]
+    [InlineData("""{"signal":"WindowClosed","window":"7","t":1}""")] // a closed window's id must be a number
+    [InlineData("""{"signal":"WindowClosed","window":-1,"t":1}""")]
     [InlineData("""{"signal":"SomethingNew","t":1}""")]
     public void MalformedLinesAreFailures(string line) =>
         Assert.IsType<ShellParseFailure>(Parse(line));

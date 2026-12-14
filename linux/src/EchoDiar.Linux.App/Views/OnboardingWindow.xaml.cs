@@ -1,10 +1,12 @@
 // LINUX twin of windows/src/EchoDiar.App/Views/OnboardingWindow.xaml.cs: no shcore DPI call (GetDpiForMonitor) on
-// Linux; the display's scale is 1, as in the WindowFrames twin. The .xaml stays linked from the Windows App.
+// Linux; the display's scale is X11's (Xft.dpi / 96), as in the WindowFrames twin, and the client area is sized on the
+// X window (Uno 7's ResizeClient does nothing). The .xaml stays linked from the Windows App.
 using System.Diagnostics;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
+using EchoDiar.Platform.Windowing;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
@@ -133,8 +135,10 @@ public sealed partial class OnboardingWindow : Window
         var work = display.WorkArea;
         AppWindow.Move(new PointInt32(work.X, work.Y));
         var scale = Scale(display);
-        AppWindow.ResizeClient(new SizeInt32((int)Math.Round(ClientWidth * scale), (int)Math.Round(ClientHeight * scale)));
-        var size = AppWindow.Size;
+        var client = new SizeInt32((int)Math.Round(ClientWidth * scale), (int)Math.Round(ClientHeight * scale));
+        X11Windows.ResizeClient(Win32Interop.GetWindowFromWindowId(AppWindow.Id), client.Width, client.Height);
+        // The window manager sizes it a moment later: centered by the size asked for, not the old one.
+        var size = client;
         AppWindow.Move(new PointInt32(
             work.X + Math.Max(0, (work.Width - size.Width) / 2),
             work.Y + Math.Max(0, (work.Height - size.Height) / 2)));
@@ -514,6 +518,6 @@ public sealed partial class OnboardingWindow : Window
     private static double Fraction(float level) =>
         level > 0 ? Math.Clamp((20 * Math.Log10(level) + 60) / 60, 0, 1) : 0;
 
-    // LINUX-STUB: 8.1 (the display's scale, Xft.dpi / 96), as the WindowFrames twin's DisplayScale: 1 until then.
-    private static double Scale(DisplayArea display) => 1;
+    // LINUX-PERMANENT: X pixels per DIP (Xft.dpi / 96), one scale for every monitor under XWayland (spike 1.3).
+    private static double Scale(DisplayArea display) => X11Displays.Scale();
 }

@@ -16,7 +16,7 @@
 // pose as EchoDiar. It is NOT a boundary against same-user code that deliberately poses as EchoDiar (a binary named
 // EchoDiar that claims dinh.thi.EchoDiar while the app is not running): such code runs as this user and could also
 // rewrite this extension, which lives in the user's own extensions folder.
-// Clicks are polled and geometry signals are hooked only while a client is connected.
+// Clicks are polled and window signals (geometry, minimize, close) are hooked only while a client is connected.
 //
 // Lines from the client:
 //   {"id":<number|string>,"method":"ListWindows"|"GetPointer"}
@@ -27,7 +27,9 @@
 //                                                              GetPointer: {"x","y","monitor","window":<window>|null}
 //   {"id":<id>,"error":"UnknownMethod"|"Failed"}  {"id":null,"error":"BadRequest"}
 //   {"signal":"ButtonPressed","button":"left"|"right"|"middle","x":<x>,"y":<y>,"window":<window id>|null,"t":<t>}
-//   {"signal":"WindowGeometryChanged","window":<window>,"t":<t>}
+//   {"signal":"WindowGeometryChanged","window":<window>,"t":<t>}   also when a window is minimized or restored
+//   {"signal":"WindowClosed","window":<window id>,"t":<t>}           a tracked window was unmanaged (closed)
+// A client ignores signals it does not know (WindowClosed was added within version 1).
 // <window> = {"id","title","wmClass","pid","rect":[x,y,width,height],"monitor","client":"wayland"|"x11",
 //             "minimized","focused"}. Positions are in logical pixels.
 // <t> = GLib.get_monotonic_time(): CLOCK_MONOTONIC in microseconds, for latency checks in the app.
@@ -400,7 +402,13 @@ export default class EchoDiarHelper extends Extension {
         this._windowSignals.set(w, [
             w.connect('position-changed', emit),
             w.connect('size-changed', emit),
-            w.connect('unmanaged', () => this._unhookWindow(w)),
+            w.connect('notify::minimized', emit),
+            w.connect('unmanaged', () => {
+                const tracked = TRACKED_TYPES.includes(w.get_window_type());
+                this._unhookWindow(w);
+                if (tracked)
+                    this._client?.send({signal: 'WindowClosed', window: w.get_id(), t: GLib.get_monotonic_time()});
+            }),
         ]);
     }
 

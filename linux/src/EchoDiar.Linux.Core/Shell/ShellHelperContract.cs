@@ -67,8 +67,11 @@ public sealed record ShellPointerReply(long Id, ShellPointer Pointer, long T) : 
 /// <summary>A button went down anywhere on the desktop; <paramref name="WindowId"/> is the window under it, if any.</summary>
 public sealed record ShellButtonPressed(ShellButton Button, int X, int Y, ulong? WindowId, long T) : ShellHelperMessage;
 
-/// <summary>A normal or dialog window moved or was resized.</summary>
+/// <summary>A normal or dialog window moved, was resized, or was minimized or restored.</summary>
 public sealed record ShellWindowGeometryChanged(ShellWindow Window, long T) : ShellHelperMessage;
+
+/// <summary>A normal or dialog window was closed (unmanaged); <paramref name="WindowId"/> is its <see cref="ShellWindow.Id"/>.</summary>
+public sealed record ShellWindowClosed(ulong WindowId, long T) : ShellHelperMessage;
 
 /// <summary>A line that is not one of the above: malformed, oversize, or of a shape this app does not know.</summary>
 public sealed record ShellParseFailure(string Reason) : ShellHelperMessage;
@@ -162,6 +165,11 @@ public static class ShellHelperContract
             case "WindowGeometryChanged":
                 return o.TryGetProperty("window", out var window) && Window(window) is { } changed
                     ? new ShellWindowGeometryChanged(changed, t)
+                    : null;
+            case "WindowClosed":
+                return o.TryGetProperty("window", out var closed) && closed.ValueKind == JsonValueKind.Number
+                    && closed.TryGetUInt64(out var closedId)
+                    ? new ShellWindowClosed(closedId, t)
                     : null;
             default:
                 return null;

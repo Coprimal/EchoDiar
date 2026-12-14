@@ -1,6 +1,8 @@
 // LINUX twin of windows/src/EchoDiar.App/Services/WindowFrames.cs: no user32/shcore DPI calls (GetDpiForWindow,
-// GetDpiForMonitor) on Linux; the scale is 1 and the display comes from the DisplayArea shadow (Shims/ShadowTypes.cs).
+// GetDpiForMonitor) on Linux; the scale is X11's (Xft.dpi / 96), the display comes from the DisplayArea shadow
+// (Shims/ShadowTypes.cs), and the frame is set with Move and Resize (Uno 7's MoveAndResize does nothing on X11).
 using System.Globalization;
+using EchoDiar.Platform.Windowing;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Windows.Graphics;
@@ -44,7 +46,11 @@ internal sealed partial class WindowFrames
     public void Place()
     {
         ApplyBounds();
-        _window.MoveAndResize(SavedFrame() ?? CenteredFrame());
+        var frame = SavedFrame() ?? CenteredFrame();
+        // Mapped where it is put, not where the window manager would place a new window.
+        X11Windows.KeepPosition(Win32Interop.GetWindowFromWindowId(_window.Id));
+        _window.Move(new PointInt32(frame.X, frame.Y));
+        _window.Resize(new SizeInt32(frame.Width, frame.Height));
         // It may have moved to a display of another DPI.
         ApplyBounds();
     }
@@ -133,10 +139,9 @@ internal sealed partial class WindowFrames
 
     private static int Px(double dips, double scale) => (int)Math.Round(dips * scale);
 
-    // LINUX-STUB: 8.1 (the window's and the display's scale). Uno's X11 host scales by the Xft/XSETTINGS scale itself,
-    // so AppWindow sizes are taken as 1:1 until then.
-    private double WindowScale() => 1;
+    // LINUX-PERMANENT: X pixels per DIP, one scale for every monitor under XWayland (spike 1.3).
+    private double WindowScale() => X11Displays.Scale();
 
-    // LINUX-STUB: 8.1 (the window's and the display's scale), as WindowScale.
+    // LINUX-PERMANENT: as WindowScale.
     private double DisplayScale(DisplayArea display) => WindowScale();
 }
