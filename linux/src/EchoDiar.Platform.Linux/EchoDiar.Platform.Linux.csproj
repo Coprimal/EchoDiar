@@ -14,6 +14,9 @@
     <!-- Development-time packages built against Uno 6's assemblies (uno#24297); not wanted in the app. -->
     <UnoDisableHotDesign>true</UnoDisableHotDesign>
     <UnoDisableMCPSupport>true</UnoDisableMCPSupport>
+    <!-- FrameCompositor draws with SkiaSharp (9.2): the library lists 'skia' to get the managed SkiaSharp at the version
+         Uno.Sdk pins for the head; the native libSkiaSharp comes with the head as before. -->
+    <UnoFeatures>Skia</UnoFeatures>
   </PropertyGroup>
 
   <PropertyGroup>

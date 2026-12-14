@@ -2,191 +2,10 @@ using System.Diagnostics.CodeAnalysis;
 using EchoDiar.Core.Screen;
 using Rect = EchoDiar.Core.Screen.ScreenGeometry.Rect;
 
-// Linux twins of windows/src/EchoDiar.Platform/Screen (FrameCompositor is internal there and has no twin). Same public
-// API; until each owner task lands, there is no screen, camera or click source: queries report "unavailable" (false,
-// empty, null), the picker cancels, and starts or exports fail with a "not available on Linux yet" message.
-// GraphicsCapture.ForMonitor/ForWindow and CaptureDevice.Direct3DDevice (WinRT capture types) are left out: only the
-// Windows debug capture probe uses them.
+// Linux twins of windows/src/EchoDiar.Platform/Screen not written yet (GraphicsCapture, ScreenRecorder,
+// FrameCompositor, VideoEncoder and VideoExporter have their own files). Same public API; until each owner task lands,
+// there is no camera or click source: queries report "unavailable" (false, empty, null) and the picker cancels.
 namespace EchoDiar.Platform.Screen;
-
-public enum CaptureDeviceKind
-{
-    Hardware,
-    Warp,
-}
-
-public readonly record struct CaptureMonitor(nint Handle, string DeviceName, ScreenGeometry.Rect Bounds, bool IsPrimary);
-
-// LINUX-STUB: 9.1
-public sealed class CaptureDevice : IDisposable
-{
-    private CaptureDevice()
-    {
-    }
-
-    public CaptureDeviceKind Kind { get; }
-
-    public static CaptureDevice Create() => throw new PlatformNotSupportedException("Screen capture is not available on Linux yet.");
-
-    public void Dispose()
-    {
-    }
-}
-
-// LINUX-STUB: 9.1
-public static class GraphicsCapture
-{
-    public static bool IsSupported() => false;
-
-    public static IReadOnlyList<CaptureMonitor> Monitors() => [];
-}
-
-public enum ScreenSourceKind
-{
-    Display,
-    Window,
-    Area,
-}
-
-public readonly record struct ScreenSource(ScreenSourceKind Kind, nint Handle, ScreenGeometry.Rect Region)
-{
-    public static ScreenSource Display(nint monitor) => new(ScreenSourceKind.Display, monitor, default);
-
-    public static ScreenSource Window(nint window) => new(ScreenSourceKind.Window, window, default);
-
-    public static ScreenSource Area(nint monitor, ScreenGeometry.Rect area) => new(ScreenSourceKind.Area, monitor, area);
-}
-
-public enum ScreenRecorderEnd
-{
-    StreamStopped,
-    WriteFailed,
-    ResumeFailed,
-    LowDisk,
-}
-
-public sealed class ScreenLowDiskException(long availableBytes)
-    : IOException($"Only {availableBytes} bytes free for the screen video")
-{
-    public long AvailableBytes { get; } = availableBytes;
-}
-
-public readonly record struct ScreenLatency(double Median, double Max, double Min);
-
-public readonly record struct ScreenFrameSample(
-    double MeanR, double MeanG, double MeanB, int MinAlpha, int MaxAlpha, int Samples, bool Black);
-
-public sealed record ScreenCaptureSession(
-    ScreenSourceKind Kind, double StartedMs, int Arrivals, double? FirstArrivalMs, ScreenFrameSample? FirstFrame,
-    string? SampleError, bool Restarted);
-
-public sealed record ScreenRecorderStats(
-    VideoCodec? Codec, int Width, int Height, CaptureDeviceKind? DeviceKind, string? QualityError,
-    int FramesWritten, int PlaceholdersWritten, int LatencySamples, ScreenLatency? LatencyMs, string? LastError,
-    IReadOnlyList<ScreenCaptureSession> Sessions);
-
-// LINUX-STUB: 9.1
-/// <summary>Records nothing: <see cref="StartAsync"/> fails (nothing is created), everything else is a no-op.</summary>
-public sealed class ScreenRecorder
-{
-    public event Action<ScreenRecorderEnd>? Ended { add { } remove { } }
-
-    public ScreenRecorderStats Stats => new(null, 0, 0, null, null, 0, 0, 0, null, null, []);
-
-    public Task StartAsync(ScreenSource source, int fps, double quality, bool showsCursor, bool showsClicks, string path,
-        long minimumFreeBytes, Func<long, double?> fileTime, string placeholderText, ClickWatcher? clickWatcher = null,
-        bool startsWithRecording = false) =>
-        Task.FromException(new PlatformNotSupportedException("Screen recording is not available on Linux yet."));
-
-    public void SetCamera(CameraSource? camera, Func<CameraBubblePlacement?>? placement)
-    {
-    }
-
-    public Task ScreenOffAsync(double? fileTime = null) => Task.CompletedTask;
-
-    public Task ScreenOnAsync(ScreenSource source) => Task.CompletedTask;
-
-    public void Pause()
-    {
-    }
-
-    public void Resume()
-    {
-    }
-
-    public Task StopAsync(double? fileTime = null) => Task.CompletedTask;
-}
-
-public enum VideoCodec
-{
-    H264,
-    Hevc,
-}
-
-public sealed record VideoCodecSupport(IReadOnlyList<string> EncodersFound, bool HevcEncoderFound, bool HevcDecoderFound)
-{
-    public VideoCodec Codec => HevcEncoderFound && HevcDecoderFound ? VideoCodec.Hevc : VideoCodec.H264;
-}
-
-// LINUX-STUB: 9.3
-public sealed class VideoEncoder : IDisposable
-{
-    public VideoEncoder(string path, int width, int height, int fps, double quality, VideoCodec codec) =>
-        throw new PlatformNotSupportedException("Video encoding is not available on Linux yet.");
-
-    public VideoCodec Codec { get; }
-
-    public string? QualityError { get; }
-
-    /// <summary>No encoder and no decoder found.</summary>
-    public static VideoCodecSupport Detect() => new([], false, false);
-
-    public void WriteFrame(ReadOnlySpan<byte> bgra, int stride, double time, double duration)
-    {
-    }
-
-    public void Finish()
-    {
-    }
-
-    public void Dispose()
-    {
-    }
-}
-
-public enum VideoExportChannels
-{
-    Both,
-    Mic,
-    System,
-    None,
-}
-
-public sealed record VideoExportSource(string Path, int Channel);
-
-// LINUX-STUB: 9.3
-public sealed record VideoExportAudio(VideoExportSource? Mic, VideoExportSource? System)
-{
-    public IReadOnlyList<VideoExportSource>? Sources(VideoExportChannels choice) => choice switch
-    {
-        VideoExportChannels.Both => Mic is not null && System is not null ? [Mic, System] : null,
-        VideoExportChannels.Mic => Mic is not null ? [Mic] : null,
-        VideoExportChannels.System => System is not null ? [System] : null,
-        _ => [],
-    };
-
-    /// <summary>Null: no audio found to add to a video export.</summary>
-    public static VideoExportAudio? Find(string folder) => null;
-}
-
-// LINUX-STUB: 9.3
-public static class VideoExporter
-{
-    public static Task ExportAsync(
-        string video, VideoExportAudio? audio, VideoExportChannels channels, string destination,
-        Action<double>? progress = null, CancellationToken cancellationToken = default) =>
-        Task.FromException(new PlatformNotSupportedException("Video export is not available on Linux yet."));
-}
 
 public enum CameraOpenStatus
 {
@@ -334,13 +153,52 @@ public sealed record SourcePickerTexts(
 // LINUX-STUB: 10.3
 public static class SourcePicker
 {
-    /// <summary>Completes with null, as when the overlays could not be shown (<paramref name="log"/> says why). Never throws.</summary>
+    /// <summary>
+    /// Completes with null, as when the overlays could not be shown (<paramref name="log"/> says why). Never throws.
+    /// Debug builds only, for the 9.4 VM checks: <c>ECHODIAR_SCREEN_PROBE=display</c> picks the primary monitor and
+    /// <c>ECHODIAR_SCREEN_PROBE=window</c> a window (handle 0: no overlay placement); the ScreenCast portal's dialog
+    /// (or its restore token) still decides which monitor or window is captured.
+    /// </summary>
     public static Task<ScreenSource?> PickAsync(
         SourcePickerMode mode, SourcePickerTexts texts, CancellationToken cancellationToken = default, Action<string>? log = null)
     {
+#if DEBUG
+        if (ProbeSource(log) is { } probe) return Task.FromResult<ScreenSource?>(probe);
+#endif
         log?.Invoke("source picker: not available on Linux yet");
         return Task.FromResult<ScreenSource?>(null);
     }
+
+#if DEBUG
+    // DEBUG-only switch for the screen recording VM checks (task 9.4), not in Release builds; goes with this stub (10.3).
+    private static ScreenSource? ProbeSource(Action<string>? log)
+    {
+        var kind = Environment.GetEnvironmentVariable("ECHODIAR_SCREEN_PROBE");
+        if (string.IsNullOrEmpty(kind)) return null;
+        ScreenSource? source = null;
+        try
+        {
+            if (kind == "display")
+            {
+                var monitors = GraphicsCapture.Monitors();
+                if (monitors.Count > 0) source = ScreenSource.Display(monitors.Where(m => m.IsPrimary).Concat(monitors).First().Handle);
+            }
+            else if (kind == "window")
+            {
+                source = ScreenSource.Window(0);
+            }
+        }
+        catch (Exception e)
+        {
+            log?.Invoke($"source picker: ECHODIAR_SCREEN_PROBE={kind} failed: {e.GetType().Name}: {e.Message}");
+            return null;
+        }
+        log?.Invoke(source is { } picked
+            ? $"source picker: ECHODIAR_SCREEN_PROBE={kind} picked {picked.Kind} {picked.Handle}"
+            : $"source picker: ECHODIAR_SCREEN_PROBE={kind} picked nothing (expected display or window, or no monitor)");
+        return source;
+    }
+#endif
 }
 
 public enum ClickButton

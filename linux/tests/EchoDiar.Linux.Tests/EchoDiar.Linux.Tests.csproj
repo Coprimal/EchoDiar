@@ -18,4 +18,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\EchoDiar.Linux.Core\EchoDiar.Linux.Core.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The shared video timeline the Linux recorder feeds, linked so FramePacingTests run the real one. -->
+    <Compile Include="..\..\..\windows\src\EchoDiar.Core\Screen\VideoTimeline.cs" Link="Shared\VideoTimeline.cs" />
+  </ItemGroup>
 </Project>
