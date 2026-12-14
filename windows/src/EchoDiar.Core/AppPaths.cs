@@ -29,6 +29,9 @@ public sealed class AppPaths(string root)
     /// <summary>DEBUG harness output (capture and native probes).</summary>
     public string Probes => Path.Combine(Root, "Probes");
 
+    /// <summary>The diagnostic logs: <c>app.log</c> (<c>AppLog</c>), <c>crash.log</c>, <c>url.log</c>, <c>playback.log</c>, <c>session.open</c>.</summary>
+    public string Logs => Path.Combine(Root, "Logs");
+
     /// <summary>The app settings file.</summary>
     public string SettingsFile => Path.Combine(Root, "settings.json");
 }

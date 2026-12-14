@@ -1,0 +1,398 @@
+{
+  "notes": [
+    "Shared contract for the log Redactor (Swift EchoCore Redactor.swift, C# EchoDiar.Core Diagnostics/Redactor.cs). Both test suites run every case and assert that the output equals expected byte for byte.",
+    "Case fields: name; home (the user's home folder); library (optional, the library root); literals (optional, passed to Redactor.register(literals:) before redacting); crashReport (optional, true = run redactCrashReport, the .ips masking, instead of redact); input; expected.",
+    "Character classes are ASCII only. Whitespace = space, tab, CR, LF. A line ends at CR or LF; the text is processed as a whole, never split into lines, and line breaks are kept as written. Quote characters = \" ' “ ”. Name characters = A-Z a-z 0-9 _ -. \"Case-insensitive\" means ASCII case-insensitive (OrdinalIgnoreCase / .caseInsensitive).",
+    "redact applies six steps in this order, each over the output of the previous one. Every replacement is non-overlapping, scanning left to right; after a replacement, scanning resumes right after the replaced text.",
+    "Step 1, literals: registered values shorter than 4 characters are ignored. The rest, longest first (ties in ordinal order), replace every exact, case-sensitive occurrence with <redacted>. No escaped or case-folded forms.",
+    "Step 2, library root (skipped when there is no library): each of its forms is replaced with <library> wherever it occurs (no boundary needed before it), but only when the next character is the end of text or not one of A-Z a-z 0-9 _ - . (so .../EchoDiarMCP is not the library). A root is Windows-style when it starts with a letter, ':' and '\\' or '/'. Windows-style forms, matched case-insensitively: the root with every separator written '\\', written '/', and written '\\\\' (JSON-escaped). Other roots, matched case-sensitively: as written, and with every '/' written '\\/' (JSON-escaped). What follows <library> is kept as written.",
+    "Step 3, URLs: a URL starts at a scheme [A-Za-z][A-Za-z0-9+.-]* followed by '://', where the character before the scheme is the start of text or not one of A-Z a-z 0-9 + . -. It runs to the first whitespace, quote character or ')' (not included), or to the end. Inside it, everything from the first '?' or '#' on (query and fragment) is dropped. The rest is scheme '://' authority path, the authority running to the first '/'. A URL whose scheme is 'file' (case-insensitive) becomes <path> plus the extension of its path (extension rule below, no percent-decoding). Any other URL keeps scheme, '://', authority and path as written, except that everything up to and including the last '@' of the authority (user:pass@) is dropped.",
+    "Step 4, secret patterns, in five sub-steps in this order. Names match case-insensitively. A listed name matches only at the start of text or after a character that is not a name character. In (4a) and (4d), the compound words token, secret, password and key also match right after '_' or '-', whatever name characters come before (the end of a compound name such as access_token, client_secret, x-client-secret or my-api-key). A name must be directly followed by the stated character, so max_tokens=, input_tokens:, passwordless=, monkey= and hotkey= never match. Value rule for (4a) and (4d): when the value starts with '\"' or ''', the value is the text inside the quotes, up to the same quote, CR, LF or the end (no escapes), and the quotes are kept; otherwise it runs to the stop characters given below. The value becomes <redacted> when it is not empty. (4a) Header forms: authorization, x-api-key, api-key, x-goog-api-key, xi-api-key, x-gladia-key, apikey, accesstoken, refreshtoken, clientsecret, password, secret, or a compound word, directly followed by ':'. The name, ':' and any spaces/tabs after it are kept; an unquoted value runs up to the first CR, LF, '\"', ''', ',' or ';', or the end. So 'Authorization: Bearer abc.def' becomes 'Authorization: <redacted>' and 'Password: \"a, b\"' becomes 'Password: \"<redacted>\"'. A bare token: or key: is not a header form (log prose such as 'unexpected token: }' or 'missing key: title' stays). (4b) 'bearer' or 'token' followed by one or more spaces, then a run of A-Z a-z 0-9 . _ ~ + / = - of at least 16 characters: the run becomes <redacted>, the word and spaces are kept; a shorter run (as in 'Token expired') stays. (4c) 'sk-' or 'sk_' (lowercase only, case-sensitive, with the same name boundary before it, so 'task-…', 'task_…' or 'risk-…' never match) followed by a run of at least 16 name characters: the prefix plus the run becomes <redacted> (covers sk-ant-api03-..., sk-proj-... and ElevenLabs sk_...). (4d) Query forms: api_key, apikey, accesstoken, refreshtoken, clientsecret, password, secret, token, key, or a compound word, directly followed by '='. The name and '=' are kept; an unquoted value runs up to the first '&', '#', whitespace, quote character or ')', or the end. (4e) JSON forms: '\"', a JSON name, '\"', optional spaces/tabs, ':', optional spaces/tabs, '\"', then the value. A JSON name is a run of one or more name characters that, as a whole, is authorization, apikey, accesstoken, refreshtoken, clientsecret, password, secret, token or key, or ends with '_' or '-' followed by token, secret, password or key (so api_key, api-key, x-api-key, xi-api-key, x-goog-api-key, x-gladia-key, access_token, refresh_token and client_secret count; max_tokens, key_count, keychain and crashReporterKey do not). The value runs to the next '\"' that is not escaped, CR, LF or the end; a '\\' skips the character after it (so '\\\"' does not end it) unless that character is CR or LF. It becomes <redacted> when it is not empty; name, quotes, spacing and ':' are kept, so '\"Authorization\": \"Basic dXNl\"' becomes '\"Authorization\": \"<redacted>\"'. Only double-quoted names count: single-quoted names and JSON written inside a JSON string (\\\"api_key\\\":\\\"…\\\") are not matched; register(literals:) remains the main defence for key values.",
+    "Step 5, emails: every match of [A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+ (ordinary regex semantics: leftmost, greedy) becomes <email>.",
+    "Step 6, path starts. A path starts at index i when (a) one of the forms of home (same forms, case rule and next-character rule as the library root in step 2) begins at i, whatever comes before it; or (b) the text at i is a drive letter (an ASCII letter, ':', then '\\' or '/') and i is the start of text or the character before it is not an ASCII letter or digit (so 'https://' and 'echodiar://' never start one); or (c) the character before i is the start of text, whitespace, a quote character, '(' or '=', and the text at i is '/', '~/' or '\\/' (JSON-escaped) followed by a character that is neither whitespace nor the end of text; or (d) the character before i is as in (c) and the text at i is a UNC path: '\\\\', a server (one or more of A-Z a-z 0-9 _ - . ? $, so \\\\nas.local, \\\\192.168.1.20, \\\\wsl$ and the \\\\?\\ and \\\\.\\ prefixes all count), '\\', then a character that is not whitespace, '\\' or the end of text; or the same JSON-escaped, every '\\' written '\\\\' ('\\\\\\\\', server, '\\\\', then that character). A server alone ('\\\\nas'), a lone '\\\\' and JSON escapes such as '\"\\\\n\"' or '\"\\\\n\\\\t\"' are therefore not paths. Exception: a (c) start whose text begins with /System/, /usr/lib/, /Applications/EchoDiar.app/ or their JSON-escaped forms \\/System\\/, \\/usr\\/lib\\/, \\/Applications\\/EchoDiar.app\\/ (case-sensitive) is not a start: that character is kept and scanning goes on at the next one, so a home inside it still starts a path.",
+    "Step 6, path end. When the character before the start is a quote character, the path is quoted and runs to its closing quote (\" closes \", ' closes ', “ and ” are closed by ”), or to the end of the line when there is none. Otherwise it runs to the end of the line or to the first ': ', ', ' or '; ' (that punctuation followed by a space), whichever comes first. Over-redaction is accepted. Quotes, separators and line breaks around the path are kept; only the run from its start to its end is replaced, by <path> plus its extension.",
+    "Extension rule: the last component of the run (or of a file URL's path) is the text after its last '/' or '\\'. When it has a '.' that is not its first character and the text after its last '.' is 1 to 5 ASCII letters or digits, the run becomes <path>.<that text, case as written>; otherwise <path>. An unquoted run that goes on past the file name ('a.txt and failed') therefore gives <path>.",
+    "home only adds path starts in step 6 (a); it has no other effect. A home already folded to '~' is covered by the '~/' start.",
+    "redactCrashReport(text) = redact(text) first, then, for each key crashReporterKey, sleepWakeUUID, bootSessionUUID, deviceIdentifierForVendor and userID: '\"<key>\"' (quoted, case-sensitive), optional spaces/tabs, ':', optional spaces/tabs, then a JSON string ('\"' up to the next '\"' on the same line, no escapes) or a JSON integer (optional '-', then digits). That value becomes the string \"<redacted>\", quotes included, so \"userID\" : 501 becomes \"userID\" : \"<redacted>\"; key, colon and spacing are kept. Plain redact never masks these keys.",
+    "redact is idempotent: redact(expected) == expected for every case (redactCrashReport for crashReport cases), because staged exports are redacted a second time."
+  ],
+  "cases": [
+    {
+      "name": "macos-home-path",
+      "home": "/Users/alex",
+      "input": "loaded settings from /Users/alex/Library/Containers/Sample/Data/settings.plist",
+      "expected": "loaded settings from <path>.plist"
+    },
+    {
+      "name": "ips-json-escaped-home-path",
+      "home": "/Users/alex",
+      "input": "  \"procPath\" : \"\\/Users\\/alex\\/Downloads\\/EchoDiar.app\\/Contents\\/MacOS\\/EchoDiar\",",
+      "expected": "  \"procPath\" : \"<path>\","
+    },
+    {
+      "name": "ips-json-escaped-library-path",
+      "home": "/Users/alex",
+      "library": "/Users/alex/Library/Application Support/EchoDiar",
+      "input": "{\"source\":\"P\",\"path\":\"\\/Users\\/alex\\/Library\\/Application Support\\/EchoDiar\\/2026-12-14_103102-ab12cd34\\/audio.m4a\"}",
+      "expected": "{\"source\":\"P\",\"path\":\"<library>\\/2026-12-14_103102-ab12cd34\\/audio.m4a\"}"
+    },
+    {
+      "name": "windows-mixed-case-library",
+      "home": "C:\\Users\\Alex",
+      "library": "C:\\Users\\Alex\\AppData\\Local\\EchoDiar",
+      "input": "could not open c:\\USERS\\alex\\AppData\\Local\\EchoDiar\\2026-12-14_103102-ab12cd34\\audio.wav",
+      "expected": "could not open <library>\\2026-12-14_103102-ab12cd34\\audio.wav"
+    },
+    {
+      "name": "windows-mixed-case-home-path",
+      "home": "C:\\Users\\Alex",
+      "library": "C:\\Users\\Alex\\AppData\\Local\\EchoDiar",
+      "input": "shortcut c:\\USERS\\Alex\\AppData\\Roaming\\Microsoft\\Windows\\Recent\\Weekly sync.lnk",
+      "expected": "shortcut <path>.lnk"
+    },
+    {
+      "name": "windows-json-escaped-path",
+      "home": "C:\\Users\\Alex",
+      "input": "{\"file\": \"C:\\\\Users\\\\Alex\\\\Desktop\\\\Weekly sync.docx\", \"ok\": false}",
+      "expected": "{\"file\": \"<path>.docx\", \"ok\": false}"
+    },
+    {
+      "name": "windows-forward-slash-path",
+      "home": "C:\\Users\\Alex",
+      "input": "opened C:/Users/Alex/Documents/Weekly sync notes.md",
+      "expected": "opened <path>.md"
+    },
+    {
+      "name": "url-query-and-fragment",
+      "home": "/Users/alex",
+      "input": "opened https://example.com/docs/page?ref=abc#section-2 in browser",
+      "expected": "opened https://example.com/docs/page in browser"
+    },
+    {
+      "name": "echodiar-url",
+      "home": "/Users/alex",
+      "input": "ignored URL echodiar://open?id=2026-12-14_103102-ab12cd34",
+      "expected": "ignored URL echodiar://open"
+    },
+    {
+      "name": "error-description-url-with-key",
+      "home": "/Users/alex",
+      "input": "URLError -1001: The request timed out. (https://api.example.com/v1?key=abc123)",
+      "expected": "URLError -1001: The request timed out. (https://api.example.com/v1)"
+    },
+    {
+      "name": "urls-without-query-stay",
+      "home": "/Users/alex",
+      "input": "fetched https://example.com/models/x.bin and echodiar://open",
+      "expected": "fetched https://example.com/models/x.bin and echodiar://open"
+    },
+    {
+      "name": "url-user-pass",
+      "home": "/Users/alex",
+      "input": "proxy https://alex:hunter2@proxy.example.net:8080/path?x=1#y ok",
+      "expected": "proxy https://proxy.example.net:8080/path ok"
+    },
+    {
+      "name": "authorization-bearer-header",
+      "home": "/Users/alex",
+      "input": "Authorization: Bearer abc.def",
+      "expected": "Authorization: <redacted>"
+    },
+    {
+      "name": "bearer-token-in-text",
+      "home": "/Users/alex",
+      "input": "retrying with Bearer eyJhbGciOiJIUzI1NiJ9.e30.Zm9vYmFy-_x",
+      "expected": "retrying with Bearer <redacted>"
+    },
+    {
+      "name": "deepgram-token",
+      "home": "/Users/alex",
+      "input": "Deepgram request sent with Token 3f9c2a7be41d0c58aa11b2c3d4e5f60718293a4b",
+      "expected": "Deepgram request sent with Token <redacted>"
+    },
+    {
+      "name": "sk-tokens",
+      "home": "/Users/alex",
+      "input": "Anthropic rejected sk-ant-api03-AbCdEf1234567890_xyz-QRStuv (401); OpenAI rejected sk-proj-Ab12Cd34Ef56Gh78Ij90",
+      "expected": "Anthropic rejected <redacted> (401); OpenAI rejected <redacted>"
+    },
+    {
+      "name": "query-forms",
+      "home": "/Users/alex",
+      "input": "params api_key=abc123&x=1&token=t0k3n#top key=zz9",
+      "expected": "params api_key=<redacted>&x=1&token=<redacted>#top key=<redacted>"
+    },
+    {
+      "name": "header-forms",
+      "home": "/Users/alex",
+      "input": "x-api-key: sk-ant-api03-AbCdEf1234567890\napi-key: 0123456789abcdef\nx-goog-api-key: AIzaSyA-1234567890abcdef, content-type: application/json\nxi-api-key:abcdef0123456789\nX-Gladia-Key: 9a61-2d8b; retry",
+      "expected": "x-api-key: <redacted>\napi-key: <redacted>\nx-goog-api-key: <redacted>, content-type: application/json\nxi-api-key:<redacted>\nX-Gladia-Key: <redacted>; retry"
+    },
+    {
+      "name": "non-patterns-stay",
+      "home": "/Users/alex",
+      "input": "risk-free retry, disk-full check, task-0123456789abcdef0123 queued, monkey=banana, Token expired, Bearer of news, ratio 3 / 4",
+      "expected": "risk-free retry, disk-full check, task-0123456789abcdef0123 queued, monkey=banana, Token expired, Bearer of news, ratio 3 / 4"
+    },
+    {
+      "name": "registered-key-and-custom-base-url",
+      "home": "/Users/alex",
+      "literals": [
+        "7c1e9a52-4b3d-4f0e-9a61-2d8b5c0f3e17",
+        "https://llm.alex-lab.example:8443/v1",
+        "llm.alex-lab.example"
+      ],
+      "input": "custom (openAICompatible) request to https://llm.alex-lab.example:8443/v1/chat/completions failed: Could not connect to llm.alex-lab.example. Key 7c1e9a52-4b3d-4f0e-9a61-2d8b5c0f3e17 rejected",
+      "expected": "custom (openAICompatible) request to <redacted>/chat/completions failed: Could not connect to <redacted>. Key <redacted> rejected"
+    },
+    {
+      "name": "registered-display-name",
+      "home": "/Users/alex",
+      "literals": [
+        "Alex Lab GPT"
+      ],
+      "input": "AI request failed for cloud(provider: Alex Lab GPT): 429 rate limited",
+      "expected": "AI request failed for cloud(provider: <redacted>): 429 rate limited"
+    },
+    {
+      "name": "registered-azure-base-url-and-host",
+      "home": "/Users/alex",
+      "literals": [
+        "https://contoso-ai.openai.azure.com/openai/deployments/x",
+        "contoso-ai.openai.azure.com"
+      ],
+      "input": "Azure OpenAI 404 at https://contoso-ai.openai.azure.com/openai/deployments/x/chat/completions?api-version=2024-10-21 (see https://contoso-ai.openai.azure.com/openai/models?api-version=2024-10-21)",
+      "expected": "Azure OpenAI 404 at <redacted>/chat/completions?api-version=2024-10-21 (see https://<redacted>/openai/models)"
+    },
+    {
+      "name": "literal-length-threshold",
+      "home": "/Users/alex",
+      "literals": [
+        "abc",
+        "Bob",
+        "Zed1"
+      ],
+      "input": "abc failed for Bob with Zed1",
+      "expected": "abc failed for Bob with <redacted>"
+    },
+    {
+      "name": "token-length-and-boundary",
+      "home": "/Users/alex",
+      "input": "Token 0123456789abcde stays, Bearer 0123456789abcdef goes, bearer 0123456789abcdefXYZ goes, MyToken 0123456789abcdef0123 stays, sk-0123456789abcde stays, sk-0123456789abcdef goes, SK-0123456789abcdef0123 stays",
+      "expected": "Token 0123456789abcde stays, Bearer <redacted> goes, bearer <redacted> goes, MyToken 0123456789abcdef0123 stays, sk-0123456789abcde stays, <redacted> goes, SK-0123456789abcdef0123 stays"
+    },
+    {
+      "name": "sk-underscore-tokens",
+      "home": "/Users/alex",
+      "input": "ElevenLabs rejected sk_0123456789abcdef0123456789abcdef0123456789abcdef (401); sk_0123456789abcde stays; task_0123456789abcdef0123 stays",
+      "expected": "ElevenLabs rejected <redacted> (401); sk_0123456789abcde stays; task_0123456789abcdef0123 stays"
+    },
+    {
+      "name": "secret-compound-query-names",
+      "home": "/Users/alex",
+      "input": "oauth refresh failed with access_token=ya29.a0AfH6&refresh_token=1//0gAbC&client_secret=GOCSPX-abc123 apikey=abc password=\"hunter 2\" secret='s3cr3t'",
+      "expected": "oauth refresh failed with access_token=<redacted>&refresh_token=<redacted>&client_secret=<redacted> apikey=<redacted> password=\"<redacted>\" secret='<redacted>'"
+    },
+    {
+      "name": "secret-compound-header-names",
+      "home": "/Users/alex",
+      "input": "x-client-secret: abc123def\nX-Refresh-Token: r-0123\nPassword: \"hunter2, really\"\nSecret: s3cr3t; api_key: abc123",
+      "expected": "x-client-secret: <redacted>\nX-Refresh-Token: <redacted>\nPassword: \"<redacted>\"\nSecret: <redacted>; api_key: <redacted>"
+    },
+    {
+      "name": "secret-json-names",
+      "home": "/Users/alex",
+      "input": "{\"api_key\":\"abc123\",\"apiKey\" : \"def456\", \"accessToken\": \"ya29.x\", \"Authorization\": \"Basic dXNlcjpwYXNz\", \"xi-api-key\":\"0123\", \"token\":\"t0k3n\", \"key\": \"k-1\", \"client_secret\":\"GOC\\\"SPX\", \"password\":\"\", \"model\":\"gpt-4o\"}",
+      "expected": "{\"api_key\":\"<redacted>\",\"apiKey\" : \"<redacted>\", \"accessToken\": \"<redacted>\", \"Authorization\": \"<redacted>\", \"xi-api-key\":\"<redacted>\", \"token\":\"<redacted>\", \"key\": \"<redacted>\", \"client_secret\":\"<redacted>\", \"password\":\"\", \"model\":\"gpt-4o\"}"
+    },
+    {
+      "name": "secret-non-patterns-stay",
+      "home": "/Users/alex",
+      "input": "max_tokens=1024, input_tokens: 12, hotkey=cmd-k, turkey: roast, unexpected token: }, missing key: title, passwordless=1, \"max_tokens\": 1024, \"key_count\":\"3\", \"keychain\":\"login\", \"crashReporterKey\":\"8F1C\"",
+      "expected": "max_tokens=1024, input_tokens: 12, hotkey=cmd-k, turkey: roast, unexpected token: }, missing key: title, passwordless=1, \"max_tokens\": 1024, \"key_count\":\"3\", \"keychain\":\"login\", \"crashReporterKey\":\"8F1C\""
+    },
+    {
+      "name": "extension-limits",
+      "home": "/Users/alex",
+      "input": "backup /Users/alex/Data/library.sqlite\nconfig /Users/alex/.zshrc\nnotes /Users/alex/Notes/plan.ab12C\nfolder /Users/alex/Projects/v1.2/",
+      "expected": "backup <path>\nconfig <path>\nnotes <path>.ab12C\nfolder <path>"
+    },
+    {
+      "name": "windows-library-other-forms",
+      "home": "C:\\Users\\Alex",
+      "library": "C:\\Users\\Alex\\AppData\\Local\\EchoDiar",
+      "input": "{\"root\":\"c:\\\\users\\\\alex\\\\appdata\\\\local\\\\echodiar\\\\Logs\\\\app.log\"} and C:/Users/Alex/AppData/Local/EchoDiar/Logs/app.log.1",
+      "expected": "{\"root\":\"<library>\\\\Logs\\\\app.log\"} and <library>/Logs/app.log.1"
+    },
+    {
+      "name": "drive-letter-after-punctuation",
+      "home": "C:\\Users\\Alex",
+      "input": "[D:\\Recordings\\Weekly sync.wav]\npath:E:/Imports/Anna call.mp3",
+      "expected": "[<path>\npath:<path>.mp3"
+    },
+    {
+      "name": "unc-path-in-sentence",
+      "home": "C:\\Users\\Alex",
+      "input": "could not open \\\\nas\\share\\Meetings\\Q4 board.m4a",
+      "expected": "could not open <path>.m4a"
+    },
+    {
+      "name": "unc-path-quoted-host-forms",
+      "home": "C:\\Users\\Alex",
+      "input": "import failed for \"\\\\nas.local\\Team Share\\Q4 board.m4a\" (denied), '\\\\192.168.1.20\\Scans\\Anna call.mp3' and (\\\\wsl$\\Ubuntu\\home\\alex\\notes.md)",
+      "expected": "import failed for \"<path>.m4a\" (denied), '<path>.mp3' and (<path>"
+    },
+    {
+      "name": "unc-long-path-prefixes",
+      "home": "C:\\Users\\Alex",
+      "input": "opened \\\\?\\C:\\Users\\Alex\\Music\\Weekly sync.wav; \\\\?\\UNC\\nas\\share\\call.mp3; \\\\.\\pipe\\EchoDiar",
+      "expected": "opened <path>.wav; <path>.mp3; <path>"
+    },
+    {
+      "name": "unc-json-escaped",
+      "home": "C:\\Users\\Alex",
+      "input": "{\"source\":\"P\",\"path\":\"\\\\\\\\nas\\\\share\\\\Meetings\\\\Q4 board.m4a\"},{\"path\":\"\\\\\\\\?\\\\UNC\\\\nas\\\\share\\\\call.wav\"}",
+      "expected": "{\"source\":\"P\",\"path\":\"<path>.m4a\"},{\"path\":\"<path>.wav\"}"
+    },
+    {
+      "name": "unc-non-paths-stay",
+      "home": "C:\\Users\\Alex",
+      "input": "literal \"\\\\n\" and \"\\\\n\\\\t\", lone \\\\ and \\\\\\\\, server only \\\\nas, regex \\\\d+",
+      "expected": "literal \"\\\\n\" and \"\\\\n\\\\t\", lone \\\\ and \\\\\\\\, server only \\\\nas, regex \\\\d+"
+    },
+    {
+      "name": "export-path-outside-library",
+      "home": "/Users/alex",
+      "library": "/Users/alex/Library/Application Support/EchoDiar",
+      "input": "exported PDF to /Users/alex/Downloads/Weekly sync with Anna.pdf",
+      "expected": "exported PDF to <path>.pdf"
+    },
+    {
+      "name": "windows-export-path",
+      "home": "C:\\Users\\Alex",
+      "library": "C:\\Users\\Alex\\AppData\\Local\\EchoDiar",
+      "input": "exported to C:\\Users\\Alex\\Desktop\\Weekly sync.docx",
+      "expected": "exported to <path>.docx"
+    },
+    {
+      "name": "path-inside-library",
+      "home": "/Users/alex",
+      "library": "/Users/alex/Library/Application Support/EchoDiar",
+      "input": "saved /Users/alex/Library/Application Support/EchoDiar/2026-12-14_103102-ab12cd34/audio.m4a",
+      "expected": "saved <library>/2026-12-14_103102-ab12cd34/audio.m4a"
+    },
+    {
+      "name": "library-prefix-needs-boundary",
+      "home": "/Users/alex",
+      "library": "/Users/alex/Library/Application Support/EchoDiar",
+      "input": "read /Users/alex/Library/Application Support/EchoDiarMCP/state.json",
+      "expected": "read <path>.json"
+    },
+    {
+      "name": "email",
+      "home": "/Users/alex",
+      "input": "signed in as anna.smith+test@example.com, syncing",
+      "expected": "signed in as <email>, syncing"
+    },
+    {
+      "name": "spaced-path-mid-sentence",
+      "home": "/Users/alex",
+      "input": "could not write /Users/alex/Desktop/Weekly sync.pdf: denied",
+      "expected": "could not write <path>.pdf: denied"
+    },
+    {
+      "name": "unquoted-run-to-line-end",
+      "home": "/Users/alex",
+      "input": "wrote /Users/alex/a.txt and failed",
+      "expected": "wrote <path>"
+    },
+    {
+      "name": "extension-case-as-written",
+      "home": "/Users/alex",
+      "input": "attached /Users/alex/Documents/Report.PDF",
+      "expected": "attached <path>.PDF"
+    },
+    {
+      "name": "quoted-paths",
+      "home": "/Users/alex",
+      "input": "could not open “/Users/alex/Desktop/Weekly sync.pdf” (denied), path='/Users/alex/My Notes/a b.txt', NSFilePath=/Volumes/Backup/Anna/call.m4a",
+      "expected": "could not open “<path>.pdf” (denied), path='<path>.txt', NSFilePath=<path>.m4a"
+    },
+    {
+      "name": "tilde-path",
+      "home": "/Users/alex",
+      "input": "saved to ~/Documents/Weekly sync.txt",
+      "expected": "saved to <path>.txt"
+    },
+    {
+      "name": "home-starts-path-anywhere",
+      "home": "/Users/alex",
+      "input": "NSFilePath:/Users/alex/Desktop/Weekly sync.pdf",
+      "expected": "NSFilePath:<path>.pdf"
+    },
+    {
+      "name": "crlf-line-end",
+      "home": "/Users/alex",
+      "input": "line one /Users/alex/a.pdf\r\nline two (/tmp/x)",
+      "expected": "line one <path>.pdf\r\nline two (<path>"
+    },
+    {
+      "name": "file-url",
+      "home": "/Users/alex",
+      "input": "importing file:///Users/alex/Weekly%20sync.m4a",
+      "expected": "importing <path>.m4a"
+    },
+    {
+      "name": "non-paths-stay",
+      "home": "/Users/alex",
+      "library": "/Users/alex/Library/Application Support/EchoDiar",
+      "input": "mic on/off, 1/2 chunks, <library>/2026-12-14_103102-ab12cd34/audio.m4a, a/b",
+      "expected": "mic on/off, 1/2 chunks, <library>/2026-12-14_103102-ab12cd34/audio.m4a, a/b"
+    },
+    {
+      "name": "ips-system-image-paths-stay",
+      "home": "/Users/alex",
+      "input": "{\"source\":\"P\",\"arch\":\"arm64e\",\"path\":\"\\/System\\/Library\\/Frameworks\\/AppKit.framework\\/Versions\\/C\\/AppKit\",\"name\":\"AppKit\"},{\"path\":\"\\/usr\\/lib\\/dyld\"},{\"path\":\"\\/Applications\\/EchoDiar.app\\/Contents\\/MacOS\\/EchoDiar\"}\n0x18a2c4000 - 0x18a3fffff /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+      "expected": "{\"source\":\"P\",\"arch\":\"arm64e\",\"path\":\"\\/System\\/Library\\/Frameworks\\/AppKit.framework\\/Versions\\/C\\/AppKit\",\"name\":\"AppKit\"},{\"path\":\"\\/usr\\/lib\\/dyld\"},{\"path\":\"\\/Applications\\/EchoDiar.app\\/Contents\\/MacOS\\/EchoDiar\"}\n0x18a2c4000 - 0x18a3fffff /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit"
+    },
+    {
+      "name": "system-prefix-with-home-inside",
+      "home": "/Users/alex",
+      "input": "opened /System/Volumes/Data/Users/alex/Desktop/Weekly sync.pdf",
+      "expected": "opened /System/Volumes/Data<path>.pdf"
+    },
+    {
+      "name": "nothing-to-redact",
+      "home": "/Users/alex",
+      "input": "2026-12-14T10:31:02.417+01:00 INFO  [app] launch EchoDiar 1.8.5 (25) Release, macOS 26.1 (25B78), arm64, 16 GB RAM",
+      "expected": "2026-12-14T10:31:02.417+01:00 INFO  [app] launch EchoDiar 1.8.5 (25) Release, macOS 26.1 (25B78), arm64, 16 GB RAM"
+    },
+    {
+      "name": "already-redacted-stays",
+      "home": "/Users/alex",
+      "library": "/Users/alex/Library/Application Support/EchoDiar",
+      "input": "x-api-key: <redacted>, saved <path>.pdf for <email> via https://<redacted>/v1 (Bearer <redacted>)",
+      "expected": "x-api-key: <redacted>, saved <path>.pdf for <email> via https://<redacted>/v1 (Bearer <redacted>)"
+    },
+    {
+      "name": "crash-identifiers-not-masked-by-plain-redact",
+      "home": "/Users/alex",
+      "input": "  \"crashReporterKey\" : \"8F1C2D3E-4A5B-6C7D-8E9F-0A1B2C3D4E5F\",",
+      "expected": "  \"crashReporterKey\" : \"8F1C2D3E-4A5B-6C7D-8E9F-0A1B2C3D4E5F\","
+    },
+    {
+      "name": "crash-report-identifiers",
+      "home": "/Users/alex",
+      "crashReport": true,
+      "input": "{\"app_name\":\"EchoDiar\",\"bug_type\":\"309\",\"os_version\":\"macOS 26.1 (25B78)\",\"incident_id\":\"0B6E2C1A-9F3D-4E57-8A21-3C4D5E6F7A8B\"}\n{\n  \"uptime\" : 4200,\n  \"procPath\" : \"\\/Users\\/alex\\/Applications\\/EchoDiar.app\\/Contents\\/MacOS\\/EchoDiar\",\n  \"userID\" : 501,\n  \"crashReporterKey\" : \"8F1C2D3E-4A5B-6C7D-8E9F-0A1B2C3D4E5F\",\n  \"sleepWakeUUID\" : \"11111111-2222-3333-4444-555555555555\",\n  \"bootSessionUUID\":\"66666666-7777-8888-9999-AAAAAAAAAAAA\",\n  \"deviceIdentifierForVendor\"\t:\t\"BBBBBBBB-CCCC-DDDD-EEEE-FFFFFFFFFFFF\",\n  \"path\" : \"\\/System\\/Library\\/Frameworks\\/AppKit.framework\\/Versions\\/C\\/AppKit\"\n}",
+      "expected": "{\"app_name\":\"EchoDiar\",\"bug_type\":\"309\",\"os_version\":\"macOS 26.1 (25B78)\",\"incident_id\":\"0B6E2C1A-9F3D-4E57-8A21-3C4D5E6F7A8B\"}\n{\n  \"uptime\" : 4200,\n  \"procPath\" : \"<path>\",\n  \"userID\" : \"<redacted>\",\n  \"crashReporterKey\" : \"<redacted>\",\n  \"sleepWakeUUID\" : \"<redacted>\",\n  \"bootSessionUUID\":\"<redacted>\",\n  \"deviceIdentifierForVendor\"\t:\t\"<redacted>\",\n  \"path\" : \"\\/System\\/Library\\/Frameworks\\/AppKit.framework\\/Versions\\/C\\/AppKit\"\n}"
+    },
+    {
+      "name": "crash-report-compact-user-id",
+      "home": "/Users/alex",
+      "crashReport": true,
+      "input": "{\"userID\": 501, \"crashReporterKey\":\"ABCDEF0123456789\"}",
+      "expected": "{\"userID\": \"<redacted>\", \"crashReporterKey\":\"<redacted>\"}"
+    }
+  ]
+}

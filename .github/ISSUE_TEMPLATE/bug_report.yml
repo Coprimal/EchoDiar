@@ -1,0 +1,38 @@
+name: Bug report
+description: "Something in EchoDiar does not work as it should."
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. In EchoDiar, **Settings › Diagnostics › Report an issue on GitHub** opens this form with the environment filled in, and **Export logs** saves a zip you can attach below.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: "Settings › Diagnostics fills this in."
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "Drag the zip from Settings › Diagnostics › Export logs here. Look inside first; it holds no recordings, transcripts or keys."
