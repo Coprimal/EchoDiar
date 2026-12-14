@@ -23,7 +23,11 @@ public sealed partial class CalendarSettingsPage : UserControl
         new("Calendar", ["calendar access", "iCloud", "Google", "Outlook", "Exchange", "events", "schedule", "privacy"]),
         new("When a meeting starts", ["calendar", "auto record", "event", "schedule", "wait for the call", "record at start"]),
         new("Watched calendars", ["calendar", "iCloud", "Google", "Outlook", "Exchange", "account"]),
-        new("Only events with a meeting link", ["calendar", "event", "Zoom", "Google Meet", "Microsoft Teams", "Webex", "link"]),
+        new("Only events with a meeting link",
+        [
+            "calendar", "event", "Zoom", "Google Meet", "Microsoft Teams", "Webex", "Tencent Meeting", "VooV Meeting",
+            "Feishu", "Lark", "DingTalk", "link",
+        ]),
         new("Stop when the event ends", ["calendar", "auto-stop", "event end", "meeting end"]),
     ];
 

@@ -138,7 +138,10 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Watched calendars", keywords: ["calendar", "iCloud", "Google", "Outlook", "Exchange", "account"],
               tab: .calendar),
         .init(title: "Only events with a meeting link",
-              keywords: ["calendar", "event", "Zoom", "Google Meet", "Microsoft Teams", "Webex", "link"],
+              keywords: [
+                  "calendar", "event", "Zoom", "Google Meet", "Microsoft Teams", "Webex", "Tencent Meeting", "VooV Meeting",
+                  "Feishu", "Lark", "DingTalk", "link",
+              ],
               tab: .calendar),
         .init(title: "Stop when the event ends", keywords: ["calendar", "auto-stop", "event end", "meeting end"],
               tab: .calendar),

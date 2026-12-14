@@ -1328,6 +1328,7 @@ public static partial class Loc
         "Your notes. The next summary takes them into account.",
         "Your templates",
         "Zoom, Google Meet, Microsoft Teams or Webex link in the event.",
+        "Zoom, Google Meet, Microsoft Teams, Webex, Tencent Meeting, Feishu, Lark or DingTalk link in the event.",
         "about %@ per hour of streaming for each connection",
         "another conversation",
         "api-key header",

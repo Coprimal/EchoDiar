@@ -69,7 +69,7 @@ struct CalendarSettingsSections: View {
         Section {
             Toggle(isOn: meetingLinkOnly) {
                 Text("Only events with a meeting link")
-                Text("Zoom, Google Meet, Microsoft Teams or Webex link in the event.")
+                Text("Zoom, Google Meet, Microsoft Teams, Webex, Tencent Meeting, Feishu, Lark or DingTalk link in the event.")
             }
         }
         Section {

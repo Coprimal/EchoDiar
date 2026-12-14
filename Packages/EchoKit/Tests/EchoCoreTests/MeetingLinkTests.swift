@@ -15,6 +15,20 @@ struct MeetingLinkTests {
         // The event URL wins over the notes.
         (URL(string: "https://meet.google.com/abc-defg-hij"), nil, "https://zoom.us/j/1",
          "Google Meet https://meet.google.com/abc-defg-hij"),
+        // Mainland China: Tencent Meeting, VooV Meeting, Feishu, Lark and DingTalk meeting links count.
+        (nil, nil, "腾讯会议：https://meeting.tencent.com/dm/AbCd1234 #腾讯会议：123-456-789",
+         "Tencent Meeting https://meeting.tencent.com/dm/AbCd1234"),
+        (nil, nil, "https://voovmeeting.com/dm/AbCd1234", "VooV Meeting https://voovmeeting.com/dm/AbCd1234"),
+        (nil, "https://vc.feishu.cn/j/123456789", nil, "Feishu https://vc.feishu.cn/j/123456789"),
+        (nil, nil, "https://vc.larksuite.com/j/123456789", "Lark https://vc.larksuite.com/j/123456789"),
+        (nil, nil, "https://meeting.dingtalk.com/j/AbCd1234", "DingTalk https://meeting.dingtalk.com/j/AbCd1234"),
+        // Full-width punctuation or Chinese text right after a link is not part of it.
+        (nil, nil, "飞书会议：https://vc.feishu.cn/j/123456789。", "Feishu https://vc.feishu.cn/j/123456789"),
+        (nil, "https://meeting.tencent.com/dm/AbCd1234，请准时参加", nil,
+         "Tencent Meeting https://meeting.tencent.com/dm/AbCd1234"),
+        (nil, nil, "（https://meeting.dingtalk.com/j/AbCd1234）", "DingTalk https://meeting.dingtalk.com/j/AbCd1234"),
+        // A Feishu document in the notes is not a meeting: only the meeting hosts count, not the whole domain.
+        (nil, nil, "Notes: https://acme.feishu.cn/docx/AbCd", nil),
     ] as [(URL?, String?, String?, String?)])
     func find(url: URL?, location: String?, notes: String?, expected: String?) {
         let link = MeetingLink.find(url: url, location: location, notes: notes)

@@ -19,6 +19,12 @@ public struct MeetingLink: Sendable, Hashable {
         ("teams.microsoft.com", "Microsoft Teams"),
         ("teams.live.com", "Microsoft Teams"),
         ("webex.com", "Webex"),
+        // Only the meeting hosts: feishu.cn, larksuite.com and dingtalk.com also serve documents.
+        ("meeting.tencent.com", "Tencent Meeting"),
+        ("voovmeeting.com", "VooV Meeting"),
+        ("vc.feishu.cn", "Feishu"),
+        ("vc.larksuite.com", "Lark"),
+        ("meeting.dingtalk.com", "DingTalk"),
     ]
 
     private static func meetingLink(for url: URL) -> MeetingLink? {

@@ -5582,4 +5582,8 @@
     <value>Enlace de Zoom, Google Meet, Microsoft Teams o Webex en el evento.</value>
     <comment>Zoom, Google Meet, Microsoft Teams or Webex link in the event.</comment>
   </data>
+  <data name="ZoomGoogleMeetMicrosoftTeamsWebexTencentMeetingFeishuLarkOrD" xml:space="preserve">
+    <value>Enlace de Zoom, Google Meet, Microsoft Teams, Webex, Tencent Meeting, Feishu, Lark o DingTalk en el evento.</value>
+    <comment>Zoom, Google Meet, Microsoft Teams, Webex, Tencent Meeting, Feishu, Lark or DingTalk link in the event.</comment>
+  </data>
 </root>
