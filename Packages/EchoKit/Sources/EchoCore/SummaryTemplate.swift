@@ -11,6 +11,9 @@ public struct SummaryTemplate: Codable, Hashable, Sendable, Identifiable {
     public static let interviewID = "interview"
     public static let salesCallID = "sales-call"
     public static let lectureID = "lecture"
+    /// Saved with a summary written with the user's own summary prompt (`AppSettings.customPrompts.summary`). Not a
+    /// template: `resolve` reads it as General.
+    public static let customPromptID = "custom-prompt"
 
     /// The built-in templates, General first. Their English `name`s are placeholders: the app shows localized names.
     /// Their `instructions` are empty: their sections are in the summary prompt.

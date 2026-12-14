@@ -204,6 +204,48 @@ struct AIServiceTests {
     }
 
     @Test
+    func customSummaryPromptReplacesTheFinalReduceSystemMessageOnly() async throws {
+        let conversation = try makeConversation()
+        defer { try? FileManager.default.removeItem(at: conversation.folder) }
+        // Notes this long need intermediate reduces on this context.
+        let reply = String(repeating: "Summary: the roadmap was reviewed item by item [00:07]. ", count: 30)
+        let provider = FakeProvider(reply: reply, context: 1_500)
+        let service = AIService(gate: ModelLoadGate())
+        let vocabulary = Vocabulary(["Kubernetes"])
+        service.setSpellingTerms(["Kubernetes"])
+        let spelling = "\n" + vocabulary.spellingLine
+        let custom = "My own prompt"
+        let transcript = transcript(turns: 120)
+        let general = PromptBuilder.withSpellingLine(PromptBuilder.reduceMessages(
+            conversation: conversation, transcript: transcript, notes: [],
+            language: OutputLanguage.resolve(setting: "en", transcript: transcript)), vocabulary)[0].content
+
+        var updates: [AIService.Update] = []
+        for try await update in service.summarize(
+            conversation: conversation, transcript: transcript, provider: provider, providerID: "fake",
+            model: "fake", language: "en", template: SummaryTemplate.builtIns[2], systemPrompt: custom) {
+            updates.append(update)
+        }
+
+        let statuses = updates.compactMap { update -> String? in
+            if case .status(let status) = update { status } else { nil }
+        }
+        let systems = provider.received.withLock { $0 }.map { $0.first { $0.role == .system }?.content ?? "" }
+        #expect(statuses.count == systems.count)
+        let maps = zip(statuses, systems).filter { $0.0.hasPrefix("Reading part") }.map(\.1)
+        let merges = zip(statuses, systems).filter { $0.0.hasPrefix("Merging notes") }.map(\.1)
+        #expect(maps.count > 1)
+        #expect(maps.allSatisfy { $0.hasSuffix(spelling) })
+        // The rounds before the last stay built-in: General, with the spelling line.
+        #expect(!merges.isEmpty)
+        #expect(merges.allSatisfy { $0 == general })
+        #expect(statuses.last == "Writing the summary…")
+        #expect(systems.last == custom)
+        let versions = Conversation.readSummaryVersions(from: conversation.folder)
+        #expect(versions.map(\.template) == [SummaryTemplate.customPromptID])
+    }
+
+    @Test
     func cancelledLocalJobSavesNothingAndUnloadsBeforeReleasingTheGate() async throws {
         let conversation = try makeConversation()
         defer { try? FileManager.default.removeItem(at: conversation.folder) }

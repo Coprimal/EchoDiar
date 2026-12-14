@@ -67,6 +67,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var chatLength: AnswerLength
     /// Length of catch-ups and of answers in the Chat tab while recording.
     public var catchUpLength: AnswerLength
+    /// The user's own system prompts, one per AI feature, each replacing the built-in one while on.
+    public var customPrompts: CustomPrompts
     /// Summary language: "auto" (the transcript's dominant language), "en", "fr", "vi" or another BCP-47 code.
     public var summaryLanguage: String
     /// Earlier chat messages sent with each question; 0 = the whole chat.
@@ -237,6 +239,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         savedPrompts: [SavedPrompt] = [],
         chatLength: AnswerLength = .concise,
         catchUpLength: AnswerLength = .concise,
+        customPrompts: CustomPrompts = CustomPrompts(),
         summaryLanguage: String = "auto",
         chatContextMessages: Int = 10,
         ragEnabled: Bool = false,
@@ -332,6 +335,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.savedPrompts = savedPrompts
         self.chatLength = chatLength
         self.catchUpLength = catchUpLength
+        self.customPrompts = customPrompts
         self.summaryLanguage = summaryLanguage
         self.chatContextMessages = chatContextMessages
         self.ragEnabled = ragEnabled
@@ -419,7 +423,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case cloudSTTConfirmed, defaultAIProviderID, defaultAIModel, summaryLanguage, chatContextMessages
         case summaryAIProviderID, summaryAIModel, chatAIProviderID, chatAIModel
         case catchUpProviderID, catchUpModel, catchUpFromStart, summaryLength, chatLength, catchUpLength
-        case summaryTemplates, defaultSummaryTemplateID, savedPrompts
+        case summaryTemplates, defaultSummaryTemplateID, savedPrompts, customPrompts
         case ragEnabled, embeddingModelID, embeddingAPIModel, cloudEmbeddingConfirmed
         case micDeviceUID, meetingDetection, perAppBehavior, pillPositions, showPill, hidePillWhenAppActive
         case showPillInScreenCaptures, attachPillToWindow, pillWindowOffset, pillSize, endMonitor, routeChangeBehavior
@@ -477,6 +481,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         savedPrompts = try container.decodeIfPresent([SavedPrompt].self, forKey: .savedPrompts) ?? []
         chatLength = try container.decodeIfPresent(AnswerLength.self, forKey: .chatLength) ?? .concise
         catchUpLength = try container.decodeIfPresent(AnswerLength.self, forKey: .catchUpLength) ?? .concise
+        customPrompts = try container.decodeIfPresent(CustomPrompts.self, forKey: .customPrompts) ?? CustomPrompts()
         summaryLanguage = try container.decodeIfPresent(String.self, forKey: .summaryLanguage) ?? "auto"
         chatContextMessages = try container.decodeIfPresent(Int.self, forKey: .chatContextMessages) ?? 10
         ragEnabled = try container.decodeIfPresent(Bool.self, forKey: .ragEnabled) ?? false
@@ -801,6 +806,81 @@ public struct SavedPrompt: Codable, Hashable, Sendable, Identifiable {
         self.id = id
         self.name = name
         self.prompt = prompt
+    }
+}
+
+/// The user's own system prompt for one AI feature, kept in `AppSettings.customPrompts` as `{"isOn", "text"}` (the
+/// Windows twin uses the same JSON names). A missing or null key reads as off / empty.
+public struct CustomPrompt: Codable, Equatable, Sendable {
+    /// The longest prompt sent, in UTF-8 bytes (about 1,000 tokens): more would overflow a 4,096-token model's final
+    /// summary reduce.
+    public static let maxBytes = 4_000
+
+    public var isOn: Bool
+    public var text: String
+
+    public init(isOn: Bool = false, text: String = "") {
+        self.isOn = isOn
+        self.text = text
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        isOn = try container.decodeIfPresent(Bool.self, forKey: .isOn) ?? false
+        text = try container.decodeIfPresent(String.self, forKey: .text) ?? ""
+    }
+
+    /// The system message that replaces the built-in one: the trimmed text, cut to `maxBytes` UTF-8 bytes on a
+    /// Unicode scalar boundary (as the Windows twin cuts on a `Rune`); nil (the built-in prompt) when off or blank.
+    public var active: String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isOn, !trimmed.isEmpty else { return nil }
+        var bytes = 0
+        var end = trimmed.unicodeScalars.startIndex
+        for scalar in trimmed.unicodeScalars {
+            bytes += UTF8.width(scalar)
+            guard bytes <= Self.maxBytes else { break }
+            end = trimmed.unicodeScalars.index(after: end)
+        }
+        return String(trimmed.unicodeScalars[..<end])
+    }
+}
+
+/// The user's own system prompts, one per AI feature, kept in `AppSettings.customPrompts` as `{"summary", "chat",
+/// "catchUp", "liveChat", "library"}` (the Windows twin uses the same JSON names). A missing or null feature reads as
+/// off / empty.
+public struct CustomPrompts: Codable, Equatable, Sendable {
+    /// Summaries: the single pass and the final reduce of a long recording.
+    public var summary: CustomPrompt
+    /// Questions in the Chat tab, and the Chat tab's chips.
+    public var chat: CustomPrompt
+    public var catchUp: CustomPrompt
+    /// Questions in the Chat tab while recording.
+    public var liveChat: CustomPrompt
+    /// Library chat.
+    public var library: CustomPrompt
+
+    public init(
+        summary: CustomPrompt = CustomPrompt(),
+        chat: CustomPrompt = CustomPrompt(),
+        catchUp: CustomPrompt = CustomPrompt(),
+        liveChat: CustomPrompt = CustomPrompt(),
+        library: CustomPrompt = CustomPrompt()
+    ) {
+        self.summary = summary
+        self.chat = chat
+        self.catchUp = catchUp
+        self.liveChat = liveChat
+        self.library = library
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        summary = try container.decodeIfPresent(CustomPrompt.self, forKey: .summary) ?? CustomPrompt()
+        chat = try container.decodeIfPresent(CustomPrompt.self, forKey: .chat) ?? CustomPrompt()
+        catchUp = try container.decodeIfPresent(CustomPrompt.self, forKey: .catchUp) ?? CustomPrompt()
+        liveChat = try container.decodeIfPresent(CustomPrompt.self, forKey: .liveChat) ?? CustomPrompt()
+        library = try container.decodeIfPresent(CustomPrompt.self, forKey: .library) ?? CustomPrompt()
     }
 }
 
