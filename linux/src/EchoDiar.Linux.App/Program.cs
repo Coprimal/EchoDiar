@@ -12,6 +12,12 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+#if DEBUG
+        // Installs the GNOME Shell helper extension and exits (the trigger until Settings has its row, task 14.4): exit
+        // code 0 when it was installed and enabled, 1 otherwise. Run it inside the user's GNOME session.
+        if (args.Contains("--install-shell-helper"))
+            Environment.Exit(EchoDiar.Platform.SystemServices.ShellHelper.Install(Console.WriteLine) ? 0 : 1);
+#endif
         UseBundledVlc(args);
         var smoke = args.Contains("--smoke");
         if (smoke) LogFirstChanceExceptions();

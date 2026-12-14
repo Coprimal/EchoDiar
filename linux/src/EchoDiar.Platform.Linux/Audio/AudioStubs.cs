@@ -2,16 +2,11 @@ using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Settings;
 
-// Linux twins of windows/src/EchoDiar.Platform/Audio (AudioCompressor.cs is linked). Same public API; until each owner
-// task lands, queries report "unavailable" (false, empty, null) and starts or encodes fail the way their contract
-// documents, with a "not available on Linux yet" message. Nothing here throws on the startup path.
+// Linux twins of windows/src/EchoDiar.Platform/Audio (AudioCompressor.cs is linked; BrowserWindowTitle is real, in its
+// own file). Same public API; until each owner task lands, queries report "unavailable" (false, empty, null) and starts
+// or encodes fail the way their contract documents, with a "not available on Linux yet" message. Nothing here throws on
+// the startup path.
 namespace EchoDiar.Platform.Audio;
-
-// LINUX-STUB: 7.3
-public static class BrowserWindowTitle
-{
-    public static Task<string?> TitleAsync(AudioProcessGroup group) => Task.FromResult<string?>(null);
-}
 
 public sealed record DetectedMeeting(MeetingApp App, AudioProcessGroup Group, int Pid)
 {

@@ -1,0 +1,7 @@
+{
+  "uuid": "echodiar-helper@coprimal.dev",
+  "name": "EchoDiar Helper",
+  "description": "Gives the EchoDiar app the titles and geometry of open windows, the window under the pointer and global mouse clicks, over a private socket that only the running EchoDiar app can use.",
+  "shell-version": ["50"],
+  "version": 1
+}

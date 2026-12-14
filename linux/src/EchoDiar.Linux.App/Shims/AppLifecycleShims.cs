@@ -84,6 +84,9 @@ namespace Microsoft.Windows.AppLifecycle
             if (!ClaimName()) return new AppInstance(isCurrent: false) { Key = key };
             Current.Key = key;
             _ = Task.Run(EchoDiar.App.DesktopRegistration.RunAsync);
+#if DEBUG
+            EchoDiar.App.ShellHelperProbe.StartIfRequested(); // ECHODIAR_SHELL_PROBE=1, once this process owns the name
+#endif
             return Current;
         }
 

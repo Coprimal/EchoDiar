@@ -60,6 +60,9 @@
     <!-- ms-appx:///Assets/... and the Acknowledgements page's license text. -->
     <Content Include="$(AppSrc)Assets/**" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
     <Content Include="$(AppSrc)Licenses/ThirdPartyNotices.txt" Link="Licenses/ThirdPartyNotices.txt" />
+    <!-- The GNOME Shell helper extension, which ShellHelper.Install copies to the user's extensions folder. -->
+    <Content Include="../../gnome-extension/echodiar-helper@coprimal.dev/**"
+      Link="gnome-extension/echodiar-helper@coprimal.dev/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- Uno.Sdk's implicit global usings that WinUI does not have: they make AppInstance and FileAttributes ambiguous
