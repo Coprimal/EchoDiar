@@ -88,6 +88,19 @@ internal static class ProcStat
         return Parse(text);
     }
 
+    /// <summary>The parent PID, or null when the process is gone or its entry cannot be read or parsed. Never throws.</summary>
+    internal static int? ParentOf(int pid)
+    {
+        try
+        {
+            return Read(pid)?.ParentPid;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or FormatException or IOException or OverflowException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Parses a stat line. The command name (field 2) is in parentheses and may itself hold spaces and parentheses,
     /// so the fields are counted from its last <c>)</c>. Throws <see cref="FormatException"/>.

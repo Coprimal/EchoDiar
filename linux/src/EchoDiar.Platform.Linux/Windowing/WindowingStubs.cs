@@ -22,7 +22,10 @@ public static class PillWindowStyle
 
     public static bool Apply(nint hwnd) => false;
 
-    public static bool IsAlive(nint hwnd) => false;
+    // Not "report failure": FloatingPillController drops (without closing) a window that is not alive and makes a new
+    // one at every update, which leaked an X11 window per tick until the X server refused clients (5.4). The handle is
+    // the AppWindow id stand-in, never reused, so a non-zero one is alive until the controller drops it.
+    public static bool IsAlive(nint hwnd) => hwnd != 0;
 
     public static nint ForegroundWindow() => 0;
 

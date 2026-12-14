@@ -7,8 +7,12 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/EchoDiar.Linux.App/EchoDiar.Linux.App.csproj" />
+    <Project Path="src/EchoDiar.Linux.Core/EchoDiar.Linux.Core.csproj" />
     <Project Path="src/EchoDiar.Linux.Mcp/EchoDiar.Linux.Mcp.csproj" />
     <Project Path="src/EchoDiar.Platform.Linux/EchoDiar.Platform.Linux.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EchoDiar.Linux.Tests/EchoDiar.Linux.Tests.csproj" />
   </Folder>
   <Folder Name="/ThirdParty/">
     <Project Path="ThirdParty/CommunityToolkit.SettingsControls/CommunityToolkit.SettingsControls.csproj" />

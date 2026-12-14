@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure Linux logic for EchoDiar.Platform.Linux: plain net10.0, no Uno, no native dependencies, so it is unit
+       tested on the Mac (linux/tests/EchoDiar.Linux.Tests). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>EchoDiar.Linux.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

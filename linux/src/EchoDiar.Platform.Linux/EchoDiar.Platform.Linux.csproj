@@ -9,6 +9,8 @@
     <UnoSingleProject>true</UnoSingleProject>
     <AssemblyName>EchoDiar.Platform</AssemblyName>
     <RootNamespace>EchoDiar.Platform</RootNamespace>
+    <!-- libpulse P/Invoke (Interop/Pulse.cs): pointers and unmanaged callbacks. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Development-time packages built against Uno 6's assemblies (uno#24297); not wanted in the app. -->
     <UnoDisableHotDesign>true</UnoDisableHotDesign>
     <UnoDisableMCPSupport>true</UnoDisableMCPSupport>
@@ -30,5 +32,6 @@
   <ItemGroup>
     <ProjectReference Include="../../../windows/src/EchoDiar.Core/EchoDiar.Core.csproj" />
     <ProjectReference Include="../../../windows/src/EchoDiar.AI/EchoDiar.AI.csproj" />
+    <ProjectReference Include="../EchoDiar.Linux.Core/EchoDiar.Linux.Core.csproj" />
   </ItemGroup>
 </Project>
