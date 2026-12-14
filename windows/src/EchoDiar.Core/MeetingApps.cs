@@ -21,6 +21,14 @@ public static class MeetingApps
         new("Webex", ["ciscocollabhost.exe", "webexmta.exe"]),
         new("Discord", ["discord.exe"]),
         new("Skype", ["skype.exe"]),
+        // Mainland China. A child process with another exe is its own group (AudioProcessGrouping), so each app's
+        // meeting exe is listed with it: a meeting in that process counts for the app.
+        new("Tencent Meeting", ["wemeetapp.exe"]),
+        new("VooV Meeting", ["voovmeeting.exe"]),
+        new("WeCom", ["wxwork.exe", "wxworkweb.exe"]),
+        new("Feishu", ["feishu.exe", "feishumeeting.exe"]),
+        new("Lark", ["lark.exe", "larkmeeting.exe"]),
+        new("DingTalk", ["dingtalk.exe", "dingtalkmain.exe", "dingtalkmeeting.exe"]),
 
         new("Google Chrome", ["chrome.exe"], IsBrowser: true),
         new("Arc", ["arc.exe"], IsBrowser: true),

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A Brief summary length, below Concise: only the conclusions and the action items, one line each (macOS and Windows).
+- Meeting detection for Tencent Meeting (and VooV Meeting), WeCom, Feishu, Lark and DingTalk, so they can be recorded automatically too (macOS and Windows).
 
 ### Changed
 
