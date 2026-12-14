@@ -76,7 +76,11 @@ ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh amd64 smoke [<dir|.AppImage>
 - `setup`: installs the missing apt packages (machine-wide, as root) and the .NET SDK 10.0.402 into `/build/EchoDiar/dotnet` (as the build account), then syncs. Idempotent: a second run reports both as already installed. It does not create the build account; without it, it stops with `not ready`.
 - `sync`: copies this checkout into `/build/EchoDiar/src` (below).
 - `gate`: `dotnet build EchoDiar.Linux.slnx -warnaserror`, then `dotnet test` of each project under `linux/tests` (once it exists) and of `windows/tests/EchoDiar.Tests` with `Category!=Native&Category!=NativeLLM` (minus `KNOWN_LINUX_FAILURES`, empty today). Prints `UNO0001 <n>` as a trend number and ends with `LINUX GATE OK <arch>`. amd64 runs the tests with `-- xUnit.MaxParallelThreads=1`. Log: `$OUT/logs/gate-<arch>.log`.
-- `publish [--debug]`: a self-contained `dotnet publish` of the app (Release, or Debug with `--debug`) for `linux-arm64` or `linux-x64`, each in its own VM, copied back to `$OUT/publish/<rid>`. Prints that path.
+- `publish [--debug]`: a self-contained `dotnet publish` of the app (Release, or Debug with `--debug`) for `linux-arm64` or `linux-x64`, each in its own VM, copied back to `$OUT/publish/<rid>`. Next to the `EchoDiar` binary it puts the codecs, so the folder runs on a stock desktop with nothing installed:
+  - `ffmpeg`: BtbN's static 9.1 GPL build, pinned in `buildvm.sh` (URL of a month-end autobuild, which BtbN keeps two years, and the sha256 per arch), downloaded once into `/build/EchoDiar/cache` and checked on every publish.
+  - `vlc/`: libVLC 3.0.16 from the VM's Ubuntu 22.04 packages, made by `scripts/bundle-vlc.py`: `vlc/lib` holds only `libvlc*` and the `libvlc.so` symlink Uno probes, `vlc/lib/vlc/plugins` the plugins EchoDiar plays with, `vlc/deps` their library closure, found through `$ORIGIN` RUNPATHs only. At start the app restarts itself once with `vlc/lib` first on `LD_LIBRARY_PATH` (Program.cs). Uno's Windows libVLC (`libvlc/`) is never in the folder.
+
+  Prints the folder's path.
 - `smoke [<dir|.AppImage>]` (amd64 only): runs the app with `--smoke` under `dbus-run-session -- xvfb-run` (the Agent OS image has no systemd or session bus) and expects `smoke: main window shown`, then ends with `LINUX SMOKE OK amd64`. Without an argument it runs the VM's `/build/EchoDiar/publish/linux-x64` (publish amd64 first); a Mac folder or AppImage is copied in first (an AppImage runs with `APPIMAGE_EXTRACT_AND_RUN=1`, as there is no FUSE). Log: `$OUT/logs/smoke-amd64.log`.
 
 `OUT` is `/Volumes/Thi2TB/vmpal-build/EchoDiar` on the Mac (`incoming/`, `logs/`, `publish/`). Exit codes: `2` usage, `1` not ready, `75` lock held, `76` a Linux VM runs without a lock, `124` a VM command timed out. `ECHODIAR_GATE_TIMEOUT` sets the timeout of every VM command in seconds (default 1800).
@@ -95,7 +99,7 @@ Everything of this project inside each build VM lives in `/build/EchoDiar/`, own
   nuget/       NuGet package cache (NUGET_PACKAGES)
   artifacts/   build output of every dotnet call (--artifacts-path)
   home/        HOME and DOTNET_CLI_HOME of the build commands
-  cache/       XDG_CACHE_HOME (and dotnet-install.sh)
+  cache/       XDG_CACHE_HOME (and dotnet-install.sh, the pinned ffmpeg tarball)
   publish/     publish output per RID, before the copy back to $OUT/publish/
   src/         the synced sources
   spikes/      spike code copied in from $OUT/spikes (never committed)

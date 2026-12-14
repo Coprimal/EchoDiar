@@ -3,6 +3,9 @@
 
   <!-- Linux-only packages. -->
   <ItemGroup>
+    <!-- The version Uno.WinUI.MediaPlayer.X11 (UnoFeatures MediaPlayerElement) depends on: AudioPlayer and VideoProbe
+         share its LibVLCSharp assembly. Bump both together. -->
+    <PackageVersion Include="LibVLCSharp" Version="3.9.7.1" />
     <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
   </ItemGroup>
 </Project>

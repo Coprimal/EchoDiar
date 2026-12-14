@@ -1,3 +1,6 @@
+using System.Collections;
+using System.Runtime.InteropServices;
+using EchoDiar.Linux.Core.Media;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Uno.UI.Hosting;
@@ -9,6 +12,7 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        UseBundledVlc(args);
         var smoke = args.Contains("--smoke");
         if (smoke) LogFirstChanceExceptions();
         var host = UnoPlatformHostBuilder.Create()
@@ -17,6 +21,32 @@ internal static class Program
             .Build();
         host.Run();
     }
+
+    /// <summary>
+    /// With the libVLC bundle next to the app (<see cref="VlcBundle"/>) and its <c>vlc/lib</c> not yet on
+    /// <c>LD_LIBRARY_PATH</c>, replaces this process with itself (same pid, same arguments) with it first there: the
+    /// loader reads the variable only at start, before Uno's <c>dlopen("libvlc.so")</c> and LibVLCSharp need it. A failed
+    /// restart goes on without it (the system's libVLC, if any).
+    /// </summary>
+    private static void UseBundledVlc(string[] args)
+    {
+        var libraryPath = VlcBundle.LibraryPathToSet(
+            AppContext.BaseDirectory, Environment.GetEnvironmentVariable("LD_LIBRARY_PATH"), File.Exists);
+        // Only the app's own executable restarts as itself (not "dotnet EchoDiar.dll").
+        if (libraryPath is null || Environment.ProcessPath is not { } exe || Path.GetFileName(exe) != "EchoDiar") return;
+        var environment = Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
+            .Where(e => (string)e.Key != "LD_LIBRARY_PATH")
+            .Select(e => $"{e.Key}={e.Value}")
+            .Append($"LD_LIBRARY_PATH={libraryPath}")
+            .Append(null)
+            .ToArray();
+        string?[] argv = [exe, .. args, null];
+        execve(exe, argv, environment);
+        Console.Error.WriteLine($"EchoDiar: could not restart with the bundled libVLC (errno {Marshal.GetLastPInvokeError()})");
+    }
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int execve(string path, string?[] argv, string?[] envp);
 
     /// <summary>
     /// --smoke: every exception thrown, caught or not, on stderr with its first frames. A Release build has no

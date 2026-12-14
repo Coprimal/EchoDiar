@@ -4,7 +4,8 @@
 #   buildvm.sh <arm64|amd64> setup             apt packages + .NET SDK (idempotent), then sync
 #   buildvm.sh <arm64|amd64> sync              copy this checkout into /build/EchoDiar/src
 #   buildvm.sh <arm64|amd64> gate              sync, build linux/EchoDiar.Linux.slnx, run the tests
-#   buildvm.sh <arm64|amd64> publish [--debug] sync, self-contained publish, copy back to $OUT/publish/<rid>
+#   buildvm.sh <arm64|amd64> publish [--debug] sync, self-contained publish with the pinned ffmpeg and the libVLC
+#                                               bundle next to the app, copy back to $OUT/publish/<rid>
 #   buildvm.sh amd64 smoke [<dir|.AppImage>]   run the app with --smoke under xvfb (amd64 only)
 #
 # VM ids come from the registry linux-vms.conf (ECHODIAR_LINUX_VMS_CONF overrides its path). The
@@ -27,6 +28,9 @@ APP_PROJECT=linux/src/EchoDiar.Linux.App/EchoDiar.Linux.App.csproj
 APP_TFM=net10.0-desktop
 APP_EXE=EchoDiar
 TEST_FILTER='Category!=Native&Category!=NativeLLM'
+# The static ffmpeg bundled next to the app (spikes/decisions.md 1.5): BtbN's 9.1 GPL build from a month-end
+# autobuild, which BtbN keeps for two years (daily builds only 14 days). Asset name and sha256 per arch below.
+FFMPEG_RELEASE=https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45
 # Windows tests that fail on Linux, by FullyQualifiedName (baseline from spikes/decisions.md 1.0).
 KNOWN_LINUX_FAILURES=()
 # apt packages (phase 1 task 1.0 list, plus the libVLC packages spike 1.9 added).
@@ -83,8 +87,16 @@ MODE="${2:-}"
 [[ $# -ge 2 ]] || usage
 shift 2
 case "$ARCH" in
-  arm64) ROLE=build-arm64 RID=linux-arm64 ;;
-  amd64) ROLE=build-amd64 RID=linux-x64 ;;
+  arm64)
+    ROLE=build-arm64 RID=linux-arm64
+    FFMPEG_ASSET=ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-9.1
+    FFMPEG_SHA256=4d1269102e02fc809d6564c8c914b955e8210c7cda4a0ae6abaa8601a6388c0f
+    ;;
+  amd64)
+    ROLE=build-amd64 RID=linux-x64
+    FFMPEG_ASSET=ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1
+    FFMPEG_SHA256=1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173
+    ;;
   *) usage ;;
 esac
 CONFIG=Release
@@ -219,6 +231,27 @@ dotnet test windows/tests/EchoDiar.Tests/EchoDiar.Tests.csproj --filter $(printf
   echo "LINUX GATE OK $ARCH"
 }
 
+# codecs_script: the VM script that puts the codecs next to the published app ($ROOT/publish/$RID): the pinned ffmpeg
+# (downloaded once into $ROOT/cache, checked against its sha256 on every use) and the libVLC bundle built from the
+# VM's packages by linux/scripts/bundle-vlc.py. The Windows libVLC (libvlc/) must not be there.
+codecs_script() {
+  local dir="$ROOT/publish/$RID" tarball="$ROOT/cache/$FFMPEG_ASSET.tar.xz"
+  cat <<EOF
+if ! echo '$FFMPEG_SHA256  $tarball' | sha256sum --check --status 2>/dev/null; then
+  echo 'ffmpeg: downloading $FFMPEG_ASSET'
+  curl -fsSL -o '$tarball.part' '$FFMPEG_RELEASE/$FFMPEG_ASSET.tar.xz'
+  echo '$FFMPEG_SHA256  $tarball.part' | sha256sum --check --quiet
+  mv '$tarball.part' '$tarball'
+fi
+tar -xJf '$tarball' -C $ROOT/cache '$FFMPEG_ASSET/bin/ffmpeg'
+install -m 755 '$ROOT/cache/$FFMPEG_ASSET/bin/ffmpeg' $dir/ffmpeg
+echo "ffmpeg: \$($dir/ffmpeg -hide_banner -version | head -n 1)"
+if [ -e $dir/libvlc ]; then echo 'publish: dropping the Windows libVLC (libvlc/)'; rm -rf $dir/libvlc; fi
+python3 -I $ROOT/src/linux/scripts/bundle-vlc.py $dir/vlc
+echo "vlc: \$(du -sh $dir/vlc | cut -f1), \$(find $dir/vlc -name '*_plugin.so' | wc -l) plugins"
+EOF
+}
+
 do_publish() {
   do_sync
   vm_build "$NOT_ROOT
@@ -227,6 +260,7 @@ find $ROOT/publish/$RID -mindepth 1 -delete
 cd $ROOT/src
 dotnet publish $APP_PROJECT -c $CONFIG -f $APP_TFM -r $RID --self-contained true \
   --artifacts-path $ROOT/artifacts -o $ROOT/publish/$RID -nologo -v:minimal
+$(codecs_script)
 tar -C $ROOT/publish -cf $ROOT/publish/$RID.tar $RID"
   vmpal cp "$VM:$ROOT/publish/$RID.tar" "$OUT/incoming/$RID.tar" >/dev/null
   rm -rf -- "${OUT:?}/publish/${RID:?}"

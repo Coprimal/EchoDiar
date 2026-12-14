@@ -26,6 +26,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- AudioPlayer and VideoProbe (libVLC, spike 1.9). -->
+    <PackageReference Include="LibVLCSharp" />
     <PackageReference Include="Tmds.DBus.Protocol" />
   </ItemGroup>
 
