@@ -201,6 +201,8 @@ public static partial class Loc
         "Both",
         "Both voices in both ears",
         "Brazilian Portuguese",
+        "Brief",
+        "Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.",
         "Browse models",
         "Built in",
         "CLIs",

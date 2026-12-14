@@ -602,6 +602,14 @@
     <value>Tiếng Bồ Đào Nha (Brazil)</value>
     <comment>Brazilian Portuguese</comment>
   </data>
+  <data name="Brief" xml:space="preserve">
+    <value>Rất ngắn</value>
+    <comment>Brief</comment>
+  </data>
+  <data name="BriefOnlyTheConclusionsAndActionItemsConciseTheMainPointsWit" xml:space="preserve">
+    <value>Rất ngắn: chỉ có kết luận và việc cần làm. Ngắn gọn: các ý chính, kèm mọi quyết định và việc cần làm.</value>
+    <comment>Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.</comment>
+  </data>
   <data name="BrowseModels" xml:space="preserve">
     <value>Duyệt mô hình</value>
     <comment>Browse models</comment>

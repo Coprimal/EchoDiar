@@ -78,10 +78,11 @@ struct AISettingsView: View {
                 caption: "Used for new summaries. The model menu in the Summary tab changes it too.")
             providersLink
             Picker(selection: model.setting(\.summaryLength)) {
+                Text("Brief").tag(AnswerLength.brief)
                 lengthOptions
             } label: {
                 Text("Summary length")
-                Text("Concise: the main points, with every decision and action item.")
+                Text("Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.")
             }
             defaultTemplatePicker
             languagePicker
@@ -219,7 +220,7 @@ struct AISettingsView: View {
         AIProvidersLinkRow(model: model, caption: "Add or change the providers whose models are listed here.")
     }
 
-    /// The options of an `AnswerLength` picker.
+    /// The Concise and Full options of an `AnswerLength` picker; the summary picker adds Brief before them.
     @ViewBuilder private var lengthOptions: some View {
         Text("Concise").tag(AnswerLength.concise)
         Text("Full").tag(AnswerLength.full)

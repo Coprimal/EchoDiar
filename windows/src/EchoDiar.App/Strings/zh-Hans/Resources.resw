@@ -602,6 +602,14 @@
     <value>葡萄牙语（巴西）</value>
     <comment>Brazilian Portuguese</comment>
   </data>
+  <data name="Brief" xml:space="preserve">
+    <value>极简</value>
+    <comment>Brief</comment>
+  </data>
+  <data name="BriefOnlyTheConclusionsAndActionItemsConciseTheMainPointsWit" xml:space="preserve">
+    <value>极简：仅保留结论和待办事项。简洁：主要要点，并保留每项决定和待办事项。</value>
+    <comment>Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.</comment>
+  </data>
   <data name="BrowseModels" xml:space="preserve">
     <value>浏览模型</value>
     <comment>Browse models</comment>

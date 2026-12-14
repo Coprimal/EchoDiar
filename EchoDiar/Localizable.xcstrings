@@ -5326,6 +5326,62 @@
         }
       }
     },
+    "Brief" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breve"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bref"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rất ngắn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "极简"
+          }
+        }
+      }
+    },
+    "Brief: only the conclusions and action items. Concise: the main points, with every decision and action item." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breve: solo las conclusiones y las tareas pendientes. Conciso: los puntos principales, con cada decisión y tarea pendiente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bref : uniquement les conclusions et les actions à mener. Concis : les points principaux, avec chaque décision et chaque action à mener."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rất ngắn: chỉ có kết luận và việc cần làm. Ngắn gọn: các ý chính, kèm mọi quyết định và việc cần làm."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "极简：仅保留结论和待办事项。简洁：主要要点，并保留每项决定和待办事项。"
+          }
+        }
+      }
+    },
     "Browse models" : {
       "localizations" : {
         "es" : {
@@ -6928,6 +6984,7 @@
       }
     },
     "Concise: the main points, with every decision and action item." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {

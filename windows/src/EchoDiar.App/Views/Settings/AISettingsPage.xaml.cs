@@ -46,7 +46,7 @@ public sealed partial class AISettingsPage : UserControl
         new("Answer length", ["chat", "concise", "full", "short", "detail", "verbose"], ChatTab),
         new("AI answer language", ["language", "output language", "answers", "summaries"], ChatTab),
         new("Summary model", ["summary", "summaries", "LLM", "default model"], SummaryTab),
-        new("Summary length", ["summary", "concise", "full", "short", "detail", "verbose"], SummaryTab),
+        new("Summary length", ["summary", "brief", "concise", "full", "short", "detail", "verbose"], SummaryTab),
         new("Default template", ["template", "templates", "summary", "sections", "meeting type"], SummaryTab),
         new("Your templates",
             ["template", "templates", "custom template", "add template", "edit template", "instructions", "summary"],
@@ -80,6 +80,9 @@ public sealed partial class AISettingsPage : UserControl
 
     /// <summary>Each language box's codes as listed, rebuilt only when these change.</summary>
     private readonly Dictionary<ComboBox, List<string>> _languageCodes = [];
+
+    /// <summary>Each length box's values as listed.</summary>
+    private readonly Dictionary<ComboBox, AnswerLength[]> _lengthValues = [];
     private List<int> _chatContextValues = [];
 
     /// <summary>The catch-up pickers' values as listed ("" = Automatic) and their titles, rebuilt only when these change.</summary>
@@ -147,9 +150,12 @@ public sealed partial class AISettingsPage : UserControl
             if (_syncing || index < 0 || index >= _catchUpModels.Count || _catchUpModels[index] == _providers.CatchUpModel) return;
             _providers.CatchUpModel = _catchUpModels[index];
         };
-        SetUpLengthCombo(ChatLengthCombo, () => _providers.ChatLength, value => _providers.ChatLength = value);
-        SetUpLengthCombo(SummaryLengthCombo, () => _providers.SummaryLength, value => _providers.SummaryLength = value);
-        SetUpLengthCombo(CatchUpLengthCombo, () => _providers.CatchUpLength, value => _providers.CatchUpLength = value);
+        SetUpLengthCombo(ChatLengthCombo, [AnswerLength.Concise, AnswerLength.Full],
+            () => _providers.ChatLength, value => _providers.ChatLength = value);
+        SetUpLengthCombo(SummaryLengthCombo, [AnswerLength.Brief, AnswerLength.Concise, AnswerLength.Full],
+            () => _providers.SummaryLength, value => _providers.SummaryLength = value);
+        SetUpLengthCombo(CatchUpLengthCombo, [AnswerLength.Concise, AnswerLength.Full],
+            () => _providers.CatchUpLength, value => _providers.CatchUpLength = value);
         CatchUpFromStartToggle.Toggled += (_, _) =>
         {
             if (_syncing || CatchUpFromStartToggle.IsOn == _providers.CatchUpFromStart) return;
@@ -229,11 +235,11 @@ public sealed partial class AISettingsPage : UserControl
             RefreshLanguages(SummaryLanguageCombo);
             RefreshChatContext();
             RefreshPromptRows();
-            ChatLengthCombo.SelectedIndex = (int)_providers.ChatLength;
-            SummaryLengthCombo.SelectedIndex = (int)_providers.SummaryLength;
+            RefreshLength(ChatLengthCombo, _providers.ChatLength);
+            RefreshLength(SummaryLengthCombo, _providers.SummaryLength);
             RefreshDefaultTemplate();
             RefreshTemplateRows();
-            CatchUpLengthCombo.SelectedIndex = (int)_providers.CatchUpLength;
+            RefreshLength(CatchUpLengthCombo, _providers.CatchUpLength);
             RefreshCatchUp();
         }
         finally
@@ -270,19 +276,38 @@ public sealed partial class AISettingsPage : UserControl
     }
 
     /// <summary>
-    /// An <see cref="AnswerLength"/> picker: Concise, Full, in the enum's order (macOS <c>lengthOptions</c>); a pick
-    /// other than <paramref name="current"/> goes to <paramref name="pick"/>.
+    /// An <see cref="AnswerLength"/> picker listing <paramref name="values"/> in order (macOS: Brief, then
+    /// <c>lengthOptions</c> Concise, Full, for the summary picker only); a pick other than <paramref name="current"/>
+    /// goes to <paramref name="pick"/>.
     /// </summary>
-    private void SetUpLengthCombo(ComboBox combo, Func<AnswerLength> current, Action<AnswerLength> pick)
+    private void SetUpLengthCombo(ComboBox combo, AnswerLength[] values, Func<AnswerLength> current,
+        Action<AnswerLength> pick)
     {
-        combo.Items.Add(Loc.T("Concise"));
-        combo.Items.Add(Loc.T("Full"));
+        _lengthValues[combo] = values;
+        foreach (var value in values) combo.Items.Add(LengthTitle(value));
         combo.SelectionChanged += (_, _) =>
         {
-            if (_syncing || combo.SelectedIndex < 0 || (AnswerLength)combo.SelectedIndex == current()) return;
-            pick((AnswerLength)combo.SelectedIndex);
+            var index = combo.SelectedIndex;
+            if (_syncing || index < 0 || index >= values.Length || values[index] == current()) return;
+            pick(values[index]);
         };
     }
+
+    /// <summary>Selects <paramref name="value"/>, or Concise when the box does not list it (a hand-edited value).</summary>
+    private void RefreshLength(ComboBox combo, AnswerLength value)
+    {
+        var values = _lengthValues[combo];
+        var index = Array.IndexOf(values, value);
+        combo.SelectedIndex = index >= 0 ? index : Array.IndexOf(values, AnswerLength.Concise);
+    }
+
+    /// <summary>Literal <c>Loc.T</c> calls, so the strings check sees each title.</summary>
+    private static string LengthTitle(AnswerLength value) => value switch
+    {
+        AnswerLength.Brief => Loc.T("Brief"),
+        AnswerLength.Full => Loc.T("Full"),
+        _ => Loc.T("Concise"),
+    };
 
     /// <summary>The offered sizes, the whole chat, plus a hand-edited value (macOS <c>chatSection</c>).</summary>
     private void RefreshChatContext()

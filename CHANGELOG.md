@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A Brief summary length, below Concise: only the conclusions and the action items, one line each (macOS and Windows).
+
+### Changed
+
+- Concise summaries are shorter: at most 3 key points, one short sentence each (macOS and Windows).
+
 ## [1.8.5] - 2026-12-13
 
 ### Added

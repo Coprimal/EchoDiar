@@ -143,7 +143,7 @@
                             <Button x:Name="SummaryProvidersButton" Content="{local:T Text='Open AI Providers'}" />
                         </controls:SettingsCard>
                         <controls:SettingsCard
-                            Description="{local:T Text='Concise: the main points, with every decision and action item.'}"
+                            Description="{local:T Text='Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.'}"
                             Header="{local:T Text='Summary length'}"
                             Tag="Summary length">
                             <ComboBox

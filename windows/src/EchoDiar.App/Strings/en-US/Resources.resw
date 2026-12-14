@@ -626,6 +626,14 @@
     <value>Brazilian Portuguese</value>
     <comment>Brazilian Portuguese</comment>
   </data>
+  <data name="Brief" xml:space="preserve">
+    <value>Brief</value>
+    <comment>Brief</comment>
+  </data>
+  <data name="BriefOnlyTheConclusionsAndActionItemsConciseTheMainPointsWit" xml:space="preserve">
+    <value>Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.</value>
+    <comment>Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.</comment>
+  </data>
   <data name="BrowseModels" xml:space="preserve">
     <value>Browse models</value>
     <comment>Browse models</comment>

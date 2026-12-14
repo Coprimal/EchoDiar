@@ -226,7 +226,7 @@ struct SettingsSearchItem: Identifiable {
               tab: .aiSettings, subTab: "chat"),
         .init(title: "Summary model", keywords: ["summary", "summaries", "LLM", "default model"],
               tab: .aiSettings, subTab: "summary"),
-        .init(title: "Summary length", keywords: ["summary", "concise", "full", "short", "detail", "verbose"],
+        .init(title: "Summary length", keywords: ["summary", "brief", "concise", "full", "short", "detail", "verbose"],
               tab: .aiSettings, subTab: "summary"),
         .init(title: "Default template", keywords: ["template", "templates", "summary", "sections", "meeting type"],
               tab: .aiSettings, subTab: "summary"),
