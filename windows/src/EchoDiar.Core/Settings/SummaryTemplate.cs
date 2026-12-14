@@ -17,6 +17,11 @@ public sealed record SummaryTemplate
     public const string InterviewID = "interview";
     public const string SalesCallID = "sales-call";
     public const string LectureID = "lecture";
+    /// <summary>
+    /// Saved with a summary written with the user's own summary prompt (<see cref="AppSettings.CustomPrompts"/>). Not a
+    /// template: <see cref="Resolve"/> reads it as General.
+    /// </summary>
+    public const string CustomPromptID = "custom-prompt";
 
     /// <summary>
     /// The built-in templates, General first. Their English names are placeholders: the app shows localized names.

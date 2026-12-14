@@ -85,6 +85,8 @@ public sealed class SettingsTests : IDisposable
     [Theory]
     [InlineData("""{"version":1}""")]
     [InlineData("{}")]
+    [InlineData("""{"customPrompts":null}""")]
+    [InlineData("""{"customPrompts":{"chat":null}}""")]
     public void EmptyJsonGivesTheDefaults(string json)
     {
         File.WriteAllText(_store.FilePath, json);
@@ -139,6 +141,38 @@ public sealed class SettingsTests : IDisposable
 
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(Json(settings))![key]),
             $"{key}: {JsonNode.Parse(Json(settings))![key]?.ToJsonString()}");
+    }
+
+    // Off or blank is the built-in prompt; the text is trimmed and cut to 4,000 UTF-8 bytes without splitting a Rune.
+    // Same inputs as macOS SettingsStoreTests.customPromptActiveTrimsAndCaps.
+    [Fact]
+    public void CustomPromptActiveTrimsAndCaps()
+    {
+        Assert.Null(new CustomPrompt { IsOn = false, Text = "Hello" }.Active);
+        Assert.Null(new CustomPrompt { IsOn = true, Text = " \n\t " }.Active);
+        Assert.Equal("Hello", new CustomPrompt { IsOn = true, Text = "  Hello\n" }.Active);
+        var cut = new CustomPrompt { IsOn = true, Text = new string('é', 1_999) + "😀" + "tail" }.Active;
+        Assert.Equal(new string('é', 1_999), cut);
+        Assert.Equal(3_998, Encoding.UTF8.GetByteCount(cut!));
+        var ascii = new string('a', CustomPrompt.MaxBytes);
+        Assert.Equal(ascii, new CustomPrompt { IsOn = true, Text = ascii }.Active);
+    }
+
+    [Fact]
+    public void CustomPromptMissingTextReadsEmptyAndActiveIsNeverWritten()
+    {
+        File.WriteAllText(_store.FilePath, """{"customPrompts":{"summary":{"isOn":true}}}""");
+
+        var loaded = _store.Load();
+        Assert.Equal(new CustomPrompts { Summary = new CustomPrompt { IsOn = true, Text = "" } }, loaded.CustomPrompts);
+        Assert.Empty(loaded.Extra);
+
+        var chat = new CustomPrompt { IsOn = true, Text = " Hi " };
+        _store.Save(loaded with { CustomPrompts = loaded.CustomPrompts with { Chat = chat } });
+        var written = JsonNode.Parse(File.ReadAllBytes(_store.FilePath))!["customPrompts"]!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"isOn":true,"text":" Hi "}"""), written["chat"]),
+            written["chat"]?.ToJsonString());
+        Assert.Equal("Hi", _store.Load().CustomPrompts.Chat.Active);
     }
 
     [Fact]
@@ -504,6 +538,9 @@ public sealed class SettingsTests : IDisposable
           "catchUpProviderID": "", "catchUpModel": "", "catchUpFromStart": false,
           "summaryLength": "concise", "summaryTemplates": [], "defaultSummaryTemplateID": "general", "savedPrompts": [],
           "chatLength": "concise", "catchUpLength": "concise",
+          "customPrompts": {"summary": {"isOn": false, "text": ""}, "chat": {"isOn": false, "text": ""},
+                            "catchUp": {"isOn": false, "text": ""}, "liveChat": {"isOn": false, "text": ""},
+                            "library": {"isOn": false, "text": ""}},
           "summaryLanguage": "auto", "chatContextMessages": 10, "ragEnabled": false,
           "embeddingModelID": "gguf-qwen3-embedding-0.6b", "embeddingAPIModel": "", "cloudEmbeddingConfirmed": [],
           "meetingDetection": true, "perAppBehavior": {}, "pillPositions": {}, "showPill": true,
