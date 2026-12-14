@@ -41,7 +41,7 @@ public static partial class PosterFrame
         var relative = at - start;
         return new FfmpegCommand()
             .Options("-noaccurate_seek", "-ss", Seconds(start))
-            .Input(videoPath)
+            .Input(videoPath, FfmpegFormats.Video)
             .Options("-map", "0:v:0", "-vf",
                 $"trim=end={Seconds(relative + Tail)},showinfo=checksum=0,select=lte(t\\,{Seconds(relative)})",
                 "-fps_mode", "passthrough", "-c:v", "bmp", "-f", "image2", "-update", "1")

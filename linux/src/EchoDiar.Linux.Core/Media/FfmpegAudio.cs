@@ -9,11 +9,11 @@ namespace EchoDiar.Linux.Core.Media;
 public static class FfmpegAudio
 {
     /// <summary>
-    /// Decodes the first audio stream of <paramref name="path"/> (any container ffmpeg reads; an mp4's video is
-    /// ignored) to standard output as a 32-bit float WAV stream at the file's own rate and channels.
+    /// Decodes the first audio stream of <paramref name="path"/> (any container of <see cref="FfmpegFormats.Audio"/>; an
+    /// mp4's video is ignored) to standard output as a 32-bit float WAV stream at the file's own rate and channels.
     /// </summary>
     public static FfmpegCommand Decode(string path) =>
-        new FfmpegCommand().Options(FfmpegLog.Options).Input(path)
+        new FfmpegCommand().Options(FfmpegLog.Options).Input(path, FfmpegFormats.Audio)
             .Options("-map", "0:a:0", "-c:a", "pcm_f32le", "-f", "wav").OutputPipe();
 
     /// <summary>
@@ -27,7 +27,7 @@ public static class FfmpegAudio
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channels);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(kbps);
         return new FfmpegCommand().Options(FfmpegLog.Options)
-            .Options("-f", "s16le", "-ar", Number(sampleRate), "-ac", Number(channels)).InputPipe()
+            .Options("-ar", Number(sampleRate), "-ac", Number(channels)).InputPipe("s16le")
             .Options("-map", "0:a", "-c:a", "aac", "-profile:a", "aac_low", "-b:a", $"{Number(kbps)}k", "-f", "ipod")
             .Output(destination);
     }

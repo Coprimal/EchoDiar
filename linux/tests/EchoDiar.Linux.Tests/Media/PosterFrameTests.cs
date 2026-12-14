@@ -5,7 +5,8 @@ namespace EchoDiar.Linux.Tests.Media;
 
 // Guards the video pane's poster (6.4 D): the frame shown at a position is the latest at or before it, so a seek into a
 // stretch without frames shows the frame before it, never a later one; the times must reach ffmpeg with a dot in any
-// culture (a comma splits its filter graph); and the poster must cover libVLC only where libVLC shows nothing right.
+// culture (a comma splits its filter graph); the video may only be opened as a QuickTime/MP4 file (no playlist or concat
+// list that reads other files); and the poster must cover libVLC only where libVLC shows nothing right.
 public sealed class PosterFrameTests
 {
     private const string Video = "/home/me/Conversations/a/video.mp4";
@@ -16,7 +17,9 @@ public sealed class PosterFrameTests
     {
         var arguments = PosterFrame.Command(Video, TimeSpan.FromSeconds(20), Output).Arguments;
 
-        Assert.Equal(["-noaccurate_seek", "-ss", "18", "-i", Video], arguments.Skip(Index(arguments, "-noaccurate_seek")).Take(5));
+        Assert.Equal(["-noaccurate_seek", "-ss", "18", "-protocol_whitelist", "file", "-format_whitelist",
+            "mov,mp4,m4a,3gp,3g2,mj2", "-i", Video], arguments.Skip(Index(arguments, "-noaccurate_seek")).Take(9));
+        Assert.Single(arguments, "-i");
         Assert.Equal("trim=end=2.25,showinfo=checksum=0,select=lte(t\\,2)", After(arguments, "-vf"));
         Assert.Equal("1", After(arguments, "-update"));
         Assert.Equal("bmp", After(arguments, "-c:v"));

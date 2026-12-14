@@ -41,10 +41,27 @@ public sealed class FfmpegLocator(string baseDirectory, string? pathVariable, Fu
 }
 
 /// <summary>
+/// The demuxers (ffmpeg's <c>-format_whitelist</c>) an input may be opened with: real containers only, never a playlist
+/// or reference format (hls, concat, dash, image2, ...) whose file names other local files or URLs for ffmpeg to open.
+/// A demuxer matches when any of its comma-separated names is listed (<c>mov</c> is the whole
+/// <c>mov,mp4,m4a,3gp,3g2,mj2</c> demuxer; all its names are listed to make that plain).
+/// </summary>
+public static class FfmpegFormats
+{
+    /// <summary>What <c>FfmpegAudio.Decode</c> reads: imports (mp3, m4a, wav) and the library's audio and video files.</summary>
+    public const string Audio = "mov,mp4,m4a,3gp,3g2,mj2,wav,mp3,caf,aac,flac,ogg,matroska,webm";
+
+    /// <summary>What <c>PosterFrame</c> reads: the library's screen recordings (mp4, mov).</summary>
+    public const string Video = "mov,mp4,m4a,3gp,3g2,mj2";
+}
+
+/// <summary>
 /// One ffmpeg argv, built as a list and started without a shell (<see cref="ProcessStartInfo.ArgumentList"/>). File
 /// paths go through <see cref="Input"/> and <see cref="Output"/>, which make them absolute, so a name like <c>-y.wav</c>
-/// or <c>pipe:1</c> is never read as an option or a protocol. <see cref="Options"/> takes the code's own option tokens
-/// only, never a path or user text. Running, redirects and cancellation belong to the caller.
+/// or <c>pipe:1</c> is never read as an option or a protocol. Each input is restricted to one protocol and the
+/// demuxers it names (<see cref="FfmpegFormats"/>), so a crafted file (a playlist or concat list under an audio name)
+/// cannot make ffmpeg open other files or URLs. <see cref="Options"/> takes the code's own option tokens only, never a
+/// path or user text. Running, redirects and cancellation belong to the caller.
 /// </summary>
 public sealed class FfmpegCommand
 {
@@ -59,11 +76,17 @@ public sealed class FfmpegCommand
         return this;
     }
 
-    /// <summary>Reads the file at <paramref name="path"/> (a FIFO too).</summary>
-    public FfmpegCommand Input(string path) => Options("-i", FilePath(path));
+    /// <summary>
+    /// Reads the file at <paramref name="path"/> (a FIFO too) with one of the demuxers in <paramref name="formats"/>
+    /// (<see cref="FfmpegFormats"/>), opening nothing but local files. The whitelists are per-input options: they apply
+    /// to the <c>-i</c> they precede only.
+    /// </summary>
+    public FfmpegCommand Input(string path, string formats) =>
+        Options("-protocol_whitelist", "file", "-format_whitelist", formats, "-i", FilePath(path));
 
-    /// <summary>Reads standard input.</summary>
-    public FfmpegCommand InputPipe() => Options("-i", "pipe:0");
+    /// <summary>Reads standard input as raw <paramref name="format"/> (e.g. <c>s16le</c>), opening nothing else.</summary>
+    public FfmpegCommand InputPipe(string format) =>
+        Options("-protocol_whitelist", "pipe", "-format_whitelist", format, "-f", format, "-i", "pipe:0");
 
     /// <summary>Writes the file at <paramref name="path"/>, replacing it.</summary>
     public FfmpegCommand Output(string path) => Options(FilePath(path));

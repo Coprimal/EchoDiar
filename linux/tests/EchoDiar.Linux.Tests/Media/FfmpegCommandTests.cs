@@ -16,7 +16,7 @@ public sealed class FfmpegCommandTests
     [InlineData("concat:a.wav|b.wav")]
     public void AFilePathStaysOneRootedArgumentInEitherPosition(string path)
     {
-        var info = new FfmpegCommand().Input(path).Output(path).StartInfo(Ffmpeg);
+        var info = new FfmpegCommand().Input(path, FfmpegFormats.Audio).Output(path).StartInfo(Ffmpeg);
 
         Assert.False(info.UseShellExecute);
         Assert.Equal(Ffmpeg, info.FileName);
@@ -34,7 +34,7 @@ public sealed class FfmpegCommandTests
     [InlineData("")]
     [InlineData("a\0b.wav")]
     public void AnEmptyOrNulPathIsRejected(string path) =>
-        Assert.Throws<ArgumentException>(() => new FfmpegCommand().Input(path));
+        Assert.Throws<ArgumentException>(() => new FfmpegCommand().Input(path, FfmpegFormats.Audio));
 
     [Fact]
     public void TheBundledBinaryIsPreferredOverPath()
