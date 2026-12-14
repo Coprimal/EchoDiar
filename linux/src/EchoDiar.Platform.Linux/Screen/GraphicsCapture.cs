@@ -75,6 +75,24 @@ public static class GraphicsCapture
         var all = X11Displays.All();
         return handle >= 1 && handle <= all.Count ? all[(int)handle - 1] : null;
     }
+
+    /// <summary>
+    /// Linux only (Win32's <c>MonitorFromWindow</c> with <c>MONITOR_DEFAULTTONEAREST</c>, for the camera bubble of a
+    /// window capture): the <see cref="CaptureMonitor.Handle"/> of the monitor that holds most of the X window
+    /// <paramref name="window"/>, else the nearest one. The ScreenCast portal gives no window id, so a window
+    /// <see cref="ScreenSource"/> may hold 0 (or a window that is gone): then the monitor under the X pointer (XWayland
+    /// only updates it over X11 windows, so it may be where the user last clicked in EchoDiar, not the picked window),
+    /// else the primary one. 0 only without an X server or monitor. Never throws.
+    /// </summary>
+    public static nint MonitorOfWindow(nint window)
+    {
+        var display = X11Displays.WindowFrame(window) is { } frame ? X11Displays.For(frame, nearest: true) : null;
+        display ??= X11Windows.Pointer() is { } pointer
+            ? X11Displays.For(new Windows.Graphics.RectInt32(pointer.X, pointer.Y, 1, 1), nearest: false)
+            : null;
+        display ??= X11Displays.Primary();
+        return display is null ? 0 : display.Index + 1;
+    }
 }
 
 /// <summary>
@@ -292,7 +310,75 @@ internal sealed class ScreenCastStream
         }
     }
 
-    private async Task<string> CreateSessionAsync(DBusConnection connection, CancellationToken cancellationToken)
+    /// <summary>
+    /// The source picker's choice (spike 1.5's restore token): a portal session of <paramref name="kind"/> (a monitor for
+    /// <see cref="ScreenSourceKind.Display"/> and <see cref="ScreenSourceKind.Area"/>) started without a restore token, so
+    /// GNOME's dialog always shows; the token its <c>Start</c> returns is kept, so the next <see cref="OpenAsync"/> of that
+    /// kind restores the same source without a second dialog (none returned, the user unticked "Remember this
+    /// selection": the token is forgotten and that open asks again). The session is closed before it returns; no stream
+    /// is opened. Returns the stream's <c>position</c> (a monitor's, in the compositor's logical coordinates) or null
+    /// when not given. Throws <see cref="OperationCanceledException"/> when the user cancels the dialog or
+    /// <paramref name="cancellationToken"/> fires (the dialog is closed; the token is kept), and other exceptions when the
+    /// portal fails (the token of that kind is forgotten: the next open must not restore an older pick without asking).
+    /// </summary>
+    public static async Task<(int X, int Y)?> ChooseAsync(ScreenSourceKind kind, CancellationToken cancellationToken)
+    {
+        var tokenKind = kind == ScreenSourceKind.Window ? ScreenCastTokens.Kind.Window : ScreenCastTokens.Kind.Monitor;
+        try
+        {
+            return await ChooseOnceAsync(kind, tokenKind, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            ScreenCastTokens.Save(tokenKind, null);
+            throw;
+        }
+    }
+
+    private static async Task<(int X, int Y)?> ChooseOnceAsync(
+        ScreenSourceKind kind, ScreenCastTokens.Kind tokenKind, CancellationToken cancellationToken)
+    {
+        await Portal.WaitForRegistrationAsync(cancellationToken).ConfigureAwait(false);
+        var connection = await DBus.SessionAsync().ConfigureAwait(false);
+        var session = await CreateSessionAsync(connection, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var (code, _) = await Portal.RequestAsync(connection, (ref MessageWriter writer, string token) =>
+            {
+                writer.WriteMethodCallHeader(Portal.Service, Portal.ObjectPath, ScreenCastInterface, "SelectSources", "oa{sv}",
+                    MessageFlags.None);
+                writer.WriteObjectPath(session);
+                writer.WriteDictionary(new Dictionary<string, VariantValue>
+                {
+                    ["handle_token"] = VariantValue.String(token),
+                    ["types"] = VariantValue.UInt32(kind == ScreenSourceKind.Window ? SourceWindow : SourceMonitor),
+                    ["multiple"] = VariantValue.Bool(false),
+                    ["persist_mode"] = VariantValue.UInt32(PersistUntilRevoked),
+                });
+            }, cancellationToken).ConfigureAwait(false);
+            if (code != Portal.ResponseSuccess) throw new InvalidOperationException($"The ScreenCast portal refused the sources ({code}).");
+
+            Dictionary<string, VariantValue> results;
+            (code, results) = await Portal.RequestAsync(connection, (ref MessageWriter writer, string token) =>
+            {
+                writer.WriteMethodCallHeader(Portal.Service, Portal.ObjectPath, ScreenCastInterface, "Start", "osa{sv}",
+                    MessageFlags.None);
+                writer.WriteObjectPath(session);
+                writer.WriteString(""); // parent_window
+                writer.WriteDictionary(new Dictionary<string, VariantValue> { ["handle_token"] = VariantValue.String(token) });
+            }, cancellationToken).ConfigureAwait(false);
+            if (code == Portal.ResponseCancelled) throw new OperationCanceledException("The screen share was cancelled.");
+            if (code != Portal.ResponseSuccess) throw new InvalidOperationException($"The ScreenCast portal did not start ({code}).");
+            ScreenCastTokens.Save(tokenKind, results.TryGetValue("restore_token", out var newToken) ? Text(newToken) : null);
+            return FirstStream(results).Position;
+        }
+        finally
+        {
+            await Portal.CloseSessionAsync(session).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<string> CreateSessionAsync(DBusConnection connection, CancellationToken cancellationToken)
     {
         var sessionToken = Portal.NewToken();
         var (code, results) = await Portal.RequestAsync(connection, (ref MessageWriter writer, string token) =>

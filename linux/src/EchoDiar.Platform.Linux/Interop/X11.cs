@@ -29,6 +29,7 @@ internal static unsafe class X11
     public const nint XaCardinal = 6;
     public const nint XaString = 31;
     public const nint XaWindow = 33;
+    public const nint XaWmHints = 35;
 
     public const int PropModeReplace = 0;
 
@@ -379,6 +380,10 @@ internal static unsafe class X11
 
     [DllImport(Lib, ExactSpelling = true)]
     public static extern int XGetTransientForHint(nint display, nint window, out nint owner);
+
+    [DllImport(Lib, ExactSpelling = true)]
+    public static extern int XQueryPointer(nint display, nint window, out nint root, out nint child, out int rootX,
+        out int rootY, out int windowX, out int windowY, out uint mask);
 
     [DllImport(Lib, ExactSpelling = true)]
     public static extern int XMapWindow(nint display, nint window);

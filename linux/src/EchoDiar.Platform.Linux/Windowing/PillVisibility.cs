@@ -10,8 +10,9 @@ namespace EchoDiar.Platform.Windowing;
 /// <see cref="PillWindowStyle"/> again first: the window manager drops <c>_NET_WM_STATE</c> from a withdrawn window).
 /// <para>
 /// The spike 1.3 capture fallback lives here too: a pill left out of screen captures
-/// (<see cref="PillWindowStyle.SetShownInCaptures"/>) is withdrawn while it sits on the monitor EchoDiar captures
-/// (<see cref="SetCapturedArea"/>), and mapped again when that capture ends or the pill leaves that monitor.
+/// (<see cref="PillWindowStyle.SetShownInCaptures"/>) is withdrawn while it overlaps what EchoDiar's monitor stream
+/// records (<see cref="SetCapturedArea"/>: the monitor, or the area of an area capture), and mapped again when that
+/// capture ends or the pill leaves it.
 /// </para>
 /// Thread-safe; never throws.
 /// </summary>
@@ -27,7 +28,7 @@ public static class PillVisibility
     private static readonly Lock Gate = new();
     private static readonly Dictionary<nint, State> Windows = [];
 
-    /// <summary>The monitor a full-monitor capture records, in X pixels; null while none runs.</summary>
+    /// <summary>What a monitor or area capture records, in X pixels; null while none runs.</summary>
     private static RectInt32? _captured;
 
     /// <summary>Uno mapped <paramref name="window"/> for its first show.</summary>
@@ -47,9 +48,10 @@ public static class PillVisibility
     internal static void SetExcluded(nint window, bool excluded) => Change(window, state => state.Excluded = excluded);
 
     /// <summary>
-    /// For EchoDiar's screen recorder (owner 9.x, which must call it): the bounds of the monitor a full-monitor capture
-    /// records, in X pixels, while it runs; null when it ends, and for a window or region capture (the pill is then
-    /// left as it is).
+    /// For EchoDiar's screen recorder (owner 9.x, which must call it): what a monitor stream records, in X pixels (root
+    /// coordinates), while it runs: the monitor's bounds for a display capture, the area for an area capture (a pill
+    /// outside it is cropped out, so it stays); null when it ends, and for a window capture (the pill is then left as
+    /// it is).
     /// </summary>
     internal static void SetCapturedArea(RectInt32? area)
     {

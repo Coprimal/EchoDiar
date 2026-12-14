@@ -262,7 +262,7 @@ public static class PillWindowStyle
     /// A capsule as Shape rectangles in YX-banded order, one band per run of rows with the same span. A row's span leaves
     /// out what lies outside the two half-discs at the ends (radius = half the shorter side), measured at the row's center.
     /// </summary>
-    private static X11.XRectangle[] CapsuleRows(int width, int height)
+    internal static X11.XRectangle[] CapsuleRows(int width, int height)
     {
         var radius = Math.Min(width, height) / 2.0;
         var bands = new List<X11.XRectangle>();

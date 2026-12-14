@@ -2,6 +2,7 @@ using System.Diagnostics;
 using EchoDiar.Core.Screen;
 using EchoDiar.Linux.Core.Media;
 using EchoDiar.Platform.Windowing;
+using Windows.Graphics;
 
 // Linux twin of windows/src/EchoDiar.Platform/Screen/ScreenRecorder.cs: same public API and timing rules, with ScreenCast
 // captures (ScreenCastStream) composed on the CPU instead of Windows.Graphics.Capture textures composed with Direct2D.
@@ -122,12 +123,14 @@ public sealed record ScreenRecorderStats(
 /// (<see cref="VideoEncoder.WrittenEnd"/>). A turn-on waiting for the portal stops the placeholder at its request time,
 /// so the first picture still starts there.</para>
 /// <para>Overlays (drawn into the video, as macOS ScreenCaptureKit shows the bubble window and the clicks): the camera
-/// bubble while <see cref="SetCamera"/> says the camera is on, at its place on screen, and a ring at each click while
+/// bubble while <see cref="SetCamera"/> says the camera is on, at its place on screen, in a window capture only (a
+/// monitor or area stream already shows the bubble window, spike 1.3), and a ring at each click while
 /// <c>showsClicks</c> is on; both only on captured pictures (never on the placeholder) and clipped to the captured
 /// region. While either shows, the timer composes the last captured picture again with them, so the camera moves and the
 /// rings fade on a static screen. The click watcher is registered only while the screen is captured, not paused.</para>
-/// <para>The pill is withdrawn while it sits on a captured monitor (spike 1.3: a ScreenCast stream shows every
-/// overlay window): <see cref="PillVisibility.SetCapturedArea"/> for a full-monitor capture.</para>
+/// <para>The pill is withdrawn while it sits on what a monitor stream records (spike 1.3: a ScreenCast stream shows
+/// every overlay window): <see cref="PillVisibility.SetCapturedArea"/> with the monitor of a display capture, or the
+/// area of an area capture (a pill outside the area is cropped out, so it stays).</para>
 /// <para>Threading: every public method that starts or stops something runs on the thread pool and returns a task;
 /// those calls run one at a time, in call order. A start or turn-on may wait for the portal's dialog;
 /// <see cref="StopAsync"/> cancels that wait. The timer shares one lock with them. <see cref="Ended"/> is raised once,
@@ -277,10 +280,11 @@ public sealed class ScreenRecorder
     /// The camera bubble in the video (macOS: the bubble window is in the captured picture): with
     /// <paramref name="camera"/>, its latest frame in a circle at <paramref name="placement"/>'s square (X pixels;
     /// null: hidden, not drawn), the grey placeholder until the camera's first frame; null turns it off, gone from the
-    /// next picture. Drawn on captured pictures only, in every source, clipped to the captured region. Any thread, any
-    /// time (also before <see cref="StartAsync"/>); never throws. The recorder only copies frames
-    /// (<see cref="CameraSource.CopyLatest"/>) and calls <paramref name="placement"/> (on its threads, so it must be
-    /// quick and thread-safe, as <see cref="CameraBubbleWindow.Placement"/>); it never starts or stops the camera.
+    /// next picture. Drawn on captured pictures of a window source only, clipped to the captured region: a monitor or
+    /// area stream shows the bubble window itself (spike 1.3: a ScreenCast stream shows every overlay window), so it is
+    /// never drawn twice. Any thread, any time (also before <see cref="StartAsync"/>); never throws. The recorder only
+    /// copies frames (<see cref="CameraSource.CopyLatest"/>) and calls <paramref name="placement"/> (on its threads, so it
+    /// must be quick and thread-safe, as <see cref="CameraBubbleWindow.Placement"/>); it never starts or stops the camera.
     /// </summary>
     public void SetCamera(CameraSource? camera, Func<CameraBubblePlacement?>? placement)
     {
@@ -659,7 +663,7 @@ public sealed class ScreenRecorder
             _captureTicks++;
             if (capture.Stream.Sequence != capture.Composed) _freshTicks++;
 #endif
-            if (!_hasBase || capture.Stream.Sequence != capture.Composed || _overlaysDrawn || OverlaysShow(now))
+            if (!_hasBase || capture.Stream.Sequence != capture.Composed || _overlaysDrawn || OverlaysShow(capture, now))
             {
                 Feed(capture, time, now);
             }
@@ -856,7 +860,7 @@ public sealed class ScreenRecorder
 
     /// <summary>
     /// Makes <paramref name="capture"/> the current one: its first picture waits for the request's anchor, the pill
-    /// leaves its monitor (a full-monitor capture), and the click watcher follows.
+    /// leaves what it records (<see cref="PillArea"/>), and the click watcher follows.
     /// </summary>
     private void Attach(Capture capture)
     {
@@ -867,14 +871,35 @@ public sealed class ScreenRecorder
         _overlaysDrawn = false;
         _capturing = true;
         lock (_statsGate) _sessions.Add(capture.Log);
-        if (capture.Source.Kind == ScreenSourceKind.Display && capture.Monitor is { } monitor)
+        if (PillArea(capture) is { } recorded)
         {
-            PillVisibility.SetCapturedArea(monitor.Bounds);
+            PillVisibility.SetCapturedArea(recorded);
             capture.HidesPill = true;
         }
         SyncClicks();
         // Ended between its open and now: its end callback found it not attached yet.
         if (capture.Stream.EndedOnItsOwn) _ = Task.Run(() => OnStreamEnded(capture, null));
+    }
+
+    /// <summary>
+    /// The part of the screen a monitor stream records, in X pixels (root coordinates): the whole monitor of a display
+    /// capture, the area of an area capture (<see cref="ScreenSource.Region"/> on its monitor, clipped to it); null for a
+    /// window capture (the stream has that window alone), when the monitor is not known, or the area is off it.
+    /// </summary>
+    private static RectInt32? PillArea(Capture capture)
+    {
+        if (capture.Monitor is not { } monitor) return null;
+        var bounds = monitor.Bounds;
+        switch (capture.Source.Kind)
+        {
+            case ScreenSourceKind.Display:
+                return bounds;
+            case ScreenSourceKind.Area:
+                return ScreenGeometry.AreaPixels(capture.Source.Region, new ScreenGeometry.Size(bounds.Width, bounds.Height))
+                    is { } area ? new RectInt32(bounds.X + area.X, bounds.Y + area.Y, area.Width, area.Height) : null;
+            default:
+                return null;
+        }
     }
 
     /// <summary>Takes the capture out, so its callbacks do nothing; the caller closes it outside the lock.</summary>
@@ -1015,8 +1040,11 @@ public sealed class ScreenRecorder
 
     // Overlays (inside _gate unless said)
 
-    /// <summary>The camera bubble shows (camera on, bubble placed) or a ring of a click is still fading at <paramref name="now"/>.</summary>
-    private bool OverlaysShow(long now)
+    /// <summary>
+    /// The camera bubble is drawn (camera on, bubble placed, <see cref="DrawsBubble"/>) or a ring of a click is still
+    /// fading at <paramref name="now"/>.
+    /// </summary>
+    private bool OverlaysShow(Capture capture, long now)
     {
         Func<CameraBubblePlacement?>? placement;
         lock (_overlayGate)
@@ -1027,8 +1055,15 @@ public sealed class ScreenRecorder
             }
             placement = _placement;
         }
-        return Placement(placement) is not null;
+        return DrawsBubble(capture) && Placement(placement) is not null;
     }
+
+    /// <summary>
+    /// The video draws the camera bubble for a window capture only: a monitor stream (a display, or an area cropped from
+    /// it) already shows the bubble window where it is (spike 1.3: no window can be left out of a ScreenCast stream),
+    /// while a window stream has that window alone.
+    /// </summary>
+    private static bool DrawsBubble(Capture capture) => capture.Source.Kind == ScreenSourceKind.Window;
 
     /// <summary>
     /// <see cref="FrameCompositor.Overlay"/>: the camera bubble and the click rings on the picture being composed,
@@ -1052,7 +1087,7 @@ public sealed class ScreenRecorder
                 if (age >= 0 && age < RingTicks) (rings ??= []).Add(click);
             }
         }
-        var bubble = Placement(placement);
+        var bubble = DrawsBubble(capture) ? Placement(placement) : null;
         if (bubble is null && rings is null) return;
         _overlaysDrawn = true;
         if (Region(capture) is not { } region || region.Width <= 0 || region.Height <= 0) return;
