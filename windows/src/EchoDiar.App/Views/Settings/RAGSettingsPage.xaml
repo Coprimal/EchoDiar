@@ -4,7 +4,8 @@
     switch of the library chat; the index's status with Rebuild; then the embedder of the index: the catalog's GGUF
     embedding models, Installed, downloading, or with the way to their download in AI Providers › Local AI ("On this
     PC"), or an enabled OpenAI-compatible or local-host provider, whose model is set in its card ("Via API"). The embedder
-    rows are made in code (RAGSettingsPage.EmbedderRow, ProviderRow) and updated in place. Each searchable element's Tag
+    rows are made in code (RAGSettingsPage.EmbedderRow, ProviderRow) and updated in place; then the custom library chat
+    prompt (made in code). Each searchable element's Tag
     is its search entry's title (SearchEntries), so a search result can bring it into view.
 -->
 <UserControl
@@ -48,6 +49,12 @@
             <Setter Property="FontSize" Value="14" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+        </Style>
+        <!-- The custom prompt's warning icon (CustomPromptSection), as AISettingsPage's. -->
+        <Style x:Key="NoticeIconStyle" TargetType="FontIcon">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         </Style>
     </UserControl.Resources>
 
@@ -139,6 +146,9 @@
                 </controls:SettingsCard>
 
                 <StackPanel x:Name="ProviderList" Spacing="4" />
+
+                <!-- macOS customPromptSection: made in code (CustomPromptSection in AISettingsPage.xaml.cs). -->
+                <StackPanel x:Name="CustomPromptHost" Spacing="4" />
             </StackPanel>
         </Grid>
     </ScrollViewer>

@@ -2,10 +2,11 @@
 <!--
     Settings › AI Settings (macOS AISettingsView.swift), one panel per inner tab picked in the title bar:
     - Chat: the chat model (macOS AIModelPicker, purpose chat), the chat context and the AI answer language, then the
-      user's own saved prompts (rows and their editor made in code).
+      user's own saved prompts (rows and their editor made in code), then the custom chat prompt (made in code).
     - Summary: the summary model (purpose summary), the default template, the AI answer language (the same setting as
-      Chat's), then the user's own templates (rows and their editor made in code).
-    - Catch-up (macOS catchUpSection): where "Catch up" runs while recording; pickers filled in code.
+      Chat's), then the user's own templates (rows and their editor made in code), then the custom summary prompt.
+    - Catch-up (macOS catchUpSection): where "Catch up" runs while recording; pickers filled in code; then the custom
+      catch-up and live chat prompts.
     - Library chat: RAGSettingsPage (macOS RAGSettingsView), placed in code.
     The providers themselves are set up in AI Providers, which a card under each model opens (macOS
     AIProvidersLinkRow). Each searchable element's Tag is its search entry's title
@@ -121,6 +122,8 @@
                             x:Name="AddPromptButton"
                             Margin="0,4,0,0"
                             Content="{local:T Text='Add Prompt'}" />
+                        <!-- macOS CustomPromptSection (chat): made in code (CustomPromptSection). -->
+                        <StackPanel x:Name="ChatCustomPromptHost" Spacing="4" />
                     </StackPanel>
 
                     <!-- Summary (macOS summarySection) -->
@@ -190,6 +193,8 @@
                             x:Name="AddTemplateButton"
                             Margin="0,4,0,0"
                             Content="{local:T Text='Add Template'}" />
+                        <!-- macOS CustomPromptSection (summary): made in code (CustomPromptSection). -->
+                        <StackPanel x:Name="SummaryCustomPromptHost" Spacing="4" />
                     </StackPanel>
 
                     <!-- Catch-up (macOS catchUpSection): where "Catch up" runs while recording; pickers filled in code. -->
@@ -297,6 +302,8 @@
                                 Style="{StaticResource NoteStyle}"
                                 Text="{local:T Text='In-app models are not offered: the live transcript holds the model during a recording.'}" />
                         </Grid>
+                        <!-- macOS catchUpPromptSection, then liveChatPromptSection: made in code (CustomPromptSection). -->
+                        <StackPanel x:Name="CatchUpCustomPromptsHost" Spacing="4" />
                     </StackPanel>
                 </Grid>
             </Grid>

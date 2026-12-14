@@ -199,13 +199,16 @@ public sealed partial class AppViewModel
     };
 
     /// <summary>
-    /// The name shown for the template with <paramref name="id"/>; "Custom" for an id this PC does not know (a user
-    /// template made on the other OS, or deleted).
+    /// The name shown for the template with <paramref name="id"/>; "Custom prompt" for a summary written with the
+    /// user's own summary prompt (<see cref="SummaryTemplate.CustomPromptID"/>); "Custom" for an id this PC does not
+    /// know (a user template made on the other OS, or deleted).
     /// </summary>
     public static string SummaryTemplateName(string id, IReadOnlyList<SummaryTemplate> userTemplates) =>
-        SummaryTemplate.BuiltIns.Concat(userTemplates).FirstOrDefault(t => t.Id == id) is { } template
-            ? SummaryTemplateName(template)
-            : Loc.T("Custom");
+        id == SummaryTemplate.CustomPromptID
+            ? Loc.T("Custom prompt")
+            : SummaryTemplate.BuiltIns.Concat(userTemplates).FirstOrDefault(t => t.Id == id) is { } template
+                ? SummaryTemplateName(template)
+                : Loc.T("Custom");
 
     // Jobs
 
@@ -261,18 +264,21 @@ public sealed partial class AppViewModel
         job.Work = RunAIJobAsync(kind, question, conversation, transcript, summary, history, provider, config, model,
             settings.SummaryLanguage, settings.ChatContextMessages,
             kind == AIJobKind.Summary ? settings.SummaryLength : settings.ChatLength, summaryTemplate, namesConversation,
-            notesWritten, job, followsTranscript);
+            notesWritten, job, followsTranscript,
+            // The user's own summary or chat prompt replaces the built-in one.
+            kind == AIJobKind.Summary ? settings.CustomPrompts.Summary.Active : settings.CustomPrompts.Chat.Active);
     }
 
     /// <summary>
     /// The job of <see cref="StartAIJob"/>; a summary first waits for <paramref name="notesWritten"/> (the notes writer's
     /// tail), then, unless it was stopped or deleted meanwhile, makes its client and streams.
+    /// <paramref name="systemPrompt"/>: the user's own summary or chat prompt (null = built-in).
     /// </summary>
     private async Task RunAIJobAsync(
         AIJobKind kind, string? question, Conversation conversation, Transcript transcript, string? summary,
         IReadOnlyList<ChatLog.Message> history, AIProviderInfo provider, ProviderConfig? config, string model,
         string language, int historyLimit, AnswerLength length, SummaryTemplate? template, bool namesConversation,
-        Task? notesWritten, AIJob job, bool followsTranscript)
+        Task? notesWritten, AIJob job, bool followsTranscript, string? systemPrompt)
     {
         var id = conversation.Id;
         var cancel = job.Cancel;
@@ -297,9 +303,10 @@ public sealed partial class AppViewModel
             if (await MakeJobClientAsync(provider, config, id, cancel.Token) is not { } client) return;
             var stream = kind == AIJobKind.Summary
                 ? _services.AI.Summarize(conversation, transcript, client, provider.Id, model, language, cancel.Token,
-                    job.JobId, length, template)
+                    job.JobId, length, template, systemPrompt: systemPrompt)
                 : _services.AI.Ask(question!, conversation, transcript, summary, history, historyLimit, client, provider.Id,
-                    model, language, cancel.Token, job.JobId, length, followsTranscript: followsTranscript);
+                    model, language, cancel.Token, job.JobId, length, followsTranscript: followsTranscript,
+                    systemPrompt: systemPrompt);
             await StreamAIJobAsync(id, job, stream, cancel.Token);
             finishedClient = client;
         }

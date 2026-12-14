@@ -601,31 +601,39 @@
                                 ToolTipService.ToolTip="{local:T Text='Copy the transcript as a summary prompt for any chat app'}">
                                 <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE8C8;" />
                             </Button>
-                            <!-- The template of the next summary (macOS templateMenu), shown before the first one too. -->
-                            <DropDownButton
-                                x:Name="TemplateButton"
+                            <!--
+                                The template of the next summary (macOS templateMenu), shown before the first one too. Its
+                                help as the button's tooltip; the reason it is off (a custom summary prompt) as the host's,
+                                as a disabled button shows none; Transparent, so the host is hit-tested under the disabled
+                                button.
+                            -->
+                            <Border
+                                x:Name="TemplateButtonHost"
                                 Grid.Column="1"
                                 MaxWidth="160"
-                                ToolTipService.ToolTip="{local:T Text='Template of the summary'}">
-                                <!-- As the model's: the star column gives the name a finite width to trim with "…". -->
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE8FD;" />
-                                    <TextBlock
-                                        x:Name="TemplateText"
-                                        Grid.Column="1"
-                                        Margin="6,0,0,0"
-                                        MaxLines="1"
-                                        TextTrimming="CharacterEllipsis"
-                                        TextWrapping="NoWrap" />
-                                </Grid>
-                                <DropDownButton.Flyout>
-                                    <MenuFlyout x:Name="TemplateMenu" Placement="TopEdgeAlignedRight" />
-                                </DropDownButton.Flyout>
-                            </DropDownButton>
+                                VerticalAlignment="Center"
+                                Background="Transparent">
+                                <DropDownButton x:Name="TemplateButton">
+                                    <!-- As the model's: the star column gives the name a finite width to trim with "…". -->
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE8FD;" />
+                                        <TextBlock
+                                            x:Name="TemplateText"
+                                            Grid.Column="1"
+                                            Margin="6,0,0,0"
+                                            MaxLines="1"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="NoWrap" />
+                                    </Grid>
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout x:Name="TemplateMenu" Placement="TopEdgeAlignedRight" />
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
+                            </Border>
                             <Button x:Name="SummarizeButton" Grid.Column="2" Style="{StaticResource AccentButtonStyle}" />
                             <Button
                                 x:Name="SummaryStopButton"

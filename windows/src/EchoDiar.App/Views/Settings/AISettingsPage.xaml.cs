@@ -1,11 +1,14 @@
 using System.ComponentModel;
+using System.Text;
 using CommunityToolkit.WinUI.Controls;
+using EchoDiar.AI;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace EchoDiar.App.Views;
 
@@ -16,7 +19,10 @@ namespace EchoDiar.App.Views;
 /// context and the user's own saved prompts, each edited in a dialog shown in the toolbar's dialog queue (macOS
 /// <c>SavedPromptEditor</c>) and saved with <see cref="AppViewModel.ApplySettings"/>. Summary also has the default summary
 /// template and the user's own templates, edited the same way (macOS <c>SummaryTemplateEditor</c>).
-/// Catch-up is where "Catch up" runs while recording. A card under each model opens AI Providers (macOS
+/// Catch-up is where "Catch up" runs while recording. Chat, Summary and Catch-up end with the custom system prompts
+/// (macOS <c>CustomPromptSection</c>, <see cref="CustomPromptSection"/>), edited in a dialog in the same queue
+/// (<see cref="ShowCustomPromptEditorAsync"/>); while the summary one is on and not blank, Summary length and Default
+/// template are off. A card under each model opens AI Providers (macOS
 /// <c>AIProvidersLinkRow</c>). Library chat is the RAG page (<see cref="RAGSettingsPage"/>), whose
 /// providers and keys changed elsewhere are picked up each time it is shown (macOS RAGSettingsView <c>shown</c>). Every
 /// change goes through <see cref="ProvidersViewModel"/> and is saved after the settings delay.
@@ -45,6 +51,7 @@ public sealed partial class AISettingsPage : UserControl
         new("Chat context", ["chat", "history", "context", "messages", "memory"], ChatTab),
         new("Answer length", ["chat", "concise", "full", "short", "detail", "verbose"], ChatTab),
         new("AI answer language", ["language", "output language", "answers", "summaries"], ChatTab),
+        new("Custom prompt", [.. CustomPromptWords, "chat", "questions"], ChatTab),
         new("Summary model", ["summary", "summaries", "LLM", "default model"], SummaryTab),
         new("Summary length", ["summary", "brief", "concise", "full", "short", "detail", "verbose"], SummaryTab),
         new("Default template", ["template", "templates", "summary", "sections", "meeting type"], SummaryTab),
@@ -52,13 +59,22 @@ public sealed partial class AISettingsPage : UserControl
             ["template", "templates", "custom template", "add template", "edit template", "instructions", "summary"],
             SummaryTab),
         new("AI answer language", ["language", "output language", "answers", "summaries"], SummaryTab),
+        new("Custom prompt", [.. CustomPromptWords, "summary", "summaries"], SummaryTab),
         new("Catch-up", ["catch up", "live summary", "recording", "meeting so far"], CatchUpTab),
         new("Catch-up provider", ["catch up", "live summary", "cloud", "CLI", "local server", "live chat"], CatchUpTab),
         new("Catch-up model", ["catch up", "live summary", "LLM"], CatchUpTab),
         new("Catch-up length", ["catch up", "live chat", "concise", "full", "short", "detail", "verbose"], CatchUpTab),
         new("Re-summarize from the start each time", ["catch up", "incremental", "whole recording", "from start"], CatchUpTab),
+        new("Custom catch-up prompt", [.. CustomPromptWords, "catch up", "live summary"], CatchUpTab),
+        new("Custom live chat prompt", [.. CustomPromptWords, "live chat", "questions", "while recording"], CatchUpTab),
         .. RAGSettingsPage.SearchEntries,
     ];
+
+    /// <summary>
+    /// The words for every "Custom prompt" section of AI Settings (macOS <c>customPromptWords</c>). A getter, not a field:
+    /// <see cref="RAGSettingsPage.SearchEntries"/> reads it while this type's statics may still be initializing.
+    /// </summary>
+    internal static string[] CustomPromptWords => ["system prompt", "instructions", "custom prompt", "override", "own prompt"];
 
     private readonly AppViewModel _model;
     private readonly ProvidersViewModel _providers;
@@ -106,8 +122,27 @@ public sealed partial class AISettingsPage : UserControl
     /// <summary>The saved prompt editor is up.</summary>
     private bool _editingPrompt;
 
-    /// <summary>Shows the template and saved prompt editors in the toolbar's dialog queue; false when another dialog is open.</summary>
-    internal Func<ContentDialog, Task<bool>>? ShowDialog { get; set; }
+    /// <summary>The custom prompts of the Chat, Summary and Catch-up tabs (macOS <c>CustomPromptSection</c>).</summary>
+    private readonly List<CustomPromptSection> _customPrompts = [];
+
+    /// <summary>A custom prompt editor is up.</summary>
+    private bool _editingCustomPrompt;
+
+    private Func<ContentDialog, Task<bool>>? _showDialog;
+
+    /// <summary>
+    /// Shows the template, saved prompt and custom prompt editors in the toolbar's dialog queue; false when another dialog
+    /// is open. Passed on to Library chat's page, made before this is set (the page's object initializer).
+    /// </summary>
+    internal Func<ContentDialog, Task<bool>>? ShowDialog
+    {
+        get => _showDialog;
+        set
+        {
+            _showDialog = value;
+            _library.ShowDialog = value;
+        }
+    }
 
     public AISettingsPage(AppViewModel model)
     {
@@ -172,6 +207,7 @@ public sealed partial class AISettingsPage : UserControl
             _ = EditTemplateAsync(new SummaryTemplate { Id = Guid.NewGuid().ToString().ToUpperInvariant(), Name = "", Instructions = "" });
         AddPromptButton.Click += (_, _) =>
             _ = EditPromptAsync(new SavedPrompt { Id = Guid.NewGuid().ToString().ToUpperInvariant(), Name = "", Prompt = "" });
+        AddCustomPrompts();
 
         Loaded += (_, _) =>
         {
@@ -241,6 +277,7 @@ public sealed partial class AISettingsPage : UserControl
             RefreshTemplateRows();
             RefreshLength(CatchUpLengthCombo, _providers.CatchUpLength);
             RefreshCatchUp();
+            RefreshCustomPrompts();
         }
         finally
         {
@@ -583,6 +620,176 @@ public sealed partial class AISettingsPage : UserControl
         });
     }
 
+    // Custom prompts
+
+    /// <summary>
+    /// The custom prompt sections (macOS <c>CustomPromptSection</c>), placed as on macOS: Chat and Summary after their
+    /// lists, Catch-up's two after its settings. Each starter is EchoDiar's own prompt for the feature from the current
+    /// settings, as macOS builds it.
+    /// </summary>
+    private void AddCustomPrompts()
+    {
+        var chat = new CustomPromptSection(
+            _model, Resources, "Custom prompt", Loc.T("Custom prompt"),
+            Loc.T("Your own instructions for questions in the Chat tab, in place of EchoDiar's."),
+            Loc.T("Your prompt replaces EchoDiar's meeting chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt."),
+            Loc.Format("The meeting arrives in the user message in a %@ block, after its summary in a %@ block when there is one. Each question arrives on a line of its own, as %@ followed by the question.",
+                "<transcript>", "<summary>", "Question:"),
+            Loc.T("While your prompt is on, Answer length and AI answer language do not apply to meeting chat."),
+            prompts => prompts.Chat, (prompts, prompt) => prompts with { Chat = prompt },
+            () =>
+            {
+                var settings = _model.Settings;
+                return PromptBuilder.QuestionSystemPrompt(OutputLanguage.Answer(settings.SummaryLanguage), settings.ChatLength);
+            },
+            EditCustomPromptAsync);
+        var summary = new CustomPromptSection(
+            _model, Resources, "Custom prompt", Loc.T("Custom prompt"),
+            Loc.T("Your own instructions for new summaries, in place of EchoDiar's."),
+            Loc.T("Your prompt replaces EchoDiar's summary prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt."),
+            Loc.Format("The meeting arrives in the user message in a %@ block. For a long recording, notes on its parts made by EchoDiar's note-taking step arrive in a %@ block instead. Your own notes on the meeting follow in a %@ block when there are any.",
+                "<transcript>", "<notes>", "<user_notes>"),
+            Loc.T("While your prompt is on, Summary length and Default template are turned off, and AI answer language does not apply to summaries."),
+            prompts => prompts.Summary, (prompts, prompt) => prompts with { Summary = prompt },
+            () =>
+            {
+                var settings = _model.Settings;
+                return PromptBuilder.SummarySystemPrompt(
+                    settings.SummaryLanguage, settings.SummaryLength,
+                    SummaryTemplate.Resolve(settings.DefaultSummaryTemplateID, settings.SummaryTemplates));
+            },
+            EditCustomPromptAsync);
+        var catchUp = new CustomPromptSection(
+            _model, Resources, "Custom catch-up prompt", Loc.T("Custom catch-up prompt"),
+            Loc.T("Your own instructions for catch-ups, in place of EchoDiar's."),
+            Loc.T("Your prompt replaces EchoDiar's catch-up prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt."),
+            Loc.Format("The lines to cover arrive in the user message in a %@ block, after the previous catch-up in a %@ block and the lines just before it in a %@ block when there is one.",
+                "<transcript>", "<previous_catch_up>", "<context>"),
+            Loc.T("While your prompt is on, Catch-up length and AI answer language do not apply to catch-ups."),
+            prompts => prompts.CatchUp, (prompts, prompt) => prompts with { CatchUp = prompt },
+            () =>
+            {
+                var settings = _model.Settings;
+                return PromptBuilder.CatchUpSystemPrompt(
+                    OutputLanguage.CatchUp(settings.SummaryLanguage, _model.RecordingLanguage), settings.CatchUpLength);
+            },
+            EditCustomPromptAsync);
+        var liveChat = new CustomPromptSection(
+            _model, Resources, "Custom live chat prompt", Loc.T("Custom live chat prompt"),
+            Loc.T("Your own instructions for questions in the Chat tab while recording, in place of EchoDiar's."),
+            Loc.T("Your prompt replaces EchoDiar's live chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt."),
+            Loc.Format("The live transcript arrives in the user message in a %@ block, after the earlier catch-ups in a %@ block when there are any. Each question arrives as %@ followed by the question, just after a line %@ with the time elapsed.",
+                "<transcript>", "<catch_ups>", "Question:", "Now: [mm:ss]"),
+            Loc.T("While your prompt is on, Catch-up length and AI answer language do not apply to questions while recording."),
+            prompts => prompts.LiveChat, (prompts, prompt) => prompts with { LiveChat = prompt },
+            () =>
+            {
+                var settings = _model.Settings;
+                return PromptBuilder.LiveQuestionSystemPrompt(OutputLanguage.Answer(settings.SummaryLanguage), settings.CatchUpLength);
+            },
+            EditCustomPromptAsync);
+        ChatCustomPromptHost.Children.Add(chat.Element);
+        SummaryCustomPromptHost.Children.Add(summary.Element);
+        CatchUpCustomPromptsHost.Children.Add(catchUp.Element);
+        CatchUpCustomPromptsHost.Children.Add(liveChat.Element);
+        _customPrompts.AddRange([chat, summary, catchUp, liveChat]);
+    }
+
+    /// <summary>
+    /// The sections show the settings; Summary length and Default template are off while the custom summary prompt is on
+    /// and not blank (macOS <c>customSummaryPromptActive</c>).
+    /// </summary>
+    private void RefreshCustomPrompts()
+    {
+        foreach (var section in _customPrompts) section.Refresh();
+        var summaryCustom = _model.Settings.CustomPrompts.Summary.Active is not null;
+        SummaryLengthCombo.IsEnabled = !summaryCustom;
+        DefaultTemplateCombo.IsEnabled = !summaryCustom;
+    }
+
+    /// <summary>
+    /// <paramref name="section"/>'s editor in the toolbar's dialog queue; its text is saved on Save. Nothing when another
+    /// custom prompt editor, or another dialog, is open.
+    /// </summary>
+    private async Task EditCustomPromptAsync(CustomPromptSection section)
+    {
+        if (_editingCustomPrompt || XamlRoot is not { } root || ShowDialog is not { } show) return;
+        string? text;
+        _editingCustomPrompt = true;
+        try
+        {
+            text = await ShowCustomPromptEditorAsync(root, show, section.Title, section.Prompt.Text, section.Starter);
+        }
+        finally
+        {
+            _editingCustomPrompt = false;
+        }
+        if (_model.IsClosing || text is null) return;
+        section.Save(text);
+    }
+
+    /// <summary>
+    /// A custom prompt's editor (macOS <c>CustomPromptEditor</c>), shown with <paramref name="show"/> (a page's dialog
+    /// queue): <paramref name="text"/> in a monospaced box, "Start from EchoDiar's prompt" (replaces the text with
+    /// <paramref name="starter"/>'s), and Save, off while the text is longer than <see cref="CustomPrompt.MaxBytes"/> UTF-8
+    /// bytes. The text as typed on Save, line breaks as \n (<see cref="CustomPrompt.Active"/> trims it), null on Cancel or when the queue
+    /// did not show it.
+    /// </summary>
+    internal static async Task<string?> ShowCustomPromptEditorAsync(XamlRoot root, Func<ContentDialog, Task<bool>> show,
+        string title, string text, Func<string> starter)
+    {
+        var box = new TextBox
+        {
+            Text = text,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            IsSpellCheckEnabled = false,
+            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+            Height = 320,
+        };
+        AutomationProperties.SetName(box, title);
+        ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+        var tooLong = new TextBlock
+        {
+            Style = Application.Current.Resources["CaptionTextBlockStyle"] as Style,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+        };
+        if (Application.Current.Resources.TryGetValue("SystemFillColorCriticalBrush", out var critical) && critical is Brush brush)
+            tooLong.Foreground = brush;
+        var starterButton = new Button { Content = Loc.T("Start from EchoDiar's prompt") };
+        starterButton.Click += (_, _) => box.Text = starter();
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
+            Title = title,
+            Content = new StackPanel { MinWidth = 480, Spacing = 12, Children = { box, tooLong, starterButton } },
+            PrimaryButtonText = Loc.T("Save"),
+            CloseButtonText = Loc.T("Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        void Update()
+        {
+            var bytes = Encoding.UTF8.GetByteCount(box.Text);
+            var over = bytes > CustomPrompt.MaxBytes;
+            dialog.IsPrimaryButtonEnabled = !over;
+            tooLong.Visibility = Show(over);
+            tooLong.Text = over
+                ? Loc.Format("Too long: %lld of %lld bytes. EchoDiar's limit keeps room for the meeting in small models.",
+                    bytes, CustomPrompt.MaxBytes)
+                : "";
+        }
+        box.TextChanged += (_, _) => Update();
+        Update();
+        // The queue throws the result away: Save is read from its click.
+        var saved = false;
+        dialog.PrimaryButtonClick += (_, _) => saved = true;
+        await show(dialog);
+        // As typed (not trimmed), with the TextBox's \r line breaks stored as \n, as macOS stores them.
+        return saved ? AppViewModel.NormalizedNotes(box.Text) : null;
+    }
+
     // Catch-up
 
     /// <summary>
@@ -752,4 +959,143 @@ public sealed partial class AISettingsPage : UserControl
             _providers.SetAIModel(model, provider, Purpose);
         }
     }
+}
+
+/// <summary>
+/// One AI feature's custom system prompt (macOS <c>CustomPromptSection</c>), made in code for AI Settings' tabs and
+/// Library chat: its title and description, "Use my own prompt", a preview of its first non-blank line with Edit… (the
+/// page opens the editor, <see cref="AISettingsPage.ShowCustomPromptEditorAsync"/>), then the warning, where the data
+/// arrives, the output formats and the settings that stop applying. The texts come localized; the toggle's card is tagged
+/// with the English title of its search entry. Every change is saved with <see cref="AppViewModel.ApplySettings"/>.
+/// </summary>
+internal sealed class CustomPromptSection
+{
+    private readonly AppViewModel _model;
+    private readonly Func<CustomPrompts, CustomPrompt> _get;
+    private readonly Func<CustomPrompts, CustomPrompt, CustomPrompts> _set;
+    private readonly ToggleSwitch _toggle = new();
+    private readonly TextBlock _firstLine = new()
+    {
+        MaxLines = 1,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        TextWrapping = TextWrapping.NoWrap,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+    private readonly TextBlock _empty;
+
+    /// <summary>The toggle is being set from the settings: its change event is not the user's.</summary>
+    private bool _syncing;
+
+    /// <param name="resources">The page's resources: SectionDescriptionStyle, NoteStyle and NoticeIconStyle.</param>
+    /// <param name="tag">The English title of the section's search entry.</param>
+    /// <param name="edit">Opens the editor for this section (the page's dialog queue and its "editing" flag).</param>
+    public CustomPromptSection(
+        AppViewModel model, ResourceDictionary resources, string tag, string title, string description, string warning,
+        string dataTags, string note, Func<CustomPrompts, CustomPrompt> get,
+        Func<CustomPrompts, CustomPrompt, CustomPrompts> set, Func<string> starter, Func<CustomPromptSection, Task> edit)
+    {
+        _model = model;
+        _get = get;
+        _set = set;
+        Title = title;
+        Starter = starter;
+
+        var useOwn = Loc.T("Use my own prompt");
+        AutomationProperties.SetName(_toggle, $"{useOwn}, {title}");
+        _toggle.Toggled += (_, _) =>
+        {
+            if (_syncing || _toggle.IsOn == Prompt.IsOn) return;
+            Apply(Prompt with { IsOn = _toggle.IsOn });
+        };
+        _empty = new TextBlock
+        {
+            Style = (Style)resources["SectionDescriptionStyle"],
+            Text = Loc.T("Empty: EchoDiar's prompt is used."),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var editButton = new Button { Content = Loc.T("Edit…") };
+        AutomationProperties.SetName(editButton, $"{Loc.T("Edit…")}, {title}");
+        editButton.Click += (_, _) => _ = edit(this);
+
+        TextBlock Note(string text) => new() { Style = (Style)resources["NoteStyle"], Text = text };
+        var warningRow = new Grid { ColumnSpacing = 8 };
+        warningRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        warningRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        warningRow.Children.Add(new FontIcon { Style = (Style)resources["NoticeIconStyle"], Glyph = "\uE7BA" });
+        var warningText = Note(warning);
+        Grid.SetColumn(warningText, 1);
+        warningRow.Children.Add(warningText);
+        var formats = Loc.Format(
+            "The action-item checklist (%@), clickable %@ timestamps and %@ citations work only if your prompt asks for those formats.",
+            "- [ ] owner - task - due date", "[mm:ss]", "[n mm:ss]");
+
+        Element = new StackPanel
+        {
+            Spacing = 4,
+            Children =
+            {
+                new StackPanel
+                {
+                    Margin = new Thickness(1, 24, 0, 4),
+                    Spacing = 2,
+                    Children =
+                    {
+                        new TextBlock { Style = Application.Current.Resources["BodyStrongTextBlockStyle"] as Style, Text = title },
+                        new TextBlock { Style = (Style)resources["SectionDescriptionStyle"], Text = description },
+                    },
+                },
+                new SettingsCard { Header = useOwn, Content = _toggle, Tag = tag },
+                new SettingsCard { Header = new Grid { Children = { _firstLine, _empty } }, Content = editButton },
+                new StackPanel
+                {
+                    Margin = new Thickness(1, 4, 0, 0),
+                    Spacing = 4,
+                    Children = { warningRow, Note(dataTags), Note(formats), Note(note) },
+                },
+            },
+        };
+    }
+
+    /// <summary>The section's title, as shown (the editor's title).</summary>
+    public string Title { get; }
+
+    /// <summary>EchoDiar's own prompt for the feature, built from the current settings.</summary>
+    public Func<string> Starter { get; }
+
+    public StackPanel Element { get; }
+
+    /// <summary>The feature's prompt in the current settings.</summary>
+    public CustomPrompt Prompt => _get(_model.Settings.CustomPrompts);
+
+    /// <summary>The toggle and the preview show the settings.</summary>
+    public void Refresh()
+    {
+        var prompt = Prompt;
+        _syncing = true;
+        try
+        {
+            _toggle.IsOn = prompt.IsOn;
+        }
+        finally
+        {
+            _syncing = false;
+        }
+        var line = FirstLine(prompt.Text);
+        _firstLine.Text = line ?? "";
+        _firstLine.Visibility = line is null ? Visibility.Collapsed : Visibility.Visible;
+        _empty.Visibility = line is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Saves <paramref name="text"/> as typed.</summary>
+    public void Save(string text) => Apply(Prompt with { Text = text });
+
+    private void Apply(CustomPrompt prompt)
+    {
+        var settings = _model.Settings;
+        _model.ApplySettings(settings with { CustomPrompts = _set(settings.CustomPrompts, prompt) });
+    }
+
+    /// <summary>The first non-blank line of <paramref name="text"/>, trimmed (TextBox lines end in \r); null when blank.</summary>
+    private static string? FirstLine(string text) =>
+        text.Split(['\r', '\n']).Select(line => line.Trim()).FirstOrDefault(line => line.Length > 0);
 }
