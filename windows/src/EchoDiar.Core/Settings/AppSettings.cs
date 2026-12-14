@@ -491,10 +491,11 @@ public sealed class RetentionModeConverter() : TolerantEnumConverter<RetentionMo
 
 /// <summary>
 /// How long AI summaries, catch-ups and answers are: <see cref="Concise"/> short (the default), <see cref="Full"/> as
-/// before. An unknown value reads as <see cref="Concise"/>.
+/// before, <see cref="Brief"/> only the conclusions and action items, one line each (only summaries offer it; chat and
+/// catch-up treat it as <see cref="Concise"/>). An unknown value reads as <see cref="Concise"/>.
 /// </summary>
 [JsonConverter(typeof(AnswerLengthConverter))]
-public enum AnswerLength { Concise, Full }
+public enum AnswerLength { Concise, Full, Brief }
 
 public sealed class AnswerLengthConverter() : TolerantEnumConverter<AnswerLength>(AnswerLength.Concise);
 

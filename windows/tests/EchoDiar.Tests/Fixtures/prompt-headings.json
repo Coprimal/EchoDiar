@@ -19,6 +19,7 @@
       "autonym": "Français",
       "headings": {
         "Overview": "Vue d'ensemble",
+        "Conclusion": "Conclusion",
         "Key points": "Points clés",
         "Decisions": "Décisions",
         "Action items": "Actions à mener",
@@ -58,6 +59,7 @@
       "autonym": "Tiếng Việt",
       "headings": {
         "Overview": "Tổng quan",
+        "Conclusion": "Kết luận",
         "Key points": "Điểm chính",
         "Decisions": "Quyết định",
         "Action items": "Việc cần làm",
@@ -97,6 +99,7 @@
       "autonym": "Español",
       "headings": {
         "Overview": "Resumen general",
+        "Conclusion": "Conclusión",
         "Key points": "Puntos clave",
         "Decisions": "Decisiones",
         "Action items": "Tareas pendientes",
@@ -236,6 +239,7 @@
       "autonym": "简体中文",
       "headings": {
         "Overview": "概述",
+        "Conclusion": "结论",
         "Key points": "要点",
         "Decisions": "决定",
         "Action items": "待办事项",
@@ -275,6 +279,7 @@
       "autonym": "繁體中文",
       "headings": {
         "Overview": "概述",
+        "Conclusion": "結論",
         "Key points": "要點",
         "Decisions": "決定",
         "Action items": "待辦事項",

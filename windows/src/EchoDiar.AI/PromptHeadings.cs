@@ -30,6 +30,7 @@ public static class PromptHeadings
             Headings = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Overview"] = "Vue d'ensemble",
+                ["Conclusion"] = "Conclusion",
                 ["Key points"] = "Points clés",
                 ["Decisions"] = "Décisions",
                 ["Action items"] = "Actions à mener",
@@ -70,6 +71,7 @@ public static class PromptHeadings
             Headings = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Overview"] = "Tổng quan",
+                ["Conclusion"] = "Kết luận",
                 ["Key points"] = "Điểm chính",
                 ["Decisions"] = "Quyết định",
                 ["Action items"] = "Việc cần làm",
@@ -110,6 +112,7 @@ public static class PromptHeadings
             Headings = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Overview"] = "Resumen general",
+                ["Conclusion"] = "Conclusión",
                 ["Key points"] = "Puntos clave",
                 ["Decisions"] = "Decisiones",
                 ["Action items"] = "Tareas pendientes",
@@ -175,6 +178,7 @@ public static class PromptHeadings
             Headings = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Overview"] = "概述",
+                ["Conclusion"] = "结论",
                 ["Key points"] = "要点",
                 ["Decisions"] = "决定",
                 ["Action items"] = "待办事项",
@@ -215,6 +219,7 @@ public static class PromptHeadings
             Headings = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Overview"] = "概述",
+                ["Conclusion"] = "結論",
                 ["Key points"] = "要點",
                 ["Decisions"] = "決定",
                 ["Action items"] = "待辦事項",

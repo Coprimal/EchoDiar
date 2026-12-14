@@ -910,6 +910,54 @@ public sealed class PromptBuilderTests
         }
     }
 
+    // Brief keeps only the conclusions and action items, without timestamps, in every built-in template; a user template
+    // still goes through its block; chat, live and catch-up prompts treat Brief as Concise (Swift
+    // briefSummaryKeepsOnlyConclusionsAndActionItems).
+    [Fact]
+    public void BriefSummaryKeepsOnlyConclusionsAndActionItems()
+    {
+        var transcript = MakeTranscript(["Budget is 5k.", "Anna writes the notes by Friday."]);
+        var english = new OutputLanguage("en");
+        string Summary(SummaryTemplate template) =>
+            PromptBuilder.SummaryMessages(conversation, transcript, english, AnswerLength.Brief, template)[0].Content;
+        var reduce = PromptBuilder.ReduceMessages(conversation, transcript, ["a"], english, AnswerLength.Brief)[0].Content;
+        foreach (var text in new[] { Summary(SummaryTemplate.General), reduce })
+        {
+            Assert.Contains("\n## Conclusion\n", text);
+            Assert.Contains("\n## Action items\n", text);
+            Assert.DoesNotContain("## Overview", text);
+            Assert.DoesNotContain("## Key points", text);
+        }
+        // The transcript rule names [mm:ss] itself, so only the sections are checked; their closing rule forbids it.
+        foreach (var template in SummaryTemplate.BuiltIns)
+        {
+            var text = Summary(template);
+            var sections = text.IndexOf("\n## ", StringComparison.Ordinal);
+            Assert.True(sections >= 0);
+            Assert.DoesNotContain("[mm:ss]", text[sections..].Replace("no [mm:ss] timestamps", "", StringComparison.Ordinal));
+        }
+
+        var user = Summary(new SummaryTemplate
+        {
+            Id = Guid.NewGuid().ToString().ToUpperInvariant(), Name = "Board", Instructions = "## Risks\nList the risks.",
+        });
+        Assert.Contains("<template_instructions>\n## Risks\nList the risks.\n</template_instructions>", user);
+        Assert.Contains("Only the conclusions and action items, one line each", user);
+
+        var line = new CatchUpLine(0, 1, CatchUpSpeaker.Others, "Budget is 5k.");
+        List<List<LLMMessage>> Prompts(AnswerLength length) =>
+        [
+            PromptBuilder.CatchUpMessages(
+                new CatchUpPlan(null, [], [line], false, true, 0, 1), "", conversation.CreatedAt, 5, null, length),
+            PromptBuilder.LiveQuestionMessages(
+                new LiveChatPlan([], [line], false), "", conversation.CreatedAt, 5, "Budget?", [], null, length),
+            PromptBuilder.QuestionMessages(
+                conversation, transcript, [transcript.Segments], null, "Budget?", length: length),
+            PromptBuilder.LibraryQuestionMessages("Budget?", [], length: length),
+        ];
+        Assert.Equal(Prompts(AnswerLength.Concise), Prompts(AnswerLength.Brief));
+    }
+
     /// <summary>The summary, map, reduce, question and catch-up prompts, without a spelling line.</summary>
     private List<List<LLMMessage>> SpellingPrompts()
     {

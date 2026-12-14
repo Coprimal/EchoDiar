@@ -110,6 +110,7 @@ public sealed class SettingsTests : IDisposable
     [InlineData("""{"pillSize":"huge"}""", "pillSize", "\"medium\"")]
     [InlineData("""{"catchUpLength":"tiny"}""", "catchUpLength", "\"concise\"")]
     [InlineData("""{"chatLength":"full"}""", "chatLength", "\"full\"")]
+    [InlineData("""{"summaryLength":"brief"}""", "summaryLength", "\"brief\"")]
     [InlineData("""{"transcriptVideoLayout":"sideBySide"}""", "transcriptVideoLayout", "\"stacked\"")]
     [InlineData("""{"notesPosition":"sidebar"}""", "notesPosition", "\"panel\"")]
     [InlineData("""{"notesPanelFraction":5}""", "notesPanelFraction", "0.8")]

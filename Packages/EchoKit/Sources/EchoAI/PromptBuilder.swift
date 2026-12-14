@@ -724,11 +724,13 @@ public enum PromptBuilder {
     /// The sections of a built-in template (nil for a user template). General keeps the sections it had before
     /// templates, with its action items as task lines.
     private static func builtInSections(_ id: String, length: AnswerLength) -> String? {
+        if length == .brief { return briefSections(id) }
         let concise = length == .concise
         let bullets = concise ? "Short bullets" : "Bullets"
         let overview = concise ? "1-2 sentences." : "2-3 sentences."
         let timed = concise
-            ? "At most 5 short bullets, the most important points only, each with its [mm:ss] timestamp."
+            ? "At most 3 short bullets, one short sentence each, the most important points only, each with its [mm:ss] "
+                + "timestamp."
             : "Bullets, each with the [mm:ss] timestamp where it is discussed."
         let actionItems = "## Action items\n" + (concise ? "Short task lines" : "Task lines") + taskLineRule()
         let brief = concise ? "\nKeep every action item, one line each. Be brief: no filler, no repetition." : ""
@@ -747,13 +749,13 @@ public enum PromptBuilder {
                 ## Open questions
                 Bullets.
                 """
-            case .concise:
+            case .concise, .brief:
                 """
                 ## Overview
                 1-2 sentences.
                 ## Key points
-                At most 5 short bullets, the most important points only, each with the [mm:ss] timestamp where it is \
-                discussed.
+                At most 3 short bullets, one short sentence each, the most important points only, each with the \
+                [mm:ss] timestamp where it is discussed.
                 ## Decisions
                 Short bullets.
                 \(actionItems)
@@ -830,6 +832,36 @@ public enum PromptBuilder {
         }
     }
 
+    /// The Brief sections of a built-in template (nil for a user template): only the conclusions and action items,
+    /// one line each, without timestamps.
+    private static func briefSections(_ id: String) -> String? {
+        let conclusion = "## Conclusion\n1-3 bullets, one line each:"
+        let actionItems = "## Action items\nTask lines" + taskLineRule()
+        let sections: String
+        switch id {
+        case SummaryTemplate.generalID, SummaryTemplate.oneOnOneID, SummaryTemplate.interviewID,
+            SummaryTemplate.salesCallID:
+            sections = "\(conclusion) what was concluded or decided.\n\(actionItems)"
+        case SummaryTemplate.standupID:
+            sections = """
+                ## Updates
+                One bullet per person who gave an update, in the order they spoke: their name, then "Done:", "Next:" \
+                and "Blockers:" on that one line.
+                \(actionItems)
+                """
+        case SummaryTemplate.lectureID:
+            sections = """
+                \(conclusion) the main takeaways.
+                ## To review
+                The readings, exercises and topics to review, as task lines\
+                \(taskLineRule("the owner and due date only when stated; leave them out otherwise"))
+                """
+        default:
+            return nil
+        }
+        return sections + "\nOnly these sections, one line per item: no [mm:ss] timestamps, no filler, no repetition."
+    }
+
     /// A user template: its instructions (user data, escaped) in a delimited block, then the format rules, which
     /// always apply.
     private static func userTemplateInstructions(
@@ -839,6 +871,9 @@ public enum PromptBuilder {
         case .full: "Write each section in useful detail."
         case .concise:
             "Be brief: short bullets of one line each, no filler, no repetition; keep every decision and action item."
+        case .brief:
+            "Only the conclusions and action items, one line each; no filler, no repetition; follow the template's "
+                + "sections loosely and leave out what is not a conclusion or action item."
         }
         let wordsRule = language.isEnglish || PromptHeadings.translatesHeadings(language.code)
             ? ""
@@ -867,7 +902,7 @@ public enum PromptBuilder {
             ## Right now
             What is being discussed in the last minute or two.
             """
-        case .concise:
+        case .concise, .brief:
             """
             Answer in Markdown with these sections, leaving out a section that has nothing in it. Be brief: short \
             bullets of one line each, no filler.
@@ -920,7 +955,7 @@ public enum PromptBuilder {
     private static func chatLengthRule(_ length: AnswerLength) -> String {
         switch length {
         case .full: "Answer concisely."
-        case .concise: briefAnswerRule
+        case .concise, .brief: briefAnswerRule
         }
     }
 
@@ -945,7 +980,7 @@ public enum PromptBuilder {
         case .full:
             "When the question asks what was said or what is going on, answer in useful detail; otherwise answer "
                 + "concisely."
-        case .concise: briefAnswerRule
+        case .concise, .brief: briefAnswerRule
         }
         return """
         You answer questions about a meeting that is still going on.

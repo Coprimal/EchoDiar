@@ -724,6 +724,9 @@ public struct HotKey: Codable, Equatable, Sendable {
 public enum AnswerLength: String, Codable, Sendable, CaseIterable {
     case concise
     case full
+    /// Only the conclusions and action items, one line each. Only summaries offer it; chat and catch-up treat it as
+    /// `concise`.
+    case brief
 
     /// An unrecognized raw value (written by another build) falls back to `concise`, the default.
     public init(from decoder: Decoder) throws {

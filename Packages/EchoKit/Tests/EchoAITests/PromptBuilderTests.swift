@@ -997,6 +997,59 @@ struct PromptBuilderTests {
         }
     }
 
+    /// Brief keeps only the conclusions and action items, without timestamps, in every built-in template; a user
+    /// template still goes through its block; chat, live and catch-up prompts treat Brief as Concise.
+    @Test
+    func briefSummaryKeepsOnlyConclusionsAndActionItems() throws {
+        let transcript = transcript(["Budget is 5k.", "Anna writes the notes by Friday."])
+        let english = OutputLanguage(code: "en")
+        let summary = { (template: SummaryTemplate) in
+            PromptBuilder.summaryMessages(
+                conversation: self.conversation, transcript: transcript, language: english, length: .brief,
+                template: template)[0].content
+        }
+        let reduce = PromptBuilder.reduceMessages(
+            conversation: conversation, transcript: transcript, notes: ["a"], language: english, length: .brief
+        )[0].content
+        for text in [summary(.general), reduce] {
+            #expect(text.contains("\n## Conclusion\n"))
+            #expect(text.contains("\n## Action items\n"))
+            #expect(!text.contains("## Overview"))
+            #expect(!text.contains("## Key points"))
+        }
+        // The transcript rule names [mm:ss] itself, so only the sections are checked; their closing rule forbids it.
+        for template in SummaryTemplate.builtIns {
+            let text = summary(template)
+            let sections = try #require(text.range(of: "\n## ")?.lowerBound)
+            #expect(!text[sections...].replacing("no [mm:ss] timestamps", with: "").contains("[mm:ss]"))
+        }
+
+        let template = SummaryTemplate(name: "Board", instructions: "## Risks\nList the risks.")
+        let user = summary(template)
+        #expect(user.contains("<template_instructions>\n## Risks\nList the risks.\n</template_instructions>"))
+        #expect(user.contains("Only the conclusions and action items, one line each"))
+
+        let line = CatchUpLine(id: 0, start: 1, speaker: .others, text: "Budget is 5k.")
+        let prompts = { (length: AnswerLength) in
+            [
+                PromptBuilder.catchUpMessages(
+                    plan: CatchUpPlan(
+                        previous: nil, context: [], transcript: [line], omitted: false, fullPass: true,
+                        throughLineID: 0, throughTime: 1),
+                    title: "", startedAt: self.conversation.createdAt, elapsed: 5, language: nil, length: length),
+                PromptBuilder.liveQuestionMessages(
+                    plan: LiveChatPlan(summaries: [], lines: [line], omitted: false), title: "",
+                    startedAt: self.conversation.createdAt, elapsed: 5, question: "Budget?", history: [],
+                    language: nil, length: length),
+                PromptBuilder.questionMessages(
+                    conversation: self.conversation, transcript: transcript, excerpts: [transcript.segments],
+                    summary: nil, question: "Budget?", length: length),
+                PromptBuilder.libraryQuestionMessages(question: "Budget?", sources: [], length: length),
+            ]
+        }
+        #expect(prompts(.brief) == prompts(.concise))
+    }
+
     /// The summary, map, reduce, question and catch-up prompts, without a spelling line.
     private func spellingPrompts() -> [[LLMMessage]] {
         let transcript = transcript(["Let's review the launch plan.", "Moving on."])

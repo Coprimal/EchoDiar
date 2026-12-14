@@ -185,9 +185,9 @@ struct SettingsStoreTests {
 
     @Test func answerLengthsRoundTrip() throws {
         let data = try JSONEncoder().encode(
-            AppSettings(summaryLength: .concise, chatLength: .full, catchUpLength: .concise))
+            AppSettings(summaryLength: .brief, chatLength: .full, catchUpLength: .concise))
         let settings = try JSONDecoder().decode(AppSettings.self, from: data)
-        #expect([settings.summaryLength, settings.chatLength, settings.catchUpLength] == [.concise, .full, .concise])
+        #expect([settings.summaryLength, settings.chatLength, settings.catchUpLength] == [.brief, .full, .concise])
     }
 
     /// "Video only" auto-delete is stored as `videoOnly`, not read back as the `audioOnly` fallback.
