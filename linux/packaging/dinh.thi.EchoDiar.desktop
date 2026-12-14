@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=EchoDiar
+Comment=Record any meeting, see who said what, and ask AI about it
+Exec=/usr/bin/echodiar %u
+Icon=dinh.thi.EchoDiar
+Terminal=false
+Categories=AudioVideo;Audio;
+MimeType=x-scheme-handler/echodiar;

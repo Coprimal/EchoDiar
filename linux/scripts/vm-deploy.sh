@@ -6,7 +6,8 @@
 # <dir> is a publish folder holding the EchoDiar executable (e.g. $OUT/publish/linux-arm64). The build
 # is zipped on the Mac, copied in with vmpal cp and unzipped into ~/Downloads/echodiar-<name>/; older
 # echodiar-* zips and folders there are deleted first. --launch runs it in the user session as the
-# transient unit echodiar-test (systemd-run --user) and prints its journal. A .deb is only copied:
+# transient unit echodiar-test (systemd-run --user, KillMode=process so an in-app relaunch outlives the
+# unit, as it does in GNOME's app scope) and prints its journal. A .deb is only copied:
 # installing it needs root, which later phases do.
 #
 # The VM id comes from the registry linux-vms.conf, line test= (ECHODIAR_LINUX_VMS_CONF overrides its
@@ -181,7 +182,7 @@ grep -q '^DISPLAY=' <<<\"\$env\" || display='--setenv=DISPLAY=:0'
 systemctl --user stop $UNIT >/dev/null 2>&1 || true
 systemctl --user reset-failed $UNIT >/dev/null 2>&1 || true
 since=\"\$(date '+%Y-%m-%d %H:%M:%S')\"
-systemd-run --user --collect --unit $UNIT \$display \"\$HOME/\"$(printf '%q' "$APP")
+systemd-run --user --collect --unit $UNIT --property=KillMode=process \$display \"\$HOME/\"$(printf '%q' "$APP")
 sleep 5
 echo \"$UNIT: \$(systemctl --user is-active $UNIT 2>/dev/null || true)\"
 journalctl --user -u $UNIT --since \"\$since\" -n 80 --no-pager"

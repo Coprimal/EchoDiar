@@ -1,17 +1,16 @@
 using System.Collections.Concurrent;
 using System.Xml.Linq;
 
-// MRT Core resources for the Linux head (Loc.cs). ResourceLoader is Uno's own and is not shimmed: it reads the .resw
-// files linked as PRIResource (spike 1.1: Loc.T and x:Uid texts show). Uno's ResourceManager, ResourceMap,
-// ResourceCandidate and KnownResourceQualifierName are all NotImplemented, so Loc.Plural found no resource and fell back
-// to the English source text. These shadows (CS0436, suppressed in the csproj) read the Windows .resw files themselves
-// from Strings/<language>/<file>.resw next to the app binary, and report the language each value came from, as
-// Loc.Plural needs to pick the "one" form only in that same language.
+// MRT Core resources for the Linux head (Loc.cs). Loc.T and Loc.Key use Uno's own ResourceLoader, which reads the .resw
+// files linked as PRIResource (compiled into the binary as .upri). Uno's ResourceManager, ResourceMap, ResourceCandidate
+// and KnownResourceQualifierName are all NotImplemented, so Loc.Plural would find no resource and fall back to the
+// English source text. These shadows (CS0436, suppressed in the csproj) read the same .resw files, copied loose to
+// Strings/<language>/<file>.resw next to the app binary, and report the language each value came from, as Loc.Plural
+// needs to pick the "one" form only in that same language.
 
 namespace Microsoft.Windows.ApplicationModel.Resources
 {
-    // LINUX-STUB: 4.4 (resources). Finds nothing until 3.3 copies the .resw files to Strings/ next to the binary; only the
-    // Language qualifier is supported.
+    /// <summary>Only the Language qualifier is supported.</summary>
     public sealed class ResourceManager
     {
         public ResourceMap MainResourceMap { get; } = new(null);
@@ -19,8 +18,6 @@ namespace Microsoft.Windows.ApplicationModel.Resources
 
     public sealed class ResourceMap
     {
-        private const string DefaultLanguage = "en-US";
-
         private static readonly string StringsDir = Path.Combine(global::System.AppContext.BaseDirectory, "Strings");
         private static readonly Lazy<string[]> Folders = new(ReadFolders);
         private static readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> Files = new();
@@ -33,8 +30,9 @@ namespace Microsoft.Windows.ApplicationModel.Resources
         public ResourceMap GetSubtree(string reference) => new(reference);
 
         /// <summary>
-        /// The value of <paramref name="resource"/> in the first app language that has it (as MRT resolves a candidate),
-        /// en-US last; null when no language has it or the files are missing.
+        /// The value of <paramref name="resource"/> in the first language that has it, in the order Uno's ResourceLoader
+        /// (Loc.T) searches, so Loc.T and Loc.Plural always agree on the language; null when no language has it, the
+        /// files are missing, or the file name is not a plain name.
         /// </summary>
         public ResourceCandidate? TryGetValue(string resource)
         {
@@ -47,6 +45,7 @@ namespace Microsoft.Windows.ApplicationModel.Resources
                 file = resource[..slash];
                 key = resource[(slash + 1)..];
             }
+            if (!IsPlainName(file)) return null;
             foreach (var language in Languages())
             {
                 if (Read(language, file).TryGetValue(key, out var value)) return new ResourceCandidate(value, language);
@@ -54,7 +53,7 @@ namespace Microsoft.Windows.ApplicationModel.Resources
             return null;
         }
 
-        /// <summary>The language folders to search, in order: the app languages (override first), then en-US.</summary>
+        /// <summary>The language folders to search, in order: one per <see cref="RequestedTags"/> entry that has one.</summary>
         private static IEnumerable<string> Languages()
         {
             var folders = Folders.Value;
@@ -65,30 +64,50 @@ namespace Microsoft.Windows.ApplicationModel.Resources
             }
         }
 
-        private static List<string?> RequestedTags()
+        /// <summary>
+        /// Uno 7's ResourceLoader language preferences (its GetLanguagePreferences), read live as it reads them: the
+        /// app language override (or the UI culture, when Uno is set not to use the override), then
+        /// ApplicationLanguages.Languages, then ResourceLoader.DefaultLanguage ("en", the en-US fallback); the tags of
+        /// the first one's language first. An override set in Settings applies at once to both, as Uno's loader reloads.
+        /// </summary>
+        private static IEnumerable<string> RequestedTags()
         {
-            var tags = new List<string?>();
+            string? first;
+            IEnumerable<string> languages;
+            string? fallback;
             try
             {
-                tags.Add(global::Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride);
-                tags.AddRange(global::Windows.Globalization.ApplicationLanguages.Languages);
+                first = global::Uno.WinRTFeatureConfiguration.ResourceLoader.UsePrimaryLanguageOverride
+                    ? global::Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride
+                    : global::System.Globalization.CultureInfo.CurrentUICulture.IetfLanguageTag;
+                languages = global::Windows.Globalization.ApplicationLanguages.Languages ?? [];
+                fallback = global::Windows.ApplicationModel.Resources.ResourceLoader.DefaultLanguage;
             }
             catch (Exception)
             {
-                // Uno's language list unavailable: the UI culture alone.
+                // Uno's language list unavailable: the UI culture, then English.
+                return [global::System.Globalization.CultureInfo.CurrentUICulture.Name, "en"];
             }
-            tags.Add(global::System.Globalization.CultureInfo.CurrentUICulture.Name);
-            tags.Add(DefaultLanguage);
-            return tags;
+            return languages.Prepend(first).Append(fallback).Distinct()
+                .OrderBy(tag => !string.IsNullOrEmpty(first) && !SameLanguage(tag, first))
+                .Where(tag => !string.IsNullOrEmpty(tag))
+                .OfType<string>()
+                .ToArray();
         }
+
+        /// <summary>Uno's base-culture comparison: the part before the first '-', ignoring case.</summary>
+        private static bool SameLanguage(string? a, string b) =>
+            a is not null && Base(a).Equals(Base(b), StringComparison.OrdinalIgnoreCase);
+
+        private static string Base(string tag) => tag.IndexOf('-') is var dash and >= 0 ? tag[..dash] : tag;
 
         /// <summary>
         /// The folder for a language tag, ignoring case: the same tag, else a folder the tag starts with ("fr-FR" is fr,
-        /// "zh-Hans-CN" is zh-Hans), else a folder of the same language ("en-GB" is en-US, "zh-CN" is zh-Hans).
+        /// "zh-Hans-CN" is zh-Hans), else a folder of the same language ("en" and "en-GB" are en-US, "zh-CN" is zh-Hans),
+        /// as Uno's fallback picks among these five.
         /// </summary>
-        private static string? Match(string? tag, string[] folders)
+        private static string? Match(string tag, string[] folders)
         {
-            if (string.IsNullOrEmpty(tag)) return null;
             foreach (var folder in folders)
             {
                 if (tag.Equals(folder, StringComparison.OrdinalIgnoreCase)
@@ -97,8 +116,7 @@ namespace Microsoft.Windows.ApplicationModel.Resources
                     return folder;
                 }
             }
-            var dash = tag.IndexOf('-');
-            var language = dash < 0 ? tag : tag[..dash];
+            var language = Base(tag);
             foreach (var folder in folders)
             {
                 if (folder.StartsWith(language + "-", StringComparison.OrdinalIgnoreCase)) return folder;
@@ -106,12 +124,17 @@ namespace Microsoft.Windows.ApplicationModel.Resources
             return null;
         }
 
+        /// <summary>A single path segment: not empty, without a slash, a backslash or "..".</summary>
+        private static bool IsPlainName(string name) =>
+            name.Length > 0 && name.IndexOfAny(['/', '\\']) < 0 && !name.Contains("..", StringComparison.Ordinal);
+
         private static string[] ReadFolders()
         {
             try
             {
                 return Directory.Exists(StringsDir)
-                    ? [.. Directory.GetDirectories(StringsDir).Select(d => Path.GetFileName(d)).Order(StringComparer.Ordinal)]
+                    ? [.. Directory.GetDirectories(StringsDir).Select(d => Path.GetFileName(d)).Where(IsPlainName)
+                        .Order(StringComparer.Ordinal)]
                     : [];
             }
             catch (Exception)

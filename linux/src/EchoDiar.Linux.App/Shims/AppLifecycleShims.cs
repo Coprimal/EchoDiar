@@ -1,11 +1,20 @@
-// WinAppSDK app lifecycle and notification APIs for the Linux head, under their Windows names so the linked App code
-// compiles unchanged. AppInstance and AppActivationArguments shadow Uno's types (CS0436, suppressed in the csproj):
-// Uno's AppInstance.Restart is not implemented, and its AppActivationArguments has no public constructor.
-// Microsoft.Windows.AppNotifications does not exist in Uno.
+// WinAppSDK app lifecycle APIs for the Linux head, under their Windows names so the linked App code compiles unchanged.
+// AppInstance and AppActivationArguments shadow Uno's types (CS0436, suppressed in the csproj): Uno's
+// AppInstance.Restart is not implemented, and its AppActivationArguments has no public constructor. The notification
+// APIs are in AppNotificationShims.cs.
+
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using EchoDiar.App.Services;
+using EchoDiar.Platform.Interop;
+using EchoDiar.Platform.SystemServices;
+using Tmds.DBus.Protocol;
+using Windows.ApplicationModel.Activation;
 
 namespace Microsoft.Windows.AppLifecycle
 {
-    // LINUX-STUB: 4.3 (activations from redirected launches, notifications and echodiar:// URLs). Until then only Launch.
     /// <summary>An activation: its kind and its data (null for a plain launch).</summary>
     public sealed class AppActivationArguments
     {
@@ -20,175 +29,394 @@ namespace Microsoft.Windows.AppLifecycle
         public object? Data { get; }
     }
 
-    // LINUX-STUB: 4.3 (single instance, redirected activations and echodiar:// over D-Bus). Until then every process is
-    // its own main instance, launched plainly, and nothing raises Activated.
+    /// <summary>
+    /// Single instance over the session bus (spikes/decisions.md 1.4): the main instance owns the well-known name
+    /// <c>dinh.thi.EchoDiar</c> and serves <c>dinh.thi.EchoDiar.App.Activate(as)</c> at <c>/dinh/thi/EchoDiar</c>; a second
+    /// launch sends its activation there and exits. An activation comes from the command line: <c>--at-login</c> (the
+    /// autostart entry, <see cref="LaunchAtLogin.AtLoginArgument"/>) is <see cref="ExtendedActivationKind.StartupTask"/>,
+    /// the first <c>echodiar:</c> argument (the .desktop entry's <c>%u</c>) is <see cref="ExtendedActivationKind.Protocol"/>,
+    /// anything else <see cref="ExtendedActivationKind.Launch"/>. <c>--wait-pid &lt;pid&gt;</c> (a relaunch) first waits up to
+    /// 10 s for that process to exit, so the new process claims the name instead of redirecting to the old one.
+    /// <para>
+    /// Without a session bus, or when it does not answer within 5 s, every process is its own main instance. The main
+    /// instance also registers the app with the desktop (<see cref="EchoDiar.App.DesktopRegistration"/>).
+    /// </para>
+    /// </summary>
     public sealed class AppInstance
     {
-        private static readonly AppInstance Current = new();
+        private const string AppId = "dinh.thi.EchoDiar";
+        private const string ObjectPath = "/dinh/thi/EchoDiar";
+        private const string Interface = AppId + ".App";
+        private const string ActivateMethod = "Activate";
+        private const string WaitPidArgument = "--wait-pid";
+        private const string Scheme = "echodiar:";
+
+        private static readonly TimeSpan BusWait = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan PreviousInstanceWait = TimeSpan.FromSeconds(10);
+        private static readonly AppInstance Current = new(isCurrent: true);
         private static readonly AppActivationArguments Launch = new(ExtendedActivationKind.Launch, null);
 
-        private AppInstance()
-        {
-        }
+        /// <summary>This process's activation, from its command line.</summary>
+        private static readonly Lazy<AppActivationArguments> Startup =
+            new(() => Parse(Environment.GetCommandLineArgs().Skip(1).ToArray()));
+
+        private bool _ownsName;
+
+        private AppInstance(bool isCurrent) => IsCurrent = isCurrent;
 
         public string Key { get; private set; } = "";
 
-        public bool IsCurrent => true;
+        public bool IsCurrent { get; }
 
+        /// <summary>A second launch's activation, raised on a D-Bus thread.</summary>
         public event EventHandler<AppActivationArguments>? Activated;
 
         public static AppInstance GetCurrent() => Current;
 
+        /// <summary>
+        /// This process when it is (or becomes) the main instance, else the running main instance. Blocks for the bus
+        /// (at most 5 s) and, with <c>--wait-pid</c>, for the previous process (at most 10 s). Never throws.
+        /// </summary>
         public static AppInstance FindOrRegisterForKey(string key)
         {
+            if (Current._ownsName) return Current;
+            WaitForPreviousInstance();
+            if (!ClaimName()) return new AppInstance(isCurrent: false) { Key = key };
             Current.Key = key;
+            _ = Task.Run(EchoDiar.App.DesktopRegistration.RunAsync);
             return Current;
         }
 
-        public void UnregisterKey() => Key = "";
+        /// <summary>Gives up the well-known name (before a relaunch); waits at most 5 s.</summary>
+        public void UnregisterKey()
+        {
+            Key = "";
+            if (!_ownsName) return;
+            _ownsName = false;
+            try
+            {
+                Task.Run(async () =>
+                {
+                    var connection = await DBus.SessionAsync().ConfigureAwait(false);
+                    await connection.ReleaseNameAsync(AppId).ConfigureAwait(false);
+                }).Wait(BusWait);
+            }
+            catch (Exception e)
+            {
+                Log($"could not release {AppId}: {e.GetBaseException().Message}");
+            }
+        }
 
-        public AppActivationArguments GetActivatedEventArgs() => Launch;
+        public AppActivationArguments GetActivatedEventArgs() => Startup.Value;
 
-        public global::Windows.Foundation.IAsyncAction RedirectActivationToAsync(AppActivationArguments args) =>
-            Task.CompletedTask.AsAsyncAction();
+        /// <summary>Sends <paramref name="args"/> to the main instance: its URL for a protocol activation, else nothing.</summary>
+        public global::Windows.Foundation.IAsyncAction RedirectActivationToAsync(AppActivationArguments args)
+        {
+            string[] forwarded = args.Data is ProtocolActivation protocol ? [protocol.Text] : [];
+            return DBus.CallAsync((ref MessageWriter writer) =>
+            {
+                writer.WriteMethodCallHeader(AppId, ObjectPath, Interface, ActivateMethod, "as", MessageFlags.None);
+                writer.WriteArray(forwarded);
+            }).WaitAsync(BusWait).AsAsyncAction();
+        }
 
-        // LINUX-STUB: 4.4 (relaunch the app). Until then the caller just quits.
-        public static global::Windows.ApplicationModel.Core.AppRestartFailureReason Restart(string arguments) =>
-            global::Windows.ApplicationModel.Core.AppRestartFailureReason.Other;
+        /// <summary>
+        /// Starts the app again (<c>$APPIMAGE</c>, else this binary) with <c>--wait-pid &lt;this pid&gt;</c> and
+        /// <paramref name="arguments"/> (split at spaces), then ends this process, as Windows' Restart does on success:
+        /// the new process waits for this one to exit before it claims the single-instance name. Not a
+        /// <see cref="ChildProcessJob"/> member, so it outlives this process. Returns only when the start failed.
+        /// </summary>
+        public static global::Windows.ApplicationModel.Core.AppRestartFailureReason Restart(string arguments)
+        {
+            try
+            {
+                var info = new ProcessStartInfo(EchoDiar.App.DesktopRegistration.Executable()) { UseShellExecute = false };
+                info.ArgumentList.Add(WaitPidArgument);
+                info.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+                foreach (var argument in arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                    info.ArgumentList.Add(argument);
+                using var process = Process.Start(info);
+                if (process is null) return global::Windows.ApplicationModel.Core.AppRestartFailureReason.Other;
+                Log($"relaunched as process {process.Id}");
+            }
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException)
+            {
+                Log($"could not relaunch: {e.Message}");
+                return global::Windows.ApplicationModel.Core.AppRestartFailureReason.Other;
+            }
+            Environment.Exit(0);
+            return global::Windows.ApplicationModel.Core.AppRestartFailureReason.Other; // Not reached.
+        }
 
-        internal void RaiseActivated(AppActivationArguments args) => Activated?.Invoke(this, args);
+        /// <summary>The activation that <paramref name="args"/> (a command line without the program) asks for.</summary>
+        private static AppActivationArguments Parse(IReadOnlyList<string> args)
+        {
+            for (var i = 0; i < args.Count; i++)
+            {
+                var arg = args[i];
+                if (arg == WaitPidArgument)
+                {
+                    i++; // its pid
+                    continue;
+                }
+                if (arg == LaunchAtLogin.AtLoginArgument) return new(ExtendedActivationKind.StartupTask, null);
+                if (arg.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase))
+                    return new(ExtendedActivationKind.Protocol, new ProtocolActivation(arg));
+            }
+            return Launch;
+        }
+
+        /// <summary><c>--wait-pid &lt;pid&gt;</c>: waits up to 10 s for that process to exit.</summary>
+        private static void WaitForPreviousInstance()
+        {
+            var args = Environment.GetCommandLineArgs();
+            var at = Array.IndexOf(args, WaitPidArgument);
+            if (at < 1 || at + 1 >= args.Length) return;
+            if (!int.TryParse(args[at + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var pid)) return;
+            if (pid <= 0 || pid == Environment.ProcessId) return;
+            try
+            {
+                using var process = Process.GetProcessById(pid);
+                if (!process.WaitForExit(PreviousInstanceWait)) Log($"process {pid} still runs after 10 s");
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+            {
+                // Already gone.
+            }
+            catch (Exception e) when (e is Win32Exception or NotSupportedException or UnauthorizedAccessException)
+            {
+                Log($"could not wait for process {pid}: {e.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Serves <c>Activate</c>, then asks for the well-known name: true when this process got it, or when the bus is
+        /// missing or slow (then every process is its own main instance).
+        /// </summary>
+        private static bool ClaimName()
+        {
+            try
+            {
+                var claim = Task.Run(async () =>
+                {
+                    var connection = await DBus.SessionAsync().ConfigureAwait(false);
+                    connection.AddMethodHandler(new ActivateHandler());
+                    return await connection.TryRequestNameAsync(AppId, RequestNameOptions.None).ConfigureAwait(false);
+                });
+                if (!claim.Wait(BusWait))
+                {
+                    Log("the session bus did not answer: running as the main instance");
+                    return true;
+                }
+                Current._ownsName = claim.Result;
+                Log(claim.Result ? $"owns {AppId}" : $"{AppId} is taken: redirecting");
+                return claim.Result;
+            }
+            catch (Exception e)
+            {
+                Log($"no single instance ({e.GetBaseException().Message}): running as the main instance");
+                return true;
+            }
+        }
+
+        private static void Log(string message)
+        {
+            Debug.WriteLine($"EchoDiar: single instance: {message}");
+            StartupTrace.Write($"single instance: {message}");
+        }
+
+        /// <summary><c>Activate(as)</c> at <c>/dinh/thi/EchoDiar</c>: replies, then raises <see cref="Activated"/>.</summary>
+        private sealed class ActivateHandler : IPathMethodHandler
+        {
+            public string Path => ObjectPath;
+
+            public bool HandlesChildPaths => false;
+
+            /// <summary>D-Bus thread. Never throws: a throwing handler would close the shared connection.</summary>
+            public ValueTask HandleMethodAsync(MethodContext context)
+            {
+                var request = context.Request;
+                if (request.InterfaceAsString != Interface || request.MemberAsString != ActivateMethod ||
+                    request.SignatureAsString != "as")
+                {
+                    context.ReplyUnknownMethodError();
+                    return default;
+                }
+                try
+                {
+                    var args = request.GetBodyReader().ReadArrayOfString();
+                    using (var writer = context.CreateReplyWriter(""))
+                    {
+                        context.Reply(writer.CreateMessage());
+                    }
+                    Current.Activated?.Invoke(Current, Parse(args));
+                }
+                catch (Exception e)
+                {
+                    Log($"activation failed: {e.Message}");
+                }
+                return default;
+            }
+        }
+    }
+
+    /// <summary>
+    /// An <c>echodiar:</c> activation's data (Uno's <c>ProtocolActivatedEventArgs</c> has no public constructor): the
+    /// URL as given, and its <see cref="Uri"/> (null when it does not parse, which the App ignores).
+    /// </summary>
+    internal sealed class ProtocolActivation(string text) : IProtocolActivatedEventArgs
+    {
+        public string Text { get; } = text;
+
+        public Uri Uri { get; } = Uri.TryCreate(text, UriKind.Absolute, out var uri) ? uri : null!;
+
+        public ActivationKind Kind => ActivationKind.Protocol;
+
+        public ApplicationExecutionState PreviousExecutionState => ApplicationExecutionState.NotRunning;
+
+        public SplashScreen SplashScreen => null!;
     }
 }
 
-// LINUX-STUB: 4.3 (notifications through org.freedesktop.Notifications). Until then notifications report Unsupported, so
-// the App shows none.
-namespace Microsoft.Windows.AppNotifications
+namespace EchoDiar.App
 {
-    public enum AppNotificationSetting
+    /// <summary>
+    /// The main instance's desktop registration, at each start, on the thread pool; failures are only logged.
+    /// <list type="number">
+    /// <item>Installed from the .deb (<c>/usr/share/applications/dinh.thi.EchoDiar.desktop</c>): deletes the user-level
+    /// entry this writes, never another, so it does not shadow the .deb's. Otherwise (an AppImage or a publish folder)
+    /// writes <c>$XDG_DATA_HOME/applications/dinh.thi.EchoDiar.desktop</c> (<c>~/.local/share</c> when unset), marked
+    /// <c>X-EchoDiar-Generated=true</c>, with <c>Exec</c> = <c>$APPIMAGE</c> or the running binary; rewritten when it
+    /// changed, never over a user's own file without the mark; and, when written, makes it the <c>echodiar</c> scheme
+    /// handler (<c>xdg-mime default</c>).</item>
+    /// <item>Rewrites a stale autostart entry (<see cref="LaunchAtLogin.RewriteIfStale"/>).</item>
+    /// <item><c>org.freedesktop.host.portal.Registry.Register("dinh.thi.EchoDiar")</c> on the shared session connection,
+    /// so the portals know an app started outside its launcher scope (an AppImage from a terminal or Files, autostart;
+    /// spike 1.4). Portal calls on that connection (GlobalShortcuts, ScreenCast) must come after it.</item>
+    /// </list>
+    /// </summary>
+    internal static class DesktopRegistration
     {
-        Enabled,
-        DisabledForApplication,
-        DisabledForUser,
-        DisabledByGroupPolicy,
-        DisabledByManifest,
-        Unsupported,
-    }
+        private const string AppId = "dinh.thi.EchoDiar";
+        private const string GeneratedMark = "X-EchoDiar-Generated=true";
+        private const string SystemEntry = "/usr/share/applications/" + AppId + ".desktop";
+        private static readonly TimeSpan CommandWait = TimeSpan.FromSeconds(5);
 
-    public sealed class AppNotification
-    {
-        internal AppNotification(string payload) => Payload = payload;
-
-        public string Payload { get; }
-
-        public string Tag { get; set; } = "";
-
-        public string Group { get; set; } = "";
-
-        public DateTimeOffset Expiration { get; set; }
-    }
-
-    public sealed class AppNotificationActivatedEventArgs
-    {
-        public IDictionary<string, string> Arguments { get; init; } = new Dictionary<string, string>();
-    }
-
-    public sealed class AppNotificationManager
-    {
-        private AppNotificationManager()
+        public static async Task RunAsync()
         {
+            try
+            {
+                UpdateUserEntry();
+            }
+            catch (Exception e)
+            {
+                Log($"could not update the desktop entry: {e.Message}");
+            }
+            try
+            {
+                LaunchAtLogin.RewriteIfStale();
+            }
+            catch (Exception e)
+            {
+                Log($"could not update the autostart entry: {e.Message}");
+            }
+            try
+            {
+                await DBus.CallAsync((ref MessageWriter writer) =>
+                {
+                    writer.WriteMethodCallHeader("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                        "org.freedesktop.host.portal.Registry", "Register", "sa{sv}", MessageFlags.None);
+                    writer.WriteString(AppId);
+                    writer.WriteDictionary(new Dictionary<string, VariantValue>());
+                }).WaitAsync(CommandWait).ConfigureAwait(false);
+                Log("registered with the portals");
+            }
+            catch (Exception e)
+            {
+                Log($"portal registration failed: {e.Message}");
+            }
         }
 
-        public static AppNotificationManager Default { get; } = new();
-
-        public AppNotificationSetting Setting => AppNotificationSetting.Unsupported;
-
-        public event global::Windows.Foundation.TypedEventHandler<AppNotificationManager, AppNotificationActivatedEventArgs>?
-            NotificationInvoked;
-
-        public void Register()
+        private static void UpdateUserEntry()
         {
+            var path = UserEntryPath();
+            var existing = File.Exists(path) ? File.ReadAllText(path) : null;
+            var ours = existing is null || existing.Split('\n').Any(line => line.Trim() == GeneratedMark);
+            if (File.Exists(SystemEntry))
+            {
+                if (existing is not null && ours)
+                {
+                    File.Delete(path);
+                    Log("deleted the user-level desktop entry: the .deb's is installed");
+                }
+                return;
+            }
+            if (!ours) return;
+            var entry = Entry(Executable());
+            if (existing == entry) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, entry, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.Move(temp, path, overwrite: true);
+            Log($"wrote {path}");
+            SetSchemeHandler();
         }
 
-        public void Unregister()
+        /// <summary><c>$XDG_DATA_HOME</c> counts only when it is an absolute path (XDG Base Directory).</summary>
+        private static string UserEntryPath()
         {
+            var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+            if (string.IsNullOrEmpty(data) || !Path.IsPathRooted(data))
+                data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+            return Path.Combine(data, "applications", AppId + ".desktop");
         }
 
-        public void Show(AppNotification notification)
+        /// <summary>The program that starts the app: <c>$APPIMAGE</c> for an AppImage, else the running binary.</summary>
+        internal static string Executable()
         {
+            var appImage = Environment.GetEnvironmentVariable("APPIMAGE");
+            if (!string.IsNullOrEmpty(appImage)) return appImage;
+            return Environment.ProcessPath ?? throw new IOException("The path of the EchoDiar binary is unknown.");
         }
 
-        public global::Windows.Foundation.IAsyncAction RemoveByTagAndGroupAsync(string tag, string group) =>
-            Task.CompletedTask.AsAsyncAction();
+        /// <summary>linux/packaging/dinh.thi.EchoDiar.desktop, with this binary and the generated mark.</summary>
+        private static string Entry(string executable) => $"""
+            [Desktop Entry]
+            Type=Application
+            Name=EchoDiar
+            Comment=Record any meeting, see who said what, and ask AI about it
+            Exec={LaunchAtLogin.QuoteExec(executable)} %u
+            Icon={AppId}
+            Terminal=false
+            Categories=AudioVideo;Audio;
+            MimeType=x-scheme-handler/echodiar;
+            {GeneratedMark}
 
-        internal void RaiseNotificationInvoked(AppNotificationActivatedEventArgs args) => NotificationInvoked?.Invoke(this, args);
-    }
-}
+            """;
 
-// LINUX-STUB: 4.3 (notifications through org.freedesktop.Notifications). Built notifications are never shown yet.
-namespace Microsoft.Windows.AppNotifications.Builder
-{
-    public enum AppNotificationButtonStyle
-    {
-        Default,
-        Success,
-        Critical,
-    }
-
-    public sealed class AppNotificationButton
-    {
-        public AppNotificationButton(string content) => Content = content;
-
-        public string Content { get; }
-
-        public IDictionary<string, string> Arguments { get; } = new Dictionary<string, string>();
-
-        public AppNotificationButtonStyle ButtonStyle { get; private set; }
-
-        public static bool IsButtonStyleSupported() => false;
-
-        public AppNotificationButton AddArgument(string key, string value)
+        private static void SetSchemeHandler()
         {
-            Arguments[key] = value;
-            return this;
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo("xdg-mime")
+                {
+                    ArgumentList = { "default", AppId + ".desktop", "x-scheme-handler/echodiar" },
+                    UseShellExecute = false,
+                });
+                if (process is null) return;
+                if (!process.WaitForExit(CommandWait)) Log("xdg-mime did not finish");
+                else if (process.ExitCode != 0) Log($"xdg-mime failed ({process.ExitCode})");
+            }
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+            {
+                Log($"no echodiar:// handler set (xdg-mime: {e.Message})");
+            }
         }
 
-        public AppNotificationButton SetButtonStyle(AppNotificationButtonStyle style)
+        private static void Log(string message)
         {
-            ButtonStyle = style;
-            return this;
+            Debug.WriteLine($"EchoDiar: desktop registration: {message}");
+            StartupTrace.Write($"desktop registration: {message}");
         }
-    }
-
-    public sealed class AppNotificationBuilder
-    {
-        private readonly List<string> _texts = [];
-        private string _tag = "";
-        private string _group = "";
-
-        public AppNotificationBuilder AddArgument(string key, string value) => this;
-
-        public AppNotificationBuilder AddText(string text)
-        {
-            _texts.Add(text);
-            return this;
-        }
-
-        public AppNotificationBuilder AddButton(AppNotificationButton button) => this;
-
-        public AppNotificationBuilder MuteAudio() => this;
-
-        public AppNotificationBuilder SetTag(string tag)
-        {
-            _tag = tag;
-            return this;
-        }
-
-        public AppNotificationBuilder SetGroup(string group)
-        {
-            _group = group;
-            return this;
-        }
-
-        public AppNotification BuildNotification() => new(string.Join("\n", _texts)) { Tag = _tag, Group = _group };
     }
 }

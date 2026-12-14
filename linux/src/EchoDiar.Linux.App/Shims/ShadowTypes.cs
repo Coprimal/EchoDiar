@@ -44,7 +44,8 @@ namespace Windows.System
     /// Opens URIs, files and folders with xdg-open (Uno's LaunchFileAsync and LaunchFolderPathAsync throw). True when
     /// xdg-open succeeded, or still runs after a few seconds (a handler that stays in front); false when it failed or
     /// is missing. An ms-settings: URI (Windows Settings pages) has no handler on Linux: false, as on a Windows without
-    /// a handler for the scheme.
+    /// a handler for the scheme. A target starting with '-' is refused (false): xdg-open would read it as an option, and
+    /// it rejects "--" too.
     /// </summary>
     public static class Launcher
     {
@@ -63,6 +64,7 @@ namespace Windows.System
 
         private static global::Windows.Foundation.IAsyncOperation<bool> Open(string target) => Task.Run(() =>
         {
+            if (target.Length == 0 || target.StartsWith('-')) return false;
             try
             {
                 using var process = global::System.Diagnostics.Process.Start("xdg-open", [target]);

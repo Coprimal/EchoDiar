@@ -11,6 +11,11 @@
     <RootNamespace>EchoDiar.App</RootNamespace>
     <ApplicationTitle>EchoDiar</ApplicationTitle>
     <ApplicationId>dinh.thi.EchoDiar</ApplicationId>
+    <!-- The shared app version (linux/Directory.Build.props), reported by the Package shadow's Id.Version. Uno's DevServer
+         drops the version attributes from Debug builds (a hot-reload workaround; the assembly would be 0.0.0.0), and
+         this head uses no hot reload, so Debug builds keep them too. -->
+    <Version>$(EchoDiarVersion)</Version>
+    <UnoDisableGenerateAssemblyInfoWorkaround>true</UnoDisableGenerateAssemblyInfoWorkaround>
     <!-- VideoPaneView's MediaPlayerElement (libVLC through LibVLCSharp, spike 1.9). -->
     <UnoFeatures>MediaPlayerElement</UnoFeatures>
     <!-- Development-time packages built against Uno 6's assemblies (uno#24297); not wanted in the app. -->

@@ -3,7 +3,10 @@
 // second public Windows.ApplicationModel.Package would clash there (CS0433/CS0436).
 namespace Windows.ApplicationModel;
 
-// LINUX-STUB: 4.4 (the package version: Id.Version is this assembly's version, as in the head's Package shadow).
+/// <summary>
+/// Id.Version is this assembly's version: the shared app version X.Y.Z.0 (EchoDiarVersion in linux/Directory.Build.props,
+/// from the Windows package manifest), as in the head's Package shadow.
+/// </summary>
 internal sealed class Package
 {
     private Package()

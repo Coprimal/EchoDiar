@@ -24,6 +24,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Tmds.DBus.Protocol" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../../windows/src/EchoDiar.Core/EchoDiar.Core.csproj" />
     <ProjectReference Include="../../../windows/src/EchoDiar.AI/EchoDiar.AI.csproj" />
   </ItemGroup>
