@@ -15,6 +15,16 @@ struct MeetingLinkTests {
         // The event URL wins over the notes.
         (URL(string: "https://meet.google.com/abc-defg-hij"), nil, "https://zoom.us/j/1",
          "Google Meet https://meet.google.com/abc-defg-hij"),
+        // Credentials in the link and a non-default port are refused; the default port is fine.
+        (URL(string: "https://user@zoom.us/j/1"), nil, nil, nil),
+        (nil, nil, "https://user:pass@zoom.us/j/1", nil),
+        (nil, nil, "https://zoom.us:8443/j/1", nil),
+        (URL(string: "https://zoom.us:443/j/1"), nil, nil, "Zoom https://zoom.us:443/j/1"),
+        // Non-ASCII hosts are refused: a Cyrillic look-alike, and (in the text) a full-width host that IDNA would map
+        // onto zoom.us.
+        (URL(string: "https://zооm.us/j/1"), nil, nil, nil),
+        (nil, nil, "https://ｚｏｏｍ.us/j/1", nil),
+        (nil, "Room https://ｍｅｅｔ.google.com/abc-defg-hij", nil, nil),
         // Mainland China: Tencent Meeting, VooV Meeting, Feishu, Lark and DingTalk meeting links count.
         (nil, nil, "腾讯会议：https://meeting.tencent.com/dm/AbCd1234 #腾讯会议：123-456-789",
          "Tencent Meeting https://meeting.tencent.com/dm/AbCd1234"),
