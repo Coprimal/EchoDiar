@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EchoDiar.App.Views;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
 using EchoDiar.Transcribe;
@@ -299,7 +300,7 @@ public sealed partial class ModelsViewModel : ObservableObject
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
-                    Debug.WriteLine($"EchoDiar: could not measure the installed models: {e}");
+                    AppLog.Warning("models", $"could not measure the installed models: {AppLog.Describe(e)}");
                     return;
                 }
                 if (_app.IsClosing) return;

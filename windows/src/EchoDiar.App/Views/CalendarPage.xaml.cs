@@ -4,6 +4,7 @@ using System.Globalization;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core.Calendar;
+using EchoDiar.Core.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -260,7 +261,7 @@ public sealed partial class CalendarPage : UserControl
         if (XamlRoot is null || ShowDialog is null) return;
         // False when another dialog is open: WinUI shows one at a time.
         if (!await ShowDialog(new EventEditorDialog(_model, @event) { XamlRoot = XamlRoot }))
-            Debug.WriteLine("EchoDiar: could not show the event editor: another dialog is open");
+            AppLog.Warning("calendar", "could not show the event editor: another dialog is open");
     }
 
     private static string DayTitle(DateTime day)

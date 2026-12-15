@@ -116,6 +116,40 @@ public sealed class AppLogTests
         }
     }
 
+    // app.log goes into public GitHub issues: a message (web text, an exception's CR/LF) can't forge or split a line,
+    // nor flood it. The same inputs and lines as the macOS AppLogTests.
+    [Fact]
+    public void MessagesStayOnOneEscapedCappedLine()
+    {
+        var folder = MakeFolder();
+        try
+        {
+            var logger = new AppLogger(new Redactor(@"C:\Users\Alex", null));
+            logger.Configure(folder);
+            var longText = string.Concat(Enumerable.Repeat("word ", 1000));
+            logger.Log(AppLogger.Level.Info, "test", "first\r\n2026-01-01T00:00:00.000+00:00 ERROR [app] x");
+            logger.Log(AppLogger.Level.Info, "test", longText);
+            logger.Log(AppLogger.Level.Info, "test", "a\u2028b\u2029c\u0085d\te\u007Ff");
+            logger.Flush();
+            var stamp = "2026-12-14T10:31:02.417+01:00 ".Length;
+            var lines = Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(folder, "app.log")))
+                .Split('\n')
+                .Select(line => line.Length > stamp ? line[stamp..] : line);
+            string[] expected =
+            [
+                @"INFO  [test] first\x0D\x0A2026-01-01T00:00:00.000+00:00 ERROR [app] x",
+                $"INFO  [test] {longText[..4000]}… (5000 characters)",
+                @"INFO  [test] a\u2028b\u2029c\u0085d\x09e\x7Ff",
+                "",
+            ];
+            Assert.Equal(expected, lines);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void UnconfiguredLoggerWritesNoFile()
     {

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
 using Microsoft.UI;
@@ -228,7 +229,7 @@ public sealed partial class OnboardingWindow : Window
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the microphone access: {e}");
+            AppLog.Warning("app", $"could not read the microphone access: {AppLog.Describe(e)}");
             return AppCapabilityAccessStatus.UserPromptRequired;
         }
     }
@@ -246,7 +247,7 @@ public sealed partial class OnboardingWindow : Window
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: the microphone access request failed: {e}");
+            AppLog.Error("app", $"the microphone access request failed: {AppLog.Describe(e)}");
         }
         if (_closing) return;
         AllowMicButton.IsEnabled = true;
@@ -294,14 +295,14 @@ public sealed partial class OnboardingWindow : Window
             {
                 capture = new MicCapture(id);
                 // Unhandled, a capture error would end the app.
-                capture.Failed += e => Debug.WriteLine($"EchoDiar: the onboarding mic failed: {e}");
+                capture.Failed += e => AppLog.Warning("app", $"the onboarding mic failed: {AppLog.Describe(e)}");
                 capture.Start(OnMicSamples);
                 _micCapture = capture;
                 return;
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not open the mic for the onboarding meter: {e}");
+                AppLog.Warning("app", $"could not open the mic for the onboarding meter: {AppLog.Describe(e)}");
                 capture?.Dispose();
             }
         }
@@ -318,7 +319,7 @@ public sealed partial class OnboardingWindow : Window
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not close the onboarding mic: {e}");
+            AppLog.Warning("app", $"could not close the onboarding mic: {AppLog.Describe(e)}");
         }
     }
 
@@ -358,7 +359,7 @@ public sealed partial class OnboardingWindow : Window
             var capture = LoopbackCapture.Endpoint();
             loopback = capture;
             // Unhandled, a capture error would end the app.
-            capture.Failed += e => Debug.WriteLine($"EchoDiar: the onboarding loopback failed: {e}");
+            capture.Failed += e => AppLog.Warning("app", $"the onboarding loopback failed: {AppLog.Describe(e)}");
             await Task.Run(() => capture.Start(OnSystemSamples));
             tone = await Task.Run(WriteTone);
             var loudest = 0f;
@@ -379,7 +380,7 @@ public sealed partial class OnboardingWindow : Window
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: the system audio test could not start: {e}");
+            AppLog.Error("app", $"the system audio test could not start: {AppLog.Describe(e)}");
             result = TestPhase.Failed;
             _testError = e.Message;
         }
@@ -396,7 +397,7 @@ public sealed partial class OnboardingWindow : Window
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not close the onboarding loopback: {e}");
+                    AppLog.Warning("app", $"could not close the onboarding loopback: {AppLog.Describe(e)}");
                 }
                 DeleteTone(path);
             });
@@ -423,7 +424,7 @@ public sealed partial class OnboardingWindow : Window
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not play the test sound: {e}");
+            AppLog.Error("app", $"could not play the test sound: {AppLog.Describe(e)}");
             player?.Dispose();
             return null;
         }
@@ -466,7 +467,7 @@ public sealed partial class OnboardingWindow : Window
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"EchoDiar: could not delete the test sound: {e}");
+            AppLog.Warning("app", $"could not delete the test sound: {AppLog.Describe(e)}");
         }
     }
 

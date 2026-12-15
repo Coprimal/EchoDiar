@@ -5,6 +5,7 @@ using System.Numerics;
 using EchoDiar.AI;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 using Microsoft.UI.Dispatching;
@@ -1590,7 +1591,7 @@ public sealed partial class AIPanelView : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not copy: {e.GetType().Name}");
+            AppLog.Warning("ai", $"could not copy: {e.GetType().Name}");
             return;
         }
         ShowToast(toast);
@@ -1624,7 +1625,7 @@ public sealed partial class AIPanelView : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not open a link: {e.GetType().Name}");
+            AppLog.Warning("ai", $"could not open a link: {e.GetType().Name}");
         }
     }
 

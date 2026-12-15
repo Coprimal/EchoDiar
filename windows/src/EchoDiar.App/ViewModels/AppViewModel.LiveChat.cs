@@ -3,6 +3,7 @@ using System.Text;
 using EchoDiar.AI;
 using EchoDiar.App.Views;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 using EchoDiar.Transcribe;
@@ -184,7 +185,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the live chat of {folder}: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not read the live chat of \"{folder}\": {AppLog.Describe(e)}");
             return;
         }
         if (_closing || _activeFolder != folder) return;
@@ -208,7 +209,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not make the live chat client of {provider.Id}: {e.GetType().Name}");
+                AppLog.Error("ai", $"could not make the live chat client of {provider.Id}: {AppLog.Describe(e)}");
                 FailLiveChat(run, Loc.Format("%@: %@", provider.Name, ProvidersViewModel.ShortMessage(e)));
                 return;
             }
@@ -240,7 +241,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not plan the live chat of {folder}: {e.GetType().Name}");
+                AppLog.Error("ai", $"could not plan the live chat of \"{folder}\": {AppLog.Describe(e)}");
                 FailLiveChat(run, ProvidersViewModel.ShortMessage(e));
                 return;
             }
@@ -258,7 +259,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: the live chat of {folder} failed: {e.GetType().Name}");
+                AppLog.Error("ai", $"the live chat of \"{folder}\" failed: {AppLog.Describe(e)}");
                 FailLiveChat(run, ProvidersViewModel.ShortMessage(e));
                 return;
             }
@@ -343,7 +344,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the live chat of {folder}: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not read the live chat of \"{folder}\": {AppLog.Describe(e)}");
             messages = null;
         }
         if (_closing || !ReferenceEquals(LiveChatRun, run)) return;

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Platform.Windowing;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
@@ -106,7 +107,7 @@ internal sealed class EndPromptNotifier
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not show the end prompt notification: {e}");
+            AppLog.Error("recording", $"could not show the end prompt notification: {AppLog.Describe(e)}");
             return;
         }
         _last = After(_last, () =>
@@ -134,7 +135,7 @@ internal sealed class EndPromptNotifier
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not {what} the end prompt notification: {e}");
+            AppLog.Error("recording", $"could not {what} the end prompt notification: {AppLog.Describe(e)}");
         }
     }
 
@@ -150,7 +151,7 @@ internal sealed class EndPromptNotifier
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the notification setting: {e}");
+            AppLog.Warning("recording", $"could not read the notification setting: {AppLog.Describe(e)}");
             return false;
         }
     }

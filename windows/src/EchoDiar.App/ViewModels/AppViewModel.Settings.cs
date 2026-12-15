@@ -220,7 +220,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not save the settings: {e}");
+                AppLog.Error("app", $"could not save settings: {AppLog.Describe(e)}");
             }
         }, TaskScheduler.Default);
     }

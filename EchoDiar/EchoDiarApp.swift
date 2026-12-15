@@ -118,8 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             guard let route = AppURL(url: url) else {
-                // Redacted by AppLog: it is any web page's text.
-                AppLog.info("app", "ignored URL \(url.absoluteString)")
+                // Not the URL: it is any web page's text.
+                AppLog.info("app", "ignored a URL with no route")
                 continue
             }
             if modelStarted { model.handle(route) } else { pendingURLs.append(route) }

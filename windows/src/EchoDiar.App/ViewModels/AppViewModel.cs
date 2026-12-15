@@ -439,7 +439,7 @@ public sealed partial class AppViewModel : ObservableObject
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not verify model {entry.Id}: {e.GetType().Name}");
+                    AppLog.Error("models", $"could not verify model {entry.Id}: {AppLog.Describe(e)}");
                 }
             }
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -533,7 +533,7 @@ public sealed partial class AppViewModel : ObservableObject
             }
             catch (AggregateException e)
             {
-                Debug.WriteLine($"EchoDiar: could not finish the screen video on quit: {e}");
+                AppLog.Error("screen", $"could not finish the screen video on quit: {AppLog.Describe(e)}");
             }
             videoEnded?.Wait(); // Never faults; at once when already finished.
         });
@@ -541,21 +541,21 @@ public sealed partial class AppViewModel : ObservableObject
         var notesHandle = ((IAsyncResult)notesWrite).AsyncWaitHandle.SafeWaitHandle;
         if (WaitForSingleObject(notesHandle, NotesShutdownWaitMilliseconds) != WaitObject0)
         {
-            Debug.WriteLine("EchoDiar: the notes were not saved in time on quit.");
+            AppLog.Error("library", "the notes were not saved in time on quit.");
         }
         var handle = ((IAsyncResult)Task.WhenAll(stop, settingsWrite)).AsyncWaitHandle.SafeWaitHandle;
         if (WaitForSingleObject(handle, ShutdownWaitMilliseconds) != WaitObject0)
         {
-            Debug.WriteLine("EchoDiar: the recording did not stop in time on quit.");
+            AppLog.Error("recording", "the recording did not stop in time on quit.");
             return false;
         }
-        if (stop.Exception is { } error) Debug.WriteLine($"EchoDiar: could not stop recording on quit: {error}");
+        if (stop.Exception is { } error) AppLog.Error("recording", $"could not stop recording on quit: {AppLog.Describe(error)}");
         // The engine no longer calls the transcribers; one still decoding only delays the exit, within the same 10 s.
         var left = (uint)Math.Max(0, ShutdownWaitMilliseconds - waited.ElapsedMilliseconds);
         var transcribersHandle = ((IAsyncResult)transcribers).AsyncWaitHandle.SafeWaitHandle;
         if (WaitForSingleObject(transcribersHandle, left) != WaitObject0)
         {
-            Debug.WriteLine("EchoDiar: the live transcriber did not stop in time on quit.");
+            AppLog.Warning("transcribe", "the live transcriber did not stop in time on quit.");
         }
         return true;
     }
@@ -643,14 +643,14 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: launch failed, {url} ignored: {e.GetType().Name}");
+            AppLog.Error("app", $"launch failed, {UrlLog.Route(url)} ignored: {AppLog.Describe(e)}");
             UrlLog.Write(App.DataRoot, $"launch failed, {UrlLog.Route(url)} ignored: {e.GetType().Name}");
             return;
         }
         if (_closing) return;
         if (!Settings.UrlRecordingCommandsEnabled)
         {
-            Debug.WriteLine($"EchoDiar: URL recording commands are off, {url} ignored");
+            AppLog.Info("app", $"URL recording commands are off, {UrlLog.Route(url)} ignored");
             UrlLog.Write(App.DataRoot, $"recording commands are off, {UrlLog.Route(url)} ignored");
             return;
         }
@@ -670,7 +670,7 @@ public sealed partial class AppViewModel : ObservableObject
     {
         if (Conversations.All(c => c.Id != id))
         {
-            Debug.WriteLine($"EchoDiar: no conversation {id} for the URL");
+            AppLog.Warning("app", $"no conversation {id} for the URL");
             UrlLog.Write(App.DataRoot, $"no conversation {id} ({Conversations.Count} listed)");
             return;
         }
@@ -801,7 +801,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not delete conversation {id}: {e}");
+            AppLog.Error("library", $"could not delete conversation {id}: {AppLog.Describe(e)}");
         }
         finally
         {
@@ -819,7 +819,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not delete the audio of conversation {id}: {e}");
+            AppLog.Error("library", $"could not delete the audio of conversation {id}: {AppLog.Describe(e)}");
         }
     }
 
@@ -837,7 +837,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not delete the video of conversation {id}: {e}");
+            AppLog.Error("library", $"could not delete the video of conversation {id}: {AppLog.Describe(e)}");
         }
     }
 
@@ -1092,7 +1092,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not resume recording: {e}");
+            AppLog.Error("recording", $"could not resume recording: {AppLog.Describe(e)}");
             RecordingError = $"{Loc.T("The recording could not resume.")} ({e.Message})";
         }
     }
@@ -1172,7 +1172,7 @@ public sealed partial class AppViewModel : ObservableObject
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not save the recording title: {e}");
+                AppLog.Error("recording", $"could not save the recording title: {AppLog.Describe(e)}");
             }
         }, TaskScheduler.Default);
     }
@@ -1189,7 +1189,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not list audio apps: {e}");
+            AppLog.Warning("recording", $"could not list audio apps: {AppLog.Describe(e)}");
         }
     }
 
@@ -1314,7 +1314,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not finish {folder}: {e}");
+            AppLog.Error("recording", $"could not finish \"{folder}\": {AppLog.Describe(e)}");
         }
     }
 
@@ -1484,7 +1484,7 @@ public sealed partial class AppViewModel : ObservableObject
         catch (Exception e)
         {
             // Permissions, a cloud file not downloaded, a sharing violation...: never a fault, which would stop the queue.
-            Debug.WriteLine($"EchoDiar: could not read the notes of {Path.GetFileName(folder)}: {e.GetType().Name}");
+            AppLog.Error("library", $"could not read the notes of {Path.GetFileName(folder)}: {AppLog.Describe(e)}");
             return null;
         }
     }
@@ -1497,7 +1497,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not save the notes of {Path.GetFileName(folder)}: {e.GetType().Name}");
+            AppLog.Error("library", $"could not save the notes of {Path.GetFileName(folder)}: {AppLog.Describe(e)}");
         }
     }
 
@@ -1668,7 +1668,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not reload {job.Folder}: {e}");
+            AppLog.Error("library", $"could not reload \"{job.Folder}\": {AppLog.Describe(e)}");
         }
         // Before the mark is cleared below: a stopped job's caller must not trash its audio either.
         var stopped = cancellationToken.IsCancellationRequested || _stopping.Contains(id);
@@ -1785,7 +1785,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not reload {id}: {e}");
+            AppLog.Error("library", $"could not reload {id}: {AppLog.Describe(e)}");
         }
     }
 
@@ -1866,7 +1866,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"EchoDiar: could not read the installed models: {e}");
+            AppLog.Error("models", $"could not read the installed models: {AppLog.Describe(e)}");
         }
     }
 

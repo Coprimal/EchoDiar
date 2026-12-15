@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using EchoDiar.App.ViewModels;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Transcribe;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -478,7 +479,7 @@ public sealed partial class LiveTranscriptView : UserControl
         }
         catch (Exception e)
         {
-            System.Diagnostics.Debug.WriteLine($"EchoDiar: could not copy the live transcript: {e}");
+            AppLog.Warning("transcribe", $"could not copy the live transcript: {AppLog.Describe(e)}");
         }
     }
 

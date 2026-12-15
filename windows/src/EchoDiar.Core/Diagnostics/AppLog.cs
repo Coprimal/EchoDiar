@@ -21,10 +21,11 @@ public interface ILogSafeError
 /// <summary>
 /// The diagnostic log: <c>Logs\app.log</c> under the library root (rotated past 2 MB to <c>app.log.1</c>,
 /// <c>app.log.2</c>), one line per call: <c>2026-12-14T10:31:02.417+01:00 ERROR [transcribe] …</c>. Every message goes
-/// through <see cref="Redactor.Shared"/> before it is written and before it is forwarded to
-/// <c>Debug.WriteLine("EchoDiar: …")</c>. Calls never block and never throw; until <see cref="Configure"/> (tests,
-/// probes, <c>EchoDiar.Mcp</c>) the log only forwards to <c>Debug.WriteLine</c>. Debug lines exist only in Debug
-/// builds. Errors are logged only through <see cref="Describe"/>. A port of the macOS <c>AppLog</c>.
+/// through <see cref="Redactor.Shared"/>, then is escaped onto one line and capped at 4000 characters, before it is
+/// written and before it is forwarded to <c>Debug.WriteLine("EchoDiar: …")</c>. Calls never block and never throw;
+/// until <see cref="Configure"/> (tests, probes, <c>EchoDiar.Mcp</c>) the log only forwards to <c>Debug.WriteLine</c>.
+/// Debug lines exist only in Debug builds. Errors are logged only through <see cref="Describe"/>. A port of the macOS
+/// <c>AppLog</c>.
 /// </summary>
 public static class AppLog
 {
@@ -84,6 +85,8 @@ internal sealed class AppLogger
     public const string MarkerName = "session.open";
     /// <summary><see cref="Describe"/> cap, type name included.</summary>
     public const int MaxDescription = 300;
+    /// <summary>Message cap in app.log, counted after escaping.</summary>
+    public const int MaxMessage = 4000;
     public const long DefaultMaxFileSize = 2 * 1024 * 1024;
     private const int MaxInnerDepth = 8;
 
@@ -252,11 +255,35 @@ internal sealed class AppLogger
 
     private void Emit(Level level, string category, string message, DateTimeOffset date)
     {
-        var text = $"{Label(level)} [{category}] {Redactor.Redact(message)}";
+        var text = $"{Label(level)} [{category}] {OneLine(Redactor.Redact(message))}";
         System.Diagnostics.Debug.WriteLine("EchoDiar: " + text);
         if (_directory is null) return;
         // "\n", not Environment.NewLine: the same bytes as the macOS file.
         Append(date.ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz", CultureInfo.InvariantCulture) + " " + text + "\n");
+    }
+
+    /// <summary>
+    /// The message on one line, as on macOS (web text and exception messages can't forge or split a line): U+0000–U+001F
+    /// and U+007F as <c>\xNN</c>, U+0085, U+2028 and U+2029 as <c>\uNNNN</c>; then past <see cref="MaxMessage"/> text
+    /// elements (Swift Characters) the first <see cref="MaxMessage"/> and <c>… (&lt;count&gt; characters)</c>.
+    /// </summary>
+    private static string OneLine(string message)
+    {
+        var builder = new StringBuilder(message.Length);
+        foreach (var c in message)
+        {
+            if (c <= '\u001F' || c == '\u007F') builder.Append(CultureInfo.InvariantCulture, $"\\x{(int)c:X2}");
+            else if (c is '\u0085' or '\u2028' or '\u2029') builder.Append(CultureInfo.InvariantCulture, $"\\u{(int)c:X4}");
+            else builder.Append(c);
+        }
+        var text = builder.ToString();
+        // A text element is at least one UTF-16 unit: short text needs no count.
+        if (text.Length <= MaxMessage) return text;
+        var info = new StringInfo(text);
+        return info.LengthInTextElements > MaxMessage
+            ? string.Create(CultureInfo.InvariantCulture,
+                $"{info.SubstringByTextElements(0, MaxMessage)}… ({info.LengthInTextElements} characters)")
+            : text;
     }
 
     private void Append(string line)

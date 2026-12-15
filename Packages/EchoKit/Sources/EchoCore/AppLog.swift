@@ -14,8 +14,9 @@ public protocol LogSafeError: Error {
 }
 
 /// The diagnostic log: `Logs/app.log` (rotated past 2 MB to `app.log.1`, `app.log.2`), one line per call:
-/// `2026-12-14T10:31:02.417+01:00 ERROR [transcribe] …`. Every message goes through `Redactor.shared` before it is
-/// written and before it is forwarded to `NSLog("EchoDiar: …")`. Calls never block and never throw; until
+/// `2026-12-14T10:31:02.417+01:00 ERROR [transcribe] …`. Every message goes through `Redactor.shared`, then is escaped
+/// onto one line and capped at 4000 characters, before it is written and before it is forwarded to
+/// `NSLog("EchoDiar: …")`. Calls never block and never throw; until
 /// `configure(logsDirectory:)` (tests, harness launches, EchoDiarMCP) the log only forwards to NSLog. Debug lines exist
 /// only in Debug builds. Errors are logged only through `describe(_:)`.
 public enum AppLog {
@@ -88,6 +89,8 @@ final class AppLogger: @unchecked Sendable {
     static let markerName = "session.open"
     /// `describe(_:)` cap, type name included.
     static let maxDescription = 300
+    /// Message cap in app.log, counted after escaping.
+    static let maxMessage = 4000
 
     let redactor: Redactor
     let maxFileSize: Int
@@ -168,10 +171,29 @@ final class AppLogger: @unchecked Sendable {
     }
 
     private func emit(_ level: Level, _ category: String, _ message: String, at date: Date) {
-        let text = redactor.redact(message)
+        let text = Self.oneLine(redactor.redact(message))
         NSLog("EchoDiar: %@", "\(level.rawValue) [\(category)] \(text)")
         guard directory != nil else { return }
         append("\(stamp.string(from: date)) \(level.rawValue) [\(category)] \(text)\n")
+    }
+
+    /// The message on one line, as on Windows (web text and exception messages can't forge or split a line):
+    /// U+0000–U+001F and U+007F as `\xNN`, U+0085, U+2028 and U+2029 as `\uNNNN`; then past `maxMessage` Characters
+    /// the first `maxMessage` and `… (<count> characters)`.
+    private static func oneLine(_ message: String) -> String {
+        var escaped = String.UnicodeScalarView()
+        for scalar in message.unicodeScalars {
+            switch scalar.value {
+            case 0x00...0x1F, 0x7F: escaped.append(contentsOf: String(format: "\\x%02X", scalar.value).unicodeScalars)
+            case 0x85, 0x2028, 0x2029: escaped.append(contentsOf: String(format: "\\u%04X", scalar.value).unicodeScalars)
+            default: escaped.append(scalar)
+            }
+        }
+        let text = String(escaped)
+        // A Character is at least one UTF-16 unit: short text needs no count.
+        guard text.utf16.count > maxMessage else { return text }
+        let count = text.count
+        return count > maxMessage ? "\(text.prefix(maxMessage))… (\(count) characters)" : text
     }
 
     private func append(_ line: String) {

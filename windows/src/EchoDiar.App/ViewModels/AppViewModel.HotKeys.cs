@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.SystemServices;
 
@@ -72,7 +73,7 @@ public sealed partial class AppViewModel
         catch (Exception e)
         {
             // The app runs on without global shortcuts.
-            Debug.WriteLine($"EchoDiar: could not set up the global shortcuts: {e}");
+            AppLog.Error("app", $"could not set up the global shortcuts: {AppLog.Describe(e)}");
             return;
         }
         SyncHotKeys();
@@ -87,7 +88,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not unregister the global shortcuts: {e}");
+            AppLog.Warning("app", $"could not unregister the global shortcuts: {AppLog.Describe(e)}");
         }
         _hotKeys = null;
     }

@@ -132,7 +132,7 @@ public partial class App : Application
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not redirect the activation: {e}");
+                AppLog.Error("app", $"could not redirect the activation: {AppLog.Describe(e)}");
             }
             UnregisterNotifications();
             Exit();
@@ -178,7 +178,7 @@ public partial class App : Application
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not remove the tray icon: {e}");
+                AppLog.Warning("app", $"could not remove the tray icon: {AppLog.Describe(e)}");
             }
             _tray = null;
             try
@@ -189,7 +189,7 @@ public partial class App : Application
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not close the pill: {e}");
+                AppLog.Warning("app", $"could not close the pill: {AppLog.Describe(e)}");
             }
             _pill = null;
             try
@@ -199,7 +199,7 @@ public partial class App : Application
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not close the onboarding: {e}");
+                AppLog.Warning("app", $"could not close the onboarding: {AppLog.Describe(e)}");
             }
             _onboarding = null;
             // A closed window fails every call: a redirected launch queued meanwhile finds none.
@@ -214,7 +214,7 @@ public partial class App : Application
         catch (Exception e)
         {
             // Without the icon the window is the only way back: its close quits, and it shows at login too.
-            Debug.WriteLine($"EchoDiar: could not add the tray icon: {e}");
+            AppLog.Warning("app", $"could not add the tray icon: {AppLog.Describe(e)}");
             StartupTrace.Write($"tray icon failed: {e.GetType().Name} {e.Message}");
         }
         // At launch (after the main window shows, once the settings are loaded) and from Settings › General.
@@ -242,7 +242,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: launch failed: {e}");
+            AppLog.Error("app", $"launch failed: {AppLog.Describe(e)}");
             StartupTrace.Write($"StartAsync failed: {e.GetType().Name} {e.Message}");
         }
     }
@@ -277,7 +277,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not register for notifications: {e}");
+            AppLog.Error("app", $"could not register for notifications: {AppLog.Describe(e)}");
             StartupTrace.Write($"notification registration failed: {e.GetType().Name} {e.Message}");
         }
     }
@@ -290,7 +290,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not unregister from notifications: {e}");
+            AppLog.Warning("app", $"could not unregister from notifications: {AppLog.Describe(e)}");
         }
     }
 
@@ -346,7 +346,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the activation URL: {e.GetType().Name}");
+            AppLog.Error("app", $"could not read the activation URL: {e.GetType().Name}");
         }
         StartupTrace.Write("protocol activation");
         var url = text is null ? null : AppUrl.Parse(text);
@@ -357,7 +357,7 @@ public partial class App : Application
             return;
         }
         if (url is not null) _model.HandleUrl(url);
-        else Debug.WriteLine($"EchoDiar: ignored URL {text}");
+        else AppLog.Info("app", "ignored a URL with no route");
     }
 
     /// <summary>A redirected launch, the tray icon and its menu: brings the window back (shown if hidden, restored if minimized).</summary>
@@ -392,7 +392,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not show the onboarding: {e}");
+            AppLog.Error("app", $"could not show the onboarding: {AppLog.Describe(e)}");
             StartupTrace.Write($"onboarding failed: {e.GetType().Name} {e.Message}");
         }
     }
@@ -442,7 +442,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not relaunch: {e}");
+            AppLog.Error("app", $"could not relaunch: {AppLog.Describe(e)}");
             StartupTrace.Write($"relaunch failed: {e.GetType().Name} {e.Message}");
         }
     }
@@ -465,7 +465,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the app language: {e}");
+            AppLog.Warning("app", $"could not read the app language: {AppLog.Describe(e)}");
             return;
         }
         LanguageAtLaunch = AppLanguages.Matching(tag);
@@ -477,7 +477,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the region: {e}");
+            AppLog.Warning("app", $"could not read the region: {AppLog.Describe(e)}");
         }
         try
         {
@@ -497,7 +497,7 @@ public partial class App : Application
         }
         catch (CultureNotFoundException e)
         {
-            Debug.WriteLine($"EchoDiar: no culture for the app language: {e}");
+            AppLog.Warning("app", $"no culture for the app language: {AppLog.Describe(e)}");
         }
     }
 
@@ -518,7 +518,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not close the pill: {e}");
+            AppLog.Warning("app", $"could not close the pill: {AppLog.Describe(e)}");
         }
         _pill = null;
         Shutdown();
@@ -553,7 +553,7 @@ public partial class App : Application
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            System.Diagnostics.Debug.WriteLine($"Launch probe failed: {ex.Message}");
+            AppLog.Warning("app", $"launch probe failed: {AppLog.Describe(ex)}");
         }
     }
 #endif

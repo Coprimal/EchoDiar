@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using EchoDiar.AI;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 
@@ -294,7 +295,7 @@ public sealed class AIPanelViewModel
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
             {
-                Debug.WriteLine($"EchoDiar: could not read the transcript of {folder}: {e.GetType().Name}");
+                AppLog.Error("library", $"could not read the transcript of \"{folder}\": {AppLog.Describe(e)}");
             }
             var versions = Conversation.ReadSummaryVersions(folder);
             return (read, versions, ReadChecks(versions, folder), ChatLog.Read(folder), ReadCatchUps(folder));
@@ -333,7 +334,7 @@ public sealed class AIPanelViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the checklist of {folder}: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not read the checklist of \"{folder}\": {AppLog.Describe(e)}");
             return [];
         }
     }
@@ -359,7 +360,7 @@ public sealed class AIPanelViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the catch-ups of {folder}: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not read the catch-ups of \"{folder}\": {AppLog.Describe(e)}");
             return [];
         }
     }
@@ -435,7 +436,7 @@ public sealed class AIPanelViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not save the checklist of {folder}: {e.GetType().Name}");
+                AppLog.Error("ai", $"could not save the checklist of \"{folder}\": {AppLog.Describe(e)}");
                 Mark(version, ordinal, !isChecked);
             }
         }

@@ -97,6 +97,31 @@ struct AppLogTests {
         #expect(!names.contains("app.log.3"))
     }
 
+    /// app.log goes into public GitHub issues: a message (web text, an exception's CR/LF) can't forge or split a line,
+    /// nor flood it. The same inputs and lines as the Windows AppLogTests.
+    @Test func messagesStayOnOneEscapedCappedLine() throws {
+        let folder = try Self.makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let logger = AppLogger(redactor: Redactor(home: "/Users/alex"))
+        logger.configure(logsDirectory: folder)
+        let long = String(repeating: "word ", count: 1000)
+        logger.log(.info, "test", "first\r\n2026-01-01T00:00:00.000+00:00 ERROR [app] x")
+        logger.log(.info, "test", long)
+        logger.log(.info, "test", "a\u{2028}b\u{2029}c\u{85}d\te\u{7F}f")
+        logger.flushSync()
+        let data = try Data(contentsOf: folder.appendingPathComponent("app.log"))
+        // Split on LF bytes: "\r\n" is one Character, so a String split would hide a CR/LF line break.
+        let lines = data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
+            .map { String(String(decoding: $0, as: UTF8.self).dropFirst("2026-12-14T10:31:02.417+01:00 ".count)) }
+        #expect(
+            lines == [
+                "INFO  [test] first\\x0D\\x0A2026-01-01T00:00:00.000+00:00 ERROR [app] x",
+                "INFO  [test] \(long.prefix(4000))… (5000 characters)",
+                "INFO  [test] a\\u2028b\\u2029c\\u0085d\\x09e\\x7Ff",
+                "",
+            ])
+    }
+
     @Test func unconfiguredLoggerWritesNoFile() throws {
         let folder = try Self.makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

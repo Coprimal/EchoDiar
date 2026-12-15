@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using EchoDiar.App.ViewModels;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -237,7 +238,7 @@ public sealed partial class LiveChatView : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not copy: {e.GetType().Name}");
+            AppLog.Warning("ai", $"could not copy: {e.GetType().Name}");
             return;
         }
         ToastText.Text = Loc.T("Copied");

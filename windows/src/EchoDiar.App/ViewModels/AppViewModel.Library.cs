@@ -3,6 +3,7 @@ using System.Text.Json;
 using EchoDiar.App.Services;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -320,7 +321,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the search documents: {e}");
+            AppLog.Error("library", $"could not read the search documents: {AppLog.Describe(e)}");
         }
         finally
         {
@@ -368,7 +369,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not rename conversation {id}: {e}");
+            AppLog.Error("library", $"could not rename conversation {id}: {AppLog.Describe(e)}");
         }
     }
 
@@ -398,7 +399,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not reveal {conversation.Folder}: {e}");
+            AppLog.Error("library", $"could not reveal \"{conversation.Folder}\": {AppLog.Describe(e)}");
         }
     }
 
@@ -526,7 +527,7 @@ public sealed partial class AppViewModel
         catch (Exception e)
         {
             if (_closing || !_audioImports.Contains(item)) return;
-            Debug.WriteLine($"EchoDiar: could not import {Path.GetFileName(item.Path)}: {e}");
+            AppLog.Error("import", $"could not import an audio file: {e.GetType().Name}");
             item.State = AudioImportState.Failed;
             item.Failure = ImportFailureMessage(e, decoder.FoundNoAudio);
             OnPropertyChanged(nameof(AudioImports));
@@ -545,7 +546,7 @@ public sealed partial class AppViewModel
             var listed = await _services.Library.RefreshAsync();
             if (listed.All(c => c.Id != conversationId))
             {
-                Debug.WriteLine("EchoDiar: an imported audio file's conversation is not listed");
+                AppLog.Error("import", "an imported audio file's conversation is not listed");
                 FailUnlistedImport(item);
                 return;
             }
@@ -555,7 +556,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not finish the import {folder}: {e}");
+            AppLog.Error("import", $"could not finish the import \"{folder}\": {AppLog.Describe(e)}");
             FailUnlistedImport(item);
         }
     }
@@ -579,7 +580,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"EchoDiar: could not delete the cancelled import {folder}: {e.GetType().Name}");
+            AppLog.Warning("import", $"could not delete the cancelled import \"{folder}\": {AppLog.Describe(e)}");
         }
     }
 
@@ -708,7 +709,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: auto-delete failed: {e}");
+            AppLog.Error("library", $"auto-delete failed: {AppLog.Describe(e)}");
         }
         finally
         {
@@ -782,7 +783,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not delete the transcript of conversation {id}: {e}");
+                AppLog.Error("library", $"could not delete the transcript of conversation {id}: {AppLog.Describe(e)}");
             }
         }
     }
@@ -844,7 +845,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not delete model {entry.Id}: {e}");
+            AppLog.Error("models", $"could not delete model {entry.Id}: {AppLog.Describe(e)}");
             DownloadErrors = With(DownloadErrors, entry.Id, e.Message);
             try
             {

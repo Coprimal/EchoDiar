@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 
@@ -206,7 +207,7 @@ public sealed class LibraryStore(string root, IFileTrash trash)
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or LibraryNotFoundException
                 or OperationCanceledException)
             {
-                Debug.WriteLine($"EchoDiar: auto-delete failed for {deletion.ConversationId}: {e}");
+                AppLog.Error("library", $"auto-delete failed for {deletion.ConversationId}: {AppLog.Describe(e)}");
             }
         }
         return done;

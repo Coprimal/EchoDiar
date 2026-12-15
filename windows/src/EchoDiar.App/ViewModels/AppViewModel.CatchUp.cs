@@ -4,6 +4,7 @@ using System.Text;
 using EchoDiar.AI;
 using EchoDiar.App.Views;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 using EchoDiar.Transcribe;
@@ -239,7 +240,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not make the catch-up client of {provider.Id}: {e.GetType().Name}");
+                AppLog.Error("ai", $"could not make the catch-up client of {provider.Id}: {AppLog.Describe(e)}");
                 FailCatchUp(run, Loc.Format("%@: %@", provider.Name, ProvidersViewModel.ShortMessage(e)));
                 return;
             }
@@ -276,7 +277,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not plan the catch-up of {folder}: {e.GetType().Name}");
+                AppLog.Error("ai", $"could not plan the catch-up of \"{folder}\": {AppLog.Describe(e)}");
                 FailCatchUp(run, ProvidersViewModel.ShortMessage(e));
                 return;
             }
@@ -301,7 +302,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: the catch-up of {folder} failed: {e.GetType().Name}");
+                AppLog.Error("ai", $"the catch-up of \"{folder}\" failed: {AppLog.Describe(e)}");
                 FailCatchUp(run, ProvidersViewModel.ShortMessage(e));
                 return;
             }
@@ -409,7 +410,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the catch-ups of {folder}: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not read the catch-ups of \"{folder}\": {AppLog.Describe(e)}");
             log = null;
         }
         if (_closing || !ReferenceEquals(CatchUpRun, run)) return;

@@ -6,6 +6,7 @@ using EchoDiar.AI.Cloud;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
 using Microsoft.UI.Xaml;
@@ -614,7 +615,7 @@ public sealed partial class TranscriptionSettingsPage : UserControl
             if (!opened)
             {
                 // Another dialog is open: nothing is confirmed.
-                Debug.WriteLine("EchoDiar: could not show the realtime consent: another dialog is open");
+                AppLog.Warning("transcribe", "could not show the realtime consent: another dialog is open");
             }
             else if (sent && _page._model.ConfirmLiveRealtime(consent))
             {

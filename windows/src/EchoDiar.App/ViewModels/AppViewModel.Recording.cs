@@ -5,6 +5,7 @@ using EchoDiar.App.Services;
 using EchoDiar.App.Views;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -181,7 +182,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not mute or unmute the mic: {e}");
+                AppLog.Error("recording", $"could not mute or unmute the mic: {AppLog.Describe(e)}");
             }
         });
     }
@@ -280,7 +281,7 @@ public sealed partial class AppViewModel
         catch (Exception e)
         {
             // Never a fault, which would stop the writer.
-            Debug.WriteLine($"EchoDiar: could not mark a moment in {Path.GetFileName(folder)}: {e.GetType().Name}");
+            AppLog.Error("recording", $"could not mark a moment in {Path.GetFileName(folder)}: {AppLog.Describe(e)}");
         }
     }
 
@@ -344,7 +345,7 @@ public sealed partial class AppViewModel
             catch (Exception e)
             {
                 // Never a fault, which would stop the writer.
-                Debug.WriteLine($"EchoDiar: could not {what} a moment in {Path.GetFileName(folder)}: {e.GetType().Name}");
+                AppLog.Error("recording", $"could not {what} a moment in {Path.GetFileName(folder)}: {AppLog.Describe(e)}");
             }
         }, TaskScheduler.Default);
         MomentsRevision++;
@@ -359,7 +360,7 @@ public sealed partial class AppViewModel
         catch (Exception e)
         {
             // Never a fault, which would stop the writer.
-            Debug.WriteLine($"EchoDiar: could not read the moments of {Path.GetFileName(folder)}: {e.GetType().Name}");
+            AppLog.Error("recording", $"could not read the moments of {Path.GetFileName(folder)}: {AppLog.Describe(e)}");
             return [];
         }
     }
@@ -408,7 +409,7 @@ public sealed partial class AppViewModel
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not add the language marker: {e}");
+                    AppLog.Error("recording", $"could not add the language marker: {AppLog.Describe(e)}");
                 }
             }, TaskScheduler.Default);
         }
@@ -515,7 +516,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not compress or transcribe {folder}: {e}");
+            AppLog.Error("recording", $"could not compress or transcribe \"{folder}\": {AppLog.Describe(e)}");
         }
         finally
         {
@@ -551,7 +552,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not compress the leftover recordings: {e}");
+            AppLog.Error("recording", $"could not compress the leftover recordings: {AppLog.Describe(e)}");
         }
     }
 
@@ -574,7 +575,7 @@ public sealed partial class AppViewModel
         {
             return null;
         }
-        if (result.Failure is { } failure) Debug.WriteLine($"EchoDiar: compression failed for {folder}: {failure} {result.Detail}");
+        if (result.Failure is { } failure) AppLog.Error("recording", $"compression failed for \"{folder}\": {failure}");
         await RefreshLibraryAsync();
         return _closing ? null : result;
     }
@@ -703,7 +704,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not refresh the library: {e}");
+            AppLog.Error("library", $"could not refresh the library: {AppLog.Describe(e)}");
         }
     }
 }

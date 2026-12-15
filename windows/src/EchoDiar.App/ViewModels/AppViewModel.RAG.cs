@@ -2,6 +2,7 @@ using System.Diagnostics;
 using EchoDiar.AI;
 using EchoDiar.App.Services;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -213,7 +214,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: indexing failed: {e.GetType().Name}");
+            AppLog.Error("library", $"indexing failed: {AppLog.Describe(e)}");
             if (!_closing) RAGStatus = RAGStatus with { Message = Loc.Format("Indexing stopped: %@", ProvidersViewModel.ShortMessage(e)) };
         }
         finally
@@ -305,7 +306,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e) when (!token.IsCancellationRequested)
             {
-                Debug.WriteLine($"EchoDiar: indexing failed to load the embedder: {e.GetType().Name}");
+                AppLog.Error("library", $"indexing failed to load the embedder: {AppLog.Describe(e)}");
                 RAGStatus = RAGStatus with { Message = Loc.Format("Indexing stopped: %@", ProvidersViewModel.ShortMessage(e)) };
                 return;
             }
@@ -363,7 +364,7 @@ public sealed partial class AppViewModel
                 catch (Exception e)
                 {
                     if (token.IsCancellationRequested) return (handled, true);
-                    Debug.WriteLine($"EchoDiar: indexing failed for {Path.GetFileName(folder)}: {e.GetType().Name}");
+                    AppLog.Error("library", $"indexing failed for {Path.GetFileName(folder)}: {AppLog.Describe(e)}");
                     var message = Loc.Format("Indexing stopped at \"%@\": %@", conversation.Title, ProvidersViewModel.ShortMessage(e));
                     Post(() => RAGStatus = RAGStatus with { Message = message });
                     return (handled, true);
@@ -569,7 +570,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: the library question failed: {e.GetType().Name}");
+            AppLog.Error("ai", $"the library question failed: {AppLog.Describe(e)}");
             if (!_closing) AIError = new AIErrorInfo(null, e.Message);
         }
         finally
@@ -612,7 +613,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e) when (!token.IsCancellationRequested)
         {
-            Debug.WriteLine($"EchoDiar: could not embed the question: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not embed the question: {AppLog.Describe(e)}");
             return null;
         }
     }
