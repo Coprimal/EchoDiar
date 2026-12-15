@@ -354,7 +354,8 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
             {
                 if (Eds.e_cal_util_component_has_recurrences(master) == 0) continue;
                 var series = Expand(data =>
-                    Eds.e_cal_client_generate_instances_for_object_sync(client, master, start, end, 0, &OnInstance, data));
+                    Eds.e_cal_client_generate_instances_for_object_sync(client, master, start, end, 0, &OnInstance, data),
+                    oneEvent: true);
                 instances.RemoveAll(i => i.Uid == uid);
                 instances.AddRange(series);
             }
@@ -366,11 +367,12 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         return instances;
     }
 
-    /// <summary>The instances one generate call reports through <see cref="OnInstance"/>, within its limits; a
-    /// truncation is logged.</summary>
-    private List<Eds.Instance> Expand(Action<nint> generate)
+    /// <summary>The instances one generate call reports through <see cref="OnInstance"/>, within its limits
+    /// (<paramref name="oneEvent"/>: a single series, which stops once that event is over its limits); a truncation is
+    /// logged.</summary>
+    private List<Eds.Instance> Expand(Action<nint> generate, bool oneEvent = false)
     {
-        var expansion = new Expansion();
+        var expansion = new Expansion(oneEvent);
         var handle = GCHandle.Alloc(expansion);
         try
         {
@@ -389,43 +391,70 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
     /// <summary>
     /// What one expansion has copied out. Calendar text is untrusted: a rule such as FREQ=SECONDLY gives hundreds of
     /// thousands of occurrences in the 7-day range, each with the event's text. So each event (uid) keeps at most
-    /// <see cref="MaxPerEvent"/> occurrences and <see cref="MaxTextPerEvent"/> characters of text, and its others are
-    /// skipped while the other events go on; past <see cref="MaxInstances"/> or <see cref="MaxText"/> in all, the
-    /// expansion stops.
+    /// <see cref="MaxPerEvent"/> occurrences and <see cref="MaxTextPerEvent"/> characters of text; its later ones are
+    /// skipped by uid alone, before their text is made, while the other events go on. Past <see cref="MaxInstances"/>
+    /// kept, <see cref="MaxText"/> characters or <see cref="MaxCalls"/> occurrences seen in all, the expansion stops.
     /// </summary>
-    private sealed class Expansion
+    private sealed class Expansion(bool oneEvent)
     {
-        public const int MaxPerEvent = 500, MaxInstances = 5000;
+        public const int MaxPerEvent = 500, MaxInstances = 5000, MaxCalls = 50_000;
         public const long MaxTextPerEvent = 4L << 20, MaxText = 32L << 20;
+
+        public enum Verdict { Take, Skip, Stop }
 
         public readonly List<Eds.Instance> Instances = [];
         private readonly Dictionary<string, (int Count, long Text)> _perEvent = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _full = new(StringComparer.Ordinal);
         private long _text;
+        private int _calls;
 
         public int Skipped { get; private set; }
         public bool Stopped { get; private set; }
 
-        /// <summary>Keeps <paramref name="instance"/> when its event and the whole expansion are within the limits;
-        /// false when the expansion must stop.</summary>
+        /// <summary>Whether an occurrence of event <paramref name="uid"/> is worth reading, from its uid alone.</summary>
+        public Verdict Admit(string? uid)
+        {
+            if (++_calls > MaxCalls || Instances.Count >= MaxInstances || _text >= MaxText)
+            {
+                Skipped++;
+                return Stop();
+            }
+            if (!_full.Contains(uid ?? "")) return Verdict.Take;
+            Skipped++;
+            return oneEvent ? Stop() : Verdict.Skip;
+        }
+
+        /// <summary>Keeps <paramref name="instance"/> when it fits; false when the expansion must stop.</summary>
         public bool Add(Eds.Instance instance)
         {
             var key = instance.Uid ?? "";
             _perEvent.TryGetValue(key, out var used);
-            if (used.Count >= MaxPerEvent || used.Text + instance.Text.Length > MaxTextPerEvent)
+            if (used.Text + instance.Text.Length > MaxTextPerEvent)
             {
+                _full.Add(key);
                 Skipped++;
-                return true;
-            }
-            if (Instances.Count >= MaxInstances || _text + instance.Text.Length > MaxText)
-            {
-                Skipped++;
-                Stopped = true;
+                if (!oneEvent) return true;
+                Stop();
                 return false;
             }
-            _perEvent[key] = (used.Count + 1, used.Text + instance.Text.Length);
+            if (_text + instance.Text.Length > MaxText)
+            {
+                Skipped++;
+                Stop();
+                return false;
+            }
+            used = (used.Count + 1, used.Text + instance.Text.Length);
+            _perEvent[key] = used;
+            if (used.Count >= MaxPerEvent) _full.Add(key);
             _text += instance.Text.Length;
             Instances.Add(instance);
             return true;
+        }
+
+        private Verdict Stop()
+        {
+            Stopped = true;
+            return Verdict.Stop;
         }
     }
 
@@ -824,15 +853,21 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         }
     }
 
-    /// <summary>ECalRecurInstanceCb: copies the instance out (<see cref="Expansion.Add"/>); TRUE to go on, FALSE once
-    /// the expansion's limits are reached.</summary>
+    /// <summary>ECalRecurInstanceCb: copies the instance out when <see cref="Expansion.Admit"/> takes it; TRUE to go
+    /// on, FALSE once the expansion's limits are reached.</summary>
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnInstance(nint component, nint start, nint end, nint data, nint cancellable, nint error)
     {
         try
         {
             var expansion = (Expansion)GCHandle.FromIntPtr(data).Target!;
-            if (!expansion.Add(Eds.ReadInstance(component, start, end, TimeZoneInfo.Local))) return 0;
+            switch (expansion.Admit(Eds.UidOf(component)))
+            {
+                case Expansion.Verdict.Stop:
+                    return 0;
+                case Expansion.Verdict.Take when !expansion.Add(Eds.ReadInstance(component, start, end, TimeZoneInfo.Local)):
+                    return 0;
+            }
         }
         catch (Exception e)
         {

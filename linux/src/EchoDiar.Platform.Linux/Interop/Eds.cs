@@ -192,6 +192,9 @@ internal static unsafe class Eds
     /// component's RECURRENCE-ID as EDS writes it (<c>e_cal_util_component_get_recurid_as_string</c>); a recurring
     /// component without one gets its instance start; a one-off has none.
     /// </summary>
+    /// <summary>The UID of an instance's component (borrowed, copied), without serializing it.</summary>
+    public static string? UidOf(nint component) => Borrowed(i_cal_component_get_uid(component));
+
     public static Instance ReadInstance(nint component, nint start, nint end, TimeZoneInfo zone)
     {
         var text = Own(i_cal_component_as_ical_string(component));
