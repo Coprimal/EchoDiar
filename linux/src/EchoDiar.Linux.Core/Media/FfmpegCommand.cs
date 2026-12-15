@@ -49,8 +49,8 @@ public sealed class FfmpegLocator(string baseDirectory, string? pathVariable, Fu
 /// </summary>
 public static class FfmpegFormats
 {
-    /// <summary>What <c>FfmpegAudio.Decode</c> reads: imports (mp3, m4a, wav) and the library's audio and video files.</summary>
-    public const string Audio = "mov,mp4,m4a,3gp,3g2,mj2,wav,mp3,caf,aac,flac,ogg,matroska,webm";
+    /// <summary>What <c>FfmpegAudio.Decode</c> reads: imports (mp3, m4a, wav, aiff) and the library's audio and video files.</summary>
+    public const string Audio = "mov,mp4,m4a,3gp,3g2,mj2,wav,aiff,mp3,caf,aac,flac,ogg,matroska,webm";
 
     /// <summary>
     /// What <c>PosterFrame</c> and <see cref="FfmpegVideo"/> read: the library's screen recordings (mp4, mov), and the

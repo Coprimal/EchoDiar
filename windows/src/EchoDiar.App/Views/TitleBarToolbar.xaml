@@ -295,11 +295,12 @@
                         Padding="0"
                         Style="{StaticResource SubtleButtonStyle}"
                         AutomationProperties.Name="{local:T Text='Delete'}"
-                        ToolTipService.ToolTip="{local:T Text='Delete the audio or the whole conversation'}">
+                        ToolTipService.ToolTip="{local:T Text='Delete the audio, the video or the whole conversation'}">
                         <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE74D;" />
                         <Button.Flyout>
                             <MenuFlyout x:Name="DeleteMenu" Placement="BottomEdgeAlignedRight">
                                 <MenuFlyoutItem x:Name="DeleteAudioItem" />
+                                <MenuFlyoutItem x:Name="DeleteVideoItem" />
                                 <MenuFlyoutItem x:Name="DeleteConversationItem" />
                             </MenuFlyout>
                         </Button.Flyout>

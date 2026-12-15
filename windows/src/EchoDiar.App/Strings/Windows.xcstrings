@@ -4700,7 +4700,7 @@
       }
     },
     "The screen recording is moved to the Recycle Bin. Everything else in the conversation stays." : {
-      "comment" : "Windows only: Views/TranscriptView.xaml.cs.",
+      "comment" : "Windows only: Views/TitleBarToolbar.xaml.cs.",
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
@@ -4725,6 +4725,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕录制会移到回收站。对话中的其他内容都会保留。"
+          }
+        }
+      }
+    },
+    "The screen recordings are moved to the Recycle Bin. Everything else in these conversations stays." : {
+      "comment" : "Windows only: Views/TitleBarToolbar.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las grabaciones de pantalla se trasladan a la Papelera de reciclaje. Todo lo demás de estas conversaciones se conserva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les enregistrements de l’écran sont placés dans la Corbeille. Tout le reste de ces conversations est conservé."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Các bản ghi màn hình được chuyển vào Thùng rác. Mọi thứ khác trong các cuộc hội thoại này vẫn được giữ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕录制会移到回收站。这些对话中的其他内容都会保留。"
           }
         }
       }
@@ -4755,6 +4785,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "转写模型、说话人模型和 AI 模型会从这台电脑上移除（不会移到回收站）。可在“设置 › AI 提供商 › 本地 AI”中重新下载。"
+          }
+        }
+      }
+    },
+    "The video files are moved to the Recycle Bin. Audio, transcripts, summaries and chats stay." : {
+      "comment" : "Windows only: Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos de vídeo se trasladan a la Papelera de reciclaje. El audio, las transcripciones, los resúmenes y los chats se conservan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les fichiers vidéo sont placés dans la Corbeille. L’audio, les transcriptions, les résumés et les discussions restent."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Các tệp video được chuyển vào Thùng rác. Âm thanh, bản chép lời, bản tóm tắt và cuộc trò chuyện vẫn được giữ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频文件会移到回收站。音频、转写文本、摘要和聊天会保留。"
           }
         }
       }

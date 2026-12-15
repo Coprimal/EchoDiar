@@ -331,10 +331,14 @@ public sealed class MediaFoundationAudio : IAudioDecoder, IAudioExporter
         }
     }
 
-    /// <summary>A source reader with float output (PCM16 when the decoder refuses float).</summary>
-    private static MediaFoundationReader Open(string path)
+    /// <summary>
+    /// A source reader with float output (PCM16 when the decoder refuses float), or an <see cref="AiffReader"/> for an
+    /// AIFF file, which Media Foundation does not read.
+    /// </summary>
+    private static WaveStream Open(string path)
     {
         if (!File.Exists(path)) throw new FileNotFoundException($"{Path.GetFileName(path)} is missing", path);
+        if (Path.GetExtension(path).ToLowerInvariant() is ".aiff" or ".aif") return new AiffReader(path);
         EnsureStarted();
         return new MediaFoundationReader(path, new MediaFoundationReader.MediaFoundationReaderSettings { RequestFloatOutput = true });
     }
@@ -461,7 +465,7 @@ public sealed class MediaFoundationAudio : IAudioDecoder, IAudioExporter
     /// <summary>Decodes from the start (exact, unlike an AAC seek) and drops the frames before the range.</summary>
     private sealed class MediaFoundationMonoReader : MonoReader
     {
-        private readonly MediaFoundationReader _reader;
+        private readonly WaveStream _reader;
         private readonly WaveFormat _format;
         private readonly int _channel;
         private readonly bool _isFloat;

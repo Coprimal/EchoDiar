@@ -20,6 +20,19 @@ namespace EchoDiar.App.ViewModels;
 public sealed record LibraryPageContent(
     int Page, int PageCount, int Start, int Count, int Total, IReadOnlyList<LibrarySection> Sections);
 
+/// <summary>What a delete moves to the Recycle Bin (macOS <c>DeleteMenuItems.Part</c>).</summary>
+public enum DeletePart
+{
+    /// <summary>The audio files; the transcript, summary and chat stay.</summary>
+    Audio,
+
+    /// <summary>The video file; the audio, transcript, summary and chat stay.</summary>
+    Video,
+
+    /// <summary>The whole folder.</summary>
+    Conversation,
+}
+
 /// <summary>Where an audio file being imported is (macOS <c>AudioImport.State</c>).</summary>
 public enum AudioImportState
 {
@@ -405,11 +418,8 @@ public sealed partial class AppViewModel
 
     // Audio import
 
-    /// <summary>
-    /// The files Import Audio… offers and a drop on the list accepts: macOS's without aiff, which Media Foundation's
-    /// supported formats do not list.
-    /// </summary>
-    public static IReadOnlyList<string> ImportExtensions { get; } = [".mp3", ".m4a", ".wav"];
+    /// <summary>The files Import Audio… offers and a drop on the list accepts, as on macOS.</summary>
+    public static IReadOnlyList<string> ImportExtensions { get; } = [".mp3", ".m4a", ".wav", ".aiff", ".aif"];
 
     /// <summary>Whether <paramref name="path"/> is one of <see cref="ImportExtensions"/>, by its extension.</summary>
     public static bool AcceptsImport(string path) =>
@@ -651,7 +661,7 @@ public sealed partial class AppViewModel
     internal ConfirmDialog? Confirm { get; set; }
 
     /// <inheritdoc cref="Confirm"/>
-    internal Func<IReadOnlyList<Conversation>, bool, Task<bool>>? DeleteFlow { get; set; }
+    internal Func<IReadOnlyList<Conversation>, DeletePart, Task<bool>>? DeleteFlow { get; set; }
 
     // Auto-delete
 
@@ -763,6 +773,16 @@ public sealed partial class AppViewModel
         {
             if (_closing) return;
             if (!IsBusy(id)) await DeleteAudioAsync(id);
+        }
+    }
+
+    /// <summary>Moves the video of these conversations to the Recycle Bin, skipping any that got a job meanwhile.</summary>
+    public async Task DeleteVideoAsync(IReadOnlyList<Guid> ids)
+    {
+        foreach (var id in ids)
+        {
+            if (_closing) return;
+            if (!IsBusy(id)) await DeleteVideoAsync(id);
         }
     }
 

@@ -16,7 +16,7 @@ public sealed class FfmpegAudioTests
         var argv = FfmpegAudio.Decode("/home/me/-call.mp4").StartInfo(Ffmpeg).ArgumentList.ToList();
 
         Assert.Equal(["-protocol_whitelist", "file", "-format_whitelist",
-            "mov,mp4,m4a,3gp,3g2,mj2,wav,mp3,caf,aac,flac,ogg,matroska,webm", "-i", "/home/me/-call.mp4"],
+            "mov,mp4,m4a,3gp,3g2,mj2,wav,aiff,mp3,caf,aac,flac,ogg,matroska,webm", "-i", "/home/me/-call.mp4"],
             argv.Skip(argv.IndexOf("-i") - 4).Take(6));
         Assert.Single(argv, "-i");
         Assert.Equal(["-map", "0:a:0", "-c:a", "pcm_f32le", "-f", "wav", "pipe:1"], argv.Skip(argv.IndexOf("-map")));

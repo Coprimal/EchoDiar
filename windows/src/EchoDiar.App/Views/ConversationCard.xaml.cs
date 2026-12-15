@@ -75,8 +75,9 @@ public sealed partial class ConversationCard : UserControl
             _renameAfterMenu = false;
             BeginEditing();
         };
-        MenuDeleteAudioItem.Click += (_, _) => _ = _list.DeleteAsync([Conversation], audioOnly: true);
-        MenuDeleteConversationItem.Click += (_, _) => _ = _list.DeleteAsync([Conversation], audioOnly: false);
+        MenuDeleteAudioItem.Click += (_, _) => _ = _list.DeleteAsync([Conversation], DeletePart.Audio);
+        MenuDeleteVideoItem.Click += (_, _) => _ = _list.DeleteAsync([Conversation], DeletePart.Video);
+        MenuDeleteConversationItem.Click += (_, _) => _ = _list.DeleteAsync([Conversation], DeletePart.Conversation);
         RetryButton.Click += (_, _) => _ = _model.TranscribeAsync(Conversation.Id);
         TranscribeButton.Click += (_, _) => _ = _model.TranscribeAsync(Conversation.Id);
         NeedsModelBadge.Click += (_, _) => _model.OpenLocalAI(ProvidersSettingsPage.TranscriptionGroup);
@@ -161,13 +162,16 @@ public sealed partial class ConversationCard : UserControl
         }
         if (badge is { } shown) RecordingCard.SetText(shown.Label, shown.Text);
 
-        // A failed recording may never have had audio: its badge says so.
+        // A failed recording may never have had audio: its badge says so. With a video, only the audio is gone.
         var removed = !c.HasAudio && c.Status is not (ConversationStatus.Recording or ConversationStatus.Failed);
-        if (removed && NoAudioIcon.Visibility != Visibility.Visible)
+        if (removed)
         {
-            var text = Loc.T("Audio has been removed");
-            ToolTipService.SetToolTip(NoAudioIcon, text);
-            AutomationProperties.SetName(NoAudioIcon, text);
+            var text = Loc.T(c.HasVideo ? "Audio has been removed; the screen recording stays" : "Audio has been removed");
+            if (AutomationProperties.GetName(NoAudioIcon) != text)
+            {
+                ToolTipService.SetToolTip(NoAudioIcon, text);
+                AutomationProperties.SetName(NoAudioIcon, text);
+            }
         }
         NoAudioIcon.Visibility = Shown(removed);
     }
@@ -349,8 +353,8 @@ public sealed partial class ConversationCard : UserControl
     private void OnShare(object sender, RoutedEventArgs e) => _ = ConversationExporter.ShareAsync(Conversation, XamlRoot);
 
     /// <summary>
-    /// macOS DeleteMenuItems: the audio only (or "Audio has been removed", disabled) and the whole conversation, each
-    /// with "…" when it is asked first; disabled while it cannot be deleted.
+    /// macOS DeleteMenuItems: the audio only (or "Audio has been removed", disabled), the video (when there is one) and the
+    /// whole conversation, each with "…" when it is asked first; disabled while it cannot be deleted.
     /// </summary>
     private void UpdateDeleteItems()
     {
@@ -359,6 +363,9 @@ public sealed partial class ConversationCard : UserControl
         var deletable = _model.CanDelete(Conversation);
         MenuDeleteAudioItem.Text = hasAudio ? Loc.T(asks ? "Delete audio only…" : "Delete audio only") : Loc.T("Audio has been removed");
         MenuDeleteAudioItem.IsEnabled = hasAudio && deletable;
+        MenuDeleteVideoItem.Text = Loc.T(asks ? "Delete video…" : "Delete video");
+        MenuDeleteVideoItem.Visibility = Shown(Conversation.HasVideo);
+        MenuDeleteVideoItem.IsEnabled = deletable;
         MenuDeleteConversationItem.Text = Loc.T(asks ? "Delete conversation…" : "Delete conversation");
         MenuDeleteConversationItem.IsEnabled = deletable;
     }

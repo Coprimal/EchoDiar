@@ -2,9 +2,9 @@
 <!--
     Settings › Storage (macOS StorageSettingsView.swift), one panel per inner tab picked in the title bar:
     - Usage: disk usage by kind (a bar in the theme's attention, accent, success and caution colours, then Audio,
-      Video, Transcripts and AI, Models, each but Video with its Delete button, and Total), the largest conversations,
+      Video, Transcripts and AI, Models, each with its Delete button, and Total), the largest conversations,
       and the data folder with "Open in File Explorer".
-    - Audio: free space (delete the audio of transcribed conversations), delete audio after transcription, compression
+    - Audio: free space (delete the audio of transcribed conversations), delete all video, delete audio after transcription, compression
       bitrate, keep uncompressed audio, playback.
     - Auto-delete: on or off, the age, what is deleted, and what the next run would delete.
     Each searchable card's Tag is its search entry's title (SearchEntries), so a search result can bring it into view.
@@ -152,7 +152,6 @@
                         </StackPanel>
                     </controls:SettingsCard>
 
-                    <!-- No Delete on Windows: the video goes with its conversation or by auto-delete; the empty width lines the size up. -->
                     <controls:SettingsCard>
                         <controls:SettingsCard.Header>
                             <StackPanel Orientation="Horizontal" Spacing="10">
@@ -162,7 +161,9 @@
                         </controls:SettingsCard.Header>
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock x:Name="VideoSizeText" Style="{StaticResource SizeStyle}" />
-                            <Border Width="36" />
+                            <Button x:Name="VideoDeleteButton" Style="{StaticResource TrashButtonStyle}">
+                                <FontIcon FontSize="16" Glyph="&#xE74D;" />
+                            </Button>
                         </StackPanel>
                     </controls:SettingsCard>
 
@@ -251,6 +252,13 @@
                         Header="{local:T Text='Free space'}"
                         Tag="Free space">
                         <Button x:Name="FreeSpaceButton" Content="{local:T Text='Delete audio of transcribed conversations…'}" />
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard
+                        Description="{local:T Text='Audio, transcripts, summaries and chats stay.'}"
+                        Header="{local:T Text='Screen recordings'}"
+                        Tag="Screen recordings">
+                        <Button x:Name="DeleteAllVideoButton" Content="{local:T Text='Delete all video…'}" />
                     </controls:SettingsCard>
 
                     <controls:SettingsCard

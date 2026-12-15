@@ -38,7 +38,7 @@ namespace EchoDiar.App.Views;
 /// window's key too), else the focused card, else the open conversation (the window's key); when the open conversation goes,
 /// the next card opens. The ListView itself never selects: the cards draw the open conversation and the selection. The
 /// window's ↑/↓ open the previous or next card (<see cref="Move"/>), before the ListView moves the focus itself. Audio
-/// files being imported have their cards above the conversations', on every page; mp3, m4a and wav files dropped on the
+/// files being imported have their cards above the conversations', on every page; mp3, m4a, wav and aiff files dropped on the
 /// list are imported (<see cref="AppViewModel.ImportAudioAsync"/>).
 /// </summary>
 public sealed partial class ConversationListView : UserControl
@@ -88,8 +88,9 @@ public sealed partial class ConversationListView : UserControl
         _card = new RecordingCard(model) { Margin = new Thickness(16, 0, 12, 0), Visibility = Visibility.Collapsed };
         ConversationList.Header = _card;
         SelectionDeleteMenu.Opening += (_, _) => UpdateSelectionDeleteMenu();
-        SelectionDeleteAudioItem.Click += (_, _) => _ = DeleteSelectionAsync(audioOnly: true);
-        SelectionDeleteConversationsItem.Click += (_, _) => _ = DeleteSelectionAsync(audioOnly: false);
+        SelectionDeleteAudioItem.Click += (_, _) => _ = DeleteSelectionAsync(DeletePart.Audio);
+        SelectionDeleteVideoItem.Click += (_, _) => _ = DeleteSelectionAsync(DeletePart.Video);
+        SelectionDeleteConversationsItem.Click += (_, _) => _ = DeleteSelectionAsync(DeletePart.Conversation);
         SelectionCancelButton.Click += (_, _) => ClearSelection();
         PreviousPageButton.Click += (_, _) => StepPage(-1);
         NextPageButton.Click += (_, _) => StepPage(1);
@@ -112,7 +113,7 @@ public sealed partial class ConversationListView : UserControl
     /// The window's delete flow (<see cref="TitleBarToolbar.DeleteAsync"/>: eligibility, the confirmation, the delete,
     /// the conversation that opens in place of the open one when it goes); true when something was deleted.
     /// </summary>
-    internal Func<IReadOnlyList<Conversation>, bool, Guid?, Task<bool>>? Delete { get; set; }
+    internal Func<IReadOnlyList<Conversation>, DeletePart, Guid?, Task<bool>>? Delete { get; set; }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -430,7 +431,7 @@ public sealed partial class ConversationListView : UserControl
     {
         var deleting = conversations.Where(_model.CanDelete).Select(c => c.Id).ToHashSet();
         var next = _model.Route.ConversationId is { } open && deleting.Contains(open) ? Neighbour(open, deleting) : null;
-        if (!await DeleteAsync(conversations, audioOnly: false, next)) return;
+        if (!await DeleteAsync(conversations, DeletePart.Conversation, next)) return;
         if (selection) ClearSelection();
         // The open conversation went and its neighbour opened; a job may have kept it, or the page changed.
         if (next is { } id && _model.Route.ConversationId == id) FocusCard(id);
@@ -580,25 +581,27 @@ public sealed partial class ConversationListView : UserControl
         slide.Begin();
     }
 
-    /// <summary>The audio only (when one that can be deleted has audio) or the conversations; "…" when asked first.</summary>
+    /// <summary>The audio only, the video (each when one that can be deleted has it) or the conversations; "…" when asked first.</summary>
     private void UpdateSelectionDeleteMenu()
     {
         var asks = !_model.Settings.DeleteWithoutConfirmation;
         var deletable = SelectedConversations().Where(_model.CanDelete).ToList();
         SelectionDeleteAudioItem.Text = Loc.T(asks ? "Delete audio only…" : "Delete audio only");
         SelectionDeleteAudioItem.IsEnabled = deletable.Any(c => c.HasAudio);
+        SelectionDeleteVideoItem.Text = Loc.T(asks ? "Delete video…" : "Delete video");
+        SelectionDeleteVideoItem.IsEnabled = deletable.Any(c => c.HasVideo);
         SelectionDeleteConversationsItem.Text = Loc.T(asks ? "Delete conversations…" : "Delete conversations");
         SelectionDeleteConversationsItem.IsEnabled = deletable.Count > 0;
     }
 
-    private async Task DeleteSelectionAsync(bool audioOnly)
+    private async Task DeleteSelectionAsync(DeletePart part)
     {
-        if (await DeleteAsync(SelectedConversations(), audioOnly)) ClearSelection();
+        if (await DeleteAsync(SelectedConversations(), part)) ClearSelection();
     }
 
     /// <summary>Through the window's delete flow, which asks first unless "Delete conversations without confirmation" is on.</summary>
-    internal Task<bool> DeleteAsync(IReadOnlyList<Conversation> conversations, bool audioOnly, Guid? replacement = null) =>
-        Delete is { } delete && conversations.Count > 0 ? delete(conversations, audioOnly, replacement) : Task.FromResult(false);
+    internal Task<bool> DeleteAsync(IReadOnlyList<Conversation> conversations, DeletePart part, Guid? replacement = null) =>
+        Delete is { } delete && conversations.Count > 0 ? delete(conversations, part, replacement) : Task.FromResult(false);
 
     // Drop
 
@@ -610,7 +613,7 @@ public sealed partial class ConversationListView : UserControl
         DropHighlight.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>The dropped mp3, m4a and wav files are imported; other files and folders are left out.</summary>
+    /// <summary>The dropped mp3, m4a, wav and aiff files are imported; other files and folders are left out.</summary>
     private async void OnDrop(object sender, DragEventArgs e)
     {
         DropHighlight.Visibility = Visibility.Collapsed;

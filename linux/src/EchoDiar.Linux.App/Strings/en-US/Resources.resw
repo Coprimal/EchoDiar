@@ -1278,14 +1278,6 @@
     <value>Delete the audio of {0} transcribed conversation?</value>
     <comment>Delete the audio of %lld transcribed conversations?</comment>
   </data>
-  <data name="DeleteTheAudioOrTheSelectedConversations" xml:space="preserve">
-    <value>Delete the audio or the selected conversations</value>
-    <comment>Delete the audio or the selected conversations</comment>
-  </data>
-  <data name="DeleteTheAudioOrTheWholeConversation" xml:space="preserve">
-    <value>Delete the audio or the whole conversation</value>
-    <comment>Delete the audio or the whole conversation</comment>
-  </data>
   <data name="DeleteTheAudioTheVideoOrTheSelectedConversations" xml:space="preserve">
     <value>Delete the audio, the video or the selected conversations</value>
     <comment>Delete the audio, the video or the selected conversations</comment>
@@ -4898,6 +4890,10 @@
     <value>The screen recording stopped on an error</value>
     <comment>The screen recording stopped on an error</comment>
   </data>
+  <data name="TheScreenRecordingsAreMovedToTheRecycleBinEverythingElseInTh" xml:space="preserve">
+    <value>The screen recordings are moved to the Trash. Everything else in these conversations stays.</value>
+    <comment>The screen recordings are moved to the Recycle Bin. Everything else in these conversations stays.</comment>
+  </data>
   <data name="TheScreenRecordingsAreMovedToTheTrashEverythingElseInTheseCo" xml:space="preserve">
     <value>The screen recordings are moved to the Trash. Everything else in these conversations stays.</value>
     <comment>The screen recordings are moved to the Trash. Everything else in these conversations stays.</comment>
@@ -4973,6 +4969,10 @@
   <data name="TheVideoCouldNotBeExported" xml:space="preserve">
     <value>The video could not be exported.</value>
     <comment>The video could not be exported.</comment>
+  </data>
+  <data name="TheVideoFilesAreMovedToTheRecycleBinAudioTranscriptsSummarie" xml:space="preserve">
+    <value>The video files are moved to the Trash. Audio, transcripts, summaries and chats stay.</value>
+    <comment>The video files are moved to the Recycle Bin. Audio, transcripts, summaries and chats stay.</comment>
   </data>
   <data name="TheVideoFilesAreMovedToTheTrashAudioTranscriptsSummariesAndC" xml:space="preserve">
     <value>The video files are moved to the Trash. Audio, transcripts, summaries and chats stay.</value>

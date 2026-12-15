@@ -26,7 +26,7 @@ namespace EchoDiar.App.Views;
 /// recording, else EchoDiar). The toolbar row: the sidebar button on the library pages (list, conversation, recording),
 /// which hides or shows the library sidebar; Back, always shown and enabled off the list only (the library chat is the
 /// sidebar's Chat tab, not a page to go back from); Record with its options, target and language (Stop, blinking, and
-/// Pause or Resume while recording); Import Audio… (a file picker of mp3, m4a and wav files, several at once); Reveal
+/// Pause or Resume while recording); Import Audio… (a file picker of mp3, m4a, wav and aiff files, several at once); Reveal
 /// and Delete, always shown and enabled on a conversation; Settings (opens the
 /// Settings page, or goes back from it), Calendar (the same for the Calendar page); Stack Panes or Side by Side on a
 /// conversation and the live recording (<see cref="AppSettings.StackedPanes"/>); Update while an App Installer update
@@ -131,8 +131,9 @@ public sealed partial class TitleBarToolbar : UserControl
         UpdateButton.Click += (_, _) => _ = ConfirmUpdateAsync();
         OfflineButton.Click += (_, _) => _model?.OpenSettings(SettingsSearch.General);
         DeleteMenu.Opening += (_, _) => UpdateDeleteMenu();
-        DeleteAudioItem.Click += async (_, _) => await DeleteShownAsync(audioOnly: true);
-        DeleteConversationItem.Click += async (_, _) => await DeleteShownAsync(audioOnly: false);
+        DeleteAudioItem.Click += async (_, _) => await DeleteShownAsync(DeletePart.Audio);
+        DeleteVideoItem.Click += async (_, _) => await DeleteShownAsync(DeletePart.Video);
+        DeleteConversationItem.Click += async (_, _) => await DeleteShownAsync(DeletePart.Conversation);
         SettingsTabsBar.SelectionChanged += (_, _) => OnSettingsTabSelected();
         // A start that failed before the window was shown still gets its dialog.
         Loaded += (_, _) => ShowNextDialog();
@@ -146,7 +147,7 @@ public sealed partial class TitleBarToolbar : UserControl
         model.Updater.PropertyChanged += OnUpdaterChanged;
         // Settings pages ask through here too, so the window never has two dialogs.
         model.Confirm = ConfirmAsync;
-        model.DeleteFlow = (conversations, audioOnly) => DeleteAsync(conversations, audioOnly);
+        model.DeleteFlow = (conversations, part) => DeleteAsync(conversations, part);
         LanguageHost.Child ??= new LanguagePicker(model, shortLabel: false);
         _blinkTimer = DispatcherQueue.CreateTimer();
         _blinkTimer.Interval = BlinkInterval;
@@ -174,7 +175,7 @@ public sealed partial class TitleBarToolbar : UserControl
     internal nint WindowHandle { get; set; }
 
     /// <summary>
-    /// macOS File › Import Audio…: mp3, m4a or wav files, several at once, each imported as a new conversation
+    /// macOS File › Import Audio…: mp3, m4a, wav or aiff files, several at once, each imported as a new conversation
     /// (<see cref="AppViewModel.ImportAudioAsync"/>, which selects the first at once).
     /// </summary>
     internal async Task ImportAudioAsync()
@@ -725,7 +726,7 @@ public sealed partial class TitleBarToolbar : UserControl
         }
     }
 
-    /// <summary>Delete's choices: the audio only, or the whole conversation; "…" when each is asked first.</summary>
+    /// <summary>Delete's choices: the audio only, the video (when there is one) or the whole conversation; "…" when each is asked first.</summary>
     private void UpdateDeleteMenu()
     {
         if (_model is null || ShownConversation() is not { } conversation) return;
@@ -734,28 +735,35 @@ public sealed partial class TitleBarToolbar : UserControl
             ? Loc.T(asks ? "Delete audio only…" : "Delete audio only")
             : Loc.T("Audio has been removed");
         DeleteAudioItem.IsEnabled = conversation.HasAudio;
+        DeleteVideoItem.Text = Loc.T(asks ? "Delete video…" : "Delete video");
+        DeleteVideoItem.Visibility = conversation.HasVideo ? Visibility.Visible : Visibility.Collapsed;
         DeleteConversationItem.Text = Loc.T(asks ? "Delete conversation…" : "Delete conversation");
     }
 
-    private async Task DeleteShownAsync(bool audioOnly)
+    private async Task DeleteShownAsync(DeletePart part)
     {
-        if (ShownConversation() is { } conversation) await DeleteAsync([conversation], audioOnly);
+        if (ShownConversation() is { } conversation) await DeleteAsync([conversation], part);
     }
 
     /// <summary>
     /// macOS DeleteMenuItems.delete, for this conversation and the library's cards and selection: only the
-    /// conversations that can be deleted now (and have audio, for the audio only), asked once for all unless "Delete
+    /// conversations that can be deleted now (and have audio or video, for those), asked once for all unless "Delete
     /// conversations without confirmation" is on; one is asked by its title. Then they are deleted one by one. True
     /// when any was deleted (not cancelled, not none). <paramref name="replacement"/>: the conversation that opens in place of
     /// the open one when it is deleted (a delete from the keyboard), instead of the list.
     /// </summary>
-    public async Task<bool> DeleteAsync(IReadOnlyList<Conversation> conversations, bool audioOnly, Guid? replacement = null)
+    public async Task<bool> DeleteAsync(IReadOnlyList<Conversation> conversations, DeletePart part, Guid? replacement = null)
     {
         if (_model is not { } model) return false;
-        bool Eligible(Conversation c) => model.CanDelete(c) && (!audioOnly || c.HasAudio);
+        bool Eligible(Conversation c) => model.CanDelete(c) && part switch
+        {
+            DeletePart.Audio => c.HasAudio,
+            DeletePart.Video => c.HasVideo,
+            _ => true,
+        };
         var eligible = conversations.Where(Eligible).ToList();
         if (eligible.Count == 0) return false;
-        if (!model.Settings.DeleteWithoutConfirmation && !await ConfirmDeleteAsync(eligible, audioOnly)) return false;
+        if (!model.Settings.DeleteWithoutConfirmation && !await ConfirmDeleteAsync(eligible, part)) return false;
         // The window closed while the dialog was open.
         if (_model is null) return false;
         // A job may have started, or a conversation gone, while the dialog was open.
@@ -770,29 +778,38 @@ public sealed partial class TitleBarToolbar : UserControl
         // Each delete first has the open player let go of that conversation's audio (ReleasingAudio).
         foreach (var id in ids)
         {
-            if (audioOnly) await model.DeleteAudioAsync(id);
-            else await model.DeleteConversationAsync(id, replacement);
+            await (part switch
+            {
+                DeletePart.Audio => model.DeleteAudioAsync(id),
+                DeletePart.Video => model.DeleteVideoAsync(id),
+                _ => model.DeleteConversationAsync(id, replacement),
+            });
         }
         return true;
     }
 
     /// <summary>The macOS alerts' texts, with the Recycle Bin for the Trash.</summary>
-    private async Task<bool> ConfirmDeleteAsync(IReadOnlyList<Conversation> conversations, bool audioOnly)
+    private async Task<bool> ConfirmDeleteAsync(IReadOnlyList<Conversation> conversations, DeletePart part)
     {
         if (_dialog is not null) return false;
         var one = conversations.Count == 1 ? conversations[0] : null;
-        var title = (one, audioOnly) switch
+        var title = (one, part) switch
         {
-            ({ } c, true) => Loc.Format("Delete the audio of \"%@\"?", c.Title),
-            ({ } c, false) => Loc.Format("Delete \"%@\"?", c.Title),
-            (null, true) => Loc.Plural("Delete the audio of %lld conversations?", conversations.Count),
-            (null, false) => Loc.Plural("Delete %lld conversations?", conversations.Count),
+            ({ } c, DeletePart.Audio) => Loc.Format("Delete the audio of \"%@\"?", c.Title),
+            ({ } c, DeletePart.Video) => Loc.Format("Delete the video of \"%@\"?", c.Title),
+            ({ } c, _) => Loc.Format("Delete \"%@\"?", c.Title),
+            (null, DeletePart.Audio) => Loc.Plural("Delete the audio of %lld conversations?", conversations.Count),
+            (null, DeletePart.Video) => Loc.Plural("Delete the video of %lld conversations?", conversations.Count),
+            (null, _) => Loc.Plural("Delete %lld conversations?", conversations.Count),
         };
-        var body = audioOnly
-            ? Loc.T("The audio is moved to the Recycle Bin. The transcript, summary and chat stay; playback and re-transcribing are no longer possible.")
-            : one is not null
-                ? Loc.T("The recording and its files are moved to the Recycle Bin.")
-                : Loc.T("The recordings and their files are moved to the Recycle Bin.");
+        var body = (one, part) switch
+        {
+            (_, DeletePart.Audio) => Loc.T("The audio is moved to the Recycle Bin. The transcript, summary and chat stay; playback and re-transcribing are no longer possible."),
+            ({ }, DeletePart.Video) => Loc.T("The screen recording is moved to the Recycle Bin. Everything else in the conversation stays."),
+            (null, DeletePart.Video) => Loc.T("The screen recordings are moved to the Recycle Bin. Everything else in these conversations stays."),
+            ({ }, _) => Loc.T("The recording and its files are moved to the Recycle Bin."),
+            (null, _) => Loc.T("The recordings and their files are moved to the Recycle Bin."),
+        };
         var dialog = NewDialog(title, body);
         dialog.PrimaryButtonText = Loc.T("Delete");
         dialog.CloseButtonText = Loc.T("Cancel");

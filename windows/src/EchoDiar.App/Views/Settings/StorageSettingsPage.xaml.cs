@@ -38,6 +38,7 @@ public sealed partial class StorageSettingsPage : UserControl
         new("Largest conversations", ["biggest", "size"], UsageTab),
         new("Data folder", ["File Explorer", "location", "path", "open in File Explorer"], UsageTab),
         new("Free space", ["delete audio", "clean up", "transcribed"], AudioTab),
+        new("Screen recordings", ["delete video", "delete all video", "clean up", "free space"], AudioTab),
         new("Delete audio after transcription", ["remove audio", "Recycle Bin", "trash", "save space"], AudioTab),
         new("Compression bitrate", ["kbps", "quality", "compress"], AudioTab),
         new("Keep uncompressed audio", ["CAF", "original", "lossless"], AudioTab),
@@ -51,7 +52,7 @@ public sealed partial class StorageSettingsPage : UserControl
     /// <summary>The auto-delete messages list this many titles, then a count.</summary>
     private const int ListedTitles = 10;
 
-    private enum Kind { Audio, TranscriptsAndAI, Models }
+    private enum Kind { Audio, Video, TranscriptsAndAI, Models }
 
     /// <summary>The mode combo's rows, in macOS order (not the enum's).</summary>
     private static readonly RetentionMode[] ModeRows = [RetentionMode.VideoOnly, RetentionMode.AudioOnly, RetentionMode.WholeConversation];
@@ -97,9 +98,12 @@ public sealed partial class StorageSettingsPage : UserControl
         DaysBox.Maximum = AppSettings.AutoDeleteDaysRange.Max;
 
         SetHelp(AudioDeleteButton, "Delete the audio of every conversation");
+        SetHelp(VideoDeleteButton, "Delete the video of every conversation");
         SetHelp(TranscriptsDeleteButton, "Delete every transcript, summary and chat");
         SetHelp(ModelsDeleteButton, "Delete every downloaded model");
         AudioDeleteButton.Click += (_, _) => _ = DeleteAllAsync(Kind.Audio);
+        VideoDeleteButton.Click += (_, _) => _ = DeleteAllAsync(Kind.Video);
+        DeleteAllVideoButton.Click += (_, _) => _ = DeleteAllAsync(Kind.Video);
         TranscriptsDeleteButton.Click += (_, _) => _ = DeleteAllAsync(Kind.TranscriptsAndAI);
         ModelsDeleteButton.Click += (_, _) => _ = DeleteAllAsync(Kind.Models);
         FreeSpaceButton.Click += (_, _) => _ = DeleteTranscribedAudioAsync();
@@ -351,7 +355,7 @@ public sealed partial class StorageSettingsPage : UserControl
             Flyout = menu,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        ToolTipService.SetToolTip(button, Loc.T("Delete the audio or the whole conversation"));
+        ToolTipService.SetToolTip(button, Loc.T("Delete the audio, the video or the whole conversation"));
         AutomationProperties.SetName(button, Loc.Format("Delete %@", usage.Title));
         _largestButtons.Add((button, usage.Id));
 
@@ -393,8 +397,9 @@ public sealed partial class StorageSettingsPage : UserControl
     }
 
     /// <summary>
-    /// macOS DeleteMenuItems: the audio (or "Audio has been removed") and the whole conversation, through the window's
-    /// delete flow, which asks first unless "Delete conversations without confirmation" is on.
+    /// macOS DeleteMenuItems: the audio (or "Audio has been removed"), the video (when there is one) and the whole
+    /// conversation, through the window's delete flow, which asks first unless "Delete conversations without confirmation"
+    /// is on.
     /// </summary>
     private void FillDeleteMenu(MenuFlyout menu, Guid id)
     {
@@ -404,15 +409,21 @@ public sealed partial class StorageSettingsPage : UserControl
         if (conversation.HasAudio)
         {
             var audio = new MenuFlyoutItem { Text = Loc.T(asks ? "Delete audio only…" : "Delete audio only") };
-            audio.Click += (_, _) => _ = _model.DeleteFlow?.Invoke([conversation], true);
+            audio.Click += (_, _) => _ = _model.DeleteFlow?.Invoke([conversation], DeletePart.Audio);
             menu.Items.Add(audio);
         }
         else
         {
             menu.Items.Add(new MenuFlyoutItem { Text = Loc.T("Audio has been removed"), IsEnabled = false });
         }
+        if (conversation.HasVideo)
+        {
+            var video = new MenuFlyoutItem { Text = Loc.T(asks ? "Delete video…" : "Delete video") };
+            video.Click += (_, _) => _ = _model.DeleteFlow?.Invoke([conversation], DeletePart.Video);
+            menu.Items.Add(video);
+        }
         var whole = new MenuFlyoutItem { Text = Loc.T(asks ? "Delete conversation…" : "Delete conversation") };
-        whole.Click += (_, _) => _ = _model.DeleteFlow?.Invoke([conversation], false);
+        whole.Click += (_, _) => _ = _model.DeleteFlow?.Invoke([conversation], DeletePart.Conversation);
         menu.Items.Add(whole);
     }
 
@@ -420,6 +431,9 @@ public sealed partial class StorageSettingsPage : UserControl
 
     /// <summary>Conversations with audio that can lose it now (not recorded, compressed or transcribed).</summary>
     private List<Conversation> AudioCandidates() => [.. _model.Conversations.Where(c => c.HasAudio && _model.CanDelete(c))];
+
+    /// <summary>Conversations with video that can lose it now (not recorded, compressed or transcribed).</summary>
+    private List<Conversation> VideoCandidates() => [.. _model.Conversations.Where(c => c.HasVideo && _model.CanDelete(c))];
 
     /// <summary>Conversations with a transcript, summary or chat to delete, or without audio and video (deleted whole).</summary>
     private List<Conversation> TranscriptCandidates() =>
@@ -442,6 +456,7 @@ public sealed partial class StorageSettingsPage : UserControl
     private void UpdateDeleteButtons()
     {
         AudioDeleteButton.IsEnabled = !_deleting && AudioCandidates().Count > 0;
+        VideoDeleteButton.IsEnabled = DeleteAllVideoButton.IsEnabled = !_deleting && VideoCandidates().Count > 0;
         TranscriptsDeleteButton.IsEnabled = !_deleting && TranscriptCandidates().Count > 0;
         ModelsDeleteButton.IsEnabled = !_deleting && CanDeleteModels();
         FreeSpaceButton.IsEnabled = !_deleting && TranscribedWithAudio().Count > 0;
@@ -452,7 +467,7 @@ public sealed partial class StorageSettingsPage : UserControl
     }
 
     /// <summary>
-    /// A usage row's Delete: asks with what it removes, then removes exactly what the dialog counted (ones that became
+    /// A usage row's Delete, or "Delete all video…": asks with what it removes, then removes exactly what the dialog counted (ones that became
     /// busy meanwhile are skipped, and conversations added meanwhile are not touched). Texts as macOS, with the Recycle
     /// Bin for the Trash.
     /// </summary>
@@ -474,6 +489,15 @@ public sealed partial class StorageSettingsPage : UserControl
                 message = Loc.T("The audio files are moved to the Recycle Bin. Transcripts, summaries and chats stay; playback and re-transcribing are no longer possible.")
                     + (untranscribed == 0 ? ""
                         : "\n\n" + Loc.Plural("%lld of them have no transcript yet: nothing of it will be left to read.", untranscribed));
+                break;
+            }
+            case Kind.Video:
+            {
+                var candidates = VideoCandidates();
+                if (candidates.Count == 0) return;
+                ids = [.. candidates.Select(c => c.Id)];
+                title = Loc.Plural("Delete the video of %lld conversations?", candidates.Count);
+                message = Loc.T("The video files are moved to the Recycle Bin. Audio, transcripts, summaries and chats stay.");
                 break;
             }
             case Kind.TranscriptsAndAI:
@@ -506,6 +530,9 @@ public sealed partial class StorageSettingsPage : UserControl
         {
             case Kind.Audio:
                 await DeletingAsync(() => _model.DeleteAudioAsync(StillDeletable(ids)));
+                break;
+            case Kind.Video:
+                await DeletingAsync(() => _model.DeleteVideoAsync(StillDeletable(ids)));
                 break;
             case Kind.TranscriptsAndAI:
                 // One that lost its audio and video meanwhile would go whole, which the dialog did not say: kept.

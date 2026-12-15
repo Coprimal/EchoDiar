@@ -9253,64 +9253,6 @@
         }
       }
     },
-    "Delete the audio or the selected conversations" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar el audio o las conversaciones seleccionadas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Supprimer l’audio ou les conversations sélectionnées"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Xoá âm thanh hoặc các cuộc hội thoại đã chọn"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除音频或所选对话"
-          }
-        }
-      }
-    },
-    "Delete the audio or the whole conversation" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar el audio o toda la conversación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Supprimer l’audio ou toute la conversation"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Xoá âm thanh hoặc toàn bộ cuộc hội thoại"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除音频或整个对话"
-          }
-        }
-      }
-    },
     "Delete the audio, the video or the selected conversations" : {
       "localizations" : {
         "es" : {

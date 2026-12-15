@@ -1234,14 +1234,6 @@
     <value>要删除 {0} 个已转写对话的音频吗？</value>
     <comment>Delete the audio of %lld transcribed conversations?</comment>
   </data>
-  <data name="DeleteTheAudioOrTheSelectedConversations" xml:space="preserve">
-    <value>删除音频或所选对话</value>
-    <comment>Delete the audio or the selected conversations</comment>
-  </data>
-  <data name="DeleteTheAudioOrTheWholeConversation" xml:space="preserve">
-    <value>删除音频或整个对话</value>
-    <comment>Delete the audio or the whole conversation</comment>
-  </data>
   <data name="DeleteTheAudioTheVideoOrTheSelectedConversations" xml:space="preserve">
     <value>删除音频、视频或所选对话</value>
     <comment>Delete the audio, the video or the selected conversations</comment>
@@ -4750,6 +4742,10 @@
     <value>屏幕录制因出错而停止</value>
     <comment>The screen recording stopped on an error</comment>
   </data>
+  <data name="TheScreenRecordingsAreMovedToTheRecycleBinEverythingElseInTh" xml:space="preserve">
+    <value>屏幕录制会移到回收站。这些对话中的其他内容都会保留。</value>
+    <comment>The screen recordings are moved to the Recycle Bin. Everything else in these conversations stays.</comment>
+  </data>
   <data name="TheScreenRecordingsAreMovedToTheTrashEverythingElseInTheseCo" xml:space="preserve">
     <value>屏幕录制会移到废纸篓。这些对话中的其他内容都会保留。</value>
     <comment>The screen recordings are moved to the Trash. Everything else in these conversations stays.</comment>
@@ -4825,6 +4821,10 @@
   <data name="TheVideoCouldNotBeExported" xml:space="preserve">
     <value>无法导出视频。</value>
     <comment>The video could not be exported.</comment>
+  </data>
+  <data name="TheVideoFilesAreMovedToTheRecycleBinAudioTranscriptsSummarie" xml:space="preserve">
+    <value>视频文件会移到回收站。音频、转写文本、摘要和聊天会保留。</value>
+    <comment>The video files are moved to the Recycle Bin. Audio, transcripts, summaries and chats stay.</comment>
   </data>
   <data name="TheVideoFilesAreMovedToTheTrashAudioTranscriptsSummariesAndC" xml:space="preserve">
     <value>视频文件会移到废纸篓。音频、转写文本、摘要和聊天会保留。</value>

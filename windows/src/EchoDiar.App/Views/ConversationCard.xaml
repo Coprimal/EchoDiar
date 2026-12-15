@@ -53,6 +53,7 @@
                     Text="{local:T Text='Stop transcription'}"
                     Visibility="Collapsed" />
                 <MenuFlyoutItem x:Name="MenuDeleteAudioItem" />
+                <MenuFlyoutItem x:Name="MenuDeleteVideoItem" />
                 <MenuFlyoutItem x:Name="MenuDeleteConversationItem" />
             </MenuFlyout>
         </Grid.ContextFlyout>

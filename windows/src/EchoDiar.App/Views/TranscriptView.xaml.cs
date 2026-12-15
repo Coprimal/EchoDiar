@@ -200,7 +200,7 @@ public sealed partial class TranscriptView : UserControl
         Moments.MomentSelected += ShowMoment;
     }
 
-    /// <summary>Shows a dialog through the window's dialog queue (Export video…, Delete video…); false when another is open.</summary>
+    /// <summary>Shows a dialog through the window's dialog queue (Export video…); false when another is open.</summary>
     internal Func<ContentDialog, Task<bool>>? ShowDialog { get; set; }
 
     /// <summary>Shows <paramref name="transcript"/> and plays with <paramref name="playback"/>; call when the page shows.</summary>
@@ -1179,35 +1179,13 @@ public sealed partial class TranscriptView : UserControl
     }
 
     /// <summary>
-    /// Moves the video to the Recycle Bin, asked first like Delete audio unless "Delete conversations without
-    /// confirmation" is on (macOS <c>DeleteMenuItems.delete(.video)</c>); the conversation then reloads without it, so the
-    /// pane and these buttons go. Checked again once the dialog closes: a job may have started meanwhile.
+    /// Moves the video to the Recycle Bin through the window's delete flow, which asks first unless "Delete conversations
+    /// without confirmation" is on (macOS <c>DeleteMenuItems.delete(.video)</c>); the conversation then reloads without it,
+    /// so the pane and these buttons go.
     /// </summary>
     private async Task DeleteVideoAsync()
     {
-        if (_model is not { } model || _transcript?.Conversation is not { HasVideo: true } conversation
-            || !model.CanDelete(conversation)) return;
-        var id = conversation.Id;
-        if (!model.Settings.DeleteWithoutConfirmation)
-        {
-            if (ShowDialog is not { } show || XamlRoot is not { } root) return;
-            var dialog = new ContentDialog
-            {
-                XamlRoot = root,
-                Style = Application.Current.Resources["DefaultContentDialogStyle"] as Style,
-                Title = Loc.Format("Delete the video of \"%@\"?", conversation.Title),
-                Content = Loc.T("The screen recording is moved to the Recycle Bin. Everything else in the conversation stays."),
-                PrimaryButtonText = Loc.T("Delete"),
-                CloseButtonText = Loc.T("Cancel"),
-                DefaultButton = ContentDialogButton.Close,
-            };
-            // The queue throws the result away: Delete is read from its click.
-            var confirmed = false;
-            dialog.PrimaryButtonClick += (_, _) => confirmed = true;
-            if (!await show(dialog) || !confirmed || model.IsClosing) return;
-            if (model.Conversations.FirstOrDefault(c => c.Id == id) is not { HasVideo: true } current || !model.CanDelete(current)) return;
-        }
-        await model.DeleteVideoAsync(id);
+        if (_model?.DeleteFlow is { } delete && _transcript?.Conversation is { } conversation) await delete([conversation], DeletePart.Video);
     }
 
     /// <summary>

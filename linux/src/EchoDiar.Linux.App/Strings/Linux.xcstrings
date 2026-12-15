@@ -1790,7 +1790,7 @@
       }
     },
     "The screen recording is moved to the Recycle Bin. Everything else in the conversation stays." : {
-      "comment" : "Linux wording (Trash): Views/TranscriptView.xaml.cs.",
+      "comment" : "Linux wording (Trash): Views/TitleBarToolbar.xaml.cs.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1821,6 +1821,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕录制会移到回收站。对话中的其他内容都会保留。"
+          }
+        }
+      }
+    },
+    "The screen recordings are moved to the Recycle Bin. Everything else in these conversations stays." : {
+      "comment" : "Linux wording (Trash): Views/TitleBarToolbar.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The screen recordings are moved to the Trash. Everything else in these conversations stays."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las grabaciones de pantalla se trasladan a la Papelera. Todo lo demás de estas conversaciones se conserva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les enregistrements de l’écran sont placés dans la Corbeille. Tout le reste de ces conversations est conservé."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các bản ghi màn hình được chuyển vào Thùng rác. Mọi thứ khác trong các cuộc hội thoại này vẫn được giữ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕录制会移到回收站。这些对话中的其他内容都会保留。"
           }
         }
       }
@@ -1917,6 +1953,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新已就绪：点击工具栏中的“更新”即可重新启动 EchoDiar。"
+          }
+        }
+      }
+    },
+    "The video files are moved to the Recycle Bin. Audio, transcripts, summaries and chats stay." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The video files are moved to the Trash. Audio, transcripts, summaries and chats stay."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos de vídeo se trasladan a la Papelera. El audio, las transcripciones, los resúmenes y los chats se conservan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers vidéo sont placés dans la Corbeille. L’audio, les transcriptions, les résumés et les discussions restent."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các tệp video được chuyển vào Thùng rác. Âm thanh, bản chép lời, bản tóm tắt và cuộc trò chuyện vẫn được giữ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频文件会移到回收站。音频、转写文本、摘要和聊天会保留。"
           }
         }
       }
