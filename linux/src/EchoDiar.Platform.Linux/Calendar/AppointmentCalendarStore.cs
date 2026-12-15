@@ -392,12 +392,13 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
     /// What one expansion has copied out. Calendar text is untrusted: a rule such as FREQ=SECONDLY gives hundreds of
     /// thousands of occurrences in the 7-day range, each with the event's text. So each event (uid) keeps at most
     /// <see cref="MaxPerEvent"/> occurrences and <see cref="MaxTextPerEvent"/> characters of text; its later ones are
-    /// skipped by uid alone, before their text is made, while the other events go on. Past <see cref="MaxInstances"/>
-    /// kept, <see cref="MaxText"/> characters or <see cref="MaxCalls"/> occurrences seen in all, the expansion stops.
+    /// skipped by uid alone, before their text is made, and charged to nothing, so a flooding event never uses up the
+    /// budget of the others (libical still generates its occurrences, within the 7-day range). Past
+    /// <see cref="MaxInstances"/> kept or <see cref="MaxText"/> characters read in all, the expansion stops.
     /// </summary>
     private sealed class Expansion(bool oneEvent)
     {
-        public const int MaxPerEvent = 500, MaxInstances = 5000, MaxCalls = 50_000;
+        public const int MaxPerEvent = 500, MaxInstances = 5000;
         public const long MaxTextPerEvent = 4L << 20, MaxText = 32L << 20;
 
         public enum Verdict { Take, Skip, Stop }
@@ -406,7 +407,6 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         private readonly Dictionary<string, (int Count, long Text)> _perEvent = new(StringComparer.Ordinal);
         private readonly HashSet<string> _full = new(StringComparer.Ordinal);
         private long _text;
-        private int _calls;
 
         public int Skipped { get; private set; }
         public bool Stopped { get; private set; }
@@ -414,14 +414,14 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         /// <summary>Whether an occurrence of event <paramref name="uid"/> is worth reading, from its uid alone.</summary>
         public Verdict Admit(string? uid)
         {
-            if (++_calls > MaxCalls || Instances.Count >= MaxInstances || _text >= MaxText)
+            if (_full.Contains(uid ?? ""))
             {
                 Skipped++;
-                return Stop();
+                return oneEvent ? Stop() : Verdict.Skip;
             }
-            if (!_full.Contains(uid ?? "")) return Verdict.Take;
+            if (Instances.Count < MaxInstances && _text < MaxText) return Verdict.Take;
             Skipped++;
-            return oneEvent ? Stop() : Verdict.Skip;
+            return Stop();
         }
 
         /// <summary>Keeps <paramref name="instance"/> when it fits; false when the expansion must stop.</summary>
