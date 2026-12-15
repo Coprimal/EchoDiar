@@ -22,6 +22,7 @@ public enum PromptHeadings {
             englishName: "French", autonym: "Français",
             headings: [
                 "Overview": "Vue d'ensemble",
+                "Conclusion": "Conclusion",
                 "Key points": "Points clés",
                 "Decisions": "Décisions",
                 "Action items": "Actions à mener",
@@ -59,6 +60,7 @@ public enum PromptHeadings {
             englishName: "Vietnamese", autonym: "Tiếng Việt",
             headings: [
                 "Overview": "Tổng quan",
+                "Conclusion": "Kết luận",
                 "Key points": "Điểm chính",
                 "Decisions": "Quyết định",
                 "Action items": "Việc cần làm",
@@ -96,6 +98,7 @@ public enum PromptHeadings {
             englishName: "Spanish", autonym: "Español",
             headings: [
                 "Overview": "Resumen general",
+                "Conclusion": "Conclusión",
                 "Key points": "Puntos clave",
                 "Decisions": "Decisiones",
                 "Action items": "Tareas pendientes",
@@ -158,6 +161,7 @@ public enum PromptHeadings {
             englishName: "Chinese, Simplified", autonym: "简体中文",
             headings: [
                 "Overview": "概述",
+                "Conclusion": "结论",
                 "Key points": "要点",
                 "Decisions": "决定",
                 "Action items": "待办事项",
@@ -195,6 +199,7 @@ public enum PromptHeadings {
             englishName: "Chinese, Traditional", autonym: "繁體中文",
             headings: [
                 "Overview": "概述",
+                "Conclusion": "結論",
                 "Key points": "要點",
                 "Decisions": "決定",
                 "Action items": "待辦事項",

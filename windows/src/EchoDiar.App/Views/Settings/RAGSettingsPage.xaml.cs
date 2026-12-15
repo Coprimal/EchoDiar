@@ -21,6 +21,8 @@ namespace EchoDiar.App.Views;
 /// the window shows the question. The Apple NL embedder is not built on Windows: a settings file holding <c>apple-nl</c>
 /// shows no embedder picked, and the index says to pick one. A macOS id of a catalog model
 /// (<c>mlx-qwen3-embedding-0.6b</c>) shows its GGUF counterpart picked, and stays as it is until another is picked.
+/// Last, the custom library chat prompt (macOS <c>customPromptSection</c>, <see cref="CustomPromptSection"/>), edited in
+/// the toolbar's dialog queue.
 /// </summary>
 public sealed partial class RAGSettingsPage : UserControl
 {
@@ -34,6 +36,7 @@ public sealed partial class RAGSettingsPage : UserControl
         // macOS also lists its other embedders (E5, BGE-M3, Apple); the Windows catalog has Qwen3 in GGUF.
         new("Embedding model", ["embedder", "Qwen3", "GGUF", "API", "RAG"], AISettingsPage.LibraryTab),
         new("Rebuild index", ["reindex", "index status", "indexed conversations", "RAG"], AISettingsPage.LibraryTab),
+        new("Custom prompt", [.. AISettingsPage.CustomPromptWords, "library chat", "RAG"], AISettingsPage.LibraryTab),
     ];
 
     /// <summary>The model filled in when a provider is picked, by preset (macOS <c>suggestedModels</c>).</summary>
@@ -61,6 +64,18 @@ public sealed partial class RAGSettingsPage : UserControl
     /// <summary>The controls are being set from the settings: their change events are not the user's.</summary>
     private bool _syncing;
 
+    /// <summary>The custom library chat prompt (macOS <c>customPromptSection</c>).</summary>
+    private readonly CustomPromptSection _customPrompt;
+
+    /// <summary>The custom prompt editor is up.</summary>
+    private bool _editingCustomPrompt;
+
+    /// <summary>
+    /// Shows the custom prompt editor in the toolbar's dialog queue; false when another dialog is open. Set by
+    /// <see cref="AISettingsPage.ShowDialog"/>.
+    /// </summary>
+    internal Func<ContentDialog, Task<bool>>? ShowDialog { get; set; }
+
     public RAGSettingsPage(AppViewModel model)
     {
         _model = model;
@@ -74,6 +89,17 @@ public sealed partial class RAGSettingsPage : UserControl
             _embedderRows.Add(row);
             EmbedderList.Children.Add(row.Card);
         }
+        _customPrompt = new CustomPromptSection(
+            model, Resources, "Custom prompt", Loc.T("Custom prompt"),
+            Loc.T("Your own instructions for Library chat questions, in place of EchoDiar's."),
+            Loc.T("Your prompt replaces EchoDiar's library chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt."),
+            Loc.Format("The sources arrive in the user message in a %@ block, one %@ block per conversation. Each question arrives as %@ followed by the question.",
+                "<sources>", "<source n=\"…\">", "Question:"),
+            Loc.T("While your prompt is on, Answer length and AI answer language (AI Settings › Chat) do not apply to Library chat."),
+            prompts => prompts.Library, (prompts, prompt) => prompts with { Library = prompt },
+            () => PromptBuilder.LibraryQuestionSystemPrompt(OutputLanguage.Answer(Settings.SummaryLanguage), Settings.ChatLength),
+            EditCustomPromptAsync);
+        CustomPromptHost.Children.Add(_customPrompt.Element);
 
         EnableToggle.Toggled += (_, _) => OnEnableToggled();
         RebuildButton.Click += (_, _) => _model.RebuildLibraryIndex();
@@ -134,6 +160,7 @@ public sealed partial class RAGSettingsPage : UserControl
             foreach (var row in _embedderRows) row.UpdateSelection(IsSelected(row.Entry));
             UpdateMissingModel();
             UpdateProviderRows();
+            _customPrompt.Refresh();
         }
         finally
         {
@@ -147,6 +174,27 @@ public sealed partial class RAGSettingsPage : UserControl
         var on = EnableToggle.IsOn;
         _model.ApplySettings(Settings with { RagEnabled = on });
         if (on) _ = AskToDownloadIfMissingAsync();
+    }
+
+    /// <summary>
+    /// The custom prompt's editor in the toolbar's dialog queue; its text is saved on Save. Nothing when the editor, or
+    /// another dialog, is open.
+    /// </summary>
+    private async Task EditCustomPromptAsync(CustomPromptSection section)
+    {
+        if (_editingCustomPrompt || XamlRoot is not { } root || ShowDialog is not { } show) return;
+        string? text;
+        _editingCustomPrompt = true;
+        try
+        {
+            text = await AISettingsPage.ShowCustomPromptEditorAsync(root, show, section.Title, section.Prompt.Text, section.Starter);
+        }
+        finally
+        {
+            _editingCustomPrompt = false;
+        }
+        if (Closing || text is null) return;
+        section.Save(text);
     }
 
     // Index

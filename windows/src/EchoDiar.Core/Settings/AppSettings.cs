@@ -90,6 +90,8 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     [JsonPropertyName("chatLength")] public AnswerLength ChatLength { get; set; } = AnswerLength.Concise;
     /// <summary>Length of catch-ups and of answers in the Chat tab while recording.</summary>
     [JsonPropertyName("catchUpLength")] public AnswerLength CatchUpLength { get; set; } = AnswerLength.Concise;
+    /// <summary>The user's own system prompts, one per AI feature, each replacing the built-in one while on.</summary>
+    [JsonPropertyName("customPrompts")] public CustomPrompts CustomPrompts { get; set; } = new();
     [JsonPropertyName("summaryLanguage")] public string SummaryLanguage { get; set; } = "auto";
     /// <summary>Earlier chat messages sent with each question; 0 = the whole chat.</summary>
     [JsonPropertyName("chatContextMessages")] public int ChatContextMessages { get; set; } = 10;
@@ -338,6 +340,64 @@ public sealed record SavedPrompt
     [JsonPropertyName("prompt")] public required string Prompt { get; set; }
 }
 
+/// <summary>
+/// The user's own system prompt for one AI feature (Swift <c>CustomPrompt</c>), kept in <see cref="CustomPrompts"/> as
+/// <c>{"isOn", "text"}</c> (the same JSON names as macOS). A missing key, or a null text, reads as off / empty.
+/// </summary>
+public sealed record CustomPrompt
+{
+    /// <summary>
+    /// The longest prompt sent, in UTF-8 bytes (about 1,000 tokens): more would overflow a 4,096-token model's final
+    /// summary reduce.
+    /// </summary>
+    public const int MaxBytes = 4000;
+
+    [JsonPropertyName("isOn")] public bool IsOn { get; set; }
+    [JsonPropertyName("text")] public string Text { get; set; } = "";
+
+    /// <summary>
+    /// The system message that replaces the built-in one: the trimmed text, cut to <see cref="MaxBytes"/> UTF-8 bytes on
+    /// a <see cref="System.Text.Rune"/> boundary (as macOS cuts on a Unicode scalar); null (the built-in prompt) when off
+    /// or blank. Computed, never written.
+    /// </summary>
+    [JsonIgnore]
+    public string? Active
+    {
+        get
+        {
+            var trimmed = Text.Trim();
+            if (!IsOn || trimmed.Length == 0) return null;
+            var bytes = 0;
+            var end = 0;
+            foreach (var rune in trimmed.EnumerateRunes())
+            {
+                bytes += rune.Utf8SequenceLength;
+                if (bytes > MaxBytes) break;
+                end += rune.Utf16SequenceLength;
+            }
+            return trimmed[..end];
+        }
+    }
+}
+
+/// <summary>
+/// The user's own system prompts, one per AI feature (Swift <c>CustomPrompts</c>), kept in
+/// <see cref="AppSettings.CustomPrompts"/> as <c>{"summary", "chat", "catchUp", "liveChat", "library"}</c> (the same
+/// JSON names as macOS). A missing or null feature reads as off / empty.
+/// </summary>
+public sealed record CustomPrompts
+{
+    /// <summary>Summaries: the single pass and the final reduce of a long recording.</summary>
+    [JsonPropertyName("summary")] public CustomPrompt Summary { get; set; } = new();
+    /// <summary>Questions in the Chat tab, and the Chat tab's chips.</summary>
+    [JsonPropertyName("chat")] public CustomPrompt Chat { get; set; } = new();
+    [JsonPropertyName("catchUp")] public CustomPrompt CatchUp { get; set; } = new();
+    /// <summary>Questions in the Chat tab while recording.</summary>
+    [JsonPropertyName("liveChat")] public CustomPrompt LiveChat { get; set; } = new();
+    /// <summary>Library chat.</summary>
+    [JsonPropertyName("library")] public CustomPrompt Library { get; set; } = new();
+}
+
 /// <summary>Swift <c>MeetingEndMonitor.Configuration</c>: auto-stop thresholds, clamped when read.</summary>
 public sealed record MeetingEndMonitorConfiguration : IJsonOnDeserialized
 {
@@ -491,10 +551,11 @@ public sealed class RetentionModeConverter() : TolerantEnumConverter<RetentionMo
 
 /// <summary>
 /// How long AI summaries, catch-ups and answers are: <see cref="Concise"/> short (the default), <see cref="Full"/> as
-/// before. An unknown value reads as <see cref="Concise"/>.
+/// before, <see cref="Brief"/> only the conclusions and action items, one line each (only summaries offer it; chat and
+/// catch-up treat it as <see cref="Concise"/>). An unknown value reads as <see cref="Concise"/>.
 /// </summary>
 [JsonConverter(typeof(AnswerLengthConverter))]
-public enum AnswerLength { Concise, Full }
+public enum AnswerLength { Concise, Full, Brief }
 
 public sealed class AnswerLengthConverter() : TolerantEnumConverter<AnswerLength>(AnswerLength.Concise);
 

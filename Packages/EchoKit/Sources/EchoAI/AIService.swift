@@ -108,11 +108,13 @@ public actor AIService {
     /// one group is left; only the last reduce is streamed. `language` is the summary-language setting; `length`
     /// applies to the single pass and the last reduce. `template` gives the summary's structure (nil = General); its
     /// id is saved with the summary, as is `providerID`. The conversation's `notes.md`, cut to fit
-    /// (`TranscriptChunker.cappedUserNotes`), goes with the single pass and every reduce.
+    /// (`TranscriptChunker.cappedUserNotes`), goes with the single pass and every reduce. `systemPrompt`, the user's
+    /// custom summary prompt (nil = built-in), is the whole system message of the single pass and the last reduce (no
+    /// spelling line); the summary is then saved with `SummaryTemplate.customPromptID`.
     public nonisolated func summarize(
         conversation: Conversation, transcript: Transcript, provider: any LLMProvider, providerID: String,
         model: String, language: String, length: AnswerLength = .full, template: SummaryTemplate? = nil,
-        jobID: UUID = UUID()
+        jobID: UUID = UUID(), systemPrompt: String? = nil
     ) -> AsyncThrowingStream<Update, Error> {
         let vocabulary = vocabulary.withLock { $0 }
         return job(id: jobID, provider: provider, model: model) { backend, yield, isStopped in
@@ -123,13 +125,14 @@ public actor AIService {
                 summary = try await Self.summary(
                     conversation: conversation, transcript: transcript, provider: provider, backend: backend,
                     model: model, language: language, length: length, vocabulary: vocabulary, template: template,
-                    userNotes: userNotes, yield: yield)
+                    userNotes: userNotes, systemPrompt: systemPrompt, yield: yield)
             } catch let interrupted as Interrupted where isStopped() && !interrupted.text.isEmpty {
                 (summary, cut) = (interrupted.text, true)
             }
             if Task.isCancelled && !isStopped() { throw CancellationError() }
             try conversation.writeSummary(
-                summary, provider: providerID, model: model, stopped: cut, template: (template ?? .general).id)
+                summary, provider: providerID, model: model, stopped: cut,
+                template: systemPrompt == nil ? (template ?? .general).id : SummaryTemplate.customPromptID)
         }
     }
 
@@ -137,11 +140,13 @@ public actor AIService {
     /// `summary` and the last `historyLimit` messages of `history` (0 or less = all of them); then appends the
     /// question and the answer to `chat.json`. `providerID` is saved with the answer. `language` is the
     /// response-language setting (`"auto"` = the question's language; with `followsTranscript`, for a chip, the
-    /// transcript's, as for a summary); `length`, how long the answer is.
+    /// transcript's, as for a summary); `length`, how long the answer is. `systemPrompt`, the user's custom chat
+    /// prompt (nil = built-in), is the whole system message (no spelling line).
     public nonisolated func ask(
         question: String, conversation: Conversation, transcript: Transcript, summary: String?,
         history: [ChatLog.Message], historyLimit: Int, provider: any LLMProvider, providerID: String, model: String,
-        language: String, length: AnswerLength = .full, followsTranscript: Bool = false, jobID: UUID = UUID()
+        language: String, length: AnswerLength = .full, followsTranscript: Bool = false, jobID: UUID = UUID(),
+        systemPrompt: String? = nil
     ) -> AsyncThrowingStream<Update, Error> {
         let asked = Date()
         let vocabulary = vocabulary.withLock { $0 }
@@ -156,10 +161,11 @@ public actor AIService {
             let excerpts = TranscriptChunker.questionExcerpts(
                 conversation: conversation, transcript: transcript, question: question, summary: summary,
                 contextWindow: Self.planningContext(context, vocabulary), history: turns, language: language,
-                length: length)
-            let messages = PromptBuilder.withSpellingLine(PromptBuilder.questionMessages(
+                length: length, systemPrompt: systemPrompt)
+            let messages = Self.spelled(PromptBuilder.questionMessages(
                 conversation: conversation, transcript: transcript, excerpts: excerpts, summary: summary,
-                question: question, history: turns, language: language, length: length), vocabulary)
+                question: question, history: turns, language: language, length: length, systemPrompt: systemPrompt),
+                vocabulary, unless: systemPrompt)
             let answer: String
             do {
                 answer = try await Self.answer(messages, backend: backend, model: model, context: context, yield: yield)
@@ -176,18 +182,19 @@ public actor AIService {
 
     /// Streams the answer to a question across the library, sent with the numbered `sources` and the last
     /// `historyLimit` messages of `history` (0 or less = all of them); then appends the question and the answer, with
-    /// its `references`, to `folder`'s `chat.json`. `providerID`, `language` and `length` as in `ask`.
+    /// its `references`, to `folder`'s `chat.json`. `providerID`, `language`, `length` and `systemPrompt` as in `ask`.
     public nonisolated func askLibrary(
         question: String, sources: [PromptBuilder.LibrarySource], references: [ChatLog.Reference],
         history: [ChatLog.Message], historyLimit: Int, provider: any LLMProvider, providerID: String, model: String,
-        language: String, length: AnswerLength = .full, folder: URL, jobID: UUID = UUID()
+        language: String, length: AnswerLength = .full, folder: URL, jobID: UUID = UUID(), systemPrompt: String? = nil
     ) -> AsyncThrowingStream<Update, Error> {
         let asked = Date()
         let vocabulary = vocabulary.withLock { $0 }
         return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
-            let messages = PromptBuilder.withSpellingLine(PromptBuilder.libraryQuestionMessages(
+            let messages = Self.spelled(PromptBuilder.libraryQuestionMessages(
                 question: question, sources: sources, history: Self.turns(history, limit: historyLimit),
-                language: Self.answerLanguage(setting: language, provider: provider), length: length), vocabulary)
+                language: Self.answerLanguage(setting: language, provider: provider), length: length,
+                systemPrompt: systemPrompt), vocabulary, unless: systemPrompt)
             let context = await provider.contextWindow(model: model)
             let answer: String
             do {
@@ -210,10 +217,11 @@ public actor AIService {
     /// `CatchUp` covering `plan` to `folder`'s `catchups.json`, also when stopped with some text (`stopped`).
     /// `providerID` is saved with it and `elapsed` (seconds of recording when it was asked for) too; its id is `jobID`,
     /// so the card shown while it streams keeps its state once saved. Fails at once with an in-app model
-    /// (`LocalLLMProvider`): the live transcriber holds the model gate for the whole recording.
+    /// (`LocalLLMProvider`): the live transcriber holds the model gate for the whole recording. `spellingLine` false
+    /// sends `messages` as they are (their system message is the user's custom prompt).
     public nonisolated func catchUp(
         plan: CatchUpPlan, messages: [LLMMessage], provider: any LLMProvider, providerID: String, model: String,
-        elapsed: TimeInterval, folder: URL, jobID: UUID = UUID()
+        elapsed: TimeInterval, folder: URL, jobID: UUID = UUID(), spellingLine: Bool = true
     ) -> AsyncThrowingStream<Update, Error> {
         guard !(provider is any LocalLLMProvider) else {
             return AsyncThrowingStream {
@@ -221,7 +229,7 @@ public actor AIService {
             }
         }
         let asked = Date()
-        let messages = PromptBuilder.withSpellingLine(messages, vocabulary.withLock { $0 })
+        let messages = spellingLine ? PromptBuilder.withSpellingLine(messages, vocabulary.withLock { $0 }) : messages
         return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
             let context = await provider.contextWindow(model: model)
             let text: String
@@ -242,10 +250,10 @@ public actor AIService {
     /// Streams the answer to a question asked while recording: `messages` (`PromptBuilder.liveQuestionMessages`), then
     /// appends `question` and the answer, both marked `live`, to `folder`'s `chat.json`, also when stopped with some
     /// text. `providerID` is saved with the answer. Fails at once with an in-app model (`LocalLLMProvider`), as
-    /// `catchUp` does.
+    /// `catchUp` does. `spellingLine` as in `catchUp`.
     public nonisolated func askLive(
         question: String, messages: [LLMMessage], provider: any LLMProvider, providerID: String, model: String,
-        folder: URL, jobID: UUID = UUID()
+        folder: URL, jobID: UUID = UUID(), spellingLine: Bool = true
     ) -> AsyncThrowingStream<Update, Error> {
         guard !(provider is any LocalLLMProvider) else {
             return AsyncThrowingStream {
@@ -253,7 +261,7 @@ public actor AIService {
             }
         }
         let asked = Date()
-        let messages = PromptBuilder.withSpellingLine(messages, vocabulary.withLock { $0 })
+        let messages = spellingLine ? PromptBuilder.withSpellingLine(messages, vocabulary.withLock { $0 }) : messages
         return job(id: jobID, provider: provider, model: model) { [self] backend, yield, isStopped in
             let context = await provider.contextWindow(model: model)
             let answer: String
@@ -272,6 +280,14 @@ public actor AIService {
 
     private static func turns(_ history: [ChatLog.Message], limit: Int) -> [LLMMessage] {
         PromptBuilder.historyTurns(history, limit: limit)
+    }
+
+    /// `messages` with `vocabulary`'s spelling line, unchanged when `systemPrompt` (the user's own) replaced their
+    /// system message.
+    private static func spelled(
+        _ messages: [LLMMessage], _ vocabulary: Vocabulary, unless systemPrompt: String?
+    ) -> [LLMMessage] {
+        systemPrompt == nil ? PromptBuilder.withSpellingLine(messages, vocabulary) : messages
     }
 
     /// The response-language `setting`, English when Foundation Models cannot write it; no locale hint.
@@ -405,7 +421,7 @@ public actor AIService {
     private static func summary(
         conversation: Conversation, transcript: Transcript, provider: any LLMProvider, backend: Backend, model: String,
         language setting: String, length: AnswerLength, vocabulary: Vocabulary, template: SummaryTemplate?,
-        userNotes: String,
+        userNotes: String, systemPrompt: String?,
         yield: @escaping @Sendable (Update) -> Void
     ) async throws -> String {
         guard !transcript.segments.isEmpty else { throw LLMError.provider("The transcript is empty.") }
@@ -416,11 +432,11 @@ public actor AIService {
         let userNotes = TranscriptChunker.cappedUserNotes(userNotes, contextWindow: planning)
         let plan = TranscriptChunker.summaryPlan(
             conversation: conversation, transcript: transcript, language: language, length: length, template: template,
-            userNotes: userNotes, contextWindow: planning)
+            userNotes: userNotes, contextWindow: planning, systemPrompt: systemPrompt)
         guard case .mapReduce(let chunks) = plan else {
-            let messages = PromptBuilder.withSpellingLine(PromptBuilder.summaryMessages(
+            let messages = spelled(PromptBuilder.summaryMessages(
                 conversation: conversation, transcript: transcript, language: language, length: length,
-                template: template, userNotes: userNotes), vocabulary)
+                template: template, userNotes: userNotes, systemPrompt: systemPrompt), vocabulary, unless: systemPrompt)
             return try await answer(messages, backend: backend, model: model, context: context, yield: yield)
         }
         var notes: [String] = []
@@ -434,20 +450,22 @@ public actor AIService {
         while true {
             let groups = TranscriptChunker.reduceGroups(
                 notes: notes, conversation: conversation, transcript: transcript, language: language, length: length,
-                template: template, userNotes: userNotes, contextWindow: planning)
+                template: template, userNotes: userNotes, contextWindow: planning, systemPrompt: systemPrompt)
             if groups.count <= 1 {
                 yield(.status("Writing the summary…"))
-                let messages = PromptBuilder.withSpellingLine(PromptBuilder.reduceMessages(
+                let messages = spelled(PromptBuilder.reduceMessages(
                     conversation: conversation, transcript: transcript, notes: groups.first ?? [], language: language,
-                    length: length, template: template, userNotes: userNotes), vocabulary)
+                    length: length, template: template, userNotes: userNotes, systemPrompt: systemPrompt), vocabulary,
+                    unless: systemPrompt)
                 return try await answer(messages, backend: backend, model: model, context: context, yield: yield)
             }
             var merged: [String] = []
             for (index, group) in groups.enumerated() {
                 yield(.status("Merging notes \(index + 1) of \(groups.count)…"))
+                // With a custom prompt, the rounds before the last stay built-in, General (length is `.full` here).
                 let messages = PromptBuilder.withSpellingLine(PromptBuilder.reduceMessages(
                     conversation: conversation, transcript: transcript, notes: group, language: language,
-                    template: template, userNotes: userNotes), vocabulary)
+                    template: systemPrompt == nil ? template : nil, userNotes: userNotes), vocabulary)
                 merged.append(try await answer(messages, backend: backend, model: model, context: context))
             }
             notes = merged

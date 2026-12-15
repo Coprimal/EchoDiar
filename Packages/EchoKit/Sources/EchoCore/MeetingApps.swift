@@ -35,6 +35,17 @@ public enum MeetingApps {
         MeetingApp(name: "FaceTime", bundleIDs: ["com.apple.avconferenced"], appBundleID: "com.apple.FaceTime"),
         MeetingApp(name: "Discord", bundleIDs: ["com.hnc.Discord"]),
         MeetingApp(name: "Skype", bundleIDs: ["com.skype.skype"]),
+        // Mainland China. Helpers are grouped under the outermost app bundle (`AudioProcessList.groups`), so Feishu's
+        // and a Tencent Meeting embedded in WeCom count for their app.
+        MeetingApp(name: "Tencent Meeting", bundleIDs: ["com.tencent.meeting"]),
+        MeetingApp(name: "VooV Meeting", bundleIDs: ["com.tencent.tencentmeeting"]),
+        MeetingApp(name: "WeCom", bundleIDs: ["com.tencent.WeWorkMac"]),
+        // One app under two names: the feishu.cn download (Lark's downloads may share its id), the Mac App Store
+        // build, then Lark.
+        MeetingApp(
+            name: "Feishu / Lark",
+            bundleIDs: ["com.electron.lark", "com.bytedance.macos.feishu", "com.larksuite.larkApp"]),
+        MeetingApp(name: "DingTalk", bundleIDs: ["com.alibaba.DingTalkMac"]),
     ]
 
     private static let browsers = [

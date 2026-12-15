@@ -138,7 +138,10 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Watched calendars", keywords: ["calendar", "iCloud", "Google", "Outlook", "Exchange", "account"],
               tab: .calendar),
         .init(title: "Only events with a meeting link",
-              keywords: ["calendar", "event", "Zoom", "Google Meet", "Microsoft Teams", "Webex", "link"],
+              keywords: [
+                  "calendar", "event", "Zoom", "Google Meet", "Microsoft Teams", "Webex", "Tencent Meeting", "VooV Meeting",
+                  "Feishu", "Lark", "DingTalk", "link",
+              ],
               tab: .calendar),
         .init(title: "Stop when the event ends", keywords: ["calendar", "auto-stop", "event end", "meeting end"],
               tab: .calendar),
@@ -224,9 +227,11 @@ struct SettingsSearchItem: Identifiable {
               tab: .aiSettings, subTab: "chat"),
         .init(title: "AI answer language", keywords: ["language", "output language", "answers", "summaries"],
               tab: .aiSettings, subTab: "chat"),
+        .init(title: "Custom prompt", keywords: customPromptWords + ["chat", "questions"],
+              tab: .aiSettings, subTab: "chat"),
         .init(title: "Summary model", keywords: ["summary", "summaries", "LLM", "default model"],
               tab: .aiSettings, subTab: "summary"),
-        .init(title: "Summary length", keywords: ["summary", "concise", "full", "short", "detail", "verbose"],
+        .init(title: "Summary length", keywords: ["summary", "brief", "concise", "full", "short", "detail", "verbose"],
               tab: .aiSettings, subTab: "summary"),
         .init(title: "Default template", keywords: ["template", "templates", "summary", "sections", "meeting type"],
               tab: .aiSettings, subTab: "summary"),
@@ -234,6 +239,8 @@ struct SettingsSearchItem: Identifiable {
                                                   "edit template", "instructions", "summary"],
               tab: .aiSettings, subTab: "summary"),
         .init(title: "AI answer language", keywords: ["language", "output language", "answers", "summaries"],
+              tab: .aiSettings, subTab: "summary"),
+        .init(title: "Custom prompt", keywords: customPromptWords + ["summary", "summaries"],
               tab: .aiSettings, subTab: "summary"),
         .init(title: "Catch-up", keywords: ["catch up", "live summary", "recording", "meeting so far"],
               tab: .aiSettings, subTab: "catchUp"),
@@ -247,11 +254,18 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Re-summarize from the start each time",
               keywords: ["catch up", "incremental", "whole recording", "from start"],
               tab: .aiSettings, subTab: "catchUp"),
+        .init(title: "Custom catch-up prompt", keywords: customPromptWords + ["catch up", "live summary"],
+              tab: .aiSettings, subTab: "catchUp"),
+        .init(title: "Custom live chat prompt",
+              keywords: customPromptWords + ["live chat", "questions", "while recording"],
+              tab: .aiSettings, subTab: "catchUp"),
         .init(title: "Ask across conversations", keywords: ["RAG", "global chat", "library", "search", "index"],
               tab: .aiSettings, subTab: "library"),
         .init(title: "Embedding model", keywords: ["embedder", "Qwen3", "E5", "BGE-M3", "Apple", "API", "RAG"],
               tab: .aiSettings, subTab: "library"),
         .init(title: "Rebuild index", keywords: ["reindex", "index status", "indexed conversations", "RAG"],
+              tab: .aiSettings, subTab: "library"),
+        .init(title: "Custom prompt", keywords: customPromptWords + ["library chat", "RAG"],
               tab: .aiSettings, subTab: "library"),
 
         // Storage
@@ -306,6 +320,9 @@ struct SettingsSearchItem: Identifiable {
     /// The cloud engines with a realtime stream ("Live with <Provider> realtime").
     private static let realtimeNames = ["ElevenLabs", "Deepgram", "AssemblyAI", "OpenAI", "xAI", "Speechmatics",
                                         "Soniox", "Gladia"]
+
+    /// The words for every "Custom prompt" section of AI Settings.
+    private static let customPromptWords = ["system prompt", "instructions", "custom prompt", "override", "own prompt"]
 }
 
 /// The settings matching the search, as surface rows on the window background; a click opens the row's section and

@@ -20,7 +20,7 @@ struct SettingsStoreTests {
         #expect(AppSettings.defaultEmbeddingModelID(localMLX: true) == "mlx-qwen3-embedding-0.6b")
     }
 
-    @Test(arguments: [#"{"version":1}"#, "{}"])
+    @Test(arguments: [#"{"version":1}"#, "{}", #"{"customPrompts":{"chat":null}}"#])
     func fileMissingNewerKeysDecodesWithDefaults(json: String) throws {
         try withTemporaryStore { store in
             try Data(json.utf8).write(to: store.fileURL)
@@ -58,8 +58,26 @@ struct SettingsStoreTests {
             #expect(store.load().notesPosition == .panel)
             #expect(!store.load().notesPanelShown)
             #expect(store.load().notesPanelFraction == 0.6)
+            #expect(store.load().customPrompts == CustomPrompts())
             #expect(FileManager.default.fileExists(atPath: store.fileURL.path))
+
+            // A custom prompt missing its text, or a feature missing, reads as off / empty.
+            try Data(#"{"customPrompts":{"summary":{"isOn":true}}}"#.utf8).write(to: store.fileURL)
+            #expect(store.load().customPrompts == CustomPrompts(summary: CustomPrompt(isOn: true, text: "")))
         }
+    }
+
+    /// Off or blank is the built-in prompt; the text is trimmed and cut to 4,000 UTF-8 bytes without splitting a
+    /// scalar. The Windows `SettingsTests` mirror these inputs.
+    @Test func customPromptActiveTrimsAndCaps() {
+        #expect(CustomPrompt(isOn: false, text: "Hello").active == nil)
+        #expect(CustomPrompt(isOn: true, text: " \n\t ").active == nil)
+        #expect(CustomPrompt(isOn: true, text: "  Hello\n").active == "Hello")
+        let cut = CustomPrompt(isOn: true, text: String(repeating: "é", count: 1_999) + "😀" + "tail").active
+        #expect(cut == String(repeating: "é", count: 1_999))
+        #expect(cut?.utf8.count == 3_998)
+        let ascii = String(repeating: "a", count: CustomPrompt.maxBytes)
+        #expect(CustomPrompt(isOn: true, text: ascii).active == ascii)
     }
 
     /// An upgraded file keeps its AI model for summaries and chat, and its API embedder's model on that provider (the
@@ -185,9 +203,9 @@ struct SettingsStoreTests {
 
     @Test func answerLengthsRoundTrip() throws {
         let data = try JSONEncoder().encode(
-            AppSettings(summaryLength: .concise, chatLength: .full, catchUpLength: .concise))
+            AppSettings(summaryLength: .brief, chatLength: .full, catchUpLength: .concise))
         let settings = try JSONDecoder().decode(AppSettings.self, from: data)
-        #expect([settings.summaryLength, settings.chatLength, settings.catchUpLength] == [.concise, .full, .concise])
+        #expect([settings.summaryLength, settings.chatLength, settings.catchUpLength] == [.brief, .full, .concise])
     }
 
     /// "Video only" auto-delete is stored as `videoOnly`, not read back as the `audioOnly` fallback.

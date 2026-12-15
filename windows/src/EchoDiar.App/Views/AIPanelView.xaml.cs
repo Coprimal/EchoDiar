@@ -76,6 +76,8 @@ public sealed partial class AIPanelView : UserControl
     private (IReadOnlyList<ChatLog.Message> Chat, bool HasJob, string? Question)? _chatRendered;
     private string? _streamRendered;
     private string? _historyKey;
+    /// <summary>The template button's tooltip last set, so an unchanged one is not set again (an open tooltip stays).</summary>
+    private string? _templateTip;
     /// <summary>Each earlier chat's messages by id, read while the History search shows; null until read.</summary>
     private Dictionary<Guid, string>? _archiveTexts;
     /// <summary>The earlier chats <see cref="_archiveTexts"/> is (being) read for: other chats are read again.</summary>
@@ -1428,9 +1430,29 @@ public sealed partial class AIPanelView : UserControl
         FreshChatButton.IsEnabled = _panel.Chat.Count > 0 && !questionRunning && !_model.ChatChanging;
 
         SummaryCopyButton.IsEnabled = _panel.Transcript is not null;
-        var template = _panel.TemplateName;
+        UpdateTemplateButton();
+    }
+
+    /// <summary>
+    /// The template's name, or off and "Custom prompt" while the user's own summary prompt replaces the templates (macOS
+    /// <c>templateMenu</c>): the reason as its host's tooltip (a disabled button shows none), else its help as the
+    /// button's own tooltip, so it shows on keyboard focus too.
+    /// </summary>
+    private void UpdateTemplateButton()
+    {
+        if (_panel is null || _model is null) return;
+        var custom = _model.Settings.CustomPrompts.Summary.Active is not null;
+        var template = custom ? Loc.T("Custom prompt") : _panel.TemplateName;
+        TemplateButton.IsEnabled = !custom;
         TemplateText.Text = template;
         AutomationProperties.SetName(TemplateButton, $"{Loc.T("Template of the summary")}: {template}");
+        var reason = custom ? Loc.T("A custom summary prompt is on (Settings › AI Settings › Summary).") : null;
+        var tip = reason ?? Loc.T("Template of the summary");
+        if (tip == _templateTip) return;
+        _templateTip = tip;
+        ToolTipService.SetToolTip(TemplateButtonHost, reason);
+        ToolTipService.SetToolTip(TemplateButton, reason is null ? tip : null);
+        AutomationProperties.SetHelpText(TemplateButton, tip);
     }
 
     /// <summary>
@@ -1575,7 +1597,7 @@ public sealed partial class AIPanelView : UserControl
         if (!ReferenceEquals(panel, _panel) || model.IsClosing) return;
         var prompt = PromptBuilder.CopyPrompt(
             conversation, transcript, null, settings.SummaryLanguage, settings.SummaryLength, settings.ChatLength,
-            template, notes);
+            template, notes, summaryPrompt: settings.CustomPrompts.Summary.Active);
         CopyText(prompt, Loc.T("Copied — paste into any chat"), transient: true);
     }
 

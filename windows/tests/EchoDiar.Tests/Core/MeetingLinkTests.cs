@@ -30,6 +30,22 @@ public sealed class MeetingLinkTests
     // Non-ASCII hosts are refused: a Cyrillic look-alike, and a full-width host IDNA would map onto zoom.us.
     [InlineData("https://zооm.us/j/1", null, null, null, null)]
     [InlineData("https://ｚｏｏｍ.us/j/1", null, null, null, null)]
+    // Mainland China: Tencent Meeting, VooV Meeting, Feishu, Lark and DingTalk meeting links count.
+    [InlineData(null, null, null, "腾讯会议：https://meeting.tencent.com/dm/AbCd1234 #腾讯会议：123-456-789",
+        "Tencent Meeting https://meeting.tencent.com/dm/AbCd1234")]
+    [InlineData(null, null, null, "https://voovmeeting.com/dm/AbCd1234", "VooV Meeting https://voovmeeting.com/dm/AbCd1234")]
+    [InlineData(null, null, "https://vc.feishu.cn/j/123456789", null, "Feishu https://vc.feishu.cn/j/123456789")]
+    [InlineData(null, null, null, "https://vc.larksuite.com/j/123456789", "Lark https://vc.larksuite.com/j/123456789")]
+    [InlineData(null, null, null, "https://meeting.dingtalk.com/j/AbCd1234", "DingTalk https://meeting.dingtalk.com/j/AbCd1234")]
+    // An uppercase scheme still counts (only the scheme ignores case in the link pattern).
+    [InlineData(null, null, null, "Join: HTTPS://zoom.us/j/1", "Zoom https://zoom.us/j/1")]
+    // Full-width punctuation or Chinese text right after a link is not part of it.
+    [InlineData(null, null, null, "飞书会议：https://vc.feishu.cn/j/123456789。", "Feishu https://vc.feishu.cn/j/123456789")]
+    [InlineData(null, null, "https://meeting.tencent.com/dm/AbCd1234，请准时参加", null,
+        "Tencent Meeting https://meeting.tencent.com/dm/AbCd1234")]
+    [InlineData(null, null, null, "（https://meeting.dingtalk.com/j/AbCd1234）", "DingTalk https://meeting.dingtalk.com/j/AbCd1234")]
+    // A Feishu document in the notes is not a meeting: only the meeting hosts count, not the whole domain.
+    [InlineData(null, null, null, "Notes: https://acme.feishu.cn/docx/AbCd", null)]
     public void Find(string? uri, string? onlineMeetingLink, string? location, string? notes, string? expected)
     {
         var link = MeetingLink.Find(uri is null ? null : new Uri(uri), onlineMeetingLink, location, notes);

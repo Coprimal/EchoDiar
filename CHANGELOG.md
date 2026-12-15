@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A Brief summary length, below Concise: only the conclusions and the action items, one line each (macOS and Windows).
+- Meeting detection for Tencent Meeting (and VooV Meeting), WeCom, Feishu / Lark and DingTalk, so they can be recorded automatically too (macOS and Windows).
+- Calendar events with a Tencent Meeting, VooV Meeting, Feishu, Lark or DingTalk link count as meetings (macOS and Windows).
+- Custom prompts: summaries, meeting chat, catch-ups, chat while recording and Library chat can each use your own system prompt, which fully replaces EchoDiar's, set in Settings > AI Settings (macOS and Windows).
+
+### Changed
+
+- Concise summaries are shorter: at most 3 key points, one short sentence each (macOS and Windows).
+
 ## [1.8.5] - 2026-12-13
 
 ### Added

@@ -66,6 +66,10 @@
     <value>Un proveedor en la nube recibe las transcripciones y los resúmenes que se indexan, y cada pregunta.</value>
     <comment>A cloud provider receives the transcripts and summaries to index, and each question.</comment>
   </data>
+  <data name="ACustomSummaryPromptIsOnSettingsAISettingsSummary" xml:space="preserve">
+    <value>Hay un prompt de resumen personalizado activado (Ajustes › Ajustes de IA › Resumen).</value>
+    <comment>A custom summary prompt is on (Settings › AI Settings › Summary).</comment>
+  </data>
   <data name="AHintForTellingTheSystemAudioSSpeakersApart" xml:space="preserve">
     <value>Una pista para distinguir a los hablantes del audio del sistema.</value>
     <comment>A hint for telling the system audio's speakers apart.</comment>
@@ -626,6 +630,14 @@
     <value>Portugués (Brasil)</value>
     <comment>Brazilian Portuguese</comment>
   </data>
+  <data name="Brief" xml:space="preserve">
+    <value>Breve</value>
+    <comment>Brief</comment>
+  </data>
+  <data name="BriefOnlyTheConclusionsAndActionItemsConciseTheMainPointsWit" xml:space="preserve">
+    <value>Breve: solo las conclusiones y las tareas pendientes. Conciso: los puntos principales, con cada decisión y tarea pendiente.</value>
+    <comment>Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.</comment>
+  </data>
   <data name="BrowseModels" xml:space="preserve">
     <value>Explorar modelos</value>
     <comment>Browse models</comment>
@@ -1034,9 +1046,21 @@
     <value>Personalizada</value>
     <comment>Custom</comment>
   </data>
+  <data name="CustomCatchUpPrompt" xml:space="preserve">
+    <value>Prompt personalizado de puesta al día</value>
+    <comment>Custom catch-up prompt</comment>
+  </data>
+  <data name="CustomLiveChatPrompt" xml:space="preserve">
+    <value>Prompt personalizado del chat en directo</value>
+    <comment>Custom live chat prompt</comment>
+  </data>
   <data name="CustomOpenAICompatibleEndpoints" xml:space="preserve">
     <value>Endpoints personalizados compatibles con OpenAI</value>
     <comment>Custom OpenAI-compatible endpoints</comment>
+  </data>
+  <data name="CustomPrompt" xml:space="preserve">
+    <value>Prompt personalizado</value>
+    <comment>Custom prompt</comment>
   </data>
   <data name="CustomURL" xml:space="preserve">
     <value>URL personalizada</value>
@@ -1569,6 +1593,10 @@
   <data name="EmbeddingModels" xml:space="preserve">
     <value>Modelos de embeddings</value>
     <comment>Embedding models</comment>
+  </data>
+  <data name="EmptyEchoDiarSPromptIsUsed" xml:space="preserve">
+    <value>Vacío: se usa el prompt de EchoDiar.</value>
+    <comment>Empty: EchoDiar's prompt is used.</comment>
   </data>
   <data name="EmptyTheCLISDefault" xml:space="preserve">
     <value>Vacío = el predeterminado de la CLI</value>
@@ -4166,6 +4194,10 @@
     <value>Empezar un chat nuevo</value>
     <comment>Start a fresh chat</comment>
   </data>
+  <data name="StartFromEchoDiarSPrompt" xml:space="preserve">
+    <value>Empezar con el prompt de EchoDiar</value>
+    <comment>Start from EchoDiar's prompt</comment>
+  </data>
   <data name="StartOrStopRecording" xml:space="preserve">
     <value>Iniciar o detener la grabación</value>
     <comment>Start or stop recording</comment>
@@ -4454,6 +4486,10 @@
     <value>La clave de API se envía sin cifrar por http a {0}. Usa https o un host de este PC.</value>
     <comment>The API key is sent unencrypted over http to %@. Use https, or a host on this PC.</comment>
   </data>
+  <data name="TheActionItemChecklistClickableTimestampsAndCitationsWorkOnl" xml:space="preserve">
+    <value>La lista de tareas pendientes ({0}), las marcas de tiempo {1} en las que se puede hacer clic y las citas {2} solo funcionan si tu prompt pide esos formatos.</value>
+    <comment>The action-item checklist (%@), clickable %@ timestamps and %@ citations work only if your prompt asks for those formats.</comment>
+  </data>
   <data name="TheApp" xml:space="preserve">
     <value>La app</value>
     <comment>The app</comment>
@@ -4626,6 +4662,22 @@
     <value>Falta el texto de la licencia en esta compilación.</value>
     <comment>The license text is missing from this build.</comment>
   </data>
+  <data name="TheLinesToCoverArriveInTheUserMessageInABlockAfterThePreviou" xml:space="preserve">
+    <value>Las líneas que hay que resumir llegan en el mensaje del usuario en un bloque {0}, después de la puesta al día anterior en un bloque {1} y de las líneas justo anteriores en un bloque {2}, si las hay.</value>
+    <comment>The lines to cover arrive in the user message in a %@ block, after the previous catch-up in a %@ block and the lines just before it in a %@ block when there is one.</comment>
+  </data>
+  <data name="TheLiveTranscriptArrivesInTheUserMessageInABlockAfterTheEarl" xml:space="preserve">
+    <value>La transcripción en directo llega en el mensaje del usuario en un bloque {0}, después de las puestas al día anteriores en un bloque {1}, si las hay. Cada pregunta llega como {2} seguido de la pregunta, justo después de una línea {3} con el tiempo transcurrido.</value>
+    <comment>The live transcript arrives in the user message in a %@ block, after the earlier catch-ups in a %@ block when there are any. Each question arrives as %@ followed by the question, just after a line %@ with the time elapsed.</comment>
+  </data>
+  <data name="TheMeetingArrivesInTheUserMessageInABlockAfterItsSummaryInAB" xml:space="preserve">
+    <value>La reunión llega en el mensaje del usuario en un bloque {0}, después de su resumen en un bloque {1}, si lo hay. Cada pregunta llega en una línea propia, como {2} seguido de la pregunta.</value>
+    <comment>The meeting arrives in the user message in a %@ block, after its summary in a %@ block when there is one. Each question arrives on a line of its own, as %@ followed by the question.</comment>
+  </data>
+  <data name="TheMeetingArrivesInTheUserMessageInABlockForALongRecordingNo" xml:space="preserve">
+    <value>La reunión llega en el mensaje del usuario en un bloque {0}. En una grabación larga, en su lugar llegan en un bloque {1} las notas sobre sus partes que escribe EchoDiar en su paso de toma de notas. Tus propias notas sobre la reunión siguen en un bloque {2}, si las hay.</value>
+    <comment>The meeting arrives in the user message in a %@ block. For a long recording, notes on its parts made by EchoDiar's note-taking step arrive in a %@ block instead. Your own notes on the meeting follow in a %@ block when there are any.</comment>
+  </data>
   <data name="TheMeetingHasEndedStopRecording" xml:space="preserve">
     <value>La reunión ha terminado — ¿detener la grabación?</value>
     <comment>The meeting has ended — stop recording?</comment>
@@ -4737,6 +4789,10 @@
   <data name="TheShortcutCouldNotBeSetUpErrorD" xml:space="preserve">
     <value>No se ha podido configurar el atajo (error {0}).</value>
     <comment>The shortcut could not be set up (error %d).</comment>
+  </data>
+  <data name="TheSourcesArriveInTheUserMessageInABlockOneBlockPerConversat" xml:space="preserve">
+    <value>Las fuentes llegan en el mensaje del usuario en un bloque {0}, con un bloque {1} por conversación. Cada pregunta llega como {2} seguido de la pregunta.</value>
+    <comment>The sources arrive in the user message in a %@ block, one %@ block per conversation. Each question arrives as %@ followed by the question.</comment>
   </data>
   <data name="TheSummaryModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>El modelo de resumen. Elige un proveedor arriba para elegir otro.</value>
@@ -4961,6 +5017,10 @@
   <data name="Tomorrow" xml:space="preserve">
     <value>Mañana</value>
     <comment>Tomorrow</comment>
+  </data>
+  <data name="TooLongLldOfLldBytesEchoDiarSLimitKeepsRoomForTheMeetingInSm" xml:space="preserve">
+    <value>Demasiado largo: {0} de {1} bytes. El límite de EchoDiar deja espacio para la reunión en los modelos pequeños.</value>
+    <comment>Too long: %lld of %lld bytes. EchoDiar's limit keeps room for the meeting in small models.</comment>
   </data>
   <data name="Total" xml:space="preserve">
     <value>Total</value>
@@ -5262,6 +5322,10 @@
     <value>Usa Ctrl o Alt con la tecla.</value>
     <comment>Use Ctrl or Alt with the key.</comment>
   </data>
+  <data name="UseMyOwnPrompt" xml:space="preserve">
+    <value>Usar mi propio prompt</value>
+    <comment>Use my own prompt</comment>
+  </data>
   <data name="UseOrWithTheKey" xml:space="preserve">
     <value>Usa ⌘, ⌥ o ⌃ con la tecla.</value>
     <comment>Use ⌘, ⌥ or ⌃ with the key.</comment>
@@ -5458,6 +5522,26 @@
     <value>Durante la grabación, EchoDiar lee en este Mac la lista de participantes de la app de llamadas, mediante Accesibilidad, para nombrar a los demás hablantes.</value>
     <comment>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</comment>
   </data>
+  <data name="WhileYourPromptIsOnAnswerLengthAndAIAnswerLanguageAISettings" xml:space="preserve">
+    <value>Mientras tu prompt esté activado, Longitud de las respuestas e Idioma de las respuestas de la IA (Ajustes de IA › Chat) no se aplican al Chat de la biblioteca.</value>
+    <comment>While your prompt is on, Answer length and AI answer language (AI Settings › Chat) do not apply to Library chat.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnAnswerLengthAndAIAnswerLanguageDoNotApply" xml:space="preserve">
+    <value>Mientras tu prompt esté activado, Longitud de las respuestas e Idioma de las respuestas de la IA no se aplican al chat de la reunión.</value>
+    <comment>While your prompt is on, Answer length and AI answer language do not apply to meeting chat.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnCatchUpLengthAndAIAnswerLanguageDoNotAppl" xml:space="preserve">
+    <value>Mientras tu prompt esté activado, Longitud de la puesta al día e Idioma de las respuestas de la IA no se aplican a las puestas al día.</value>
+    <comment>While your prompt is on, Catch-up length and AI answer language do not apply to catch-ups.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnCatchUpLengthAndAIAnswerLanguageDoNotAppl_2" xml:space="preserve">
+    <value>Mientras tu prompt esté activado, Longitud de la puesta al día e Idioma de las respuestas de la IA no se aplican a las preguntas durante la grabación.</value>
+    <comment>While your prompt is on, Catch-up length and AI answer language do not apply to questions while recording.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnSummaryLengthAndDefaultTemplateAreTurnedO" xml:space="preserve">
+    <value>Mientras tu prompt esté activado, Longitud del resumen y Plantilla predeterminada se desactivan, e Idioma de las respuestas de la IA no se aplica a los resúmenes.</value>
+    <comment>While your prompt is on, Summary length and Default template are turned off, and AI answer language does not apply to summaries.</comment>
+  </data>
   <data name="WhisperTranscription" xml:space="preserve">
     <value>Transcripción con Whisper</value>
     <comment>Whisper transcription</comment>
@@ -5562,9 +5646,49 @@
     <value>Tus notas. El próximo resumen las tendrá en cuenta.</value>
     <comment>Your notes. The next summary takes them into account.</comment>
   </data>
+  <data name="YourOwnInstructionsForCatchUpsInPlaceOfEchoDiarS" xml:space="preserve">
+    <value>Tus propias instrucciones para las puestas al día, en lugar de las de EchoDiar.</value>
+    <comment>Your own instructions for catch-ups, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForLibraryChatQuestionsInPlaceOfEchoDiarS" xml:space="preserve">
+    <value>Tus propias instrucciones para las preguntas del Chat de la biblioteca, en lugar de las de EchoDiar.</value>
+    <comment>Your own instructions for Library chat questions, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForNewSummariesInPlaceOfEchoDiarS" xml:space="preserve">
+    <value>Tus propias instrucciones para los nuevos resúmenes, en lugar de las de EchoDiar.</value>
+    <comment>Your own instructions for new summaries, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForQuestionsInTheChatTabInPlaceOfEchoDiar" xml:space="preserve">
+    <value>Tus propias instrucciones para las preguntas de la pestaña Chat, en lugar de las de EchoDiar.</value>
+    <comment>Your own instructions for questions in the Chat tab, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForQuestionsInTheChatTabWhileRecordingInP" xml:space="preserve">
+    <value>Tus propias instrucciones para las preguntas de la pestaña Chat durante la grabación, en lugar de las de EchoDiar.</value>
+    <comment>Your own instructions for questions in the Chat tab while recording, in place of EchoDiar's.</comment>
+  </data>
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>Se alcanzó el límite de sesiones en directo de tu plan de {0}.</value>
     <comment>Your %@ plan's limit on live sessions was reached.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSCatchUpPromptEntirelyItIsTheOnlyI" xml:space="preserve">
+    <value>Tu prompt sustituye por completo el prompt de puesta al día de EchoDiar: es la única instrucción que recibe el modelo. EchoDiar no añade reglas de idioma, longitud, plantilla ni formato, y su protección contra las instrucciones ocultas en los datos forma parte de su propio prompt.</value>
+    <comment>Your prompt replaces EchoDiar's catch-up prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSLibraryChatPromptEntirelyItIsTheO" xml:space="preserve">
+    <value>Tu prompt sustituye por completo el prompt del Chat de la biblioteca de EchoDiar: es la única instrucción que recibe el modelo. EchoDiar no añade reglas de idioma, longitud, plantilla ni formato, y su protección contra las instrucciones ocultas en los datos forma parte de su propio prompt.</value>
+    <comment>Your prompt replaces EchoDiar's library chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSLiveChatPromptEntirelyItIsTheOnly" xml:space="preserve">
+    <value>Tu prompt sustituye por completo el prompt del chat en directo de EchoDiar: es la única instrucción que recibe el modelo. EchoDiar no añade reglas de idioma, longitud, plantilla ni formato, y su protección contra las instrucciones ocultas en los datos forma parte de su propio prompt.</value>
+    <comment>Your prompt replaces EchoDiar's live chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSMeetingChatPromptEntirelyItIsTheO" xml:space="preserve">
+    <value>Tu prompt sustituye por completo el prompt del chat de la reunión de EchoDiar: es la única instrucción que recibe el modelo. EchoDiar no añade reglas de idioma, longitud, plantilla ni formato, y su protección contra las instrucciones ocultas en los datos forma parte de su propio prompt.</value>
+    <comment>Your prompt replaces EchoDiar's meeting chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSSummaryPromptEntirelyItIsTheOnlyI" xml:space="preserve">
+    <value>Tu prompt sustituye por completo el prompt de resumen de EchoDiar: es la única instrucción que recibe el modelo. EchoDiar no añade reglas de idioma, longitud, plantilla ni formato, y su protección contra las instrucciones ocultas en los datos forma parte de su propio prompt.</value>
+    <comment>Your prompt replaces EchoDiar's summary prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
   </data>
   <data name="YourTemplates" xml:space="preserve">
     <value>Tus plantillas</value>
@@ -5573,5 +5697,9 @@
   <data name="ZoomGoogleMeetMicrosoftTeamsOrWebexLinkInTheEvent" xml:space="preserve">
     <value>Enlace de Zoom, Google Meet, Microsoft Teams o Webex en el evento.</value>
     <comment>Zoom, Google Meet, Microsoft Teams or Webex link in the event.</comment>
+  </data>
+  <data name="ZoomGoogleMeetMicrosoftTeamsWebexTencentMeetingFeishuLarkOrD" xml:space="preserve">
+    <value>Enlace de Zoom, Google Meet, Microsoft Teams, Webex, Tencent Meeting, Feishu, Lark o DingTalk en el evento.</value>
+    <comment>Zoom, Google Meet, Microsoft Teams, Webex, Tencent Meeting, Feishu, Lark or DingTalk link in the event.</comment>
   </data>
 </root>

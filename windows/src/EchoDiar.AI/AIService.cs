@@ -169,12 +169,14 @@ public sealed class AIService(ModelLoadGate gate)
     /// <paramref name="length"/> applies to the single pass and the last reduce. <paramref name="template"/> gives the
     /// summary's structure (null = General); its id is saved with the summary, as is <paramref name="providerID"/>. The
     /// conversation's <c>notes.md</c>, cut to fit (<see cref="TranscriptChunker.CappedUserNotes"/>), goes with the single
-    /// pass and every reduce.
+    /// pass and every reduce. <paramref name="systemPrompt"/>, the user's custom summary prompt (null = built-in), is
+    /// the whole system message of the single pass and the last reduce (no spelling line); the summary is then saved
+    /// with <see cref="SummaryTemplate.CustomPromptID"/>.
     /// </summary>
     public IAsyncEnumerable<AIUpdate> Summarize(
         Conversation conversation, Transcript transcript, ILLMProvider provider, string providerID, string model,
         string language, CancellationToken cancellationToken = default, Guid? jobId = null,
-        AnswerLength length = AnswerLength.Full, SummaryTemplate? template = null)
+        AnswerLength length = AnswerLength.Full, SummaryTemplate? template = null, string? systemPrompt = null)
     {
         var vocabulary = SpellingVocabulary();
         return RunAsync(jobId, provider, model, async (backend, yield, job) =>
@@ -186,14 +188,16 @@ public sealed class AIService(ModelLoadGate gate)
             {
                 summary = await SummaryAsync(
                     conversation, transcript, provider, backend, model, language, length, vocabulary, template, userNotes,
-                    yield, job.Token);
+                    systemPrompt, yield, job.Token);
             }
             catch (Interrupted interrupted) when (job.IsStopped && interrupted.Text.Length > 0)
             {
                 (summary, cut) = (interrupted.Text, true);
             }
             if (job.Token.IsCancellationRequested && !job.IsStopped) throw new OperationCanceledException(job.Token);
-            conversation.WriteSummary(summary, providerID, model, cut, (template ?? SummaryTemplate.General).Id);
+            conversation.WriteSummary(
+                summary, providerID, model, cut,
+                systemPrompt is null ? (template ?? SummaryTemplate.General).Id : SummaryTemplate.CustomPromptID);
         }, cancellationToken);
     }
 
@@ -204,12 +208,14 @@ public sealed class AIService(ModelLoadGate gate)
     /// <c>chat.json</c>. <paramref name="providerID"/> is saved with the answer. <paramref name="language"/> is the
     /// response-language setting (<c>"auto"</c> = the question's language; with <paramref name="followsTranscript"/>,
     /// for a chip, the transcript's, as for a summary); <paramref name="length"/>, how long the answer is.
+    /// <paramref name="systemPrompt"/>, the user's custom chat prompt (null = built-in), is the whole system message
+    /// (no spelling line).
     /// </summary>
     public IAsyncEnumerable<AIUpdate> Ask(
         string question, Conversation conversation, Transcript transcript, string? summary,
         IReadOnlyList<ChatLog.Message> history, int historyLimit, ILLMProvider provider, string providerID, string model,
         string language, CancellationToken cancellationToken = default, Guid? jobId = null,
-        AnswerLength length = AnswerLength.Full, bool followsTranscript = false)
+        AnswerLength length = AnswerLength.Full, bool followsTranscript = false, string? systemPrompt = null)
     {
         var asked = DateTimeOffset.UtcNow;
         var vocabulary = SpellingVocabulary();
@@ -222,9 +228,10 @@ public sealed class AIService(ModelLoadGate gate)
             var context = await provider.ContextWindowAsync(model, job.Token);
             var excerpts = TranscriptChunker.QuestionExcerpts(
                 conversation, transcript, question, summary, PlanningContext(context, vocabulary), turns, answerLanguage,
-                length);
-            var messages = PromptBuilder.WithSpellingLine(PromptBuilder.QuestionMessages(
-                conversation, transcript, excerpts, summary, question, turns, answerLanguage, length), vocabulary);
+                length, systemPrompt);
+            var messages = Spelled(PromptBuilder.QuestionMessages(
+                conversation, transcript, excerpts, summary, question, turns, answerLanguage, length, systemPrompt),
+                vocabulary, systemPrompt);
             var answer = await StoppableAnswerAsync(messages, backend, model, context, yield, job);
             AppendChat(conversation.Folder, [
                 new ChatLog.Message { Role = ChatRole.User, Text = question, Timestamp = asked },
@@ -241,22 +248,23 @@ public sealed class AIService(ModelLoadGate gate)
     /// Streams the answer to a question across the library, sent with the numbered <paramref name="sources"/> and the
     /// last <paramref name="historyLimit"/> messages of <paramref name="history"/> (0 or less = all of them); then
     /// appends the question and the answer, with its <paramref name="references"/>, to <paramref name="folder"/>'s
-    /// <c>chat.json</c>. <paramref name="providerID"/>, <paramref name="language"/> and <paramref name="length"/> as in
-    /// <see cref="Ask"/>. The
+    /// <c>chat.json</c>. <paramref name="providerID"/>, <paramref name="language"/>, <paramref name="length"/> and
+    /// <paramref name="systemPrompt"/> as in <see cref="Ask"/>. The
     /// caller builds the sources and their references from the library index (Swift <c>librarySources</c>).
     /// </summary>
     public IAsyncEnumerable<AIUpdate> AskLibrary(
         string question, IReadOnlyList<PromptBuilder.LibrarySource> sources, IReadOnlyList<ChatLog.Reference> references,
         IReadOnlyList<ChatLog.Message> history, int historyLimit, ILLMProvider provider, string providerID, string model,
         string language, string folder, CancellationToken cancellationToken = default, Guid? jobId = null,
-        AnswerLength length = AnswerLength.Full)
+        AnswerLength length = AnswerLength.Full, string? systemPrompt = null)
     {
         var asked = DateTimeOffset.UtcNow;
         var vocabulary = SpellingVocabulary();
         return RunAsync(jobId, provider, model, async (backend, yield, job) =>
         {
-            var messages = PromptBuilder.WithSpellingLine(PromptBuilder.LibraryQuestionMessages(
-                question, sources, Turns(history, historyLimit), OutputLanguage.Answer(language), length), vocabulary);
+            var messages = Spelled(PromptBuilder.LibraryQuestionMessages(
+                question, sources, Turns(history, historyLimit), OutputLanguage.Answer(language), length, systemPrompt),
+                vocabulary, systemPrompt);
             var context = await provider.ContextWindowAsync(model, job.Token);
             var answer = await StoppableAnswerAsync(messages, backend, model, context, yield, job);
             // The global chat's folder does not exist before its first question.
@@ -279,15 +287,17 @@ public sealed class AIService(ModelLoadGate gate)
     /// <paramref name="providerID"/> is saved with it and <paramref name="elapsed"/> (seconds of recording when it was
     /// asked for) too. Fails at once with an in-app model (<see cref="ILocalLLMProvider"/>), before entering the job: the
     /// live transcriber holds the model gate for the whole recording. Named with <c>Async</c> because a
-    /// <c>CatchUp</c> member would hide the <see cref="CatchUp"/> type here.
+    /// <c>CatchUp</c> member would hide the <see cref="CatchUp"/> type here. <paramref name="spellingLine"/> false
+    /// sends <paramref name="messages"/> as they are (their system message is the user's custom prompt).
     /// </summary>
     public IAsyncEnumerable<AIUpdate> CatchUpAsync(
         CatchUpPlan plan, IReadOnlyList<LLMMessage> messages, ILLMProvider provider, string providerID, string model,
-        double elapsed, string folder, CancellationToken cancellationToken = default, Guid? jobId = null)
+        double elapsed, string folder, CancellationToken cancellationToken = default, Guid? jobId = null,
+        bool spellingLine = true)
     {
         if (provider is ILocalLLMProvider) return Failing(LLMException.Provider("A catch-up needs a provider outside the app."));
         var asked = DateTimeOffset.UtcNow;
-        messages = PromptBuilder.WithSpellingLine(messages, SpellingVocabulary());
+        if (spellingLine) messages = PromptBuilder.WithSpellingLine(messages, SpellingVocabulary());
         return RunAsync(jobId, provider, model, async (backend, yield, job) =>
         {
             var context = await provider.ContextWindowAsync(model, job.Token);
@@ -316,15 +326,16 @@ public sealed class AIService(ModelLoadGate gate)
     /// (<see cref="PromptBuilder.LiveQuestionMessages"/>), then appends <paramref name="question"/> and the answer, both
     /// marked <c>Live</c>, to <paramref name="folder"/>'s <c>chat.json</c>, also when stopped with some text.
     /// <paramref name="providerID"/> is saved with the answer. Fails at once with an in-app model
-    /// (<see cref="ILocalLLMProvider"/>), as <see cref="CatchUpAsync"/> does.
+    /// (<see cref="ILocalLLMProvider"/>), as <see cref="CatchUpAsync"/> does. <paramref name="spellingLine"/> as in
+    /// <see cref="CatchUpAsync"/>.
     /// </summary>
     public IAsyncEnumerable<AIUpdate> AskLiveAsync(
         string question, IReadOnlyList<LLMMessage> messages, ILLMProvider provider, string providerID, string model,
-        string folder, CancellationToken cancellationToken = default, Guid? jobId = null)
+        string folder, CancellationToken cancellationToken = default, Guid? jobId = null, bool spellingLine = true)
     {
         if (provider is ILocalLLMProvider) return Failing(LLMException.Provider("A catch-up needs a provider outside the app."));
         var asked = DateTimeOffset.UtcNow;
-        messages = PromptBuilder.WithSpellingLine(messages, SpellingVocabulary());
+        if (spellingLine) messages = PromptBuilder.WithSpellingLine(messages, SpellingVocabulary());
         return RunAsync(jobId, provider, model, async (backend, yield, job) =>
         {
             var context = await provider.ContextWindowAsync(model, job.Token);
@@ -395,6 +406,14 @@ public sealed class AIService(ModelLoadGate gate)
 
     private static List<LLMMessage> Turns(IReadOnlyList<ChatLog.Message> history, int limit) =>
         PromptBuilder.HistoryTurns(history, limit);
+
+    /// <summary>
+    /// <paramref name="messages"/> with <paramref name="vocabulary"/>'s spelling line, unchanged when
+    /// <paramref name="systemPrompt"/> (the user's own) replaced their system message.
+    /// </summary>
+    private static IReadOnlyList<LLMMessage> Spelled(
+        IReadOnlyList<LLMMessage> messages, Vocabulary vocabulary, string? systemPrompt) =>
+        systemPrompt is null ? PromptBuilder.WithSpellingLine(messages, vocabulary) : messages;
 
     /// <summary>Serialized so two answers finishing together cannot drop each other's messages.</summary>
     private void AppendChat(string folder, IEnumerable<ChatLog.Message> messages)
@@ -518,7 +537,7 @@ public sealed class AIService(ModelLoadGate gate)
     private static async Task<string> SummaryAsync(
         Conversation conversation, Transcript transcript, ILLMProvider provider, Backend backend, string model,
         string setting, AnswerLength length, Vocabulary vocabulary, SummaryTemplate? template, string userNotes,
-        Action<AIUpdate> yield,
+        string? systemPrompt, Action<AIUpdate> yield,
         CancellationToken cancellationToken)
     {
         if (transcript.Segments.Count == 0) throw LLMException.Provider("The transcript is empty.");
@@ -527,12 +546,12 @@ public sealed class AIService(ModelLoadGate gate)
         var planning = PlanningContext(context, vocabulary);
         userNotes = TranscriptChunker.CappedUserNotes(userNotes, planning);
         var plan = TranscriptChunker.PlanSummary(
-            conversation, transcript, language, planning, length, template, userNotes);
+            conversation, transcript, language, planning, length, template, userNotes, systemPrompt);
         if (plan is not SummaryPlan.MapReduce { Chunks: var chunks })
         {
-            var messages = PromptBuilder.WithSpellingLine(
-                PromptBuilder.SummaryMessages(conversation, transcript, language, length, template, userNotes),
-                vocabulary);
+            var messages = Spelled(PromptBuilder.SummaryMessages(
+                conversation, transcript, language, length, template, userNotes, systemPrompt),
+                vocabulary, systemPrompt);
             return await AnswerAsync(messages, backend, model, context, yield, cancellationToken);
         }
         var notes = new List<string>();
@@ -547,22 +566,23 @@ public sealed class AIService(ModelLoadGate gate)
         while (true)
         {
             var groups = TranscriptChunker.ReduceGroups(
-                notes, conversation, transcript, language, planning, length, template, userNotes);
+                notes, conversation, transcript, language, planning, length, template, userNotes, systemPrompt);
             if (groups.Count <= 1)
             {
                 yield(AIUpdate.Status("Writing the summary…"));
-                var messages = PromptBuilder.WithSpellingLine(PromptBuilder.ReduceMessages(
-                    conversation, transcript, groups.Count > 0 ? groups[0] : [], language, length, template, userNotes),
-                    vocabulary);
+                var messages = Spelled(PromptBuilder.ReduceMessages(
+                    conversation, transcript, groups.Count > 0 ? groups[0] : [], language, length, template, userNotes,
+                    systemPrompt), vocabulary, systemPrompt);
                 return await AnswerAsync(messages, backend, model, context, yield, cancellationToken);
             }
             var merged = new List<string>();
             for (var index = 0; index < groups.Count; index++)
             {
                 yield(AIUpdate.Status($"Merging notes {index + 1} of {groups.Count}…"));
+                // With a custom prompt, the rounds before the last stay built-in, General (length is Full here).
                 var messages = PromptBuilder.WithSpellingLine(PromptBuilder.ReduceMessages(
-                    conversation, transcript, groups[index], language, template: template, userNotes: userNotes),
-                    vocabulary);
+                    conversation, transcript, groups[index], language, template: systemPrompt is null ? template : null,
+                    userNotes: userNotes), vocabulary);
                 merged.Add(await AnswerAsync(messages, backend, model, context, null, cancellationToken));
             }
             notes = merged;

@@ -303,12 +303,19 @@ extension AppModel {
             return plain
         }
         let limit = settings.chatContextMessages
-        // What the prompt holds besides the sources: its instructions (about 600 tokens), the vocabulary's spelling
-        // line (which `AIService.askLibrary` adds), the history and the question.
-        let spellingLine = Vocabulary(settings.vocabulary).spellingLine
-        let spellingTokens = spellingLine.isEmpty ? 0 : TranscriptChunker.estimateTokens("\n" + spellingLine)
+        let customPrompt = settings.customPrompts.library.active
+        // What the prompt holds besides the sources: its instructions (about 600 tokens, or the user's own prompt,
+        // which replaces them), the vocabulary's spelling line (which `AIService.askLibrary` adds, only to the
+        // built-in instructions), the history and the question.
+        let instructionTokens: Int
+        if let customPrompt {
+            instructionTokens = TranscriptChunker.estimateTokens(customPrompt)
+        } else {
+            let spellingLine = Vocabulary(settings.vocabulary).spellingLine
+            instructionTokens = 600 + (spellingLine.isEmpty ? 0 : TranscriptChunker.estimateTokens("\n" + spellingLine))
+        }
         let promptTokens = (limit > 0 ? history.suffix(limit) : history[...])
-            .reduce(600 + spellingTokens + TranscriptChunker.estimateTokens(question)) {
+            .reduce(instructionTokens + TranscriptChunker.estimateTokens(question)) {
                 $0 + TranscriptChunker.estimateTokens($1.text)
             }
         let hits = await libraryIndex.search(question: question, vector: vector, limit: 40)
@@ -319,7 +326,7 @@ extension AppModel {
         return aiService.askLibrary(
             question: question, sources: sources, references: references, history: history, historyLimit: limit,
             provider: client, providerID: providerID, model: model, language: settings.summaryLanguage,
-            length: settings.chatLength, folder: folder, jobID: jobID)
+            length: settings.chatLength, folder: folder, jobID: jobID, systemPrompt: customPrompt)
     }
 
     /// The question's embedding; nil (BM25 only) without a usable embedder, while the API embedder's destination is

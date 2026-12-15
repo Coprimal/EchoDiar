@@ -15,6 +15,12 @@ public sealed partial record MeetingLink(string ServiceName, Uri Url)
         ("teams.microsoft.com", "Microsoft Teams"),
         ("teams.live.com", "Microsoft Teams"),
         ("webex.com", "Webex"),
+        // Only the meeting hosts: feishu.cn, larksuite.com and dingtalk.com also serve documents.
+        ("meeting.tencent.com", "Tencent Meeting"),
+        ("voovmeeting.com", "VooV Meeting"),
+        ("vc.feishu.cn", "Feishu"),
+        ("vc.larksuite.com", "Lark"),
+        ("meeting.dingtalk.com", "DingTalk"),
     ];
 
     private const string TrailingPunctuation = ".,;:!?)]}'";
@@ -54,6 +60,9 @@ public sealed partial record MeetingLink(string ServiceName, Uri Url)
     private static Uri? Parse(string? text) =>
         Uri.TryCreate(text, UriKind.Absolute, out var url) ? url : null;
 
-    [GeneratedRegex("""https://[^\s<>"]+""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>An https link up to whitespace, <c>&lt;&gt;"</c> or the first non-ASCII character, so full-width
+    /// punctuation or Chinese text right after a link is not part of it (allowlisted hosts are ASCII anyway). Only
+    /// the scheme ignores case: a case-insensitive class would also refuse "k", which folds with the Kelvin sign.</summary>
+    [GeneratedRegex("""(?i:https)://[^\s<>"\u0080-\uFFFF]+""", RegexOptions.CultureInvariant)]
     private static partial Regex HttpsUrl();
 }

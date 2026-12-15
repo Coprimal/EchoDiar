@@ -66,6 +66,10 @@
     <value>云端提供商会收到要编入索引的转写文本和摘要，以及每个问题。</value>
     <comment>A cloud provider receives the transcripts and summaries to index, and each question.</comment>
   </data>
+  <data name="ACustomSummaryPromptIsOnSettingsAISettingsSummary" xml:space="preserve">
+    <value>已打开自定义摘要提示词（设置 › AI 设置 › 摘要）。</value>
+    <comment>A custom summary prompt is on (Settings › AI Settings › Summary).</comment>
+  </data>
   <data name="AHintForTellingTheSystemAudioSSpeakersApart" xml:space="preserve">
     <value>用于区分系统音频中说话人的提示。</value>
     <comment>A hint for telling the system audio's speakers apart.</comment>
@@ -602,6 +606,14 @@
     <value>葡萄牙语（巴西）</value>
     <comment>Brazilian Portuguese</comment>
   </data>
+  <data name="Brief" xml:space="preserve">
+    <value>极简</value>
+    <comment>Brief</comment>
+  </data>
+  <data name="BriefOnlyTheConclusionsAndActionItemsConciseTheMainPointsWit" xml:space="preserve">
+    <value>极简：仅保留结论和待办事项。简洁：主要要点，并保留每项决定和待办事项。</value>
+    <comment>Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.</comment>
+  </data>
   <data name="BrowseModels" xml:space="preserve">
     <value>浏览模型</value>
     <comment>Browse models</comment>
@@ -1006,9 +1018,21 @@
     <value>自定义</value>
     <comment>Custom</comment>
   </data>
+  <data name="CustomCatchUpPrompt" xml:space="preserve">
+    <value>自定义回顾提示词</value>
+    <comment>Custom catch-up prompt</comment>
+  </data>
+  <data name="CustomLiveChatPrompt" xml:space="preserve">
+    <value>自定义实时聊天提示词</value>
+    <comment>Custom live chat prompt</comment>
+  </data>
   <data name="CustomOpenAICompatibleEndpoints" xml:space="preserve">
     <value>自定义 OpenAI 兼容端点</value>
     <comment>Custom OpenAI-compatible endpoints</comment>
+  </data>
+  <data name="CustomPrompt" xml:space="preserve">
+    <value>自定义提示词</value>
+    <comment>Custom prompt</comment>
   </data>
   <data name="CustomURL" xml:space="preserve">
     <value>自定义 URL</value>
@@ -1517,6 +1541,10 @@
   <data name="EmbeddingModels" xml:space="preserve">
     <value>嵌入模型</value>
     <comment>Embedding models</comment>
+  </data>
+  <data name="EmptyEchoDiarSPromptIsUsed" xml:space="preserve">
+    <value>空：使用 EchoDiar 的提示词。</value>
+    <comment>Empty: EchoDiar's prompt is used.</comment>
   </data>
   <data name="EmptyTheCLISDefault" xml:space="preserve">
     <value>留空 = CLI 的默认值</value>
@@ -4062,6 +4090,10 @@
     <value>开始新聊天</value>
     <comment>Start a fresh chat</comment>
   </data>
+  <data name="StartFromEchoDiarSPrompt" xml:space="preserve">
+    <value>从 EchoDiar 的提示词开始</value>
+    <comment>Start from EchoDiar's prompt</comment>
+  </data>
   <data name="StartOrStopRecording" xml:space="preserve">
     <value>开始或停止录音</value>
     <comment>Start or stop recording</comment>
@@ -4350,6 +4382,10 @@
     <value>API 密钥会通过 http 以未加密方式发送到 {0}。请使用 https，或这台电脑上的主机。</value>
     <comment>The API key is sent unencrypted over http to %@. Use https, or a host on this PC.</comment>
   </data>
+  <data name="TheActionItemChecklistClickableTimestampsAndCitationsWorkOnl" xml:space="preserve">
+    <value>只有当你的提示词要求使用这些格式时，待办事项清单（{0}）、可点按的 {1} 时间戳和 {2} 引用才会生效。</value>
+    <comment>The action-item checklist (%@), clickable %@ timestamps and %@ citations work only if your prompt asks for those formats.</comment>
+  </data>
   <data name="TheApp" xml:space="preserve">
     <value>该应用</value>
     <comment>The app</comment>
@@ -4486,6 +4522,22 @@
     <value>此版本缺少许可证文本。</value>
     <comment>The license text is missing from this build.</comment>
   </data>
+  <data name="TheLinesToCoverArriveInTheUserMessageInABlockAfterThePreviou" xml:space="preserve">
+    <value>要回顾的内容行位于用户消息的 {0} 块中，排在 {1} 块中的上一次回顾和 {2} 块中紧邻其前的内容行（如有）之后。</value>
+    <comment>The lines to cover arrive in the user message in a %@ block, after the previous catch-up in a %@ block and the lines just before it in a %@ block when there is one.</comment>
+  </data>
+  <data name="TheLiveTranscriptArrivesInTheUserMessageInABlockAfterTheEarl" xml:space="preserve">
+    <value>实时转写文本位于用户消息的 {0} 块中，排在 {1} 块中的先前回顾（如有）之后。每个问题以 {2} 开头，后接问题本身，紧跟在一行显示已用时间的 {3} 之后。</value>
+    <comment>The live transcript arrives in the user message in a %@ block, after the earlier catch-ups in a %@ block when there are any. Each question arrives as %@ followed by the question, just after a line %@ with the time elapsed.</comment>
+  </data>
+  <data name="TheMeetingArrivesInTheUserMessageInABlockAfterItsSummaryInAB" xml:space="preserve">
+    <value>会议内容位于用户消息的 {0} 块中，排在 {1} 块中的会议摘要（如有）之后。每个问题单独占一行，以 {2} 开头，后接问题本身。</value>
+    <comment>The meeting arrives in the user message in a %@ block, after its summary in a %@ block when there is one. Each question arrives on a line of its own, as %@ followed by the question.</comment>
+  </data>
+  <data name="TheMeetingArrivesInTheUserMessageInABlockForALongRecordingNo" xml:space="preserve">
+    <value>会议内容位于用户消息的 {0} 块中。如果录音较长，则改为在 {1} 块中提供 EchoDiar 的记笔记步骤为各部分写下的笔记。你自己对会议的笔记（如有）随后位于 {2} 块中。</value>
+    <comment>The meeting arrives in the user message in a %@ block. For a long recording, notes on its parts made by EchoDiar's note-taking step arrive in a %@ block instead. Your own notes on the meeting follow in a %@ block when there are any.</comment>
+  </data>
   <data name="TheMeetingHasEndedStopRecording" xml:space="preserve">
     <value>会议已结束 — 要停止录音吗？</value>
     <comment>The meeting has ended — stop recording?</comment>
@@ -4597,6 +4649,10 @@
   <data name="TheShortcutCouldNotBeSetUpErrorD" xml:space="preserve">
     <value>无法设置快捷键（错误 {0}）。</value>
     <comment>The shortcut could not be set up (error %d).</comment>
+  </data>
+  <data name="TheSourcesArriveInTheUserMessageInABlockOneBlockPerConversat" xml:space="preserve">
+    <value>来源位于用户消息的 {0} 块中，每段对话一个 {1} 块。每个问题以 {2} 开头，后接问题本身。</value>
+    <comment>The sources arrive in the user message in a %@ block, one %@ block per conversation. Each question arrives as %@ followed by the question.</comment>
   </data>
   <data name="TheSummaryModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>摘要模型。在上方选择一个提供商即可选择其他模型。</value>
@@ -4797,6 +4853,10 @@
   <data name="Tomorrow" xml:space="preserve">
     <value>明天</value>
     <comment>Tomorrow</comment>
+  </data>
+  <data name="TooLongLldOfLldBytesEchoDiarSLimitKeepsRoomForTheMeetingInSm" xml:space="preserve">
+    <value>过长：{0} / {1} 字节。EchoDiar 的限制可为小模型留出容纳会议内容的空间。</value>
+    <comment>Too long: %lld of %lld bytes. EchoDiar's limit keeps room for the meeting in small models.</comment>
   </data>
   <data name="Total" xml:space="preserve">
     <value>总计</value>
@@ -5094,6 +5154,10 @@
     <value>请配合 Ctrl 或 Alt 使用该键。</value>
     <comment>Use Ctrl or Alt with the key.</comment>
   </data>
+  <data name="UseMyOwnPrompt" xml:space="preserve">
+    <value>使用我自己的提示词</value>
+    <comment>Use my own prompt</comment>
+  </data>
   <data name="UseOrWithTheKey" xml:space="preserve">
     <value>请将 ⌘、⌥ 或 ⌃ 与该键配合使用。</value>
     <comment>Use ⌘, ⌥ or ⌃ with the key.</comment>
@@ -5290,6 +5354,26 @@
     <value>录制时，EchoDiar 会在这台 Mac 上通过“无障碍”功能读取通话应用的参与者列表，为其他说话人命名。</value>
     <comment>While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.</comment>
   </data>
+  <data name="WhileYourPromptIsOnAnswerLengthAndAIAnswerLanguageAISettings" xml:space="preserve">
+    <value>打开你的提示词后，“回答长度”和“AI 回答语言”（AI 设置 › 聊天）不适用于“资料库聊天”。</value>
+    <comment>While your prompt is on, Answer length and AI answer language (AI Settings › Chat) do not apply to Library chat.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnAnswerLengthAndAIAnswerLanguageDoNotApply" xml:space="preserve">
+    <value>打开你的提示词后，“回答长度”和“AI 回答语言”不适用于会议聊天。</value>
+    <comment>While your prompt is on, Answer length and AI answer language do not apply to meeting chat.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnCatchUpLengthAndAIAnswerLanguageDoNotAppl" xml:space="preserve">
+    <value>打开你的提示词后，“回顾长度”和“AI 回答语言”不适用于回顾。</value>
+    <comment>While your prompt is on, Catch-up length and AI answer language do not apply to catch-ups.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnCatchUpLengthAndAIAnswerLanguageDoNotAppl_2" xml:space="preserve">
+    <value>打开你的提示词后，“回顾长度”和“AI 回答语言”不适用于录音时的提问。</value>
+    <comment>While your prompt is on, Catch-up length and AI answer language do not apply to questions while recording.</comment>
+  </data>
+  <data name="WhileYourPromptIsOnSummaryLengthAndDefaultTemplateAreTurnedO" xml:space="preserve">
+    <value>打开你的提示词后，“摘要长度”和“默认模板”会关闭，“AI 回答语言”也不适用于摘要。</value>
+    <comment>While your prompt is on, Summary length and Default template are turned off, and AI answer language does not apply to summaries.</comment>
+  </data>
   <data name="WhisperTranscription" xml:space="preserve">
     <value>Whisper 转写</value>
     <comment>Whisper transcription</comment>
@@ -5390,9 +5474,49 @@
     <value>你的笔记。下一次摘要会将其考虑在内。</value>
     <comment>Your notes. The next summary takes them into account.</comment>
   </data>
+  <data name="YourOwnInstructionsForCatchUpsInPlaceOfEchoDiarS" xml:space="preserve">
+    <value>你自己的回顾指令，取代 EchoDiar 的指令。</value>
+    <comment>Your own instructions for catch-ups, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForLibraryChatQuestionsInPlaceOfEchoDiarS" xml:space="preserve">
+    <value>你自己的“资料库聊天”提问指令，取代 EchoDiar 的指令。</value>
+    <comment>Your own instructions for Library chat questions, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForNewSummariesInPlaceOfEchoDiarS" xml:space="preserve">
+    <value>你自己的新摘要指令，取代 EchoDiar 的指令。</value>
+    <comment>Your own instructions for new summaries, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForQuestionsInTheChatTabInPlaceOfEchoDiar" xml:space="preserve">
+    <value>你自己的“聊天”标签页提问指令，取代 EchoDiar 的指令。</value>
+    <comment>Your own instructions for questions in the Chat tab, in place of EchoDiar's.</comment>
+  </data>
+  <data name="YourOwnInstructionsForQuestionsInTheChatTabWhileRecordingInP" xml:space="preserve">
+    <value>你自己的录音时“聊天”标签页提问指令，取代 EchoDiar 的指令。</value>
+    <comment>Your own instructions for questions in the Chat tab while recording, in place of EchoDiar's.</comment>
+  </data>
   <data name="YourPlanSLimitOnLiveSessionsWasReached" xml:space="preserve">
     <value>已达到你的 {0} 套餐的实时会话上限。</value>
     <comment>Your %@ plan's limit on live sessions was reached.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSCatchUpPromptEntirelyItIsTheOnlyI" xml:space="preserve">
+    <value>你的提示词会完全取代 EchoDiar 的回顾提示词：它是模型收到的唯一指令。EchoDiar 不会添加任何语言、长度、模板或格式规则，而它针对数据中隐藏指令的防护也属于它自己的提示词。</value>
+    <comment>Your prompt replaces EchoDiar's catch-up prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSLibraryChatPromptEntirelyItIsTheO" xml:space="preserve">
+    <value>你的提示词会完全取代 EchoDiar 的“资料库聊天”提示词：它是模型收到的唯一指令。EchoDiar 不会添加任何语言、长度、模板或格式规则，而它针对数据中隐藏指令的防护也属于它自己的提示词。</value>
+    <comment>Your prompt replaces EchoDiar's library chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSLiveChatPromptEntirelyItIsTheOnly" xml:space="preserve">
+    <value>你的提示词会完全取代 EchoDiar 的实时聊天提示词：它是模型收到的唯一指令。EchoDiar 不会添加任何语言、长度、模板或格式规则，而它针对数据中隐藏指令的防护也属于它自己的提示词。</value>
+    <comment>Your prompt replaces EchoDiar's live chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSMeetingChatPromptEntirelyItIsTheO" xml:space="preserve">
+    <value>你的提示词会完全取代 EchoDiar 的会议聊天提示词：它是模型收到的唯一指令。EchoDiar 不会添加任何语言、长度、模板或格式规则，而它针对数据中隐藏指令的防护也属于它自己的提示词。</value>
+    <comment>Your prompt replaces EchoDiar's meeting chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
+  </data>
+  <data name="YourPromptReplacesEchoDiarSSummaryPromptEntirelyItIsTheOnlyI" xml:space="preserve">
+    <value>你的提示词会完全取代 EchoDiar 的摘要提示词：它是模型收到的唯一指令。EchoDiar 不会添加任何语言、长度、模板或格式规则，而它针对数据中隐藏指令的防护也属于它自己的提示词。</value>
+    <comment>Your prompt replaces EchoDiar's summary prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.</comment>
   </data>
   <data name="YourTemplates" xml:space="preserve">
     <value>你的模板</value>
@@ -5401,5 +5525,9 @@
   <data name="ZoomGoogleMeetMicrosoftTeamsOrWebexLinkInTheEvent" xml:space="preserve">
     <value>日程中包含 Zoom、Google Meet、Microsoft Teams 或 Webex 链接。</value>
     <comment>Zoom, Google Meet, Microsoft Teams or Webex link in the event.</comment>
+  </data>
+  <data name="ZoomGoogleMeetMicrosoftTeamsWebexTencentMeetingFeishuLarkOrD" xml:space="preserve">
+    <value>日程中包含 Zoom、Google Meet、Microsoft Teams、Webex、腾讯会议、飞书、Lark 或钉钉链接。</value>
+    <comment>Zoom, Google Meet, Microsoft Teams, Webex, Tencent Meeting, Feishu, Lark or DingTalk link in the event.</comment>
   </data>
 </root>
