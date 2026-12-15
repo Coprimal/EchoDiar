@@ -55,6 +55,10 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
     /// <summary>A call that has not answered by then fails.</summary>
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>When the work item now running on the EDS thread began: every expansion it makes shares one
+    /// <see cref="Expansion.MaxTime"/> from there.</summary>
+    private long _workStarted;
+
     /// <summary>How long a connect waits for its backend (spike 1.8: 5 s for a new source, 3 ms after): a calendar not
     /// connected by then is skipped this time, as still loading.</summary>
     private const uint ConnectWaitSeconds = 1;
@@ -338,6 +342,11 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         var instances = Expand(data => Eds.e_cal_client_generate_instances_sync(client, start, end, 0, &OnInstance, data));
         foreach (var uid in instances.Where(i => i.Rid is not null).Select(i => i.Uid).OfType<string>().Distinct().ToList())
         {
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(_workStarted) > Expansion.MaxTime)
+            {
+                Log("series rereads stopped: out of time");
+                break;
+            }
             if (Eds.e_cal_client_get_object_sync(client, uid, null, out var master, 0, out var error) == 0 || master == 0)
             {
                 var failure = Eds.Take(error, "e_cal_client_get_object_sync");
@@ -372,7 +381,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
     /// logged.</summary>
     private List<Eds.Instance> Expand(Action<nint> generate, bool oneEvent = false)
     {
-        var expansion = new Expansion(oneEvent);
+        var expansion = new Expansion(oneEvent, _workStarted);
         var handle = GCHandle.Alloc(expansion);
         try
         {
@@ -394,10 +403,10 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
     /// <see cref="MaxPerEvent"/> occurrences and <see cref="MaxTextPerEvent"/> characters of text; its later ones are
     /// skipped by uid alone, before their text is made, and charged to nothing, so a flooding event never uses up the
     /// budget of the others (libical still generates its occurrences, within the 7-day range). Past
-    /// <see cref="MaxInstances"/> kept or <see cref="MaxText"/> characters read in all, or after <see cref="MaxTime"/>
-    /// (a hard bound on the work, well inside the call timeout), the expansion stops.
+    /// <see cref="MaxInstances"/> kept or <see cref="MaxText"/> characters read in all, or <see cref="MaxTime"/> after
+    /// the work item began (one bound for all its expansions, well inside the call timeout), the expansion stops.
     /// </summary>
-    private sealed class Expansion(bool oneEvent)
+    private sealed class Expansion(bool oneEvent, long workStarted)
     {
         public const int MaxPerEvent = 500, MaxInstances = 5000;
         public const long MaxTextPerEvent = 4L << 20, MaxText = 32L << 20;
@@ -409,7 +418,6 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         private readonly Dictionary<string, (int Count, long Text)> _perEvent = new(StringComparer.Ordinal);
         private readonly HashSet<string> _full = new(StringComparer.Ordinal);
         private long _text;
-        private readonly long _started = System.Diagnostics.Stopwatch.GetTimestamp();
 
         public int Skipped { get; private set; }
         public bool Stopped { get; private set; }
@@ -417,7 +425,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         /// <summary>Whether an occurrence of event <paramref name="uid"/> is worth reading, from its uid alone.</summary>
         public Verdict Admit(string? uid)
         {
-            if (System.Diagnostics.Stopwatch.GetElapsedTime(_started) > MaxTime)
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(workStarted) > MaxTime)
             {
                 Skipped++;
                 return Stop();
@@ -818,6 +826,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         {
             try
             {
+                _workStarted = System.Diagnostics.Stopwatch.GetTimestamp();
                 done.TrySetResult(work());
             }
             catch (Exception e)
