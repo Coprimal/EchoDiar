@@ -7564,6 +7564,34 @@
         }
       }
     },
+    "Could not export the logs." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido exportar los registros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’exporter les journaux."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xuất nhật ký."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导出日志。"
+          }
+        }
+      }
+    },
     "Could not list the screens and windows." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -9617,6 +9645,34 @@
         }
       }
     },
+    "Diagnostics" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostic"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chẩn đoán"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "诊断"
+          }
+        }
+      }
+    },
     "Diarization" : {
       "localizations" : {
         "es" : {
@@ -11497,6 +11553,34 @@
         }
       }
     },
+    "Environment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entorno"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Environnement"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "环境"
+          }
+        }
+      }
+    },
     "Everything you type becomes visible in the video" : {
       "localizations" : {
         "es" : {
@@ -11663,6 +11747,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导出视频"
+          }
+        }
+      }
+    },
+    "Export logs…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar registros…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter les journaux…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xuất nhật ký…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出日志…"
           }
         }
       }
@@ -14977,6 +15089,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本地语言模型和嵌入模型"
+          }
+        }
+      }
+    },
+    "Logs stay on this computer. They never include your recordings, transcripts, titles or API keys. Look at the zip before you attach it to a public issue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los registros se quedan en este ordenador. Nunca incluyen tus grabaciones, transcripciones, títulos ni claves de API. Revisa el zip antes de adjuntarlo a un informe público."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les journaux restent sur cet ordinateur. Ils n’incluent jamais vos enregistrements, transcriptions, titres ni clés API. Vérifiez le zip avant de le joindre à un signalement public."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhật ký được giữ trên máy tính này. Nhật ký không bao giờ chứa bản ghi âm, bản chép lời, tiêu đề hay khoá API của bạn. Hãy xem lại tệp zip trước khi đính kèm vào một báo cáo sự cố công khai."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日志会保留在这台电脑上，从不包含你的录音、转写文本、标题或 API 密钥。将 zip 文件附加到公开的问题报告之前，请先查看其内容。"
           }
         }
       }
@@ -22823,6 +22963,34 @@
         }
       }
     },
+    "Report an issue on GitHub" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informar de un problema en GitHub"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler un problème sur GitHub"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Báo cáo sự cố trên GitHub"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 GitHub 上报告问题"
+          }
+        }
+      }
+    },
     "Required: your resource's https://<resource>.openai.azure.com/openai/v1 URL." : {
       "comment" : "A description of the required URL for Azure OpenAI.",
       "isCommentAutoGenerated" : true,
@@ -24810,6 +24978,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在截屏和录屏中显示"
+          }
+        }
+      }
+    },
+    "Show logs folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar la carpeta de registros"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le dossier des journaux"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị thư mục nhật ký"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示日志文件夹"
           }
         }
       }

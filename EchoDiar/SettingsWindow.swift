@@ -4,8 +4,8 @@ import SwiftUI
 
 /// A sidebar section. Adding one: a case, its row in `label`, its view in `SettingsView.content`.
 enum SettingsTab: CaseIterable, Identifiable {
-    case general, recording, calendar, transcription, providers, aiSettings, storage, shortcuts, externalAccess, about,
-         acknowledgements
+    case general, recording, calendar, transcription, providers, aiSettings, storage, shortcuts, externalAccess,
+         diagnostics, about, acknowledgements
 
     var id: Self { self }
 
@@ -21,6 +21,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .storage: return ("Storage", "internaldrive")
         case .shortcuts: return ("Shortcuts", "keyboard")
         case .externalAccess: return ("External access", "puzzlepiece.extension")
+        case .diagnostics: return ("Diagnostics", "stethoscope")
         case .about: return ("About", "info.circle")
         case .acknowledgements: return ("Acknowledgements", "doc.text")
         }
@@ -43,7 +44,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .storage:
             [.init(id: "usage", title: "Usage"), .init(id: "audio", title: "Audio"),
              .init(id: "autoDelete", title: "Auto-delete")]
-        case .general, .calendar, .transcription, .shortcuts, .externalAccess, .about, .acknowledgements:
+        case .general, .calendar, .transcription, .shortcuts, .externalAccess, .diagnostics, .about, .acknowledgements:
             []
         }
     }
@@ -219,6 +220,7 @@ struct SettingsView: View {
         case .storage: StorageSettingsView(model: model)
         case .shortcuts: ShortcutsSettingsView(model: model)
         case .externalAccess: ExternalAccessSettingsView(model: model)
+        case .diagnostics: DiagnosticsSettingsView(model: model)
         case .about: AboutSettingsView()
         case .acknowledgements: AcknowledgementsSettingsView()
         }

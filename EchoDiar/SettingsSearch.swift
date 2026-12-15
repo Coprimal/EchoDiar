@@ -290,6 +290,16 @@ struct SettingsSearchItem: Identifiable {
               keywords: ["URL", "URL scheme", "echodiar://", "deep link", "link", "automation", "script", "record"],
               tab: .externalAccess),
 
+        // Diagnostics
+        .init(title: "Environment",
+              keywords: ["diagnostics", "version", "system info", "copy", "bug", "report issue"], tab: .diagnostics),
+        .init(title: "Export logs…",
+              keywords: ["diagnostics", "logs", "export logs", "crash", "crash reports", "bug", "zip"],
+              tab: .diagnostics),
+        .init(title: "Show logs folder", keywords: ["diagnostics", "logs", "Finder"], tab: .diagnostics),
+        .init(title: "Report an issue on GitHub", keywords: ["diagnostics", "bug", "report issue", "crash", "GitHub"],
+              tab: .diagnostics),
+
         // About
         .init(title: "Version", keywords: ["about", "build", "update"], tab: .about),
         .init(title: "Licensed under AGPL-3.0", keywords: ["license", "open source"], tab: .about),

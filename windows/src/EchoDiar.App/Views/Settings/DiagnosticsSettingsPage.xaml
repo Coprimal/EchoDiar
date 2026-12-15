@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Settings › Diagnostics (macOS DiagnosticsSettingsView.swift): the environment summary with Copy, Export logs…, Show
+    logs folder, Report an issue on GitHub, and what the logs hold, as Windows 11 Settings cards. The environment text
+    is set in code. Each searchable element's Tag is its search entry's title (SearchEntries).
+-->
+<UserControl
+    x:Class="EchoDiar.App.Views.DiagnosticsSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:local="using:EchoDiar.App">
+
+    <ScrollViewer>
+        <!--
+            No MaxWidth on the ScrollViewer's own child: with it there, a window wider than MaxWidth laid the
+            page out wider than the window (the cards ran past its right edge, maximized). The column is
+            centred inside this Grid instead.
+        -->
+        <Grid>
+            <StackPanel
+                MaxWidth="1000"
+                Margin="24,12,24,24"
+                Spacing="4">
+
+                <!-- The environment summary (system-info.txt), selectable, with Copy. Filled off the UI thread once shown. -->
+                <Border
+                    Padding="16"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                    Tag="Environment">
+                    <Grid RowSpacing="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            Text="{local:T Text='Environment'}" />
+                        <Button
+                            x:Name="CopyButton"
+                            Grid.Column="1"
+                            Content="{local:T Text='Copy'}"
+                            IsEnabled="False" />
+                        <!-- MinHeight: the text's 23 lines (16 px each), so the card does not grow from empty when it loads. -->
+                        <TextBlock
+                            x:Name="EnvironmentText"
+                            Grid.Row="1"
+                            Grid.ColumnSpan="2"
+                            MinHeight="368"
+                            FontFamily="Cascadia Mono, Consolas"
+                            IsTextSelectionEnabled="True"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
+
+                <!-- Save dialog, then the zip off the UI thread; disabled with a ring while it runs. -->
+                <controls:SettingsCard
+                    x:Name="ExportCard"
+                    Margin="0,24,0,0"
+                    Header="{local:T Text='Export logs…'}"
+                    IsClickEnabled="True"
+                    Tag="Export logs…">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xEDE1;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <ProgressRing
+                        x:Name="ExportProgress"
+                        Width="20"
+                        Height="20"
+                        IsActive="False"
+                        Visibility="Collapsed" />
+                </controls:SettingsCard>
+
+                <controls:SettingsCard
+                    x:Name="LogsFolderCard"
+                    Header="{local:T Text='Show logs folder'}"
+                    IsClickEnabled="True"
+                    Tag="Show logs folder">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE838;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <controls:SettingsCard.ActionIcon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8A7;" />
+                    </controls:SettingsCard.ActionIcon>
+                </controls:SettingsCard>
+
+                <controls:SettingsCard
+                    x:Name="ReportIssueCard"
+                    Header="{local:T Text='Report an issue on GitHub'}"
+                    IsClickEnabled="True"
+                    IsEnabled="False"
+                    Tag="Report an issue on GitHub">
+                    <controls:SettingsCard.HeaderIcon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xEBE8;" />
+                    </controls:SettingsCard.HeaderIcon>
+                    <controls:SettingsCard.ActionIcon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8A7;" />
+                    </controls:SettingsCard.ActionIcon>
+                </controls:SettingsCard>
+
+                <!-- What the logs hold. -->
+                <TextBlock
+                    Margin="1,8,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{local:T Text='Logs stay on this computer. They never include your recordings, transcripts, titles or API keys. Look at the zip before you attach it to a public issue.'}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>
