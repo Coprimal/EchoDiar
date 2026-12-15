@@ -339,7 +339,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
     private unsafe List<Eds.Instance> Generate(nint client, DateTimeOffset from, DateTimeOffset to)
     {
         long start = from.ToUnixTimeSeconds(), end = to.ToUnixTimeSeconds();
-        var instances = Expand(data => Eds.e_cal_client_generate_instances_sync(client, start, end, 0, &OnInstance, data));
+        var instances = Expand(data => Eds.e_cal_client_generate_instances_sync(client, start, end, 0, &OnInstance, data)).Instances;
         foreach (var uid in instances.Where(i => i.Rid is not null).Select(i => i.Uid).OfType<string>().Distinct().ToList())
         {
             if (System.Diagnostics.Stopwatch.GetElapsedTime(_workStarted) > Expansion.MaxTime)
@@ -365,8 +365,10 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
                 var series = Expand(data =>
                     Eds.e_cal_client_generate_instances_for_object_sync(client, master, start, end, 0, &OnInstance, data),
                     oneEvent: true);
+                // Cut off by the time bound: keep the first read of this series (as when the reread fails) and stop.
+                if (series.TimedOut) break;
                 instances.RemoveAll(i => i.Uid == uid);
-                instances.AddRange(series);
+                instances.AddRange(series.Instances);
             }
             finally
             {
@@ -376,10 +378,10 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         return instances;
     }
 
-    /// <summary>The instances one generate call reports through <see cref="OnInstance"/>, within its limits
+    /// <summary>The expansion of one generate call (its instances, reported through <see cref="OnInstance"/>), within its limits
     /// (<paramref name="oneEvent"/>: a single series, which stops once that event is over its limits); a truncation is
     /// logged.</summary>
-    private List<Eds.Instance> Expand(Action<nint> generate, bool oneEvent = false)
+    private Expansion Expand(Action<nint> generate, bool oneEvent = false)
     {
         var expansion = new Expansion(oneEvent, _workStarted);
         var handle = GCHandle.Alloc(expansion);
@@ -394,7 +396,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         if (expansion.Skipped > 0)
             Log($"skipped {expansion.Skipped} occurrences over the limits"
                 + (expansion.Stopped ? "; the expansion was stopped" : ""));
-        return expansion.Instances;
+        return expansion;
     }
 
     /// <summary>
@@ -422,12 +424,16 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         public int Skipped { get; private set; }
         public bool Stopped { get; private set; }
 
+        /// <summary>Stopped by <see cref="MaxTime"/>, so the expansion may miss occurrences of any event.</summary>
+        public bool TimedOut { get; private set; }
+
         /// <summary>Whether an occurrence of event <paramref name="uid"/> is worth reading, from its uid alone.</summary>
         public Verdict Admit(string? uid)
         {
             if (System.Diagnostics.Stopwatch.GetElapsedTime(workStarted) > MaxTime)
             {
                 Skipped++;
+                TimedOut = true;
                 return Stop();
             }
             if (_full.Contains(uid ?? ""))
