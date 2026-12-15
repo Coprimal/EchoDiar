@@ -65,10 +65,21 @@ internal sealed partial class WindowFrames
     {
         if (_presenter.State != OverlappedPresenterState.Restored) return;
         var scale = WindowScale();
+#if HAS_UNO
+        // Linux: what Place's Move and Resize take back. AppWindow's Position and Size are the window manager's whole frame
+        // (title bar and shadow), so the window would grow and shift at every restart. Null while hidden to the tray: the
+        // frame was saved then.
+        if (X11Windows.PlacedFrame(Win32Interop.GetWindowFromWindowId(_window.Id)) is not { } position) return;
+        var width = Math.Round(position.Width / scale);
+        var height = Math.Round(position.Height / scale);
+#else
         var width = Math.Round(_window.Size.Width / scale);
         var height = Math.Round(_window.Size.Height / scale);
+#endif
         if (!Fits(width, height)) return;
+#if !HAS_UNO
         var position = _window.Position;
+#endif
         ApplicationData.Current.LocalSettings.Values[Key] =
             string.Create(CultureInfo.InvariantCulture, $"{position.X},{position.Y},{width},{height}");
     }

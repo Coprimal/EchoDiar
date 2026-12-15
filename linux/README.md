@@ -11,9 +11,10 @@ linux/
   Directory.Packages.props      imports ../windows/Directory.Packages.props, plus Linux-only versions
   EchoDiar.Linux.slnx           windows/src Core, AI, Transcribe, LocalLLM + the Linux projects
   src/EchoDiar.Linux.App/       Uno head (app id dinh.thi.EchoDiar, assembly EchoDiar): links the
-                                sources of windows/src/EchoDiar.App; Shims/, Debug/DebugProbeStubs.cs
-                                and the replacement twins (same relative path) are Linux-only;
-                                Program.cs handles --smoke
+                                sources of windows/src/EchoDiar.App; Shims/ (shims and the Linux parts
+                                of shared partial classes) and Debug/ are Linux-only, differences
+                                inside a shared file are under #if HAS_UNO; Program.cs handles
+                                --smoke
   ThirdParty/CommunityToolkit.SettingsControls/
                                 vendored MIT source of the SettingsControls package (its NuGet builds
                                 fail on Uno 7), same assembly name
@@ -140,4 +141,4 @@ Portal tests (GlobalShortcuts, ScreenCast) launch the app from the GNOME launche
 ## Calendar and notes editor
 
 - **Calendar:** Evolution Data Server, the calendar store of GNOME, through libecal P/Invoke (`libecal-2.0`, `libedataserver-1.2`, `libical-glib`; no NuGet package). The library names differ per release (Ubuntu 26.04 `libecal-2.0.so.3`, 22.04 `.so.1`), so they are probed at runtime. Without them the calendar is unavailable, not an error. EchoDiar keeps its own local calendar beside the user's; changes made by other apps arrive through a live view on a GLib main-loop thread. The iCalendar text in and out is mapped by `src/EchoDiar.Linux.Core/Calendar/ICalMapping.cs` and treated as untrusted. GNOME Calendar is not on a default Ubuntu desktop, so the VM checks use an independent EDS client. Two EDS file-backend faults (3.44 and 3.56) are worked around in `AppointmentCalendarStore.cs`: a changed or removed occurrence stays stale in the backend's time-range index until the calendar is reloaded (each series is expanded again from its stored master), and a this-and-future removal sets UNTIL off by the series' UTC offset (the series is then cut on the day before, as on Windows).
-- **Notes editor:** Uno's `RichEditBox` with the shared `Views/NotesMarkdownEditor.cs`, no Linux twin. Uno 7.0.65's `RichEditBox` sets no `DefaultStyleKey`, so `Program.cs` gives the editor the `DefaultRichEditBoxStyle` at start (without it the notes pane is blank). The other Linux fixes go into the shared file as `#if HAS_UNO` guards (Phase 13). Until then, scrolled hover and click land in the wrong place, level-1 bullets show no marker and Enter types two newlines. Typing latency is measured again on real hardware (Phase 18).
+- **Notes editor:** Uno's `RichEditBox` with the shared `Views/NotesMarkdownEditor.cs`. Uno 7.0.65's `RichEditBox` sets no `DefaultStyleKey`, so `Program.cs` gives the editor the `DefaultRichEditBoxStyle` at start (without it the notes pane is blank). The other Linux fixes (hover and click in a scrolled note, the level-1 bullet marker, one newline on Enter) are in the shared file under `#if HAS_UNO`. Typing latency is measured again on real hardware (Phase 18).

@@ -1,8 +1,8 @@
 <Project Sdk="Uno.Sdk">
   <!-- EchoDiar for Linux: Uno head (Skia desktop, X11 host) compiling the Windows app's sources, linked from
        windows/src/EchoDiar.App. Linux-only files sit next to this file: Program.cs, Shims/ (WinAppSDK shims and shadow
-       types), Debug/DebugProbeStubs.cs, and the replacement twins at the same relative path as the Windows file they
-       replace (spikes/decisions.md 1.1, at most 6). -->
+       types, Linux parts of shared partial classes) and Debug/. What differs inside a shared file is under its
+       #if HAS_UNO. -->
   <PropertyGroup>
     <TargetFramework>net10.0-desktop</TargetFramework>
     <OutputType>Exe</OutputType>
@@ -34,12 +34,9 @@
     <DefineConstants Condition="'$(EchoDiarScreenRecording)' == 'true'">$(DefineConstants);SCREEN_RECORDING</DefineConstants>
   </PropertyGroup>
 
-  <!-- Windows App files replaced on Linux: the replacement twins (same relative path here) and the Windows-only Debug
-       probes (stubs in Debug/DebugProbeStubs.cs). -->
+  <!-- Windows App files not compiled on Linux: the Windows-only Debug probes, replaced by the stubs in
+       Debug/DebugProbeStubs.cs. -->
   <ItemGroup>
-    <LinuxReplaced Include="Views/OnboardingWindow.xaml.cs" />
-    <LinuxReplaced Include="Views/VideoPaneView.xaml.cs" />
-    <LinuxReplaced Include="Views/AudioImportCard.xaml.cs" />
     <LinuxReplaced Include="Debug/CaptureProbe.cs" />
     <LinuxReplaced Include="Debug/CalendarProbe.cs" />
   </ItemGroup>

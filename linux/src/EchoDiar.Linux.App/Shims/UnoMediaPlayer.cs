@@ -13,7 +13,7 @@ namespace EchoDiar.App;
 
 /// <summary>
 /// Linux only: fixes to Uno 7.0.65's libVLC MediaPlayer (Uno.UI.MediaPlayer.X11), by reflection into its internal
-/// <c>SharedMediaPlayerExtension</c>, used by the VideoPaneView twin. Each is guarded: when Uno's internals differ (a
+/// <c>SharedMediaPlayerExtension</c>, used by Shims/VideoPaneViewShim.cs. Each is guarded: when Uno's internals differ (a
 /// version bump), it is skipped with a trace line and Uno's own behavior stays.
 /// <list type="bullet">
 /// <item><see cref="UseEchoDiarInstance"/>: Uno makes its one libVLC instance itself (static <c>_vlc</c>,

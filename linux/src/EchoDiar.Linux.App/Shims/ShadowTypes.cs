@@ -104,19 +104,15 @@ namespace Windows.System
     /// <summary>
     /// Opens URIs, files and folders with xdg-open (Uno's LaunchFileAsync and LaunchFolderPathAsync throw). True when
     /// xdg-open succeeded, or still runs after a few seconds (a handler that stays in front); false when it failed or
-    /// is missing. An ms-settings: URI (Windows Settings pages) has no handler on Linux: false, as on a Windows without
-    /// a handler for the scheme. A target starting with '-' is refused (false): xdg-open would read it as an option, and
-    /// it rejects "--" too.
+    /// is missing. A target starting with '-' is refused (false): xdg-open would read it as an option, and it rejects "--"
+    /// too.
     /// </summary>
     public static class Launcher
     {
         private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(5);
 
-        // LINUX-PERMANENT: Windows Settings pages (ms-settings:) do not exist on Linux.
         public static global::Windows.Foundation.IAsyncOperation<bool> LaunchUriAsync(global::System.Uri uri) =>
-            uri.IsAbsoluteUri && uri.Scheme.Equals("ms-settings", StringComparison.OrdinalIgnoreCase)
-                ? Task.FromResult(false).AsAsyncOperation()
-                : Open(uri.IsAbsoluteUri ? uri.AbsoluteUri : uri.OriginalString);
+            Open(uri.IsAbsoluteUri ? uri.AbsoluteUri : uri.OriginalString);
 
         public static global::Windows.Foundation.IAsyncOperation<bool> LaunchFileAsync(global::Windows.Storage.IStorageFile file) =>
             Open(file.Path);

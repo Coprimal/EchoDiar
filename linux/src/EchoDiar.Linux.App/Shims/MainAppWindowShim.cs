@@ -1,6 +1,7 @@
 using EchoDiar.Platform.Windowing;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml.Hosting;
 using Windows.Foundation;
 
 namespace EchoDiar.App
@@ -15,7 +16,54 @@ namespace EchoDiar.App
         private MainAppWindow? _mainAppWindow;
 
         /// <summary>The main window's AppWindow, with the hiding, showing again and activation that Uno lacks on X11.</summary>
-        public new MainAppWindow AppWindow => _mainAppWindow ??= new MainAppWindow(base.AppWindow);
+        public new MainAppWindow AppWindow => _mainAppWindow ??= MakeAppWindow();
+
+        /// <summary>How long the window's size must stay unchanged before <see cref="RedrawAtCurrentSize"/>.</summary>
+        private static readonly TimeSpan ResizeSettled = TimeSpan.FromMilliseconds(150);
+
+        private MainAppWindow MakeAppWindow()
+        {
+            var appWindow = new MainAppWindow(base.AppWindow);
+            var settled = DispatcherQueue.CreateTimer();
+            settled.Interval = ResizeSettled;
+            settled.IsRepeating = false;
+            settled.Tick += (t, _) =>
+            {
+                t.Stop();
+                RedrawAtCurrentSize(appWindow);
+            };
+            appWindow.Changed += OnChanged;
+            Closed += (_, _) =>
+            {
+                appWindow.Changed -= OnChanged;
+                settled.Stop();
+            };
+            return appWindow;
+
+            void OnChanged(AppWindow sender, AppWindowChangedEventArgs args)
+            {
+                if (!args.DidSizeChange) return;
+                settled.Stop();
+                settled.Start();
+            }
+        }
+
+        /// <summary>
+        /// Uno 7.0.65 workaround: after a maximize or restore the window can keep showing a frame drawn for the old size
+        /// until something invalidates it. So one more full frame is drawn once the size has settled.
+        /// </summary>
+        private void RedrawAtCurrentSize(MainAppWindow appWindow)
+        {
+            // Not a dead read: Uno draws into a child X window and queues its resize without flushing it. The title is a
+            // round trip on the same connection, so a resize still queued is applied before the frame below is drawn.
+            _ = appWindow.Inner.Title;
+            // Uno ignores a set to the same value. Each change marks the whole tree for repaint and requests a frame;
+            // frames are recorded on this thread, after this method, so the halved opacity is never drawn.
+            var visual = ElementCompositionPreview.GetElementVisual(RootGrid);
+            var opacity = visual.Opacity;
+            visual.Opacity = opacity / 2;
+            visual.Opacity = opacity;
+        }
     }
 
     /// <summary>
@@ -53,8 +101,6 @@ namespace EchoDiar.App
         public WindowId Id => Inner.Id;
 
         public AppWindowPresenter Presenter => Inner.Presenter;
-
-        public AppWindowTitleBar TitleBar => Inner.TitleBar;
 
         /// <summary>
         /// Shown and not hidden, as on Windows (a minimized window counts as visible). Uno's own flag is only the first

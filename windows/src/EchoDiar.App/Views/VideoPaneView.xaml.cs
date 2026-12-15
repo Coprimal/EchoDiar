@@ -23,6 +23,7 @@ namespace EchoDiar.App.Views;
 /// </summary>
 public sealed partial class VideoPaneView : UserControl
 {
+#if !HAS_UNO // Linux's members: linux/src/EchoDiar.Linux.App/Shims/VideoPaneViewShim.cs
     /// <summary>How long the placeholder shows without its ring: a ring shown for a frame or two reads as a flicker.</summary>
     private static readonly TimeSpan SpinnerDelay = TimeSpan.FromMilliseconds(150);
 
@@ -311,4 +312,5 @@ public sealed partial class VideoPaneView : UserControl
             player.Dispose();
         }
     }
+#endif
 }

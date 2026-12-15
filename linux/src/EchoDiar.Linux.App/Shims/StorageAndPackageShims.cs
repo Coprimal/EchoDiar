@@ -1,8 +1,9 @@
 // WinAppSDK storage pickers and the package identity for the Linux head, under their Windows names so the linked App
 // code compiles unchanged.
 // - Microsoft.Windows.Storage.Pickers does not exist in Uno. Its FileSavePicker is the xdg-desktop-portal FileChooser
-//   here. Uno's own X11 runtime implements only the open and folder pickers (LinuxFilePickerExtension, the same
-//   portal), not the save picker, so the App's Windows.Storage.Pickers.FileOpenPicker (Import Audio) is Uno's, unshimmed.
+//   here: Uno's own X11 runtime implements only the open and folder pickers (LinuxFilePickerExtension, the same portal),
+//   not the save picker. Its open picker makes one filter per extension, so Import Audio calls the portal too
+//   (FileChooserPortal.OpenFilesAsync, from TitleBarToolbar).
 // - Package and PackageId shadow Uno's types (CS0436, suppressed in the csproj): Uno's SignatureKind,
 //   GetAppInstallerInfo and CheckUpdateAvailabilityAsync throw NotImplementedException.
 // - Not shimmed: ApplicationData.LocalSettings. Uno's desktop runtime persists it, write-through under a lock file, in
@@ -48,10 +49,9 @@ namespace Microsoft.Windows.Storage.Pickers
     /// </summary>
     public sealed class FileSavePicker
     {
-        public FileSavePicker(global::Microsoft.UI.WindowId windowId)
-        {
-            // No parent window yet: the portal centres the dialog on its own (Phase 8 can pass x11:<xid>).
-        }
+        private readonly global::Microsoft.UI.WindowId _owner;
+
+        public FileSavePicker(global::Microsoft.UI.WindowId windowId) => _owner = windowId;
 
         public string SuggestedFileName { get; set; } = "";
 
@@ -73,10 +73,10 @@ namespace Microsoft.Windows.Storage.Pickers
             return Pick(name, filters, Folder(SuggestedStartLocation), extension).AsAsyncOperation();
         }
 
-        private static async Task<PickFileResult?> Pick(string name, FileChooserPortal.Filter[] filters, string? folder,
+        private async Task<PickFileResult?> Pick(string name, FileChooserPortal.Filter[] filters, string? folder,
             string extension)
         {
-            var path = await FileChooserPortal.SaveFileAsync(global::EchoDiar.App.Loc.T("Save"), name, filters, folder)
+            var path = await FileChooserPortal.SaveFileAsync(_owner, global::EchoDiar.App.Loc.T("Save"), name, filters, folder)
                 .ConfigureAwait(false);
             if (path is null) return null;
             if (extension.Length > 0 && global::System.IO.Path.GetExtension(path).Length == 0) path += extension;
@@ -84,7 +84,7 @@ namespace Microsoft.Windows.Storage.Pickers
         }
 
         /// <summary>The XDG user folder of a start location (user-dirs.dirs, as .NET reads it); null for the others.</summary>
-        private static string? Folder(PickerLocationId location)
+        internal static string? Folder(PickerLocationId location)
         {
             var folder = location switch
             {
@@ -124,10 +124,38 @@ namespace Microsoft.Windows.Storage.Pickers
         /// <c>SaveFile</c>: the chosen file's local path; null when cancelled, when the result is not a local file, or
         /// when there is no portal (logged). Never throws.
         /// </summary>
-        public static async Task<string?> SaveFileAsync(string title, string currentName, Filter[] filters, string? folder)
+        public static async Task<string?> SaveFileAsync(global::Microsoft.UI.WindowId owner, string title, string currentName,
+            Filter[] filters, string? folder) =>
+            (await ChooseAsync("SaveFile", "save dialog", owner, title, currentName, false, filters, folder)
+                .ConfigureAwait(false)).FirstOrDefault();
+
+        /// <summary>
+        /// <c>OpenFile</c> with one filter for all the <paramref name="extensions"/> (".wav") in any case, several files at
+        /// once: the chosen files' local paths; empty when cancelled, when none is a local file, or when there is no
+        /// portal (logged). Never throws.
+        /// </summary>
+        public static Task<string[]> OpenFilesAsync(global::Microsoft.UI.WindowId owner, string title, string label,
+            IEnumerable<string> extensions, string? folder) =>
+            ChooseAsync("OpenFile", "open dialog", owner, title, "", true,
+                [new Filter(label, [.. extensions.Select(AnyCase)])], folder);
+
+        /// <summary>".wav" as <c>*.[wW][aA][vV]</c>: the portal's globs are case-sensitive.</summary>
+        private static string AnyCase(string extension) =>
+            "*" + string.Concat(extension.Select(c =>
+                char.IsAsciiLetter(c) ? $"[{char.ToLowerInvariant(c)}{char.ToUpperInvariant(c)}]" : c.ToString()));
+
+        /// <summary>
+        /// The dialog of <paramref name="method"/>, named <paramref name="dialog"/> in the log, modal to
+        /// <paramref name="owner"/> (call it on the UI thread): the local paths.
+        /// </summary>
+        private static async Task<string[]> ChooseAsync(string method, string dialog, global::Microsoft.UI.WindowId owner,
+            string title, string currentName, bool multiple, Filter[] filters, string? folder)
         {
             try
             {
+                // Before the first await: on the UI thread. The window id itself stands in when there is no XID.
+                var xid = global::Microsoft.UI.Win32Interop.GetWindowFromWindowId(owner);
+                var parent = xid == (nint)owner.Value ? "" : $"x11:{xid:x}";
                 var connection = await DBus.SessionAsync().ConfigureAwait(false);
                 var sender = connection.UniqueName ?? throw new InvalidOperationException("no unique name on the bus");
                 var token = "echodiar_" + Guid.NewGuid().ToString("N");
@@ -137,9 +165,9 @@ namespace Microsoft.Windows.Storage.Pickers
                 using var watch = await WatchResponseAsync(connection, expected, response).ConfigureAwait(false);
                 var message = DBus.Build(connection, (ref MessageWriter writer) =>
                 {
-                    writer.WriteMethodCallHeader(Portal, PortalPath, "org.freedesktop.portal.FileChooser", "SaveFile",
+                    writer.WriteMethodCallHeader(Portal, PortalPath, "org.freedesktop.portal.FileChooser", method,
                         "ssa{sv}", MessageFlags.None);
-                    writer.WriteString(""); // parent_window
+                    writer.WriteString(parent); // parent_window
                     writer.WriteString(title);
                     var options = writer.WriteDictionaryStart();
                     writer.WriteDictionaryEntryStart();
@@ -148,6 +176,12 @@ namespace Microsoft.Windows.Storage.Pickers
                     writer.WriteDictionaryEntryStart();
                     writer.WriteString("modal");
                     writer.WriteVariantBool(true);
+                    if (multiple)
+                    {
+                        writer.WriteDictionaryEntryStart();
+                        writer.WriteString("multiple");
+                        writer.WriteVariantBool(true);
+                    }
                     if (currentName.Length > 0)
                     {
                         writer.WriteDictionaryEntryStart();
@@ -186,21 +220,22 @@ namespace Microsoft.Windows.Storage.Pickers
                 switch (code)
                 {
                     case 0:
-                        if (uris.Length > 0 && Uri.TryCreate(uris[0], UriKind.Absolute, out var uri) && uri.IsFile)
-                            return uri.LocalPath;
-                        Log($"save dialog: no local file in the result ({uris.Length} URIs)");
-                        return null;
+                        string[] paths = [.. uris
+                            .Select(u => Uri.TryCreate(u, UriKind.Absolute, out var uri) && uri.IsFile ? uri.LocalPath : null)
+                            .OfType<string>()];
+                        if (paths.Length == 0) Log($"{dialog}: no local file in the result ({uris.Length} URIs)");
+                        return paths;
                     case 1:
-                        return null; // Cancelled.
+                        return []; // Cancelled.
                     default:
-                        Log($"save dialog ended with response {code}");
-                        return null;
+                        Log($"{dialog} ended with response {code}");
+                        return [];
                 }
             }
             catch (Exception e)
             {
-                Log($"no save dialog: {e.GetBaseException().Message}");
-                return null;
+                Log($"no {dialog}: {e.GetBaseException().Message}");
+                return [];
             }
         }
 

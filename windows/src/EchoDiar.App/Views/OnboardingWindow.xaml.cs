@@ -5,6 +5,9 @@ using EchoDiar.Core.Audio;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
 using EchoDiar.Platform.SystemServices;
+#if HAS_UNO
+using EchoDiar.Platform.Windowing;
+#endif
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
@@ -132,8 +135,15 @@ public sealed partial class OnboardingWindow : Window
         var work = display.WorkArea;
         AppWindow.Move(new PointInt32(work.X, work.Y));
         var scale = Scale(display);
+#if HAS_UNO
+        // Linux: Uno 7's ResizeClient does nothing on X11, and the window manager applies this one a moment later, so it
+        // is centered by the size asked for.
+        var size = new SizeInt32((int)Math.Round(ClientWidth * scale), (int)Math.Round(ClientHeight * scale));
+        X11Windows.ResizeClient(Win32Interop.GetWindowFromWindowId(AppWindow.Id), size.Width, size.Height);
+#else
         AppWindow.ResizeClient(new SizeInt32((int)Math.Round(ClientWidth * scale), (int)Math.Round(ClientHeight * scale)));
         var size = AppWindow.Size;
+#endif
         AppWindow.Move(new PointInt32(
             work.X + Math.Max(0, (work.Width - size.Width) / 2),
             work.Y + Math.Max(0, (work.Height - size.Height) / 2)));
@@ -513,6 +523,10 @@ public sealed partial class OnboardingWindow : Window
     private static double Fraction(float level) =>
         level > 0 ? Math.Clamp((20 * Math.Log10(level) + 60) / 60, 0, 1) : 0;
 
+#if HAS_UNO
+    // LINUX-PERMANENT: X pixels per DIP, one scale for every monitor under XWayland (spike 1.3).
+    private static double Scale(DisplayArea display) => X11Displays.Scale();
+#else
     private static double Scale(DisplayArea display)
     {
         var monitor = Win32Interop.GetMonitorFromDisplayId(display.DisplayId);
@@ -523,4 +537,5 @@ public sealed partial class OnboardingWindow : Window
 
     [DllImport("shcore.dll")]
     private static extern int GetDpiForMonitor(nint monitor, int dpiType, out uint dpiX, out uint dpiY);
+#endif
 }

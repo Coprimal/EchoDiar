@@ -1,5 +1,6 @@
-// LINUX twin of windows/src/EchoDiar.App/Views/VideoPaneView.xaml.cs, for Uno 7.0.65's libVLC MediaPlayer (spike 1.9
-// defects 2-7 and 10, spikes/decisions.md 1.9 "Open for 6.3"). Same public API; the .xaml stays linked.
+// Linux's members of the shared VideoPaneView (windows/src/EchoDiar.App/Views/VideoPaneView.xaml.cs, whose own are
+// Windows only), for Uno 7.0.65's libVLC MediaPlayer (spike 1.9 defects 2-7 and 10, spikes/decisions.md 1.9 "Open for
+// 6.3"). Same public API, one difference: Released is raised while Player still returns the player.
 // - One MediaPlayer for the whole process, never disposed: releasing a player crashes the process. Every pane attaches
 //   it; Close pauses it, clears its Source and detaches it (a detached player still playing opens its own window).
 // - No audio and no mute: Uno's libVLC instance is EchoDiar's, with no audio output at all (Shims/UnoMediaPlayer.cs);
@@ -38,16 +39,7 @@ using VlcPlayer = LibVLCSharp.Shared.MediaPlayer;
 
 namespace EchoDiar.App.Views;
 
-/// <summary>
-/// The conversation's screen recording (macOS VideoPaneView.swift): the picture of the silent shared
-/// <see cref="MediaPlayer"/> (the sound plays from the conversation's audio), aspect-fit, without transport controls. It
-/// does not play by itself: a click raises <see cref="PlayPauseRequested"/> and the playback controller drives
-/// <see cref="Player"/> (position, play, pause). A placeholder of the same card shows at once, its ring only after
-/// 150 ms; the picture once the video is open (<see cref="Ready"/>). "No screen recording at this point" covers it while
-/// <see cref="ShowsGap"/>. The file is checked and measured off the UI thread; <see cref="Close"/> lets it go (before the
-/// file is deleted).
-/// </summary>
-public sealed partial class VideoPaneView : UserControl
+public sealed partial class VideoPaneView
 {
     /// <summary>How long the placeholder shows without its ring: a ring shown for a frame or two reads as a flicker.</summary>
     private static readonly TimeSpan SpinnerDelay = TimeSpan.FromMilliseconds(150);

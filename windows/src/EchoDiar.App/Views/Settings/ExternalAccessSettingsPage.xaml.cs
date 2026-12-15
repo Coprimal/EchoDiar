@@ -71,12 +71,29 @@ public sealed partial class ExternalAccessSettingsPage : UserControl
         };
     }
 
+#if HAS_UNO
+    /// <summary>The AppImage file the app runs from, or null or empty.</summary>
+    private static string? AppImage => Environment.GetEnvironmentVariable("APPIMAGE");
+
+    /// <summary>The .deb's link to the MCP helper.</summary>
+    private const string DebHelperPath = "/usr/bin/echodiar-mcp";
+
+    /// <summary>
+    /// The MCP helper's command, the same after a restart: the AppImage file (with <c>--mcp</c>, see <see cref="Config"/>;
+    /// its <c>/tmp/.mount_*</c> folder changes at every launch), else the .deb's helper, else the one next to this binary.
+    /// </summary>
+    private static string HelperPath =>
+        !string.IsNullOrEmpty(AppImage) ? AppImage
+        : File.Exists(DebHelperPath) ? DebHelperPath
+        : Path.Combine(AppContext.BaseDirectory, "echodiar-mcp");
+#else
     /// <summary>
     /// The MCP helper's command: its App Execution Alias, as an absolute path a client can start without a shell (a
     /// client does not expand <c>%LOCALAPPDATA%</c>).
     /// </summary>
     private static string HelperPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "echodiar-mcp.exe");
+#endif
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
 
@@ -100,7 +117,14 @@ public sealed partial class ExternalAccessSettingsPage : UserControl
         }
     }
 
+#if HAS_UNO
+    /// <summary>
+    /// <c>{"mcpServers":{"echodiar":{"command":"&lt;helper&gt;"}}}</c>, indented; for an AppImage also
+    /// <c>"args":["--mcp"]</c> after the command.
+    /// </summary>
+#else
     /// <summary><c>{"mcpServers":{"echodiar":{"command":"&lt;helper&gt;"}}}</c>, indented (the writer escapes the path's backslashes).</summary>
+#endif
     private static string Config()
     {
         using var stream = new MemoryStream();
@@ -110,6 +134,15 @@ public sealed partial class ExternalAccessSettingsPage : UserControl
             writer.WriteStartObject("mcpServers");
             writer.WriteStartObject("echodiar");
             writer.WriteString("command", HelperPath);
+#if HAS_UNO
+            // The client runs the command without a shell, so the AppImage's argument is an entry of its own.
+            if (!string.IsNullOrEmpty(AppImage))
+            {
+                writer.WriteStartArray("args");
+                writer.WriteStringValue("--mcp");
+                writer.WriteEndArray();
+            }
+#endif
             writer.WriteEndObject();
             writer.WriteEndObject();
             writer.WriteEndObject();

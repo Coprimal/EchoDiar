@@ -79,6 +79,24 @@ public static class X11Windows
     }
 
     /// <summary>
+    /// Where a mapped window is, as a move and a resize before its next map (with <see cref="KeepPosition"/>) put it back:
+    /// the top-left of the window manager's visible frame (its title bar included, its shadow not:
+    /// <c>_NET_FRAME_EXTENTS</c>), which north-west gravity takes as the position, and the size of the client area. Uno's
+    /// <c>AppWindow.Position</c> and <c>Size</c> are those of the window manager's frame window, shadow included. Null when
+    /// the window is not mapped or is gone, or the X server can't be reached.
+    /// </summary>
+    public static RectInt32? PlacedFrame(nint window) =>
+        window == 0 ? null : X11.Run<RectInt32?>(display =>
+        {
+            if (!X11.Exists(display, window, out var mapped) || !mapped) return null;
+            if (X11Displays.ReadFrame(display, window) is not { } client) return null;
+            // left, right, top, bottom; unset without decorations
+            var extents = X11.GetLongs(display, window, X11.Atom(display, "_NET_FRAME_EXTENTS"), X11.XaCardinal);
+            var (left, top) = extents is [var l, _, var t, _] ? ((int)l, (int)t) : (0, 0);
+            return new RectInt32(client.X - left, client.Y - top, client.Width, client.Height);
+        }, null);
+
+    /// <summary>
     /// Sizes the window's client area (no title bar), as WinAppSDK's <c>AppWindow.ResizeClient</c>: Uno's
     /// <c>AppWindow.Resize</c> sizes the window manager's frame. The window manager applies it a moment later (the
     /// AppWindow's Size and Changed follow). False when the window is gone or the X server can't be reached.

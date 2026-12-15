@@ -13,6 +13,9 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage.Pickers;
 using Windows.UI.ViewManagement;
+#if HAS_UNO
+using LinuxPickers = Microsoft.Windows.Storage.Pickers;
+#endif
 
 namespace EchoDiar.App.Views;
 
@@ -82,6 +85,11 @@ public sealed partial class TitleBarToolbar : UserControl
     public TitleBarToolbar()
     {
         InitializeComponent();
+#if HAS_UNO
+        // Linux: the window has the system's title bar, so the title row is hidden and takes no space.
+        TitleBarGrid.Visibility = Visibility.Collapsed;
+        ((Grid)Content).RowDefinitions[0].Height = new GridLength(0);
+#endif
         SidebarButton.Click += (_, _) => _model?.ToggleSidebar();
         BackButton.Click += (_, _) => _model?.GoBack();
         SettingsButton.Click += (_, _) => ToggleSettings();
@@ -171,6 +179,15 @@ public sealed partial class TitleBarToolbar : UserControl
     internal async Task ImportAudioAsync()
     {
         if (_model is null || WindowHandle == 0) return;
+#if HAS_UNO
+        // Linux: Uno's picker makes one filter per extension, so a folder of wav files looks empty.
+        if (XamlRoot?.ContentIslandEnvironment is not { } environment) return;
+        var paths = await LinuxPickers.FileChooserPortal.OpenFilesAsync(environment.AppWindowId,
+            Loc.T("Import Audio…"), Loc.T("Audio"), AppViewModel.ImportExtensions,
+            LinuxPickers.FileSavePicker.Folder(LinuxPickers.PickerLocationId.MusicLibrary));
+        if (_model is null || paths.Length == 0) return;
+        _ = _model.ImportAudioAsync(paths.Where(AppViewModel.AcceptsImport));
+#else
         var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.MusicLibrary };
         foreach (var extension in AppViewModel.ImportExtensions) picker.FileTypeFilter.Add(extension);
         IReadOnlyList<global::Windows.Storage.StorageFile> files;
@@ -186,6 +203,7 @@ public sealed partial class TitleBarToolbar : UserControl
         }
         if (_model is null || files.Count == 0) return;
         _ = _model.ImportAudioAsync(files.Select(f => f.Path).Where(AppViewModel.AcceptsImport));
+#endif
     }
 
     /// <summary>The title row, the window's title bar (<c>MainWindow.SetTitleBar</c>): all of it drags the window.</summary>

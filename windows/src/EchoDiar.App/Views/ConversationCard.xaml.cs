@@ -57,6 +57,11 @@ public sealed partial class ConversationCard : UserControl
         ExportPdfItem.Click += OnExportPdf;
         ExportSrtItem.Click += OnExportSrt;
         ShareItem.Click += OnShare;
+#if HAS_UNO
+        // LINUX-PERMANENT: no WebView2 to make the PDF, and no share sheet.
+        ExportPdfItem.Visibility = Visibility.Collapsed;
+        ShareItem.Visibility = Visibility.Collapsed;
+#endif
         CardMenu.Opening += (_, _) =>
         {
             StopTranscriptionItem.Visibility = Shown(_model.CanStopTranscription(Conversation.Id));

@@ -79,6 +79,14 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
 
     private const int IndentDigits = 4;
     private const int MaxIndents = 256;
+#if HAS_UNO
+
+    /// <summary>
+    /// Linux: added to a bullet's left indent. Uno draws the "•" left of the paragraph's first line, so at the first level
+    /// it was clipped at the editor's edge (spike 1.6).
+    /// </summary>
+    private const float LinuxBulletInset = 6;
+#endif
 
     /// <summary>The caret and the look the typing format was last set for.</summary>
     private (int Caret, Look Look)? _typingFormat;
@@ -119,6 +127,9 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         LostFocus += (_, _) => Sync(NotesUndoKind.Typing);
         Paste += OnPaste;
         PreviewKeyDown += OnPreviewKeyDown;
+#if HAS_UNO
+        AddHandler(KeyDownEvent, new KeyEventHandler(OnEnterHandled), handledEventsToo: true);
+#endif
         PreviewKeyUp += (_, e) =>
         {
             if (e.Key == VirtualKey.Control) UpdateCursor();
@@ -444,7 +455,11 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         paragraph.ListType = MarkerType.Bullet;
         paragraph.ListStyle = MarkerStyle.Plain;
         paragraph.ListTab = tab;
+#if HAS_UNO
+        paragraph.SetIndents(-tab, indent + tab + LinuxBulletInset, 0);
+#else
         paragraph.SetIndents(-tab, indent + tab, 0);
+#endif
     }
 
     /// <summary>A block's own look, before its spans and markers.</summary>
@@ -654,7 +669,11 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
     {
         e.Handled = true;
         if (!e.DataView.Contains(StandardDataFormats.Text)) return;
+#if HAS_UNO
+        var at = Document.GetRangeFromPoint(DocumentPoint(e.GetPosition(this)), PointOptions.ClientCoordinates).StartPosition;
+#else
         var at = Document.GetRangeFromPoint(e.GetPosition(this), PointOptions.ClientCoordinates).StartPosition;
+#endif
         var deferral = e.GetDeferral();
         try
         {
@@ -748,6 +767,19 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         }
     }
 
+#if HAS_UNO
+    /// <summary>
+    /// Linux: Uno types the newline after KeyDown even when <see cref="OnPreviewKeyDown"/> handled the Enter, so one key
+    /// gave two; AcceptsReturn is off for the rest of that key (spike 1.6).
+    /// </summary>
+    private void OnEnterHandled(object sender, KeyRoutedEventArgs e)
+    {
+        if (!e.Handled || e.Key != VirtualKey.Enter || !AcceptsReturn) return;
+        AcceptsReturn = false;
+        DispatcherQueue.TryEnqueue(() => AcceptsReturn = true);
+    }
+
+#endif
     /// <summary>
     /// Applies <paramref name="command"/>'s edit as one undo step; without one, types <paramref name="fallback"/> over
     /// the selection as typing would. False when neither applies (the key keeps its default behaviour).
@@ -838,11 +870,20 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
     private Click? Target(Point point, bool control)
     {
         var parsed = _parsed!;
+#if HAS_UNO
+        point = DocumentPoint(point);
+#endif
         var position = Document.GetRangeFromPoint(point, PointOptions.ClientCoordinates).StartPosition;
         foreach (var index in (ReadOnlySpan<int>)[position, position - 1])
         {
             if (index < 0 || index >= parsed.Text.Length) continue;
+#if HAS_UNO
+            // Without these options Uno scrolls the range into view.
+            Document.GetRange(index, index + 1).GetRect(
+                PointOptions.ClientCoordinates | PointOptions.NoHorizontalScroll | PointOptions.NoVerticalScroll, out var rect, out _);
+#else
             Document.GetRange(index, index + 1).GetRect(PointOptions.ClientCoordinates, out var rect, out _);
+#endif
             if (!rect.Contains(point)) continue;
             if (parsed.TaskMarker(index) is { } box) return new Click.TaskBox(box);
             if (control && parsed.LinkUrl(index) is { } url) return new Click.WebLink(url);
@@ -851,6 +892,17 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         return null;
     }
 
+#if HAS_UNO
+    /// <summary>
+    /// Linux: <paramref name="point"/> (in the editor's coordinates) with the scroll offset added: Uno's client
+    /// coordinates include it, WinUI's do not (spike 1.6).
+    /// </summary>
+    private Point DocumentPoint(Point point) =>
+        GetTemplateChild("ContentElement") is ScrollViewer scroller
+            ? new Point(point.X + scroller.HorizontalOffset, point.Y + scroller.VerticalOffset)
+            : point;
+
+#endif
     /// <summary>Opens a web link of the notes (the parser gave it only for http(s) with a host and no user info).</summary>
     private static async Task OpenAsync(string url)
     {

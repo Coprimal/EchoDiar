@@ -67,6 +67,7 @@ public sealed partial class MainWindow : Window
 #if DEBUG
         TraceWindowEvents();
 #endif
+#if !HAS_UNO // Linux: the system's title bar, and RootGrid's solid background (XAML).
         // Standard Mica, else Desktop Acrylic; with neither, RootGrid keeps the theme's solid background (XAML).
         SystemBackdrop? backdrop = MicaController.IsSupported() ? new MicaBackdrop { Kind = MicaKind.Base }
             : DesktopAcrylicController.IsSupported() ? new DesktopAcrylicBackdrop()
@@ -92,6 +93,7 @@ public sealed partial class MainWindow : Window
 
         Toolbar.TitleBar.SizeChanged += OnTitleBarSizeChanged;
         Toolbar.TitleBar.LayoutUpdated += OnTitleBarLayoutUpdated;
+#endif
 
         Toolbar.Attach(_model);
         // Import Audio…'s file picker is owned by this window.
@@ -136,6 +138,7 @@ public sealed partial class MainWindow : Window
         _frames.ApplyBounds();
     }
 
+#if !HAS_UNO // Linux: the system draws the title bar.
     /// <summary>Windows switched Light and Dark: the caption buttons follow (the views follow through their ThemeResources).</summary>
     private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
@@ -163,6 +166,7 @@ public sealed partial class MainWindow : Window
         titleBar.ButtonInactiveForegroundColor = ThemeColor("TextFillColorDisabled", theme);
         StartupTrace.Write($"caption colours for {theme}: foreground {foreground}");
     }
+#endif
 
     /// <summary>
     /// <paramref name="key"/>'s colour in the theme dictionary of <paramref name="theme"/> (WinUI keeps Dark under
@@ -212,9 +216,11 @@ public sealed partial class MainWindow : Window
 #if DEBUG
         UntraceWindowEvents();
 #endif
+#if !HAS_UNO
         RootGrid.ActualThemeChanged -= OnActualThemeChanged;
         Toolbar.TitleBar.SizeChanged -= OnTitleBarSizeChanged;
         Toolbar.TitleBar.LayoutUpdated -= OnTitleBarLayoutUpdated;
+#endif
         if (_xamlRoot is not null) _xamlRoot.Changed -= OnXamlRootChanged;
         _model.PropertyChanged -= OnModelChanged;
         _searchTimer.Stop();
@@ -786,6 +792,7 @@ public sealed partial class MainWindow : Window
         _ => false,
     };
 
+#if !HAS_UNO // Linux: the system draws the title bar.
     private void OnTitleBarSizeChanged(object sender, SizeChangedEventArgs e) => UpdateCaptionInsets();
 
     private void OnTitleBarLayoutUpdated(object? sender, object e) => UpdateCaptionInsets();
@@ -814,6 +821,7 @@ public sealed partial class MainWindow : Window
         }
         Toolbar.SetCaptionInsets(titleBar.LeftInset / scale, titleBar.RightInset / scale);
     }
+#endif
 
 #if DEBUG
     private int _renderingTicks;

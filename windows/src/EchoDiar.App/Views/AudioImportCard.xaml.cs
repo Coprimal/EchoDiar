@@ -15,6 +15,16 @@ namespace EchoDiar.App.Views;
 public sealed partial class AudioImportCard : UserControl
 {
     private readonly AppViewModel _model;
+#if HAS_UNO
+
+    /// <summary>
+    /// Linux: the context menu and its items. Uno's x:Name members of them read null once <see cref="Update"/> has
+    /// detached the menu.
+    /// </summary>
+    private readonly MenuFlyout _cardMenu;
+    private readonly MenuFlyoutItem _cancelImportItem;
+    private readonly MenuFlyoutItem _removeItem;
+#endif
 
     /// <summary>The tooltips as last set: one set again while shown closes under the pointer.</summary>
     private string? _titleTip;
@@ -25,6 +35,11 @@ public sealed partial class AudioImportCard : UserControl
         _model = model;
         Item = item;
         InitializeComponent();
+#if HAS_UNO
+        _cardMenu = CardMenu;
+        _cancelImportItem = CancelImportItem;
+        _removeItem = RemoveItem;
+#endif
         CancelImportItem.Click += (_, _) => _model.RemoveAudioImport(Item.Id);
         RemoveItem.Click += (_, _) => _model.RemoveAudioImport(Item.Id);
         RemoveButton.Click += (_, _) => _model.RemoveAudioImport(Item.Id);
@@ -58,9 +73,15 @@ public sealed partial class AudioImportCard : UserControl
         }
 
         // Once imported its conversation is about to be listed: nothing to cancel.
+#if HAS_UNO
+        _cancelImportItem.Visibility = Shown(item.State is AudioImportState.Queued or AudioImportState.Importing);
+        _removeItem.Visibility = Shown(failed);
+        CardGrid.ContextFlyout = item.State == AudioImportState.Imported ? null : _cardMenu;
+#else
         CancelImportItem.Visibility = Shown(item.State is AudioImportState.Queued or AudioImportState.Importing);
         RemoveItem.Visibility = Shown(failed);
         CardGrid.ContextFlyout = item.State == AudioImportState.Imported ? null : CardMenu;
+#endif
     }
 
     /// <summary>A click opens it at once; its Remove button takes its own clicks.</summary>
