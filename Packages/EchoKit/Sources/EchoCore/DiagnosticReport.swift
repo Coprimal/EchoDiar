@@ -122,11 +122,11 @@ public enum DiagnosticReport {
         return URL(string: issuePrefix + encoded)!
     }
 
-    /// Fills `staging` with what the export zips, every text file redacted: `Logs/` = the `*.log*` files of
+    /// Fills `staging` with what the export zips, every text file redacted: `Logs/` = the `exportedLogs` files of
     /// `logsDirectory` (`redact`), `CrashReports/` = the 5 newest `EchoDiar*.ips` of `crashReportsDirectory` modified
     /// in the 30 days before `now` (`redactCrashReport`), and `system-info.txt`. Nothing else is copied (not the
-    /// `session.open` marker). A missing folder or an unreadable or non-UTF-8 file is skipped; only creating the
-    /// staging folders or writing a staged file throws.
+    /// `session.open` marker, nor Windows' `crash.log`, raw exception text). A missing folder or an unreadable or
+    /// non-UTF-8 file is skipped; only creating the staging folders or writing a staged file throws.
     public static func stage(
         logsDirectory: URL, crashReportsDirectory: URL?, systemInfo: SystemInfo, into staging: URL, now: Date,
         redactor: Redactor = .shared
@@ -225,12 +225,19 @@ public enum DiagnosticReport {
         return id
     }
 
-    /// `app.log`, `crash.log`, `app.log.1`, ...: a name ending in `.log` or `.log.<digits>`.
+    /// The only logs exported, the same list as the Windows port (macOS writes `app.log` only). An allowlist: the zip
+    /// goes into public issues, and a log holding raw exception text (`crash.log`, `startup.log`) can quote titles and
+    /// file names that the redactor does not recognize.
+    private static let exportedLogs = ["app.log", "url.log", "playback.log"]
+
+    /// One of `exportedLogs`, or one followed by `.<digits>` (`app.log.1`).
     private static func isLogName(_ name: String) -> Bool {
-        if name.hasSuffix(".log") { return true }
-        guard let range = name.range(of: ".log.", options: .backwards) else { return false }
-        let suffix = name[range.upperBound...]
-        return !suffix.isEmpty && suffix.allSatisfy(\.isASCIIDigit)
+        exportedLogs.contains { log in
+            if name == log { return true }
+            guard name.hasPrefix(log + ".") else { return false }
+            let suffix = name.dropFirst(log.count + 1)
+            return !suffix.isEmpty && suffix.allSatisfy(\.isASCIIDigit)
+        }
     }
 
     /// The regular files of `folder` with their modification dates; empty when it cannot be read.

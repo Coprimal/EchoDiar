@@ -246,7 +246,7 @@ echodiar --native-probe Z:\Downloads\EchoDiarQA\models
 
 The library lives at the real `%LOCALAPPDATA%\EchoDiar`, with the same layout and JSON as macOS `~/Library/Application Support/EchoDiar` (`settings.json`, `Conversations\`, `Models\`, `RAG\`, `GlobalChat\`, plus `Probes\` in Debug). [Package.appxmanifest](src/EchoDiar.App/Package.appxmanifest) excludes that one folder from file write virtualization (flexible virtualization: `virtualization:ExcludedDirectory` `$(KnownFolder:LocalAppData)\EchoDiar`, which needs `rescap:unvirtualizedResources`), so the library survives uninstalling the app and other processes (Explorer, the Recycle Bin) see the real files. Every other AppData and HKCU write stays virtualized and goes away at uninstall; `PackageManifestTests` guards this, since the Store justification of the capability names that folder only.
 
-`Logs\` under the data root holds `app.log`, the diagnostic log (Release builds too; past 2 MB it becomes `app.log.1`, then `app.log.2`), next to `crash.log`, `url.log` and `playback.log`. Settings > Diagnostics > Export logs zips them, redacted, with a system summary.
+`Logs\` under the data root holds `app.log`, the diagnostic log (Release builds too; past 2 MB it becomes `app.log.1`, then `app.log.2`), next to `crash.log`, `url.log` and `playback.log`. Settings > Diagnostics > Export logs zips them, redacted, with a system summary; not `crash.log`, whose raw exception text may quote titles and file names (`app.log` has each crash without it).
 
 ## Screen recording (Beta)
 

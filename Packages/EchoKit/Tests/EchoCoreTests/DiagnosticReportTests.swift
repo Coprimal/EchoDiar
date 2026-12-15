@@ -52,6 +52,9 @@ struct DiagnosticReportTests {
         let now = Date(timeIntervalSince1970: 1_797_000_000)
         try Self.write("line\n", to: logs, "app.log")
         try Self.write("older line\n", to: logs, "app.log.1")
+        try Self.write("received\n", to: logs, "url.log")
+        // Raw exception text: never exported.
+        for name in ["crash.log", "crash.log.1", "startup.log"] { try Self.write("raw message\n", to: logs, name) }
         try Self.write("2026-12-14T10:00:00.000+01:00", to: logs, "session.open")
         try Self.write("unrelated", to: logs, "notes.txt")
         for hours in 1...7 {
@@ -64,7 +67,7 @@ struct DiagnosticReportTests {
             logsDirectory: logs, crashReportsDirectory: crashes, systemInfo: Self.info(), into: staging, now: now,
             redactor: Redactor(home: "/Users/alex", library: "/Users/alex/Library/Application Support/EchoDiar"))
 
-        let expected = Set(["Logs/app.log", "Logs/app.log.1", "system-info.txt"])
+        let expected = Set(["Logs/app.log", "Logs/app.log.1", "Logs/url.log", "system-info.txt"])
             .union((1...5).map { "CrashReports/EchoDiar-\($0)h.ips" })
         #expect(Self.stagedFiles(staging) == expected)
     }

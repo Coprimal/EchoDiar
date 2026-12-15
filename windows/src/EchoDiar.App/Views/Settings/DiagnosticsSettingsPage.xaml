@@ -49,12 +49,12 @@
                             Grid.Column="1"
                             Content="{local:T Text='Copy'}"
                             IsEnabled="False" />
-                        <!-- MinHeight: the text's 23 lines (16 px each), so the card does not grow from empty when it loads. -->
+                        <!-- MinHeight: the text's 23 lines (14 px each), so the card does not grow from empty when it loads. -->
                         <TextBlock
                             x:Name="EnvironmentText"
                             Grid.Row="1"
                             Grid.ColumnSpan="2"
-                            MinHeight="368"
+                            MinHeight="322"
                             FontFamily="Cascadia Mono, Consolas"
                             IsTextSelectionEnabled="True"
                             Style="{StaticResource CaptionTextBlockStyle}"

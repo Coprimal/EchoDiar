@@ -183,7 +183,7 @@ public sealed partial class DiagnosticsSettingsPage : UserControl
         var staging = Path.Combine(Path.GetTempPath(), "EchoDiar-logs-" + Guid.NewGuid().ToString("N"));
         try
         {
-            // Windows has no .ips crash reports: crash.log is in the logs folder.
+            // Windows has no .ips crash reports; app.log has each crash (crash.log, raw exception text, is not exported).
             DiagnosticReport.Stage(App.Paths.Logs, null, info, staging, now);
             try
             {

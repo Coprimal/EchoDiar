@@ -76,7 +76,7 @@ public partial class App : Application
     /// <summary>
     /// An unhandled exception in <c>app.log</c> too, written before the app may end (nothing when logging is not
     /// configured): <see cref="AppLog.Describe"/> and the stack frames of the exception, then of its inner ones; never
-    /// the raw object, whose text quotes paths and response bodies (<c>crash.log</c> keeps it, redacted at export).
+    /// the raw object, whose text quotes paths and response bodies (<c>crash.log</c> keeps it, and is never exported).
     /// </summary>
     private static void LogCrash(string source, object? error)
     {

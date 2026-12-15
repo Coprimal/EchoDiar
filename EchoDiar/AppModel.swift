@@ -1217,7 +1217,8 @@ final class AppModel {
 
     func stopRecording() {
         guard isRecording else { return }
-        logRecordingStopped(elapsed: snapshot.elapsed)
+        // The engine's: `snapshot` is the last published one, so its `elapsed` is as old as the last state change.
+        logRecordingStopped(elapsed: engine.currentSnapshot().elapsed)
         Task.detached(priority: .userInitiated) { [engine] in
             engine.stop(reason: .user)
         }
@@ -1816,8 +1817,13 @@ final class AppModel {
             .map { DiagnosticReport.providerLabel($0, settings) } ?? "on-device"
         let model = cloud.map(\.model) ?? job.engineID ?? ""
         let modelLabel = model.isEmpty ? "default" : model
-        let audioDuration = conversations.first { $0.id == session.id }?.duration
+        // Right after a recording, `conversations` may not list it yet, or still with duration 0 (it follows
+        // `library.changes()`), and its `conversation.json` is not written: the audio file's length then.
+        let audioDuration = conversations.first { $0.id == session.id && $0.duration > 0 }?.duration
             ?? (try? Conversation.read(from: folder))?.duration
+            ?? ConversationFiles.audioURL(in: folder, fileName: session.audioFileName)
+                .flatMap { try? AVAudioFile(forReading: $0) }
+                .map { Double($0.length) / $0.fileFormat.sampleRate }
         AppLog.info("transcribe", "transcription started (engine \(engineLabel), model \(modelLabel), audio "
             + "\(audioDuration.map { String(format: "%.1f", $0) + " s" } ?? "unknown"))")
         let submitted = Date()

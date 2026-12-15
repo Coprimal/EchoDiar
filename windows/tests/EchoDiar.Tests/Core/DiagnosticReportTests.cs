@@ -31,8 +31,9 @@ public sealed class DiagnosticReportTests
             File.WriteAllText(Path.Combine(logs, "app.log"),
                 @"2026-12-14T10:31:02.417+01:00 ERROR [export] could not write C:\Users\Alex\Documents\Weekly sync with Anna.pdf" + "\n");
             File.WriteAllText(Path.Combine(logs, "app.log.1"), "older line from alex@example.com\n");
-            File.WriteAllText(Path.Combine(logs, "crash.log"),
-                @"2026-12-14T10:31:02.4170000+01:00 AppDomain.UnhandledException at C:\Users\Alex\Desktop\Weekly sync.docx" + "\n");
+            // Raw exception text, which the redactor cannot clean: never exported.
+            foreach (var name in new[] { "crash.log", "crash.log.1", "startup.log" })
+                File.WriteAllText(Path.Combine(logs, name), "System.IO.IOException: could not open Weekly sync.docx\n");
             File.WriteAllText(Path.Combine(logs, "url.log"),
                 "2026-12-14T10:31:02.4170000+01:00 received \"echodiar://open/ab12cd34?title=Weekly%20sync\" parsed: open ab12cd34\n");
             File.WriteAllText(Path.Combine(logs, "session.open"), "2026-12-14T09:00:00Z");
@@ -46,7 +47,7 @@ public sealed class DiagnosticReportTests
 
             using var archive = ZipFile.OpenRead(zip);
             Assert.Equal(
-                new[] { "Logs/app.log", "Logs/app.log.1", "Logs/crash.log", "Logs/url.log", "system-info.txt" },
+                new[] { "Logs/app.log", "Logs/app.log.1", "Logs/url.log", "system-info.txt" },
                 archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
             foreach (var entry in archive.Entries)
             {

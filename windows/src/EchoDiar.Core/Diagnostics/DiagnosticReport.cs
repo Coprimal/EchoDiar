@@ -130,12 +130,12 @@ public static class DiagnosticReport
 
     /// <summary>
     /// Fills <paramref name="staging"/> with what the export zips, every text file redacted: <c>Logs/</c> = the
-    /// <c>*.log</c> and <c>*.log.&lt;digits&gt;</c> files of <paramref name="logsDirectory"/> (<see cref="Redactor.Redact"/>;
-    /// on Windows also <c>crash.log</c>, <c>url.log</c>, <c>playback.log</c>), <c>CrashReports/</c> = the 5 newest
-    /// <c>EchoDiar*.ips</c> of <paramref name="crashReportsDirectory"/> modified in the 30 days before
-    /// <paramref name="now"/> (<see cref="Redactor.RedactCrashReport"/>; null on Windows, which has no <c>.ips</c>), and
-    /// <c>system-info.txt</c>. Nothing else is copied (not the <c>session.open</c> marker). A missing folder or an
-    /// unreadable or non-UTF-8 file is skipped; only creating the staging folders or writing a staged file throws.
+    /// <see cref="ExportedLogs"/> files of <paramref name="logsDirectory"/> (<see cref="Redactor.Redact"/>),
+    /// <c>CrashReports/</c> = the 5 newest <c>EchoDiar*.ips</c> of <paramref name="crashReportsDirectory"/> modified in
+    /// the 30 days before <paramref name="now"/> (<see cref="Redactor.RedactCrashReport"/>; null on Windows, which has no <c>.ips</c>), and
+    /// <c>system-info.txt</c>. Nothing else is copied (not the <c>session.open</c> marker, nor <c>crash.log</c>,
+    /// raw exception text: <c>app.log</c> has each crash in a safe form). A missing folder or an unreadable or non-UTF-8
+    /// file is skipped; only creating the staging folders or writing a staged file throws.
     /// <paramref name="redactor"/> null = <see cref="Redactor.Shared"/>.
     /// </summary>
     public static void Stage(string logsDirectory, string? crashReportsDirectory, SystemInfo systemInfo, string staging,
@@ -253,15 +253,21 @@ public static class DiagnosticReport
         return builder.ToString();
     }
 
-    /// <summary><c>app.log</c>, <c>crash.log</c>, <c>app.log.1</c>, ...: a name ending in <c>.log</c> or <c>.log.&lt;digits&gt;</c>.</summary>
-    private static bool IsLogName(string name)
+    /// <summary>
+    /// The only logs exported, the same list as macOS. An allowlist: the zip goes into public issues, and a log holding
+    /// raw exception text (<c>crash.log</c>, <c>startup.log</c>) can quote titles and file names that the redactor does
+    /// not recognize.
+    /// </summary>
+    private static readonly string[] ExportedLogs = ["app.log", "url.log", "playback.log"];
+
+    /// <summary>One of <see cref="ExportedLogs"/>, or one followed by <c>.&lt;digits&gt;</c> (<c>app.log.1</c>).</summary>
+    private static bool IsLogName(string name) => ExportedLogs.Any(log =>
     {
-        if (name.EndsWith(".log", StringComparison.Ordinal)) return true;
-        var dot = name.LastIndexOf(".log.", StringComparison.Ordinal);
-        if (dot < 0) return false;
-        var suffix = name.AsSpan(dot + ".log.".Length);
+        if (name == log) return true;
+        if (!name.StartsWith(log + ".", StringComparison.Ordinal)) return false;
+        var suffix = name.AsSpan(log.Length + 1);
         return !suffix.IsEmpty && !suffix.ContainsAnyExceptInRange('0', '9');
-    }
+    });
 
     /// <summary>
     /// The regular files of <paramref name="folder"/> with their last write times; hidden ones (a leading <c>.</c> or
