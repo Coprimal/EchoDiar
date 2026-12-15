@@ -5,6 +5,7 @@ using System.Globalization;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Transcribe;
@@ -620,7 +621,7 @@ public sealed partial class ConversationListView : UserControl
         }
         catch (Exception error)
         {
-            Debug.WriteLine($"EchoDiar: could not read the dropped files: {error.GetType().Name} 0x{error.HResult:X8}");
+            AppLog.Warning("import", $"could not read the dropped files: {error.GetType().Name} 0x{error.HResult:X8}");
             return;
         }
         finally

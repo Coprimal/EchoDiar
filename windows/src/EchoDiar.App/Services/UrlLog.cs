@@ -1,16 +1,18 @@
 using System.Globalization;
 using System.Text;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 
 namespace EchoDiar.App.Services;
 
 /// <summary>
 /// The <c>echodiar://</c> activations and what came of them, appended to <c>Logs\url.log</c> under the library root, one
-/// line per event: <c>&lt;ISO time&gt; received "&lt;URL as received&gt;" parsed: &lt;route&gt;|rejected</c>, then a line
+/// line per event: <c>&lt;ISO time&gt; received "&lt;redacted URL&gt;" parsed: &lt;route&gt;|rejected</c>, then a line
 /// for an outcome that drops the URL (no such conversation, recording commands off, launch failed). Always on, in
-/// Release too (unlike <c>StartupTrace</c>). Any web page can open such a URL, so the text is capped and its control
-/// characters escaped; past about 64 KB the file is renamed <c>url.log.1</c> (replacing the older one) and a new one
-/// starts. The line is stamped by the caller and written off its thread, in order. Never throws.
+/// Release too (unlike <c>StartupTrace</c>). Any web page can open such a URL, so the text is redacted
+/// (<see cref="Redactor"/>: no query, fragment or credentials), capped and its control characters escaped; past about
+/// 64 KB the file is renamed <c>url.log.1</c> (replacing the older one) and a new one starts. The line is stamped by the
+/// caller and written off its thread, in order. Never throws.
 /// </summary>
 internal static class UrlLog
 {
@@ -23,12 +25,16 @@ internal static class UrlLog
 
     public static string PathIn(string root) => Path.Combine(root, "Logs", "url.log");
 
-    /// <summary>An activation: <paramref name="text"/> as received (null when it could not be read) and its route, if any.</summary>
+    /// <summary>
+    /// An activation: <paramref name="text"/> as received (null when it could not be read), written redacted, and its
+    /// route, if any.
+    /// </summary>
     public static void Received(string root, string? text, AppUrl? url)
     {
         try
         {
-            var received = text is null ? "(no URL)" : $"\"{Escape(text)}\"";
+            // Redacted before the cap: a cut could split a registered secret so it no longer matches.
+            var received = text is null ? "(no URL)" : $"\"{Escape(Redactor.Shared.Redact(text))}\"";
             Write(root, $"received {received} {(url is null ? "rejected" : $"parsed: {Route(url)}")}");
         }
         catch

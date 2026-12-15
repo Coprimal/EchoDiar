@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using EchoDiar.App.Views;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Json;
 using EchoDiar.Core.Model;
 using Microsoft.UI;
@@ -149,7 +150,7 @@ internal static class ConversationExporter
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not list the share folders: {e.GetType().Name}");
+            AppLog.Warning("export", $"could not list the share folders: {AppLog.Describe(e)}");
             return;
         }
         foreach (var folder in folders) DeleteShare(folder);
@@ -164,7 +165,7 @@ internal static class ConversationExporter
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not delete a share folder: {e.GetType().Name}");
+            AppLog.Warning("export", $"could not delete a share folder: {AppLog.Describe(e)}");
         }
     }
 
@@ -218,7 +219,7 @@ internal static class ConversationExporter
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not read the checklist of {target.Folder}: {e.GetType().Name}");
+                    AppLog.Warning("export", $"could not read the checklist of \"{target.Folder}\": {AppLog.Describe(e)}");
                 }
             }
             var notes = notesAndMoments ? Conversation.ReadNotes(target.Folder) : "";
@@ -257,7 +258,7 @@ internal static class ConversationExporter
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: the save dialog failed: {e}");
+            AppLog.Error("export", $"the save dialog failed: {AppLog.Describe(e)}");
             return null;
         }
         if (string.IsNullOrEmpty(path)) return null;
@@ -350,11 +351,11 @@ internal static class ConversationExporter
                 settings.Orientation = CoreWebView2PrintOrientation.Portrait;
                 settings.ShouldPrintBackgrounds = true;
                 if (await WithinAsync(webView.PrintToPdfAsync(path, settings).AsTask(), processFailed.Task, PrintTimeout, "print")) return;
-                Debug.WriteLine("EchoDiar: PrintToPdfAsync reported a failure; showing the print dialog");
+                AppLog.Warning("export", "PrintToPdfAsync reported a failure; showing the print dialog");
             }
             catch (Exception e) when (e is not WebViewFailedException)
             {
-                Debug.WriteLine($"EchoDiar: PrintToPdfAsync failed, showing the print dialog: {e}");
+                AppLog.Warning("export", $"PrintToPdfAsync failed, showing the print dialog: {AppLog.Describe(e)}");
             }
             // A print that failed because the process died ends with the error, not a dialog on a dead WebView.
             if (processFailed.Task.IsCompleted) await processFailed.Task;
@@ -409,7 +410,7 @@ internal static class ConversationExporter
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not close a print WebView: {e.GetType().Name}");
+            AppLog.Warning("export", $"could not close a print WebView: {e.GetType().Name}");
         }
     }
 
@@ -477,7 +478,7 @@ internal static class ConversationExporter
 
     private static Task FailAsync(Target target, Exception error, string what)
     {
-        Debug.WriteLine($"EchoDiar: conversation {what} failed: {error}");
+        AppLog.Error("export", $"conversation {what} failed: {AppLog.Describe(error)}");
         return ShowAsync(target, Loc.T("Could not export the conversation."));
     }
 
@@ -489,7 +490,7 @@ internal static class ConversationExporter
     {
         if (target.Root.Content is not { } content || Find<TitleBarToolbar>(content) is not { } toolbar)
         {
-            Debug.WriteLine($"EchoDiar: no window to show \"{message}\"");
+            AppLog.Warning("export", $"no window to show \"{message}\"");
             return;
         }
         var dialog = new ContentDialog
@@ -500,7 +501,7 @@ internal static class ConversationExporter
             CloseButtonText = Loc.T("OK"),
             DefaultButton = ContentDialogButton.Close,
         };
-        if (!await toolbar.ShowDialogAsync(dialog)) Debug.WriteLine($"EchoDiar: another dialog is open; not shown: \"{message}\"");
+        if (!await toolbar.ShowDialogAsync(dialog)) AppLog.Warning("export", $"another dialog is open; not shown: \"{message}\"");
     }
 
     /// <summary>The first <typeparamref name="T"/> in <paramref name="element"/>'s visual tree, breadth first.</summary>

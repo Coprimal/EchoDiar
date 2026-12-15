@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using EchoDiar.App.ViewModels;
 using EchoDiar.App.Views;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Windowing;
 using Microsoft.UI;
@@ -91,7 +92,7 @@ internal sealed class FloatingPillController : IDisposable
             catch (Exception e)
             {
                 // The main window is closing and may refuse calls; the handler checks _disposed anyway.
-                Debug.WriteLine($"EchoDiar: could not detach from the main window: {e.Message}");
+                AppLog.Warning("app", $"could not detach from the main window: {AppLog.Describe(e)}");
             }
             if (_saveTimer.IsRunning)
             {
@@ -110,7 +111,7 @@ internal sealed class FloatingPillController : IDisposable
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not close the pill: {e}");
+                AppLog.Warning("app", $"could not close the pill: {AppLog.Describe(e)}");
             }
         }
     }
@@ -184,7 +185,7 @@ internal sealed class FloatingPillController : IDisposable
             presenter.IsResizable = false;
         }
         _hwnd = Win32Interop.GetWindowFromWindowId(appWindow.Id);
-        if (!PillWindowStyle.Apply(_hwnd)) Debug.WriteLine("EchoDiar: the pill's window style was not fully applied.");
+        if (!PillWindowStyle.Apply(_hwnd)) AppLog.Warning("app", "the pill's window style was not fully applied.");
         appWindow.Changed += OnAppWindowChanged;
         appWindow.Closing += OnClosing;
         window.Closed += OnWindowClosed;
@@ -223,7 +224,7 @@ internal sealed class FloatingPillController : IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not let go of the pill's window: {e.Message}");
+            AppLog.Warning("app", $"could not let go of the pill's window: {AppLog.Describe(e)}");
         }
         _appWindow = null;
     }
@@ -259,7 +260,7 @@ internal sealed class FloatingPillController : IDisposable
                 : shown
                     ? "The pill shows in screen captures, as set."
                     : "The pill is left out of screen captures again.";
-            Debug.WriteLine($"EchoDiar: {message}");
+            if (refused) AppLog.Warning("app", message); else Debug.WriteLine($"EchoDiar: {message}");
             StartupTrace.Write(message);
         }
         return !refused;
@@ -388,7 +389,7 @@ internal sealed class FloatingPillController : IDisposable
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not follow the meeting window: {e}");
+                AppLog.Warning("app", $"could not follow the meeting window: {AppLog.Describe(e)}");
             }
         }
         if (wasFollowing && _follower is null)
@@ -417,7 +418,7 @@ internal sealed class FloatingPillController : IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not place the pill by the meeting window: {e}");
+            AppLog.Warning("app", $"could not place the pill by the meeting window: {AppLog.Describe(e)}");
         }
     }
 }

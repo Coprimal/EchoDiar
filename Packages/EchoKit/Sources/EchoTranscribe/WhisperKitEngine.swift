@@ -307,7 +307,8 @@ public struct WhisperKitEngine: TranscriptionEngine {
             else { throw CocoaError(.fileNoSuchFile) }
             return VadManager(config: .default, vadModel: try MLModel(contentsOf: url, configuration: configuration))
         } catch {
-            NSLog("EchoDiar: Silero VAD failed to load, transcribing without it: %@", String(describing: error))
+            AppLog.warning(
+                "transcribe", "Silero VAD failed to load, transcribing without it: \(AppLog.describe(error))")
             return nil
         }
     }

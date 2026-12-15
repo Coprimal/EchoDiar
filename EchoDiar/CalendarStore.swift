@@ -50,7 +50,7 @@ final class CalendarStore {
         do {
             return try await store.requestFullAccessToEvents()
         } catch {
-            NSLog("EchoDiar: calendar access request failed: \(error)")
+            AppLog.error("calendar", "calendar access request failed: \(AppLog.describe(error))")
             return false
         }
     }
@@ -127,7 +127,8 @@ final class CalendarStore {
             do {
                 return try make(on: local)
             } catch {
-                NSLog("EchoDiar: creating the calendar on the local source failed: \(error)")
+                AppLog.warning("calendar", "creating the calendar on the local source failed: "
+                    + "\(AppLog.describe(error))")
             }
         }
         guard let source = store.defaultCalendarForNewEvents?.source else { throw CalendarStoreError.noWritableSource }

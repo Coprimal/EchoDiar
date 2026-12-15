@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using EchoDiar.Core.Diagnostics;
 using SherpaOnnx;
 
 namespace EchoDiar.Transcribe.Engines;
@@ -72,7 +73,7 @@ internal sealed class SpeechGate : IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: Silero VAD failed to load, transcribing without it: {e}");
+            AppLog.Warning("transcribe", $"Silero VAD failed to load, transcribing without it: {AppLog.Describe(e)}");
             return null;
         }
     }

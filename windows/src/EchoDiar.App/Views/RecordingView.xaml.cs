@@ -4,6 +4,7 @@ using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Screen;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.SystemServices;
@@ -764,7 +765,7 @@ public sealed partial class RecordingView : UserControl
         dialog.PrimaryButtonClick += (_, _) => sent = true;
         if (!await show(dialog))
         {
-            System.Diagnostics.Debug.WriteLine("EchoDiar: could not show the live realtime consent: another dialog is open");
+            AppLog.Warning("transcribe", "could not show the live realtime consent: another dialog is open");
             return;
         }
         if (sent && !_model.IsClosing) _model.StartLiveRealtimeNow(offer);

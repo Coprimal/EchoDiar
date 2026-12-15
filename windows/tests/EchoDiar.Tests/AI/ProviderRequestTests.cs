@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using EchoDiar.AI;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 
 namespace EchoDiar.Tests.AI;
@@ -14,6 +15,17 @@ public sealed class ProviderRequestTests
 
     private static readonly LLMMessage[] Messages =
         [new(LLMRole.System, "Summarize the meeting."), new(LLMRole.User, Transcript)];
+
+    // app.log goes into public issues: a provider's error body (which can echo the question) never reaches it, also
+    // when the exception is wrapped (AggregateException's message quotes its inner ones).
+    [Fact]
+    public void ProviderErrorsLogNoBody()
+    {
+        var error = LLMException.HttpStatus(500, "secret body text");
+        Assert.Equal("LLMException: HTTP 500", AppLog.Describe(error));
+        Assert.Equal("LLMException: HTTP 500", AppLog.Describe(new AggregateException(error)));
+        Assert.Equal("LLMException: provider error", AppLog.Describe(LLMException.Provider("secret message")));
+    }
 
     [Fact]
     public async Task OpenAICompatibleRequestUsesBearerAndKeepsTranscriptInUserMessage()

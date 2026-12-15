@@ -2,6 +2,7 @@ using System.Diagnostics;
 using EchoDiar.App.Services;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
 using EchoDiar.Platform.SystemServices;
@@ -181,7 +182,7 @@ public sealed partial class AppViewModel
         catch (Exception e)
         {
             // The app runs on without lock and sleep events.
-            Debug.WriteLine($"EchoDiar: could not listen to system events: {e}");
+            AppLog.Error("recording", $"could not listen to system events: {AppLog.Describe(e)}");
         }
         var detector = new MeetingDetector();
 #if DEBUG
@@ -212,7 +213,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not stop meeting detection: {e}");
+            AppLog.Warning("recording", $"could not stop meeting detection: {AppLog.Describe(e)}");
         }
         _meetingDetector = null;
         _detectorRunning = false;
@@ -222,7 +223,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not stop the system events: {e}");
+            AppLog.Warning("recording", $"could not stop the system events: {AppLog.Describe(e)}");
         }
         _systemEvents = null;
     }
@@ -240,7 +241,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not {(wanted ? "start" : "stop")} meeting detection: {e}");
+            AppLog.Error("recording", $"could not {(wanted ? "start" : "stop")} meeting detection: {AppLog.Describe(e)}");
             return;
         }
         _detectorRunning = wanted;
@@ -313,7 +314,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the browser's window title: {e.GetType().Name}");
+            AppLog.Warning("recording", $"could not read the browser's window title: {e.GetType().Name}");
             return;
         }
         var match = new WebMeetingMatch(meeting, service.Value, strict);
@@ -424,7 +425,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not watch the source's audio activity: {e}");
+                AppLog.Warning("recording", $"could not watch the source's audio activity: {AppLog.Describe(e)}");
             }
         }
         _endWatch = watch;
@@ -446,7 +447,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not watch the source's exit: {e}");
+            AppLog.Warning("recording", $"could not watch the source's exit: {AppLog.Describe(e)}");
             return;
         }
         Post(() => RecordEnd(new MeetingEndMonitor.Input.SourceExited(), generation));
@@ -467,7 +468,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not stop the activity watch: {e}");
+                AppLog.Warning("recording", $"could not stop the activity watch: {AppLog.Describe(e)}");
             }
         }
         _autoStartNoticeTimer?.Stop();
@@ -515,7 +516,7 @@ public sealed partial class AppViewModel
                 break;
             case MeetingEndMonitor.Decision.StopNow stop:
                 StartupTrace.Write($"recording stopped: {stop.Reason}");
-                Debug.WriteLine($"EchoDiar: recording stopped: {stop.Reason}");
+                AppLog.Info("recording", $"recording stopped: {stop.Reason}");
                 EndEndWatch();
                 if (stop.Reason == MeetingEndMonitor.Reason.SystemSleep) StopNowForSleep();
                 else _ = StopRecordingAsync();
@@ -591,6 +592,9 @@ public sealed partial class AppViewModel
     /// <summary>The engine stops on this thread, so its audio file is finished before the system sleeps.</summary>
     private void StopNowForSleep()
     {
+        var snapshot = _services.Engine.CurrentSnapshot();
+        if (snapshot.State != RecordingEngine.State.Idle)
+            AppLog.Info("recording", $"recording stopped ({LogSeconds(snapshot.Elapsed)} s)");
         try
         {
             // A title edit still waiting for its delay is written first (small file writes, off this thread).
@@ -601,7 +605,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not stop recording before sleep: {e}");
+            AppLog.Error("recording", $"could not stop recording before sleep: {AppLog.Describe(e)}");
         }
     }
 

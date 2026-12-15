@@ -200,7 +200,7 @@ extension AppModel {
                 result = gated ? try await modelGate.withExclusiveModel(owner: .embedder, work) : try await work()
             } catch {
                 guard !Task.isCancelled else { return }
-                NSLog("EchoDiar: indexing failed to load the embedder: \(error)")
+                AppLog.error("library", "indexing failed to load the embedder: \(AppLog.describe(error))")
                 ragStatus.message = String(localized: "Indexing stopped: \(error.localizedDescription)")
                 return
             }
@@ -230,7 +230,8 @@ extension AppModel {
                     try await libraryIndex.index(conversation, transcript: transcript, summary: summary, embedder: embedder)
                 } catch {
                     guard !Task.isCancelled else { return (handled, true) }
-                    NSLog("EchoDiar: indexing failed for \(folder.lastPathComponent): \(error)")
+                    AppLog.error(
+                        "library", "indexing failed for \(folder.lastPathComponent): \(AppLog.describe(error))")
                     ragStatus.message = String(
                         localized: "Indexing stopped at \"\(conversation.title)\": \(error.localizedDescription)")
                     return (handled, true)
@@ -348,7 +349,7 @@ extension AppModel {
             return embedder is APITextEmbedder
                 ? try await work() : try await modelGate.withExclusiveModel(owner: .embedder, work)
         } catch {
-            if !Task.isCancelled { NSLog("EchoDiar: could not embed the question: \(error)") }
+            if !Task.isCancelled { AppLog.error("ai", "could not embed the question: \(AppLog.describe(error))") }
             return nil
         }
     }

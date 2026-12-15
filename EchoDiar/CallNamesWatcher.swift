@@ -188,7 +188,7 @@ final class CallNamesWatcher: @unchecked Sendable {
 
     private func begin() {
         guard !finished else { return }
-        NSLog("EchoDiar: call names: watching \(target.label)")
+        AppLog.info("recording", "call names: watching \(target.label)")
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + Self.interval, repeating: Self.interval, leeway: .milliseconds(50))
         timer.setEventHandler { [weak self] in self?.tick() }
@@ -205,7 +205,7 @@ final class CallNamesWatcher: @unchecked Sendable {
         turnOffAccessibility()
         if let terminateObserver { NotificationCenter.default.removeObserver(terminateObserver) }
         terminateObserver = nil
-        NSLog("EchoDiar: call names: stopped watching \(target.label)")
+        AppLog.info("recording", "call names: stopped watching \(target.label)")
     }
 
     private func tick() {
@@ -257,8 +257,7 @@ final class CallNamesWatcher: @unchecked Sendable {
         } catch {
             if !loggedSaveFailure {
                 loggedSaveFailure = true
-                let error = error as NSError
-                NSLog("EchoDiar: call names: could not save (\(error.domain) \(error.code))")
+                AppLog.error("recording", "call names: could not save: \(AppLog.describe(error))")
             }
         }
     }
@@ -313,7 +312,7 @@ final class CallNamesWatcher: @unchecked Sendable {
     private func failed<T>(_ reason: String) -> T? {
         if !loggedReadFailure {
             loggedReadFailure = true
-            NSLog("EchoDiar: call names: \(target.label) read failed: \(reason)")
+            AppLog.warning("recording", "call names: \(target.label) read failed: \(reason)")
         }
         return nil
     }

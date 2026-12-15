@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CommunityToolkit.WinUI.Controls;
 using EchoDiar.App.Services;
+using EchoDiar.Core.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -117,7 +118,7 @@ public sealed partial class AcknowledgementsSettingsPage : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read {NoticesPath}: {e}");
+            AppLog.Warning("app", $"could not read the third-party notices: {AppLog.Describe(e)}");
             return sections;
         }
         foreach (var block in text.Split(new string('=', 80) + "\n").Skip(1))
@@ -138,7 +139,7 @@ public sealed partial class AcknowledgementsSettingsPage : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not open {NoticesPath}: {e}");
+            AppLog.Warning("app", $"could not open the third-party notices: {AppLog.Describe(e)}");
         }
     }
 }

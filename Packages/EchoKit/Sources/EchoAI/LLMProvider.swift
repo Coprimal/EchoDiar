@@ -133,7 +133,7 @@ extension LocalLLMProvider {
     }
 }
 
-public enum LLMError: Error, LocalizedError {
+public enum LLMError: Error, LocalizedError, LogSafeError {
     case invalidBaseURL(String)
     case httpStatus(Int, String)
     case provider(String)
@@ -143,6 +143,15 @@ public enum LLMError: Error, LocalizedError {
         case .invalidBaseURL(let url): "\"\(url)\" is not a valid http(s) base URL."
         case .httpStatus(let code, let body): body.isEmpty ? "HTTP \(code)." : "HTTP \(code): \(body)"
         case .provider(let message): message
+        }
+    }
+
+    /// The body or message can echo the request (a question, a title): app.log gets the case only, as on Windows.
+    public var logDescription: String {
+        switch self {
+        case .invalidBaseURL: "invalid base URL"
+        case .httpStatus(let code, _): "HTTP \(code)"
+        case .provider: "provider error"
         }
     }
 }

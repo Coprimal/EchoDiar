@@ -2,6 +2,7 @@ using System.Diagnostics;
 using EchoDiar.AI.Cloud;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 
@@ -768,7 +769,7 @@ public sealed class TranscriptionPipeline(
                         catch (Exception e)
                         {
                             // The type only: a provider message can carry the request or response body.
-                            Debug.WriteLine($"EchoDiar: cloud diarization ({cloudDiarizer.Name}) failed: {e.GetType().Name}");
+                            AppLog.Warning("transcribe", $"cloud diarization ({cloudDiarizer.EngineID}) failed: {e.GetType().Name}");
                         }
                         if (turns.Count == 0) notes.Add(Transcript.CloudDiarizationFailedNote);
                     }

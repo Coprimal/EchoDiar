@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Windows.ApplicationModel;
 using Windows.Management.Deployment;
@@ -261,7 +262,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         {
             // Before the update starts: Windows relaunches an app it closed for an update only when it was registered.
             var registered = RegisterApplicationRestart(null, RestartOnUpdateOnly);
-            if (registered != 0) Debug.WriteLine($"EchoDiar: RegisterApplicationRestart failed (0x{registered:X8}).");
+            if (registered != 0) AppLog.Warning("update", $"RegisterApplicationRestart failed (0x{registered:X8}).");
             // Created on the UI thread, so its reports come back to it.
             var progress = new Progress<DeploymentProgress>(p =>
             {
@@ -283,7 +284,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: update failed: {e.GetType().Name} 0x{e.HResult:X8}");
+            AppLog.Error("update", $"update failed: {AppLog.Describe(e)} (0x{e.HResult:X8})");
             failure = Reason(e);
         }
         finally
@@ -346,20 +347,25 @@ internal sealed partial class Updater : ObservableObject, IDisposable
                     Post(() => Checked(available: true, token));
                     return new UpdateReport(UpdateReportKind.Available);
                 case PackageUpdateAvailability.NoUpdates:
+                    AppLog.Info("update", "update check: no update found");
                     Post(() => Checked(available: false, token));
                     return new UpdateReport(UpdateReportKind.UpToDate);
                 default:
-                    Debug.WriteLine($"EchoDiar: update check: {result.Availability} 0x{result.ExtendedError?.HResult ?? 0:X8}");
+                    AppLog.Error("update", result.ExtendedError is { } failure
+                        ? $"update check failed: {AppLog.Describe(failure)} (0x{failure.HResult:X8})"
+                        : $"update check failed: {result.Availability}");
                     return new UpdateReport(UpdateReportKind.CheckFailed, result.ExtendedError is { } error ? Reason(error) : null);
             }
         }
         catch (OperationCanceledException)
         {
+            // Offline mode (on purpose) or the quit: not a failure.
+            AppLog.Info("update", "update check cancelled");
             throw;
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: update check failed: {e.GetType().Name} 0x{e.HResult:X8}");
+            AppLog.Error("update", $"update check failed: {AppLog.Describe(e)} (0x{e.HResult:X8})");
             return new UpdateReport(UpdateReportKind.CheckFailed, Reason(e));
         }
         finally
@@ -387,7 +393,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not save the last update check: {e.GetType().Name}");
+            AppLog.Warning("update", $"could not save the last update check: {AppLog.Describe(e)}");
         }
     }
 
@@ -427,9 +433,10 @@ internal sealed partial class Updater : ObservableObject, IDisposable
             });
             if (available is not { } found)
             {
-                Debug.WriteLine("EchoDiar: Store update check: no window yet.");
+                AppLog.Error("update", "Store update check failed: no window yet");
                 return new UpdateReport(UpdateReportKind.CheckFailed);
             }
+            if (!found) AppLog.Info("update", "update check: no update found");
             Post(() => Checked(available: found, token));
             return new UpdateReport(found ? UpdateReportKind.Available : UpdateReportKind.UpToDate);
         }
@@ -439,7 +446,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: Store update check failed: {e.GetType().Name} 0x{e.HResult:X8}");
+            AppLog.Error("update", $"Store update check failed: {AppLog.Describe(e)} (0x{e.HResult:X8})");
             return new UpdateReport(UpdateReportKind.CheckFailed);
         }
     }
@@ -462,10 +469,10 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         {
             // Before the update starts: Windows relaunches an app it closed for an update only when it was registered.
             var registered = RegisterApplicationRestart(null, RestartOnUpdateOnly);
-            if (registered != 0) Debug.WriteLine($"EchoDiar: RegisterApplicationRestart failed (0x{registered:X8}).");
+            if (registered != 0) AppLog.Warning("update", $"RegisterApplicationRestart failed (0x{registered:X8}).");
             if (StoreContextForWindow() is not { } context || _storeUpdates is not { Count: > 0 } updates)
             {
-                Debug.WriteLine("EchoDiar: Store update: no window or nothing found to install.");
+                AppLog.Error("update", "Store update: no window or nothing found to install.");
                 failed = true;
                 return;
             }
@@ -484,7 +491,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
                 case StorePackageUpdateState.Canceled:
                     break;
                 default:
-                    Debug.WriteLine($"EchoDiar: Store update failed: {result.OverallState}");
+                    AppLog.Error("update", $"Store update failed: {result.OverallState}");
                     failed = true;
                     break;
             }
@@ -496,7 +503,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: Store update failed: {e.GetType().Name} 0x{e.HResult:X8}");
+            AppLog.Error("update", $"Store update failed: {AppLog.Describe(e)} (0x{e.HResult:X8})");
             failed = true;
         }
         finally
@@ -519,7 +526,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not open the Store context: {e.GetType().Name} 0x{e.HResult:X8}");
+            AppLog.Error("update", $"could not open the Store context: {AppLog.Describe(e)} (0x{e.HResult:X8})");
         }
         return _storeContext;
     }

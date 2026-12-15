@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Platform.Screen;
 using EchoDiar.Platform.SystemServices;
 using Microsoft.UI.Xaml;
@@ -52,7 +53,7 @@ public sealed partial class VideoExportDialog : ContentDialog
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"EchoDiar: could not reveal {path}: {ex}");
+                AppLog.Error("export", $"could not reveal the exported video: {ex.GetType().Name} 0x{ex.HResult:X8}");
             }
         };
         // Cancel, Done, Close or Esc: an export still running stops and removes its file.
@@ -139,7 +140,7 @@ public sealed partial class VideoExportDialog : ContentDialog
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: the save dialog failed: {e}");
+            AppLog.Error("export", $"the save dialog failed: {AppLog.Describe(e)}");
             return;
         }
         if (path is null || _phase != Phase.Choosing || _cancel.IsCancellationRequested) return;
@@ -171,7 +172,7 @@ public sealed partial class VideoExportDialog : ContentDialog
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: video export failed: {e}");
+            AppLog.Error("export", $"video export failed: {AppLog.Describe(e)}");
             if (!_cancel.IsCancellationRequested) Fail();
             return;
         }

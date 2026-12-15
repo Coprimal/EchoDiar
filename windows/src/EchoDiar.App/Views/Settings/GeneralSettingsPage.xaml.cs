@@ -4,6 +4,7 @@ using System.Globalization;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -171,7 +172,7 @@ public sealed partial class GeneralSettingsPage : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not set the app language: {e}");
+            AppLog.Error("app", $"could not set the app language: {AppLog.Describe(e)}");
             return;
         }
         RefreshRelaunch();
@@ -186,7 +187,7 @@ public sealed partial class GeneralSettingsPage : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the app language: {e}");
+            AppLog.Warning("app", $"could not read the app language: {AppLog.Describe(e)}");
             return null;
         }
     }
@@ -263,7 +264,7 @@ public sealed partial class GeneralSettingsPage : UserControl
         }
         catch (Exception e)
         {
-            System.Diagnostics.Debug.WriteLine($"EchoDiar: could not copy the consent message: {e}");
+            AppLog.Warning("app", $"could not copy the consent message: {AppLog.Describe(e)}");
             return false;
         }
     }

@@ -4,6 +4,7 @@ using EchoDiar.AI.Cloud;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Calendar;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -75,9 +76,13 @@ internal sealed class AppServices : IDisposable
         // Route changes in Logs\startup.log; Release builds leave both null and format nothing.
         _routes.Log = message => StartupTrace.Write(message);
         Engine.Log = message => StartupTrace.Write(message);
-        Calendar = new AppointmentCalendarStore(message => StartupTrace.Write(message));
+        Calendar = new AppointmentCalendarStore(message =>
+        {
+            StartupTrace.Write(message);
+            AppLog.Warning("calendar", message);
+        });
 #else
-        Calendar = new AppointmentCalendarStore(message => Debug.WriteLine(message));
+        Calendar = new AppointmentCalendarStore(message => AppLog.Warning("calendar", message));
 #endif
     }
 
@@ -107,9 +112,10 @@ internal sealed class AppServices : IDisposable
 
     /// <summary>
     /// The provider API keys, in Credential Manager only (never in settings.json). Every call reads or writes the
-    /// credential store: call it off the UI thread. A provider has a key when <c>ApiKey(id) is not null</c>.
+    /// credential store: call it off the UI thread. A provider has a key when <c>ApiKey(id) is not null</c>. Every key
+    /// read or saved joins the diagnostic log's redactor.
     /// </summary>
-    public ISecretStore Secrets { get; } = new CredentialStore();
+    public ISecretStore Secrets { get; } = new RedactingSecretStore(new CredentialStore());
 
     /// <summary>Summaries and questions (Phase 24.3), in <see cref="Gate"/> with transcription: one heavy model at a time.</summary>
     public AIService AI { get; }
@@ -210,7 +216,7 @@ internal sealed class AppServices : IDisposable
                 catch (Exception e)
                 {
                     // As macOS's try?: no key.
-                    Debug.WriteLine($"EchoDiar: could not read the key of {providerId}: {e.GetType().Name}");
+                    AppLog.Warning("ai", $"could not read the key of {providerId}: {e.GetType().Name}");
                 }
             }
             // As MakeProvider: sent without a key, a preset only answers HTTP 401.
@@ -254,7 +260,7 @@ internal sealed class AppServices : IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the key of {id}: {e.GetType().Name}");
+            AppLog.Warning("ai", $"could not read the key of {id}: {e.GetType().Name}");
             return false;
         }
     }
@@ -276,7 +282,7 @@ internal sealed class AppServices : IDisposable
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not read the key of {config.Id}: {e.GetType().Name}");
+                AppLog.Warning("transcribe", $"could not read the key of {config.Id}: {e.GetType().Name}");
             }
         }
         return new CloudEngine(

@@ -990,6 +990,10 @@
     <value>无法导出对话。</value>
     <comment>Could not export the conversation.</comment>
   </data>
+  <data name="CouldNotExportTheLogs" xml:space="preserve">
+    <value>无法导出日志。</value>
+    <comment>Could not export the logs.</comment>
+  </data>
   <data name="CouldNotInstallTheUpdate" xml:space="preserve">
     <value>无法安装更新</value>
     <comment>Could not install the update</comment>
@@ -1273,6 +1277,10 @@
   <data name="Detected" xml:space="preserve">
     <value>已检测到：{0}</value>
     <comment>Detected: %@</comment>
+  </data>
+  <data name="Diagnostics" xml:space="preserve">
+    <value>诊断</value>
+    <comment>Diagnostics</comment>
   </data>
   <data name="Diarization" xml:space="preserve">
     <value>说话人分离</value>
@@ -1586,6 +1594,10 @@
     <value>每页条目数</value>
     <comment>Entries per page</comment>
   </data>
+  <data name="Environment" xml:space="preserve">
+    <value>环境</value>
+    <comment>Environment</comment>
+  </data>
   <data name="EveryLicenseAboveInOneTextFile" xml:space="preserve">
     <value>上述所有许可证，汇总在一个文本文件中。</value>
     <comment>Every license above in one text file.</comment>
@@ -1609,6 +1621,10 @@
   <data name="Export" xml:space="preserve">
     <value>导出</value>
     <comment>Export</comment>
+  </data>
+  <data name="ExportLogs" xml:space="preserve">
+    <value>导出日志…</value>
+    <comment>Export logs…</comment>
   </data>
   <data name="ExportVideo" xml:space="preserve">
     <value>导出视频</value>
@@ -2309,6 +2325,10 @@
   <data name="LocalLanguageAndEmbeddingModels" xml:space="preserve">
     <value>本地语言模型和嵌入模型</value>
     <comment>Local language and embedding models</comment>
+  </data>
+  <data name="LogsStayOnThisComputerTheyNeverIncludeYourRecordingsTranscri" xml:space="preserve">
+    <value>日志会保留在这台电脑上，从不包含你的录音、转写文本、标题或 API 密钥。将 zip 文件附加到公开的问题报告之前，请先查看其内容。</value>
+    <comment>Logs stay on this computer. They never include your recordings, transcripts, titles or API keys. Look at the zip before you attach it to a public issue.</comment>
   </data>
   <data name="LookingFor" xml:space="preserve">
     <value>正在查找 {0}...</value>
@@ -3614,6 +3634,10 @@
     <value>重复</value>
     <comment>Repeat</comment>
   </data>
+  <data name="ReportAnIssueOnGitHub" xml:space="preserve">
+    <value>在 GitHub 上报告问题</value>
+    <comment>Report an issue on GitHub</comment>
+  </data>
   <data name="RequiredYourResourceSHttpsResourceOpenaiAzureComOpenaiV1URL" xml:space="preserve">
     <value>必填：你的资源的 https://&lt;resource&gt;.openai.azure.com/openai/v1 URL。</value>
     <comment>Required: your resource's https://&lt;resource&gt;.openai.azure.com/openai/v1 URL.</comment>
@@ -3905,6 +3929,10 @@
   <data name="ShowItInScreenshotsAndScreenRecordings" xml:space="preserve">
     <value>在截屏和录屏中显示</value>
     <comment>Show it in screenshots and screen recordings</comment>
+  </data>
+  <data name="ShowLogsFolder" xml:space="preserve">
+    <value>显示日志文件夹</value>
+    <comment>Show logs folder</comment>
   </data>
   <data name="ShowOnboardingAgain" xml:space="preserve">
     <value>再次显示引导</value>

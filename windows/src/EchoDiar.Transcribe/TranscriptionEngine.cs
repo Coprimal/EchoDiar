@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 
 namespace EchoDiar.Transcribe;
@@ -248,10 +249,23 @@ public enum TranscriptionErrorKind
 
 /// <summary>Swift <c>TranscriptionError</c>; <see cref="Detail"/> is its associated value.</summary>
 public sealed class TranscriptionException(TranscriptionErrorKind kind, string detail = "", Exception? inner = null)
-    : Exception(Describe(kind, detail), inner)
+    : Exception(Describe(kind, detail), inner), ILogSafeError
 {
     public TranscriptionErrorKind Kind { get; } = kind;
     public string Detail { get; } = detail;
+
+    /// <summary>
+    /// A provider name, path or engine message is never logged: the kind only (and the catalog id), as on macOS.
+    /// </summary>
+    public string LogDescription => Kind switch
+    {
+        TranscriptionErrorKind.NeedsModel => $"needs model {Detail}",
+        TranscriptionErrorKind.UnknownEngine => "unknown engine",
+        TranscriptionErrorKind.SessionUnreadable => "session unreadable",
+        TranscriptionErrorKind.AudioUnreadable => "audio unreadable",
+        TranscriptionErrorKind.Cloud => "cloud",
+        _ => "engine failed",
+    };
 
     private static string Describe(TranscriptionErrorKind kind, string detail) => kind switch
     {

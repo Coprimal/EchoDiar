@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreMedia
+import EchoCore
 import Foundation
 import ScreenCaptureKit
 import Synchronization
@@ -181,7 +182,7 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @
             created = true
             let placeholder = ScreenPlaceholder.frame(
                 width: pixelSize.width, height: pixelSize.height, text: placeholderText)
-            if placeholder == nil { NSLog("EchoDiar: screen placeholder frame could not be made") }
+            if placeholder == nil { AppLog.warning("screen", "screen placeholder frame could not be made") }
             let stream = try makeStream(filter: filter, configuration: configuration)
             // A stop requested meanwhile abandons the start (the catch below tears down); a pause ends it paused and a
             // turn-off with the screen off, and neither starts the stream.
@@ -581,7 +582,8 @@ public final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @
             else { break }
             usleep(5_000)
         }
-        NSLog("EchoDiar: screen placeholder frame not written at %.3f s", fileTime.seconds)
+        AppLog.warning(
+            "screen", "screen placeholder frame not written at \(String(format: "%.3f", fileTime.seconds)) s")
         statsLock.withLock { $0.dropped += 1 }
         return false
     }

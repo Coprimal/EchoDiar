@@ -3,6 +3,7 @@ using EchoDiar.AI.Cloud;
 using EchoDiar.App.Services;
 using EchoDiar.App.Views;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -173,7 +174,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not create the live transcriber: {e}");
+                AppLog.Error("transcribe", $"could not create the live transcriber: {AppLog.Describe(e)}");
             }
         }
         if (transcriber is null || _closing)
@@ -257,7 +258,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: the live transcriber could not finish: {e}");
+            AppLog.Error("transcribe", $"the live transcriber could not finish: {AppLog.Describe(e)}");
             return null;
         }
         finally
@@ -295,7 +296,7 @@ public sealed partial class AppViewModel
         if (_services.Models.MarkedFolder(entry) is not { } folder)
         {
             _ = Task.Run(() => _services.Models.VerifiedFolder(entry)).ContinueWith(
-                t => Debug.WriteLine($"EchoDiar: could not verify model {entry.Id}: {t.Exception?.InnerException?.GetType().Name}"),
+                t => AppLog.Error("models", $"could not verify model {entry.Id}: {t.Exception?.InnerException?.GetType().Name}"),
                 TaskContinuationOptions.OnlyOnFaulted);
             return null;
         }
@@ -344,7 +345,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the key of {providerId}: {e.GetType().Name}");
+            AppLog.Warning("transcribe", $"could not read the key of {providerId}: {e.GetType().Name}");
             return "";
         }
     }
@@ -918,7 +919,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not attach the live transcript: {e}");
+            AppLog.Error("transcribe", $"could not attach the live transcript: {AppLog.Describe(e)}");
         }
         if (!attached || made is not { } late || _closing || !IsRecording || _activeFolder != folder
             || _recordingTranscriber is not null)

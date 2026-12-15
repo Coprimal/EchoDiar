@@ -1014,6 +1014,10 @@
     <value>No se ha podido exportar la conversación.</value>
     <comment>Could not export the conversation.</comment>
   </data>
+  <data name="CouldNotExportTheLogs" xml:space="preserve">
+    <value>No se han podido exportar los registros.</value>
+    <comment>Could not export the logs.</comment>
+  </data>
   <data name="CouldNotInstallTheUpdate" xml:space="preserve">
     <value>No se ha podido instalar la actualización</value>
     <comment>Could not install the update</comment>
@@ -1325,6 +1329,10 @@
   <data name="Detected" xml:space="preserve">
     <value>Detectado: {0}</value>
     <comment>Detected: %@</comment>
+  </data>
+  <data name="Diagnostics" xml:space="preserve">
+    <value>Diagnóstico</value>
+    <comment>Diagnostics</comment>
   </data>
   <data name="Diarization" xml:space="preserve">
     <value>Diarización</value>
@@ -1638,6 +1646,10 @@
     <value>Entradas por página</value>
     <comment>Entries per page</comment>
   </data>
+  <data name="Environment" xml:space="preserve">
+    <value>Entorno</value>
+    <comment>Environment</comment>
+  </data>
   <data name="EveryLicenseAboveInOneTextFile" xml:space="preserve">
     <value>Todas las licencias anteriores en un solo archivo de texto.</value>
     <comment>Every license above in one text file.</comment>
@@ -1661,6 +1673,10 @@
   <data name="Export" xml:space="preserve">
     <value>Exportar</value>
     <comment>Export</comment>
+  </data>
+  <data name="ExportLogs" xml:space="preserve">
+    <value>Exportar registros…</value>
+    <comment>Export logs…</comment>
   </data>
   <data name="ExportVideo" xml:space="preserve">
     <value>Exportar vídeo</value>
@@ -2409,6 +2425,10 @@
   <data name="LocalLanguageAndEmbeddingModels" xml:space="preserve">
     <value>Modelos locales de lenguaje y de embeddings</value>
     <comment>Local language and embedding models</comment>
+  </data>
+  <data name="LogsStayOnThisComputerTheyNeverIncludeYourRecordingsTranscri" xml:space="preserve">
+    <value>Los registros se quedan en este ordenador. Nunca incluyen tus grabaciones, transcripciones, títulos ni claves de API. Revisa el zip antes de adjuntarlo a un informe público.</value>
+    <comment>Logs stay on this computer. They never include your recordings, transcripts, titles or API keys. Look at the zip before you attach it to a public issue.</comment>
   </data>
   <data name="LookingFor" xml:space="preserve">
     <value>Buscando {0}...</value>
@@ -3718,6 +3738,10 @@
     <value>Repetición</value>
     <comment>Repeat</comment>
   </data>
+  <data name="ReportAnIssueOnGitHub" xml:space="preserve">
+    <value>Informar de un problema en GitHub</value>
+    <comment>Report an issue on GitHub</comment>
+  </data>
   <data name="RequiredYourResourceSHttpsResourceOpenaiAzureComOpenaiV1URL" xml:space="preserve">
     <value>Obligatoria: la URL https://&lt;resource&gt;.openai.azure.com/openai/v1 de tu recurso.</value>
     <comment>Required: your resource's https://&lt;resource&gt;.openai.azure.com/openai/v1 URL.</comment>
@@ -4009,6 +4033,10 @@
   <data name="ShowItInScreenshotsAndScreenRecordings" xml:space="preserve">
     <value>Mostrarlo en capturas y grabaciones de pantalla</value>
     <comment>Show it in screenshots and screen recordings</comment>
+  </data>
+  <data name="ShowLogsFolder" xml:space="preserve">
+    <value>Mostrar la carpeta de registros</value>
+    <comment>Show logs folder</comment>
   </data>
   <data name="ShowOnboardingAgain" xml:space="preserve">
     <value>Volver a mostrar la introducción</value>

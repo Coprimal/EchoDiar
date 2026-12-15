@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using EchoDiar.Core;
 using EchoDiar.Core.Calendar;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
 using EchoDiar.Platform.Calendar;
@@ -211,7 +212,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not save the calendar event: {e.Message}");
+            AppLog.Error("calendar", $"could not save the calendar event: {AppLog.Describe(e)}");
             return CalendarErrorMessage(e);
         }
     }
@@ -228,7 +229,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not delete the calendar event: {e.Message}");
+            AppLog.Error("calendar", $"could not delete the calendar event: {AppLog.Describe(e)}");
             return CalendarErrorMessage(e);
         }
     }
@@ -321,7 +322,7 @@ public sealed partial class AppViewModel
                 catch (Exception e)
                 {
                     // A failure in a dispatched continuation would end the app.
-                    Debug.WriteLine($"EchoDiar: calendar sync failed: {e.GetType().Name} {e.Message}");
+                    AppLog.Warning("calendar", $"calendar sync failed: {AppLog.Describe(e)}");
                     if (!_closing) ArmCalendarTimer(DateTimeOffset.Now);
                 }
             }
@@ -394,7 +395,7 @@ public sealed partial class AppViewModel
         catch (Exception e)
         {
             // The store's messages never hold event content.
-            Debug.WriteLine($"EchoDiar: could not read the {what}: {e.Message}");
+            AppLog.Error("calendar", $"could not read the {what}: {AppLog.Describe(e)}");
             return null;
         }
     }
@@ -422,7 +423,7 @@ public sealed partial class AppViewModel
         if (action.Event is not { } @event) return;
         if (IsRecording || IsStarting)
         {
-            Debug.WriteLine($"EchoDiar: calendar event {@event.Id} skipped: already recording");
+            AppLog.Info("calendar", $"calendar event {@event.Id} skipped: already recording");
             return;
         }
         var mode = Settings.Calendar.Mode;
@@ -553,7 +554,7 @@ public sealed partial class AppViewModel
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not save the recording attendees: {e}");
+                AppLog.Error("recording", $"could not save the recording attendees: {AppLog.Describe(e)}");
             }
         }, TaskScheduler.Default);
     }
@@ -573,12 +574,12 @@ public sealed partial class AppViewModel
     {
         try
         {
-            if (!await Windows.System.Launcher.LaunchUriAsync(url)) Debug.WriteLine("EchoDiar: the meeting link did not open.");
+            if (!await Windows.System.Launcher.LaunchUriAsync(url)) AppLog.Error("calendar", "the meeting link did not open.");
         }
         catch (Exception e)
         {
             // Not the link: it comes from an invite.
-            Debug.WriteLine($"EchoDiar: could not open the meeting link: 0x{e.HResult:X8}");
+            AppLog.Error("calendar", $"could not open the meeting link: 0x{e.HResult:X8}");
         }
     }
 }
