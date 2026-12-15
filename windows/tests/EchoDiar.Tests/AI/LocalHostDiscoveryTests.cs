@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Text;
 using EchoDiar.AI;
+using EchoDiar.Core;
 using EchoDiar.Core.Settings;
 
 namespace EchoDiar.Tests.AI;
@@ -223,7 +224,7 @@ public sealed class LocalHostDiscoveryTests : IDisposable
     private ShellEnvironment Shell(string bin)
     {
         var home = Path.Combine(root, "home");
-        return new(() => bin, name => name == "USERPROFILE" ? home : null);
+        return new(() => bin, name => name == "USERPROFILE" ? home : null, HostOs.Windows);
     }
 
     private ShellEnvironment FakeFoundry(string body)

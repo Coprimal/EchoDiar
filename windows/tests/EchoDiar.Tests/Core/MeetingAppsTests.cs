@@ -14,18 +14,20 @@ public sealed class MeetingAppsTests
     [InlineData("DingTalk.exe", "DingTalk")]
     public void ChineseMeetingAppsAreKnown(string exe, string name)
     {
-        var app = MeetingApps.ForExe(exe);
+        var app = MeetingApps.ForExe(exe, HostOs.Windows);
         Assert.NotNull(app);
         Assert.Equal(name, app.Name);
         Assert.False(app.IsBrowser);
     }
 
-    [Fact]
-    public void EveryAppHasItsOwnKey()
+    [Theory]
+    [InlineData(HostOs.Windows)]
+    [InlineData(HostOs.Linux)]
+    public void EveryAppHasItsOwnKey(HostOs os)
     {
-        var keys = MeetingApps.Known.Select(app => app.AppExe).ToList();
+        var keys = MeetingApps.For(os).Select(app => app.AppExe).ToList();
         Assert.Equal(keys.Count, keys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        var exes = MeetingApps.Known.SelectMany(app => app.Exes).ToList();
+        var exes = MeetingApps.For(os).SelectMany(app => app.Exes).ToList();
         Assert.Equal(exes.Count, exes.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(exes, exe => Assert.Equal(exe.ToLowerInvariant(), exe));
     }

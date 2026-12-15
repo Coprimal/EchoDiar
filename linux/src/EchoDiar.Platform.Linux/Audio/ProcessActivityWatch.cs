@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using EchoDiar.Platform.Interop;
 
 namespace EchoDiar.Platform.Audio;
@@ -74,8 +75,9 @@ internal readonly record struct AppSession(int Pid, bool Capture, bool Active);
 /// The app streams of the Pulse graph (the Linux twin of the Windows AudioSessionWatch): sink inputs, and source
 /// outputs on sources that are not a sink's monitor (a capture of what plays is no microphone). A stream event
 /// (<see cref="PulseGraph"/>) schedules one refresh 500 ms later (later ones meanwhile are absorbed); a 2 s poll schedules
-/// one too, as the safety net, and is what reconnects after the server is lost. A refresh reads the streams and hands
-/// them to the owner's refresh; without a server that list is empty.
+/// one too, as the safety net, and is what reconnects after the server is lost; <see cref="RefreshAfter"/> is the
+/// owner's own deadline. A refresh reads the streams and hands them to the owner's refresh; without a server that list
+/// is empty.
 /// <para>
 /// Threading: the owner's refresh runs inside the watch's lock on a thread-pool thread; the actions it returns run
 /// afterwards outside that lock on the same thread, in order (one refresh's actions never interleave with another's),
@@ -95,6 +97,7 @@ internal sealed class PulseSessionWatch : IDisposable
     private readonly Lock _raise = new(); // keeps each refresh's actions in order, outside _lock
     private readonly Timer _debounce;
     private readonly Timer _poll;
+    private readonly Timer _deadline;
     private IDisposable? _listening;
     private int _pending;
     private volatile bool _running;
@@ -111,8 +114,9 @@ internal sealed class PulseSessionWatch : IDisposable
         _refresh = refresh;
         _stopped = stopped;
         _log = log;
-        _debounce = new Timer(_ => Refresh());
+        _debounce = new Timer(_ => Refresh(debounced: true));
         _poll = new Timer(_ => Schedule());
+        _deadline = new Timer(_ => Refresh(debounced: false));
     }
 
     /// <summary>Starts the poll and the first refresh (at once, on the thread pool). Does not block. Safe to call repeatedly.</summary>
@@ -151,6 +155,16 @@ internal sealed class PulseSessionWatch : IDisposable
         }
         _debounce.Dispose();
         _poll.Dispose();
+        _deadline.Dispose();
+    }
+
+    /// <summary>A refresh (not debounced) after <paramref name="delay"/>, replacing an earlier request: the owner's own deadline.</summary>
+    public void RefreshAfter(TimeSpan delay)
+    {
+        lock (_lock)
+        {
+            if (_running) _deadline.Change(delay < TimeSpan.Zero ? TimeSpan.Zero : delay, Timeout.InfiniteTimeSpan);
+        }
     }
 
     /// <summary>A stream event (mainloop or timer thread): no query, no lock, no throw.</summary>
@@ -173,8 +187,8 @@ internal sealed class PulseSessionWatch : IDisposable
         }
     }
 
-    /// <summary>The debounce timer's callback (thread pool).</summary>
-    private void Refresh()
+    /// <summary>A timer's callback (thread pool).</summary>
+    private void Refresh(bool debounced)
     {
         // Taken before _lock: a later refresh waits here until this one's actions ran, so events stay in order.
         lock (_raise)
@@ -185,7 +199,7 @@ internal sealed class PulseSessionWatch : IDisposable
             {
                 lock (_lock)
                 {
-                    Volatile.Write(ref _pending, 0); // an event from now on schedules another refresh
+                    if (debounced) Volatile.Write(ref _pending, 0); // an event from now on schedules another refresh
                     if (!_running) return;
                     generation = Interlocked.Read(ref _generation);
                     actions = _refresh(Sessions());
@@ -227,6 +241,7 @@ internal sealed class PulseSessionWatch : IDisposable
         _listening = null;
         _poll.Change(Timeout.Infinite, Timeout.Infinite);
         _debounce.Change(Timeout.Infinite, Timeout.Infinite);
+        _deadline.Change(Timeout.Infinite, Timeout.Infinite);
         Volatile.Write(ref _pending, 0);
         _stopped();
     }
@@ -261,4 +276,7 @@ internal sealed class PulseSessionWatch : IDisposable
             return [];
         }
     }
+
+    /// <summary>Milliseconds-precise monotonic time, for the owners' deadlines.</summary>
+    public static TimeSpan Now => Stopwatch.GetElapsedTime(0);
 }

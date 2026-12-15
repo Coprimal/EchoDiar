@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using EchoDiar.AI;
+using EchoDiar.Core;
 
 namespace EchoDiar.Tests.AI;
 
@@ -201,7 +202,7 @@ public sealed class CLIArgumentsTests : IDisposable
             ["NODE_OPTIONS"] = "--require evil.js", ["ComSpec"] = @"C:\Windows\system32\cmd.exe",
         };
 
-        var environment = CLIRunner.EnvironmentFor(preset, @"C:\bin", name => parent.GetValueOrDefault(name));
+        var environment = CLIRunner.EnvironmentFor(preset, @"C:\bin", name => parent.GetValueOrDefault(name), HostOs.Windows);
 
         var expected = new Dictionary<string, string>
         {
@@ -227,7 +228,7 @@ public sealed class CLIArgumentsTests : IDisposable
     [Fact]
     public void MissingVariablesAreLeftOut()
     {
-        Assert.Equal(new Dictionary<string, string> { ["PATH"] = "p" }, CLIRunner.EnvironmentFor(CLIPreset.Claude, "p", _ => null));
+        Assert.Equal(new Dictionary<string, string> { ["PATH"] = "p" }, CLIRunner.EnvironmentFor(CLIPreset.Claude, "p", _ => null, HostOs.Windows));
     }
 
     [Fact]
@@ -241,7 +242,7 @@ public sealed class CLIArgumentsTests : IDisposable
         var system = Path.Combine(root, "system");
         var shell = new ShellEnvironment(
             () => $"{system};;.;relative\\bin;\"{Path.Combine(root, "quoted")}\";{system.ToUpperInvariant()};{Path.Combine(home, "Roaming", "npm")}",
-            name => variables.GetValueOrDefault(name));
+            name => variables.GetValueOrDefault(name), HostOs.Windows);
 
         Assert.Equal(
             string.Join(';', system, Path.Combine(root, "quoted"), Path.Combine(home, "Roaming", "npm"),
@@ -459,7 +460,7 @@ public sealed class CLIArgumentsTests : IDisposable
     {
         var executable = new CLIExecutable(Path.Combine(root, name), [], Path.Combine(root, name));
 
-        Assert.Throws<LLMException>(() => ShellEnvironment.StartInfo(executable, ["-p"], new Dictionary<string, string>(), root));
+        Assert.Throws<LLMException>(() => ShellEnvironment.StartInfo(executable, ["-p"], new Dictionary<string, string>(), root, HostOs.Windows));
     }
 
     [Fact]
@@ -467,7 +468,8 @@ public sealed class CLIArgumentsTests : IDisposable
     {
         var executable = new CLIExecutable(Path.Combine(root, "node.exe"), [Path.Combine(root, "cli.js")], "claude.cmd");
 
-        var info = ShellEnvironment.StartInfo(executable, ["-p", "a b \"c\"", ""], new Dictionary<string, string> { ["PATH"] = "p" }, root);
+        var info = ShellEnvironment.StartInfo(
+            executable, ["-p", "a b \"c\"", ""], new Dictionary<string, string> { ["PATH"] = "p" }, root, HostOs.Windows);
 
         Assert.False(info.UseShellExecute);
         Assert.True(info.CreateNoWindow);
@@ -477,6 +479,70 @@ public sealed class CLIArgumentsTests : IDisposable
         Assert.Equal(["PATH"], info.Environment.Keys);
         Assert.Equal(root, info.WorkingDirectory);
         Assert.True(info.RedirectStandardInput && info.RedirectStandardOutput && info.RedirectStandardError);
+    }
+
+    // MARK: - Linux (POSIX paths and a fake exec-bit check, so they run on every OS)
+
+    [Fact]
+    public void LinuxNeverResolvesFromTheCurrentDirectory()
+    {
+        var asked = new List<string>();
+        var shell = new ShellEnvironment(
+            () => ":.:bin:./tools::/opt/cli", _ => null, HostOs.Linux, path => { asked.Add(path); return true; });
+
+        Assert.Equal("/opt/cli", shell.Path);
+        Assert.Equal("/opt/cli/claude", shell.Executable("claude")?.FileName);
+        foreach (var relative in (string[])["claude", "./claude", "bin/claude", "~/claude"])
+            Assert.Null(shell.Executable("claude", relative));
+        Assert.Equal(["/opt/cli/claude"], asked);
+    }
+
+    [Fact]
+    public void LinuxSkipsANonExecutableFileAndSearchesLocalBinThenTheNpmPrefix()
+    {
+        var executables = new HashSet<string> { "/home/me/.npm-global/bin/claude", "/home/me/tools/claude" };
+        var shell = new ShellEnvironment(
+            () => "/usr/bin:/opt/bin", name => name == "HOME" ? "/home/me" : null, HostOs.Linux, executables.Contains);
+
+        Assert.Equal("/usr/bin:/opt/bin:/home/me/.local/bin:/home/me/.npm-global/bin", shell.Path);
+        var executable = shell.Executable("claude");
+        Assert.Equal("/home/me/.npm-global/bin/claude", executable?.FileName);
+        Assert.Equal("/home/me/.npm-global/bin/claude", executable?.DisplayPath);
+        Assert.Empty(executable!.LeadingArguments);
+        Assert.Null(shell.Executable("codex"));
+        Assert.Equal("/home/me/tools/claude", shell.Executable("claude", " ~/tools/claude ")?.FileName);
+        Assert.Null(shell.Executable("claude", "/usr/bin/claude"));
+    }
+
+    [Fact]
+    public void LinuxStartsAnExtensionlessExecutableWithHomeFromHome()
+    {
+        var parent = new Dictionary<string, string>
+        {
+            ["HOME"] = "/home/me", ["USER"] = "me", ["LANG"] = "en_US.UTF-8", ["TMPDIR"] = "/tmp/me",
+            ["XDG_CONFIG_HOME"] = "/home/me/.config", ["XDG_RUNTIME_DIR"] = "/run/user/1000",
+            ["USERPROFILE"] = "/ignored", ["ANTHROPIC_API_KEY"] = "sk-ant", ["NODE_OPTIONS"] = "--require evil.js",
+        };
+        var shell = new ShellEnvironment(
+            () => "/usr/bin", name => parent.GetValueOrDefault(name), HostOs.Linux, path => path == "/home/me/.local/bin/claude");
+        var executable = shell.Executable("claude")!;
+        var environment = CLIRunner.EnvironmentFor(CLIPreset.Claude, shell.Path, shell.Variable, shell.Os);
+
+        var info = ShellEnvironment.StartInfo(executable, ["-p"], environment, root, shell.Os);
+
+        Assert.False(info.UseShellExecute);
+        Assert.Equal("/home/me/.local/bin/claude", info.FileName);
+        Assert.Equal(["-p"], info.ArgumentList);
+        Assert.Equal(
+            new Dictionary<string, string>
+            {
+                ["PATH"] = "/usr/bin:/home/me/.local/bin:/home/me/.npm-global/bin", ["HOME"] = "/home/me", ["USER"] = "me",
+                ["LANG"] = "en_US.UTF-8", ["TMPDIR"] = "/tmp/me",
+                ["XDG_CONFIG_HOME"] = "/home/me/.config", ["XDG_RUNTIME_DIR"] = "/run/user/1000",
+            },
+            environment);
+        var relative = new CLIExecutable("claude", [], "claude");
+        Assert.Throws<LLMException>(() => ShellEnvironment.StartInfo(relative, ["-p"], environment, root, shell.Os));
     }
 
     // MARK: - Stream parsing
@@ -694,7 +760,7 @@ public sealed class CLIArgumentsTests : IDisposable
     private ShellEnvironment Shell(params string[] path)
     {
         var home = Path.Combine(root, "home");
-        return new(() => string.Join(';', path), name => name == "USERPROFILE" ? home : null);
+        return new(() => string.Join(';', path), name => name == "USERPROFILE" ? home : null, HostOs.Windows);
     }
 
     private CLIRunner FakeCli(

@@ -1,3 +1,4 @@
+using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 
 namespace EchoDiar.Tests.Core;
@@ -31,13 +32,53 @@ public sealed class AudioProcessGroupingTests
             new(Pid: 400, ParentPid: 10, Exe: "zoom.exe", Path: @"C:\Users\me\AppData\Roaming\Zoom\bin\zoom.exe", HasRenderSession: false),
         ];
 
-        var groups = AudioProcessGrouping.Group(rows);
+        var groups = AudioProcessGrouping.Group(rows, HostOs.Windows);
 
         Assert.Equal(
             [
                 ("Google Chrome", "chrome.exe", 100, "100,101,102", false),
                 ("Microsoft Teams", "ms-teams.exe", 200, "200,201,202", false),
                 ("foo", "foo.exe", 302, "302", false),
+            ],
+            groups.Select(g => (g.Name, g.Exe, g.RootPid, string.Join(",", g.Pids), g.NeedsGlobalTap)));
+    }
+
+    [Fact]
+    public void LinuxHelpersFoldIntoTheirAppByLinuxProcessNames()
+    {
+        // Exe is what the Linux AudioSessions reads: the lowercase file name of /proc/<pid>/exe, else the 15-character
+        // comm (a sandboxed child whose exe link cannot be read).
+        ProcessRow[] rows =
+        [
+            new(Pid: 1, ParentPid: 0, Exe: "systemd", Path: "/usr/lib/systemd/systemd", HasRenderSession: false),
+            new(Pid: 1500, ParentPid: 1, Exe: "systemd", Path: "/usr/lib/systemd/systemd", HasRenderSession: false),
+            // The shell plays event sounds: dropped, like explorer.exe.
+            new(Pid: 1600, ParentPid: 1500, Exe: "gnome-shell", Path: "/usr/bin/gnome-shell", HasRenderSession: true),
+            // Zoom plays through its webview host's child.
+            new(Pid: 2000, ParentPid: 1600, Exe: "zoom", Path: "/opt/zoom/zoom", HasRenderSession: false),
+            new(Pid: 2001, ParentPid: 2000, Exe: "zoomwebviewhost", Path: "/opt/zoom/ZoomWebviewHost", HasRenderSession: false),
+            new(Pid: 2002, ParentPid: 2001, Exe: "zoomwebviewhost", Path: "/opt/zoom/ZoomWebviewHost", HasRenderSession: true),
+            // Firefox: the main process owns the stream; content processes known only by their comm.
+            new(Pid: 3000, ParentPid: 1600, Exe: "firefox", Path: "/usr/lib/firefox/firefox", HasRenderSession: true),
+            new(Pid: 3001, ParentPid: 3000, Exe: "firefox", Path: "/usr/lib/firefox/firefox", HasRenderSession: false),
+            new(Pid: 3002, ParentPid: 3001, Exe: "isolated web co", Path: "", HasRenderSession: false),
+            new(Pid: 3003, ParentPid: 3001, Exe: "web content", Path: "", HasRenderSession: false),
+            // Chrome: the audio utility is a child with the browser's exe.
+            new(Pid: 4000, ParentPid: 1500, Exe: "chrome", Path: "/opt/google/chrome/chrome", HasRenderSession: false),
+            new(Pid: 4001, ParentPid: 4000, Exe: "chrome", Path: "/opt/google/chrome/chrome", HasRenderSession: false),
+            new(Pid: 4002, ParentPid: 4001, Exe: "chrome", Path: "/opt/google/chrome/chrome", HasRenderSession: true),
+            // An unknown app keeps its whole file name: Linux names have no extension to drop.
+            new(Pid: 5000, ParentPid: 1500, Exe: "python3.12", Path: "/usr/bin/python3.12", HasRenderSession: true),
+        ];
+
+        var groups = AudioProcessGrouping.Group(rows, HostOs.Linux);
+
+        Assert.Equal(
+            [
+                ("Firefox", "firefox", 3000, "3000,3001,3002,3003", false),
+                ("Google Chrome", "chrome", 4000, "4000,4001,4002", false),
+                ("Zoom", "zoom", 2000, "2000,2001,2002", false),
+                ("python3.12", "python3.12", 5000, "5000", false),
             ],
             groups.Select(g => (g.Name, g.Exe, g.RootPid, string.Join(",", g.Pids), g.NeedsGlobalTap)));
     }

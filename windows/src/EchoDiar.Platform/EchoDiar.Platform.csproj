@@ -40,7 +40,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- MeetingDetection (the detector's state machine) is internal. -->
+    <!-- The tests call internals (e.g. MeetingDetector.DebugApp). -->
     <InternalsVisibleTo Include="EchoDiar.Platform.Tests" />
   </ItemGroup>
 </Project>

@@ -198,11 +198,12 @@ public sealed class CLIRunner : ILLMProvider
 
     /// <summary>
     /// The child's whole environment: <see cref="ShellEnvironment.BaseEnvironment"/> from <paramref name="variable"/>
-    /// (+ OpenCode's deny-all config). Nothing else from the app.
+    /// under <paramref name="os"/>'s rules (default: the host), + OpenCode's deny-all config. Nothing else from the app.
     /// </summary>
-    public static IReadOnlyDictionary<string, string> EnvironmentFor(CLIPreset preset, string path, Func<string, string?> variable)
+    public static IReadOnlyDictionary<string, string> EnvironmentFor(
+        CLIPreset preset, string path, Func<string, string?> variable, HostOs? os = null)
     {
-        var environment = ShellEnvironment.BaseEnvironment(path, variable);
+        var environment = ShellEnvironment.BaseEnvironment(path, variable, os);
         if (preset == CLIPreset.OpenCode) environment["OPENCODE_CONFIG_CONTENT"] = OpenCodeConfig;
         return environment;
     }
@@ -374,7 +375,8 @@ public sealed class CLIRunner : ILLMProvider
             if (Preset == CLIPreset.Gemini)
                 await File.WriteAllTextAsync(Path.Combine(workDirectory, GeminiPolicyFile), GeminiPolicy, CancellationToken.None);
             var info = ShellEnvironment.StartInfo(
-                executable, command.Arguments, EnvironmentFor(Preset, _shell.Path, _shell.Variable), workDirectory);
+                executable, command.Arguments, EnvironmentFor(Preset, _shell.Path, _shell.Variable, _shell.Os), workDirectory,
+                _shell.Os);
             using var process = new Process { StartInfo = info };
             try
             {

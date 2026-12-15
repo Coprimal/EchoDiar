@@ -131,7 +131,8 @@ public static partial class LocalHostDiscovery
             try
             {
                 var info = ShellEnvironment.StartInfo(
-                    executable, ["service", "status"], ShellEnvironment.BaseEnvironment(shell.Path, shell.Variable), workDirectory);
+                    executable, ["service", "status"], ShellEnvironment.BaseEnvironment(shell.Path, shell.Variable, shell.Os),
+                    workDirectory, shell.Os);
                 info.RedirectStandardError = false;
                 using var process = Process.Start(info)!;
                 try
