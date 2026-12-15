@@ -23,7 +23,7 @@ public enum ShellHelperState
     /// <summary>The extension is neither in the user's nor in the system's extension folder.</summary>
     NotInstalled,
 
-    /// <summary>Installed, not enabled (or the user turned all user extensions off).</summary>
+    /// <summary>Installed, not enabled (or user extensions are off, <see cref="ShellHelper.UserExtensionsOff"/>).</summary>
     Disabled,
 
     /// <summary>Installed and enabled, but not loaded: GNOME Shell on Wayland loads new extensions only at log in, so
@@ -94,6 +94,7 @@ public static class ShellHelper
 
     private static readonly Lock s_lock = new();
     private static ShellHelperState s_state = ShellHelperState.Checking;
+    private static bool s_userExtensionsOff;
     private static bool s_started;
     private static bool s_versionMismatch;
     private static Task<ShellHelperState>? s_probe;
@@ -118,7 +119,18 @@ public static class ShellHelper
         }
     }
 
-    /// <summary>The state changed. Background thread.</summary>
+    /// <summary>While <see cref="State"/> is NotInstalled or Disabled: GNOME's user extensions are turned off (stock Ubuntu
+    /// 26.04), so the helper stays off until they are on, which also turns on the user's other extensions. Read with the
+    /// state: the last known value, never blocks.</summary>
+    public static bool UserExtensionsOff
+    {
+        get
+        {
+            lock (s_lock) return s_userExtensionsOff;
+        }
+    }
+
+    /// <summary>The state or <see cref="UserExtensionsOff"/> changed. Background thread.</summary>
     public static event Action<ShellHelperState>? StateChanged;
 
     /// <summary>Also receives this class's diagnostic lines (never titles or raw lines), e.g. the app's startup trace.
@@ -176,10 +188,12 @@ public static class ShellHelper
     /// removes it from <c>disabled-extensions</c> with <c>gsettings</c>, as <c>gnome-extensions enable</c> does
     /// (the shell's <c>EnableExtension</c> fails for an extension installed after log in, spike 1.7). The other entries
     /// are kept; a list that does not parse is left alone and the install fails. The state is then usually
-    /// <see cref="ShellHelperState.NeedsRelogin"/>. Blocks for up to about 30 s: call it off the UI thread. Returns
-    /// whether it worked; <paramref name="report"/> gets one line per step. Never throws.
+    /// <see cref="ShellHelperState.NeedsRelogin"/>, or <see cref="ShellHelperState.Disabled"/> while user extensions are
+    /// off. <paramref name="turnOnUserExtensions"/> also turns those on (<c>disable-user-extensions</c>), with the user's
+    /// other enabled extensions: pass it only when the user was told. Blocks for up to about 30 s: call it off the UI
+    /// thread. Returns whether it worked; <paramref name="report"/> gets one line per step. Never throws.
     /// </summary>
-    public static bool Install(Action<string>? report = null)
+    public static bool Install(Action<string>? report = null, bool turnOnUserExtensions = false)
     {
         void Say(string message)
         {
@@ -212,8 +226,22 @@ public static class ShellHelper
                 return false;
             }
             Say($"added {Uuid} to org.gnome.shell enabled-extensions");
-            if (bundled is not null && GSettings("get", ShellSchema, "disable-user-extensions")?.Trim() == "true")
-                Say("user extensions are turned off (org.gnome.shell disable-user-extensions): turn them on in Extensions");
+            if (ReadUserExtensionsOff())
+            {
+                if (!turnOnUserExtensions)
+                {
+                    Say("user extensions are turned off (org.gnome.shell disable-user-extensions): turn them on in Extensions");
+                }
+                else if (GSettings("set", ShellSchema, "disable-user-extensions", "false") is null)
+                {
+                    Say("not enabled: could not turn on user extensions with gsettings");
+                    return false;
+                }
+                else
+                {
+                    Say("turned on user extensions (org.gnome.shell disable-user-extensions)");
+                }
+            }
             var state = Wait(RefreshAsync());
             Say(state == ShellHelperState.NeedsRelogin ? "installed: log out and in to load it" : $"installed: {state}");
             return true;
@@ -263,7 +291,7 @@ public static class ShellHelper
             Log($"no GNOME Shell session ({e.Message})");
             state = ShellHelperState.Unsupported;
         }
-        SetState(state);
+        SetState(state, state is ShellHelperState.NotInstalled or ShellHelperState.Disabled && ReadUserExtensionsOff());
         return state;
     }
 
@@ -281,17 +309,18 @@ public static class ShellHelper
         bool mismatch;
         lock (s_lock) mismatch = s_versionMismatch;
         if (loaded == ExtensionActive) return mismatch ? ShellHelperState.NeedsRelogin : ShellHelperState.Available;
-        return IsEnabled(installed) ? ShellHelperState.NeedsRelogin : ShellHelperState.Disabled;
+        return IsEnabled() ? ShellHelperState.NeedsRelogin : ShellHelperState.Disabled;
     }
 
-    private static void SetState(ShellHelperState state)
+    private static void SetState(ShellHelperState state, bool userExtensionsOff = false)
     {
         lock (s_lock)
         {
-            if (s_state == state) return;
+            if (s_state == state && s_userExtensionsOff == userExtensionsOff) return;
             s_state = state;
+            s_userExtensionsOff = userExtensionsOff;
         }
-        Log($"state {state}");
+        Log(userExtensionsOff ? $"state {state}, user extensions off" : $"state {state}");
         Raise(StateChanged, state);
         if (state == ShellHelperState.Available) ScheduleReconnect();
     }
@@ -344,16 +373,21 @@ public static class ShellHelper
         }
     }
 
-    /// <summary>In <c>enabled-extensions</c>, not in <c>disabled-extensions</c>, and for a user-folder copy, user
-    /// extensions not turned off. False when gsettings cannot tell.</summary>
-    private static bool IsEnabled(string installed)
+    /// <summary>In <c>enabled-extensions</c>, not in <c>disabled-extensions</c>, and user extensions not turned off. False
+    /// when gsettings cannot tell.</summary>
+    private static bool IsEnabled()
     {
         if (GSettings("get", ShellSchema, "enabled-extensions") is not { } enabledText ||
             GSettingsText.ParseStringArray(enabledText) is not { } enabled || !enabled.Contains(Uuid)) return false;
         if (GSettings("get", ShellSchema, "disabled-extensions") is { } disabledText &&
             GSettingsText.ParseStringArray(disabledText) is { } disabled && disabled.Contains(Uuid)) return false;
-        return installed != UserFolder() || GSettings("get", ShellSchema, "disable-user-extensions")?.Trim() != "true";
+        return !ReadUserExtensionsOff();
     }
+
+    /// <summary>The shell then ignores all of <c>enabled-extensions</c>, also an extension in a system folder (the .deb's).
+    /// False when gsettings cannot tell.</summary>
+    private static bool ReadUserExtensionsOff() =>
+        GSettings("get", ShellSchema, "disable-user-extensions")?.Trim() == "true";
 
     // ---- Requests and events ----
 

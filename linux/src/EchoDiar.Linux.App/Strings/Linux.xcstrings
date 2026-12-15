@@ -1,0 +1,2508 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ not saved: put the key in the API key field, which keeps it in Credential Manager." : {
+      "comment" : "Linux wording: Views/Settings/ProvidersSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ not saved: put the key in the API key field, which keeps it in your keyring."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no se ha guardado: pon la clave en el campo Clave de API, que la guarda en tu depósito de claves."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non enregistré : saisissez la clé dans le champ Clé API, qui la conserve dans votre trousseau de clés."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ chưa được lưu: hãy nhập khoá vào ô Khoá API, nơi khoá được giữ trong chùm khoá của bạn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未保存 %@：请将密钥填入“API 密钥”栏，它会保存在密钥环中。"
+          }
+        }
+      }
+    },
+    "%lld conversations without audio or video would be left empty: they are moved to the Recycle Bin entirely." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversation without audio or video would be left empty: it is moved to the Trash entirely."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversations without audio or video would be left empty: they are moved to the Trash entirely."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversaciones sin audio ni vídeo quedarían vacías: se trasladan enteras a la Papelera."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversación sin audio ni vídeo quedaría vacía: se traslada entera a la Papelera."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversaciones sin audio ni vídeo quedarían vacías: se trasladan enteras a la Papelera."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversations sans audio ni vidéo seraient vides : elles sont placées entièrement dans la Corbeille."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversation sans audio ni vidéo serait vide : elle est placée entièrement dans la Corbeille."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld conversations sans audio ni vidéo seraient vides : elles sont placées entièrement dans la Corbeille."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cuộc hội thoại không có âm thanh hoặc video sẽ trở nên trống: chúng được chuyển toàn bộ vào Thùng rác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个没有音频或视频的对话将变为空：它们会被整个移到回收站。"
+          }
+        }
+      }
+    },
+    "A GNOME extension that lets EchoDiar read browser meeting titles, attach the indicator to the meeting window, highlight the window you pick to record, and show clicks in screen recordings." : {
+      "comment" : "Linux only: Views/Settings/GeneralSettingsPage.xaml, the GNOME helper row (description).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una extensión de GNOME con la que EchoDiar lee los títulos de las reuniones del navegador, fija el indicador a la ventana de la reunión, resalta la ventana que eliges grabar y muestra los clics en las grabaciones de pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une extension GNOME qui permet à EchoDiar de lire les titres des réunions dans le navigateur, d’attacher l’indicateur à la fenêtre de la réunion, de mettre en évidence la fenêtre à enregistrer et d’afficher les clics dans les enregistrements d’écran."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiện ích mở rộng của GNOME giúp EchoDiar đọc tiêu đề cuộc họp trong trình duyệt, gắn chỉ báo vào cửa sổ cuộc họp, làm nổi bật cửa sổ bạn chọn để ghi và hiển thị các lần bấm chuột trong bản ghi màn hình."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个 GNOME 扩展，让 EchoDiar 能够读取浏览器中的会议标题、将指示器附着在会议窗口上、突出显示你选择录制的窗口，并在屏幕录制中显示点按。"
+          }
+        }
+      }
+    },
+    "All files of %lld conversations will be moved to the Recycle Bin at the next run (at launch or within a day):" : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "All files of %lld conversation will be moved to the Trash at the next run (at launch or within a day):"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "All files of %lld conversations will be moved to the Trash at the next run (at launch or within a day):"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Todos los archivos de %lld conversación se trasladarán a la Papelera en la próxima ejecución (al iniciar o en un plazo de un día):"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Todos los archivos de %lld conversaciones se trasladarán a la Papelera en la próxima ejecución (al iniciar o en un plazo de un día):"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tous les fichiers de %lld conversations seront placés dans la Corbeille au prochain passage (au lancement ou dans la journée) :"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tous les fichiers de %lld conversation seront placés dans la Corbeille au prochain passage (au lancement ou dans la journée) :"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tous les fichiers de %lld conversations seront placés dans la Corbeille au prochain passage (au lancement ou dans la journée) :"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toàn bộ tệp của %lld cuộc hội thoại sẽ được chuyển vào Thùng rác ở lần chạy tới (khi khởi động hoặc trong vòng một ngày):"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个对话的所有文件将在下次运行时（启动时或一天内）移到回收站："
+          }
+        }
+      }
+    },
+    "All files of %lld conversations will be moved to the Recycle Bin now, then daily for older ones:" : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "All files of %lld conversation will be moved to the Trash now, then daily for older ones:"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "All files of %lld conversations will be moved to the Trash now, then daily for older ones:"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Todos los archivos de %lld conversación se trasladarán a la Papelera ahora y, después, a diario los de las más antiguas:"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Todos los archivos de %lld conversaciones se trasladarán a la Papelera ahora y, después, a diario los de las más antiguas:"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tous les fichiers de %lld conversations seront placés dans la Corbeille maintenant, puis chaque jour pour les plus anciennes :"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tous les fichiers de %lld conversation seront placés dans la Corbeille maintenant, puis chaque jour pour les plus anciennes :"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tous les fichiers de %lld conversations seront placés dans la Corbeille maintenant, puis chaque jour pour les plus anciennes :"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toàn bộ tệp của %lld cuộc hội thoại sẽ được chuyển vào Thùng rác ngay bây giờ, sau đó hằng ngày với các cuộc cũ hơn:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个对话的所有文件将立即移到回收站，之后每天处理更旧的对话："
+          }
+        }
+      }
+    },
+    "All files of transcribed conversations older than %lld days will be moved to the Recycle Bin once a day. Nothing matches now." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "All files of transcribed conversations older than %lld day will be moved to the Trash once a day. Nothing matches now."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "All files of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Todos los archivos de las conversaciones transcritas con más de %lld día se trasladarán a la Papelera una vez al día. Ahora no hay coincidencias."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Todos los archivos de las conversaciones transcritas con más de %lld días se trasladarán a la Papelera una vez al día. Ahora no hay coincidencias."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tous les fichiers des conversations transcrites de plus de %lld jours seront placés dans la Corbeille une fois par jour. Rien ne correspond pour l’instant."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tous les fichiers des conversations transcrites de plus de %lld jour seront placés dans la Corbeille une fois par jour. Rien ne correspond pour l’instant."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tous les fichiers des conversations transcrites de plus de %lld jours seront placés dans la Corbeille une fois par jour. Rien ne correspond pour l’instant."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toàn bộ tệp của các cuộc hội thoại đã chép lời cũ hơn %lld ngày sẽ được chuyển vào Thùng rác mỗi ngày một lần. Hiện không có gì khớp."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超过 %lld 天的已转写对话的所有文件将每天移到回收站一次。目前没有匹配项。"
+          }
+        }
+      }
+    },
+    "Calendar access is off. Turn on EchoDiar in Windows Settings › Privacy & security › Calendar." : {
+      "comment" : "Linux wording: Views/CalendarPage.xaml.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar cannot read your calendars. Check your accounts in GNOME Settings › Online Accounts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar no puede leer tus calendarios. Revisa tus cuentas en Configuración de GNOME › Cuentas en línea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar ne peut pas lire vos calendriers. Vérifiez vos comptes dans Paramètres GNOME › Comptes en ligne."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar không đọc được lịch của bạn. Hãy kiểm tra các tài khoản trong Cài đặt GNOME › Tài khoản trực tuyến."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar 无法读取你的日历。请在“GNOME 设置 › 在线账号”中检查你的账号。"
+          }
+        }
+      }
+    },
+    "Camera access is off. Turn on EchoDiar in Windows Settings › Privacy & security › Camera." : {
+      "comment" : "Linux wording: Services/ScreenRecordingController.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera access is off. Allow it in GNOME Settings › Privacy & Security › Cameras."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso a la cámara está desactivado. Permítelo en Configuración de GNOME › Privacidad y seguridad › Cámaras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’accès à la caméra est désactivé. Autorisez-le dans Paramètres GNOME › Vie privée et sécurité › Caméras."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quyền truy cập camera đang tắt. Hãy cho phép trong Cài đặt GNOME › Riêng tư & Bảo mật › Máy ảnh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "摄像头访问已关闭。请在“GNOME 设置 › 隐私与安全 › 摄像头”中允许。"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "comment" : "Linux only: Views/Settings/GeneralSettingsPage.xaml, the GNOME helper row (ShellHelperState.Checking).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang kiểm tra…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查…"
+          }
+        }
+      }
+    },
+    "Could not turn on the GNOME helper." : {
+      "comment" : "Linux only: Views/Settings/GeneralSettingsPage.xaml, the GNOME helper row (Install or Enable failed).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido activar el complemento de GNOME."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’activer le module complémentaire GNOME."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể bật tiện ích bổ trợ GNOME."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法启用 GNOME 辅助扩展。"
+          }
+        }
+      }
+    },
+    "Downloading the update… %lld%%" : {
+      "comment" : "Linux only: Services/Updater.cs, the AppImage update downloads.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando la actualización… %lld%%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement de la mise à jour… %lld %%"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tải về bản cập nhật… %lld%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载更新… %lld%%"
+          }
+        }
+      }
+    },
+    "EchoDiar %@ is available. Download the new .deb package and install it." : {
+      "comment" : "Linux only: Services/Updater.cs, the .deb banner, with a Download button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ está disponible. Descarga el nuevo paquete .deb e instálalo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ est disponible. Téléchargez le nouveau paquet .deb et installez-le."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã có EchoDiar %@. Hãy tải về gói .deb mới rồi cài đặt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ 已可用。请下载新的 .deb 软件包并安装。"
+          }
+        }
+      }
+    },
+    "EchoDiar cannot write to the folder of its AppImage." : {
+      "comment" : "Linux only: Services/Updater.cs, the reason of a failed install: the new AppImage is written beside the running one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar no puede escribir en la carpeta de su AppImage."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar ne peut pas écrire dans le dossier de son AppImage."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar không ghi được vào thư mục chứa tệp AppImage của mình."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar 无法写入其 AppImage 所在的文件夹。"
+          }
+        }
+      }
+    },
+    "Enable" : {
+      "comment" : "Linux only: Views/Settings/GeneralSettingsPage.xaml, the GNOME helper row (button, installed but off).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bật"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启用"
+          }
+        }
+      }
+    },
+    "GNOME helper" : {
+      "comment" : "Linux only: Views/Settings/GeneralSettingsPage.xaml, the GNOME helper row (header).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Complemento de GNOME"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Module complémentaire GNOME"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiện ích bổ trợ GNOME"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GNOME 辅助扩展"
+          }
+        }
+      }
+    },
+    "GNOME's user extensions are off. The button turns them on, including any others you have installed." : {
+      "comment" : "Linux only: Views/Settings/GeneralSettingsPage.xaml.cs, the GNOME helper row (second line of the description, before Install or Enable, while org.gnome.shell disable-user-extensions is true, the Ubuntu default).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las extensiones de usuario de GNOME están desactivadas. El botón las activa, incluidas las demás que tengas instaladas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les extensions utilisateur de GNOME sont désactivées. Le bouton les active, y compris les autres que vous avez installées."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiện ích mở rộng của người dùng trong GNOME đang tắt. Nút này sẽ bật chúng, kể cả các tiện ích khác mà bạn đã cài."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GNOME 的用户扩展已停用。此按钮会启用它们，包括你安装的其他扩展。"
+          }
+        }
+      }
+    },
+    "Install" : {
+      "comment" : "Linux only: Views/Settings/GeneralSettingsPage.xaml, the GNOME helper row (button, not installed).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装"
+          }
+        }
+      }
+    },
+    "Its runtime files come under the Microsoft Software License Terms." : {
+      "comment" : "Linux wording: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the Windows version of EchoDiar includes it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo lo incluye la versión de EchoDiar para Windows."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seule la version Windows d’EchoDiar l’inclut."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ phiên bản EchoDiar cho Windows mới có thư viện này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 Windows 版 EchoDiar 包含它。"
+          }
+        }
+      }
+    },
+    "Log out and back in to finish." : {
+      "comment" : "Linux only: Views/Settings/GeneralSettingsPage.xaml, the GNOME helper row (ShellHelperState.NeedsRelogin).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra la sesión y vuelve a iniciarla para terminar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermez la session, puis rouvrez-la pour terminer."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy đăng xuất rồi đăng nhập lại để hoàn tất."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请登出并重新登录以完成。"
+          }
+        }
+      }
+    },
+    "Move to Recycle Bin" : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to Trash"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasladar a la Papelera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placer dans la Corbeille"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển vào Thùng rác"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到回收站"
+          }
+        }
+      }
+    },
+    "Moves the audio to the Recycle Bin once a transcription succeeds." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml, Views/Settings/TranscriptionSettingsPage.xaml.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moves the audio to the Trash once a transcription succeeds."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traslada el audio a la Papelera cuando una transcripción sale bien."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place l’audio dans la Corbeille dès qu’une transcription réussit."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển âm thanh vào Thùng rác khi chép lời thành công."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转写成功后将音频移到回收站。"
+          }
+        }
+      }
+    },
+    "Not found: give the full path to a .exe, or to an npm .cmd shim." : {
+      "comment" : "Linux wording: Views/Settings/ProvidersSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not found: give the full path to an executable file."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No encontrado: indica la ruta completa a un archivo ejecutable."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introuvable : indiquez le chemin complet d’un fichier exécutable."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tìm thấy: hãy nhập đường dẫn đầy đủ đến một tệp thực thi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到：请提供可执行文件的完整路径。"
+          }
+        }
+      }
+    },
+    "Notifications are off for EchoDiar in Windows Settings › System › Notifications." : {
+      "comment" : "Linux wording: Views/Settings/RecordingSettingsPage.xaml.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar cannot show notifications. Check GNOME Settings › Notifications."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar no puede mostrar notificaciones. Revisa Configuración de GNOME › Notificaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar ne peut pas afficher de notifications. Vérifiez Paramètres GNOME › Notifications."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar không hiển thị được thông báo. Hãy kiểm tra Cài đặt GNOME › Thông báo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar 无法显示通知。请检查“GNOME 设置 › 通知”。"
+          }
+        }
+      }
+    },
+    "Once a day, moves transcribed conversations older than the age below to the Recycle Bin." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once a day, moves transcribed conversations older than the age below to the Trash."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vez al día, traslada a la Papelera las conversaciones transcritas con más antigüedad que la indicada abajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois par jour, place dans la Corbeille les conversations transcrites plus anciennes que la durée ci-dessous."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mỗi ngày một lần, chuyển các cuộc hội thoại đã chép lời cũ hơn mốc thời gian bên dưới vào Thùng rác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天一次，将超过以下时长的已转写对话移到回收站。"
+          }
+        }
+      }
+    },
+    "Open Windows microphone settings" : {
+      "comment" : "Linux wording: Views/OnboardingWindow.xaml.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open sound settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir la configuración de sonido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les paramètres du son"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở cài đặt âm thanh"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开声音设置"
+          }
+        }
+      }
+    },
+    "Open Windows privacy settings" : {
+      "comment" : "Linux wording: Views/CalendarPage.xaml.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Online Accounts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Cuentas en línea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Comptes en ligne"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở Tài khoản trực tuyến"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“在线账号”"
+          }
+        }
+      }
+    },
+    "Open in File Explorer" : {
+      "comment" : "Linux wording: Views/Settings/StorageSettingsPage.xaml.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open in Files"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en Archivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans Fichiers"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở trong \"Tập tin\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“文件”中打开"
+          }
+        }
+      }
+    },
+    "Reveal in Explorer" : {
+      "comment" : "Linux wording: Views/ConversationCard.xaml.cs, Views/VideoExportDialog.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Files"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en Archivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans Fichiers"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị trong \"Tập tin\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“文件”中显示"
+          }
+        }
+      }
+    },
+    "The API key is longer than %lld bytes, the most Credential Manager keeps." : {
+      "comment" : "Linux wording: ViewModels/ProvidersViewModel.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The API key is longer than %lld bytes, the most EchoDiar can keep."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clave de API ocupa más de %lld bytes, el máximo que EchoDiar puede guardar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé API dépasse %lld octets, le maximum qu’EchoDiar peut conserver."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khoá API dài hơn %lld byte, mức tối đa mà EchoDiar lưu được."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 密钥超过 %lld 字节，这是 EchoDiar 可保存的上限。"
+          }
+        }
+      }
+    },
+    "The audio and video of %lld conversations will be moved to the Recycle Bin at the next run (at launch or within a day):" : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The audio and video of %lld conversation will be moved to the Trash at the next run (at launch or within a day):"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The audio and video of %lld conversations will be moved to the Trash at the next run (at launch or within a day):"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El audio y el vídeo de %lld conversaciones se trasladarán a la Papelera en la próxima ejecución (al iniciar o en un plazo de un día):"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El audio y el vídeo de %lld conversación se trasladarán a la Papelera en la próxima ejecución (al iniciar o en un plazo de un día):"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El audio y el vídeo de %lld conversaciones se trasladarán a la Papelera en la próxima ejecución (al iniciar o en un plazo de un día):"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "L’audio et la vidéo de %lld conversations seront placés dans la Corbeille au prochain passage (au lancement ou dans la journée) :"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "L’audio et la vidéo de %lld conversation seront placés dans la Corbeille au prochain passage (au lancement ou dans la journée) :"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "L’audio et la vidéo de %lld conversations seront placés dans la Corbeille au prochain passage (au lancement ou dans la journée) :"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Âm thanh và video của %lld cuộc hội thoại sẽ được chuyển vào Thùng rác ở lần chạy tới (khi khởi động hoặc trong vòng một ngày):"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个对话的音频和视频将在下次运行时（启动时或一天内）移到回收站："
+          }
+        }
+      }
+    },
+    "The audio and video of %lld conversations will be moved to the Recycle Bin now, then daily for older ones:" : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The audio and video of %lld conversation will be moved to the Trash now, then daily for older ones:"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The audio and video of %lld conversations will be moved to the Trash now, then daily for older ones:"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El audio y el vídeo de %lld conversaciones se trasladarán a la Papelera ahora y, después, a diario los de las más antiguas:"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El audio y el vídeo de %lld conversación se trasladarán a la Papelera ahora y, después, a diario los de las más antiguas:"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El audio y el vídeo de %lld conversaciones se trasladarán a la Papelera ahora y, después, a diario los de las más antiguas:"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "L’audio et la vidéo de %lld conversations seront placés dans la Corbeille maintenant, puis chaque jour pour les plus anciennes :"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "L’audio et la vidéo de %lld conversation seront placés dans la Corbeille maintenant, puis chaque jour pour les plus anciennes :"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "L’audio et la vidéo de %lld conversations seront placés dans la Corbeille maintenant, puis chaque jour pour les plus anciennes :"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Âm thanh và video của %lld cuộc hội thoại sẽ được chuyển vào Thùng rác ngay bây giờ, sau đó hằng ngày với các cuộc cũ hơn:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个对话的音频和视频将立即移到回收站，之后每天处理更旧的对话："
+          }
+        }
+      }
+    },
+    "The audio and video of transcribed conversations older than %lld days will be moved to the Recycle Bin once a day. Nothing matches now." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The audio and video of transcribed conversations older than %lld day will be moved to the Trash once a day. Nothing matches now."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The audio and video of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El audio y el vídeo de las conversaciones transcritas con más de %lld días se trasladarán a la Papelera una vez al día. Ahora no hay coincidencias."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El audio y el vídeo de las conversaciones transcritas con más de %lld día se trasladarán a la Papelera una vez al día. Ahora no hay coincidencias."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El audio y el vídeo de las conversaciones transcritas con más de %lld días se trasladarán a la Papelera una vez al día. Ahora no hay coincidencias."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "L’audio et la vidéo des conversations transcrites de plus de %lld jours seront placés dans la Corbeille une fois par jour. Rien ne correspond pour l’instant."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "L’audio et la vidéo des conversations transcrites de plus de %lld jour seront placés dans la Corbeille une fois par jour. Rien ne correspond pour l’instant."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "L’audio et la vidéo des conversations transcrites de plus de %lld jours seront placés dans la Corbeille une fois par jour. Rien ne correspond pour l’instant."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Âm thanh và video của các cuộc hội thoại đã chép lời cũ hơn %lld ngày sẽ được chuyển vào Thùng rác mỗi ngày một lần. Hiện không có gì khớp."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超过 %lld 天的已转写对话的音频和视频将每天移到回收站一次。目前没有匹配项。"
+          }
+        }
+      }
+    },
+    "The audio files are moved to the Recycle Bin. Transcripts, summaries and chats stay." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The audio files are moved to the Trash. Transcripts, summaries and chats stay."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos de audio se trasladan a la Papelera. Las transcripciones, los resúmenes y los chats se conservan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers audio sont placés dans la Corbeille. Les transcriptions, résumés et discussions restent."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các tệp âm thanh được chuyển vào Thùng rác. Bản chép lời, bản tóm tắt và cuộc trò chuyện vẫn được giữ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频文件会移到回收站。转写文本、摘要和聊天会保留。"
+          }
+        }
+      }
+    },
+    "The audio files are moved to the Recycle Bin. Transcripts, summaries and chats stay; playback and re-transcribing are no longer possible." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The audio files are moved to the Trash. Transcripts, summaries and chats stay; playback and re-transcribing are no longer possible."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos de audio se trasladan a la Papelera. Las transcripciones, los resúmenes y los chats se conservan; ya no se podrá reproducir ni volver a transcribir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers audio sont placés dans la Corbeille. Les transcriptions, résumés et discussions restent ; la lecture et la retranscription ne sont plus possibles."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các tệp âm thanh được chuyển vào Thùng rác. Bản chép lời, bản tóm tắt và cuộc trò chuyện vẫn được giữ; không thể phát lại và chép lời lại nữa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频文件会移到回收站。转写文本、摘要和聊天会保留；将无法再播放和重新转写。"
+          }
+        }
+      }
+    },
+    "The audio is moved to the Recycle Bin. The transcript, summary and chat stay; playback and re-transcribing are no longer possible." : {
+      "comment" : "Linux wording (Trash): Views/TitleBarToolbar.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The audio is moved to the Trash. The transcript, summary and chat stay; playback and re-transcribing are no longer possible."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El audio se traslada a la Papelera. La transcripción, el resumen y el chat se conservan; ya no se podrá reproducir ni volver a transcribir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio est placé dans la Corbeille. La transcription, le résumé et la discussion restent ; la lecture et la retranscription ne sont plus possibles."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Âm thanh được chuyển vào Thùng rác. Bản chép lời, bản tóm tắt và cuộc trò chuyện vẫn được giữ; không thể phát lại và chép lời lại nữa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频会移到回收站。转写文本、摘要和聊天会保留；将无法再播放和重新转写。"
+          }
+        }
+      }
+    },
+    "The recording and its files are moved to the Recycle Bin." : {
+      "comment" : "Linux wording (Trash): Views/TitleBarToolbar.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The recording and its files are moved to the Trash."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La grabación y sus archivos se trasladan a la Papelera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement et ses fichiers sont placés dans la Corbeille."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản ghi âm và các tệp của nó được chuyển vào Thùng rác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该录音及其文件会移到回收站。"
+          }
+        }
+      }
+    },
+    "The recordings and their files are moved to the Recycle Bin." : {
+      "comment" : "Linux wording (Trash): Views/TitleBarToolbar.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The recordings and their files are moved to the Trash."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las grabaciones y sus archivos se trasladan a la Papelera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les enregistrements et leurs fichiers sont placés dans la Corbeille."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các bản ghi âm và tệp của chúng được chuyển vào Thùng rác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些录音及其文件会移到回收站。"
+          }
+        }
+      }
+    },
+    "The screen recording is moved to the Recycle Bin. Everything else in the conversation stays." : {
+      "comment" : "Linux wording (Trash): Views/TranscriptView.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The screen recording is moved to the Trash. Everything else in the conversation stays."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La grabación de pantalla se traslada a la Papelera. Todo lo demás de la conversación se conserva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement de l’écran est placé dans la Corbeille. Tout le reste de la conversation est conservé."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản ghi màn hình được chuyển vào Thùng rác. Mọi thứ khác trong cuộc hội thoại vẫn được giữ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕录制会移到回收站。对话中的其他内容都会保留。"
+          }
+        }
+      }
+    },
+    "The transcription, speaker and AI models are removed from this PC (not moved to the Recycle Bin). Download them again in Settings › AI Providers › Local AI." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The transcription, speaker and AI models are removed from this PC (not moved to the Trash). Download them again in Settings › AI Providers › Local AI."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los modelos de transcripción, de hablantes y de IA se eliminan de este PC (no se trasladan a la Papelera). Vuelve a descargarlos en Ajustes › Proveedores de IA › IA local."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modèles de transcription, d’intervenants et d’IA sont supprimés de ce PC (pas placés dans la Corbeille). Téléchargez-les à nouveau dans Réglages › Fournisseurs d’IA › IA locale."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các mô hình chép lời, người nói và AI bị xoá khỏi máy tính này (không chuyển vào Thùng rác). Hãy tải về lại trong Cài đặt › Nhà cung cấp AI › AI cục bộ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转写模型、说话人模型和 AI 模型会从这台电脑上移除（不会移到回收站）。可在“设置 › AI 提供商 › 本地 AI”中重新下载。"
+          }
+        }
+      }
+    },
+    "The update information could not be verified." : {
+      "comment" : "Linux only: Services/Updater.cs, the reason of a failed check: the feed or its signature is not valid.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido verificar la información de la actualización."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de vérifier les informations de mise à jour."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xác minh thông tin bản cập nhật."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法验证更新信息。"
+          }
+        }
+      }
+    },
+    "The update is ready: Update in the toolbar restarts EchoDiar." : {
+      "comment" : "Linux only: Services/Updater.cs, the AppImage update is downloaded and waits for a restart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La actualización está lista: Actualizar, en la barra de herramientas, reinicia EchoDiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mise à jour est prête : le bouton Mettre à jour de la barre d’outils redémarre EchoDiar."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản cập nhật đã sẵn sàng: bấm Cập nhật trên thanh công cụ để khởi động lại EchoDiar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新已就绪：点击工具栏中的“更新”即可重新启动 EchoDiar。"
+          }
+        }
+      }
+    },
+    "The video of %lld conversations will be moved to the Recycle Bin at the next run (at launch or within a day):" : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The video of %lld conversation will be moved to the Trash at the next run (at launch or within a day):"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The video of %lld conversations will be moved to the Trash at the next run (at launch or within a day):"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El vídeo de %lld conversaciones se trasladará a la Papelera en la próxima ejecución (al iniciar o en un plazo de un día):"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El vídeo de %lld conversación se trasladará a la Papelera en la próxima ejecución (al iniciar o en un plazo de un día):"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El vídeo de %lld conversaciones se trasladará a la Papelera en la próxima ejecución (al iniciar o en un plazo de un día):"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La vidéo de %lld conversations sera placée dans la Corbeille au prochain passage (au lancement ou dans la journée) :"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La vidéo de %lld conversation sera placée dans la Corbeille au prochain passage (au lancement ou dans la journée) :"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La vidéo de %lld conversations sera placée dans la Corbeille au prochain passage (au lancement ou dans la journée) :"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video của %lld cuộc hội thoại sẽ được chuyển vào Thùng rác ở lần chạy tới (khi khởi động hoặc trong vòng một ngày):"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个对话的视频将在下次运行时（启动时或一天内）移到回收站："
+          }
+        }
+      }
+    },
+    "The video of %lld conversations will be moved to the Recycle Bin now, then daily for older ones:" : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The video of %lld conversation will be moved to the Trash now, then daily for older ones:"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The video of %lld conversations will be moved to the Trash now, then daily for older ones:"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El vídeo de %lld conversaciones se trasladará a la Papelera ahora y, después, a diario el de las más antiguas:"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El vídeo de %lld conversación se trasladará a la Papelera ahora y, después, a diario el de las más antiguas:"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El vídeo de %lld conversaciones se trasladará a la Papelera ahora y, después, a diario el de las más antiguas:"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La vidéo de %lld conversations sera placée dans la Corbeille maintenant, puis chaque jour pour les plus anciennes :"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La vidéo de %lld conversation sera placée dans la Corbeille maintenant, puis chaque jour pour les plus anciennes :"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La vidéo de %lld conversations sera placée dans la Corbeille maintenant, puis chaque jour pour les plus anciennes :"
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video của %lld cuộc hội thoại sẽ được chuyển vào Thùng rác ngay bây giờ, sau đó hằng ngày với các cuộc cũ hơn:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个对话的视频将立即移到回收站，之后每天处理更旧的对话："
+          }
+        }
+      }
+    },
+    "The video of transcribed conversations older than %lld days will be moved to the Recycle Bin once a day. Nothing matches now." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The video of transcribed conversations older than %lld day will be moved to the Trash once a day. Nothing matches now."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The video of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El vídeo de las conversaciones transcritas con más de %lld días se trasladará a la Papelera una vez al día. Ahora no hay coincidencias."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El vídeo de las conversaciones transcritas con más de %lld día se trasladará a la Papelera una vez al día. Ahora no hay coincidencias."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El vídeo de las conversaciones transcritas con más de %lld días se trasladará a la Papelera una vez al día. Ahora no hay coincidencias."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La vidéo des conversations transcrites de plus de %lld jours sera placée dans la Corbeille une fois par jour. Rien ne correspond pour l’instant."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La vidéo des conversations transcrites de plus de %lld jour sera placée dans la Corbeille une fois par jour. Rien ne correspond pour l’instant."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "La vidéo des conversations transcrites de plus de %lld jours sera placée dans la Corbeille une fois par jour. Rien ne correspond pour l’instant."
+                }
+              }
+            }
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video của các cuộc hội thoại đã chép lời cũ hơn %lld ngày sẽ được chuyển vào Thùng rác mỗi ngày một lần. Hiện không có gì khớp."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超过 %lld 天的已转写对话的视频将每天移到回收站一次。目前没有匹配项。"
+          }
+        }
+      }
+    },
+    "They are moved to the Recycle Bin. The audio stays, so the conversations can be transcribed again." : {
+      "comment" : "Linux wording (Trash): Views/Settings/StorageSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They are moved to the Trash. The audio stays, so the conversations can be transcribed again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se trasladan a la Papelera. El audio se conserva, así que las conversaciones se pueden volver a transcribir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ils sont placés dans la Corbeille. L’audio est conservé, donc les conversations peuvent être transcrites à nouveau."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chúng được chuyển vào Thùng rác. Âm thanh vẫn được giữ, nên có thể chép lời lại các cuộc hội thoại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它们会移到回收站。音频会保留，因此可以重新转写这些对话。"
+          }
+        }
+      }
+    },
+    "They still go to the Recycle Bin." : {
+      "comment" : "Linux wording (Trash): Views/Settings/GeneralSettingsPage.xaml.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They still go to the Trash."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Igualmente van a la Papelera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elles vont quand même dans la Corbeille."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chúng vẫn được chuyển vào Thùng rác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它们仍会移到回收站。"
+          }
+        }
+      }
+    },
+    "This copy was not installed from an .appinstaller file, so it does not update itself." : {
+      "comment" : "Linux wording: Views/Settings/AboutSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This copy is neither an AppImage nor a .deb install, so it does not check for updates."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta copia no es un AppImage ni se instaló con un paquete .deb, así que no busca actualizaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette copie n’est ni un AppImage ni une installation .deb, elle ne recherche donc pas les mises à jour."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản sao này không phải AppImage và cũng không được cài từ gói .deb, nên không kiểm tra bản cập nhật."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此副本既不是 AppImage，也不是通过 .deb 安装的，因此不会检查更新。"
+          }
+        }
+      }
+    },
+    "This copy was not installed from an .appinstaller file." : {
+      "comment" : "Linux wording: Services/Updater.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This copy is neither an AppImage nor a .deb install."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta copia no es un AppImage ni se instaló con un paquete .deb."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette copie n’est ni un AppImage ni une installation .deb."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản sao này không phải AppImage và cũng không được cài từ gói .deb."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此副本既不是 AppImage，也不是通过 .deb 安装的。"
+          }
+        }
+      }
+    },
+    "This desktop or GNOME version is not supported." : {
+      "comment" : "Linux only: Views/Settings/GeneralSettingsPage.xaml, the GNOME helper row (ShellHelperState.Unsupported).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este escritorio o esta versión de GNOME no es compatible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce bureau ou cette version de GNOME n’est pas pris en charge."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường desktop hoặc phiên bản GNOME này không được hỗ trợ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持此桌面环境或 GNOME 版本。"
+          }
+        }
+      }
+    },
+    "Transcribe now, even with energy saver on" : {
+      "comment" : "Linux wording: Views/ConversationCard.xaml.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcribe now, even with Power Saver on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcribir ahora, aunque el ahorro de energía esté activado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcrire maintenant, même avec le mode Économie d’énergie activé"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chép lời ngay, kể cả khi chế độ Tiết kiệm năng lượng đang bật"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即转写，即使节电模式已开启"
+          }
+        }
+      }
+    },
+    "Transcription starts once energy saver is off." : {
+      "comment" : "Linux wording: Views/Settings/RecordingSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription starts once Power Saver is off."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcripción empieza en cuanto se desactive el ahorro de energía."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcription démarre dès que le mode Économie d’énergie est désactivé."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Việc chép lời sẽ bắt đầu khi chế độ Tiết kiệm năng lượng tắt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节电模式关闭后即开始转写。"
+          }
+        }
+      }
+    },
+    "Turn on EchoDiar in Windows Settings › Privacy & security › Microphone." : {
+      "comment" : "Linux wording: Views/OnboardingWindow.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the input device in GNOME Settings › Sound."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa el dispositivo de entrada en Configuración de GNOME › Sonido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez le périphérique d’entrée dans Paramètres GNOME › Son."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy kiểm tra thiết bị đầu vào trong Cài đặt GNOME › Âm thanh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在“GNOME 设置 › 声音”中检查输入设备。"
+          }
+        }
+      }
+    },
+    "Turned off in Windows Settings > Apps > Startup. Turn EchoDiar on there." : {
+      "comment" : "Linux wording: ViewModels/SettingsViewModel.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turned off by the system. Check EchoDiar in GNOME Settings > Apps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado por el sistema. Revisa EchoDiar en Configuración de GNOME > Aplicaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé par le système. Vérifiez EchoDiar dans Paramètres GNOME > Applications."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã bị hệ thống tắt. Hãy kiểm tra EchoDiar trong Cài đặt GNOME > Ứng dụng."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已被系统关闭。请在“GNOME 设置 > 应用”中检查 EchoDiar。"
+          }
+        }
+      }
+    },
+    "Updates need an .appinstaller install" : {
+      "comment" : "Linux wording: Services/Updater.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates need an AppImage or .deb install"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las actualizaciones requieren una instalación con AppImage o .deb"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les mises à jour nécessitent une installation via AppImage ou .deb"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần cài đặt bằng AppImage hoặc gói .deb để nhận bản cập nhật"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新需要通过 AppImage 或 .deb 安装"
+          }
+        }
+      }
+    },
+    "Wait while energy saver is on" : {
+      "comment" : "Linux wording: Views/Settings/RecordingSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait while Power Saver is on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperar mientras el ahorro de energía esté activado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendre tant que le mode Économie d’énergie est activé"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chờ khi chế độ Tiết kiệm năng lượng đang bật"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节电模式开启时等待"
+          }
+        }
+      }
+    },
+    "Waiting: energy saver is on" : {
+      "comment" : "Linux wording: Views/ConversationCard.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting: Power Saver is on"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En espera: el ahorro de energía está activado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente : le mode Économie d’énergie est activé"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chờ: chế độ Tiết kiệm năng lượng đang bật"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待：节电模式已开启"
+          }
+        }
+      }
+    },
+    "Why Windows warns about EchoDiar" : {
+      "comment" : "Linux wording: Views/Settings/AboutSettingsPage.xaml.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to check your EchoDiar download"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo comprobar tu descarga de EchoDiar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment vérifier votre téléchargement d’EchoDiar"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cách kiểm tra bản EchoDiar đã tải về"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如何校验下载的 EchoDiar"
+          }
+        }
+      }
+    },
+    "Windows may still check for App Installer updates and download Phi Silica by itself." : {
+      "comment" : "Linux wording: Views/Settings/GeneralSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GNOME may still sync your online calendars by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GNOME aún puede sincronizar por sí solo tus calendarios en línea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GNOME peut encore synchroniser de lui-même vos calendriers en ligne."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GNOME vẫn có thể tự đồng bộ các lịch trực tuyến của bạn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GNOME 仍可能自行同步你的在线日历。"
+          }
+        }
+      }
+    },
+    "Windows shows a warning when you install EchoDiar because it is not yet signed with a certificate from a public authority. EchoDiar is open source and built by GitHub Actions; every release lists its SHA-256 checksums. EchoDiar's own certificate is trusted on this PC so that updates install." : {
+      "comment" : "Linux wording: Views/Settings/AboutSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar is open source, and every release lists its SHA-256 checksums."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar es de código abierto y cada versión indica sus sumas de comprobación SHA-256."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar est open source et chaque version indique ses sommes de contrôle SHA-256."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar là phần mềm nguồn mở; mỗi bản phát hành đều liệt kê các mã băm SHA-256 của mình."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar 是开源软件；每个版本都会列出其 SHA-256 校验和。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.1"
+}

@@ -4,12 +4,13 @@
 Reads EchoDiar/Localizable.xcstrings (the macOS catalog, never edited for Windows) and
 windows/src/EchoDiar.App/Strings/Windows.xcstrings (Windows-only texts, same xcstrings format; a key in both
 catalogs is an error), and writes windows/src/EchoDiar.App/Strings/<folder>/Resources.resw for en-US, vi, fr, es
-and zh-Hans, and windows/src/EchoDiar.App/Strings/LocKeys.g.cs.
+and zh-Hans, and windows/src/EchoDiar.App/Strings/LocKeys.g.cs. --extra lays a third catalog over the two (the Linux
+app's), and --out writes to another folder.
 
 - Key: a slug of the source text (the xcstrings key): the ASCII alphanumeric runs, each
   with its first letter upper-cased, joined and cut to 60 characters. A slug that is empty
   or starts with a digit gets the prefix "S_". Colliding slugs get "_2", "_3"... in the
-  order of the sorted source keys of both catalogs. Loc.Slug in windows/src/EchoDiar.App/Loc.cs
+  order of the sorted source keys of all the catalogs. Loc.Slug in windows/src/EchoDiar.App/Loc.cs
   is the same algorithm. LocKeys.g.cs lists every source text (Loc.KnownTexts): Loc.T and
   Loc.Format resolve only those, and return any other text as is, so a text whose slug
   happens to match a catalog key never gets that key's string. It also maps the exact
@@ -29,21 +30,31 @@ and zh-Hans, and windows/src/EchoDiar.App/Strings/LocKeys.g.cs.
   placeholder to_net_format converts nor %%, or a value whose {n} indices are not exactly
   0..n-1 for the n placeholders of its source text. A failing translation of the macOS
   catalog is left out of that language (warning; MRT falls back to en-US); any other failure
-  (English, or the Windows catalog) fails generation and --check, nothing written.
+  (English, or the Windows or --extra catalog) fails generation and --check, nothing written.
+- Overrides: an --extra entry whose English differs from its key overrides the text of that key, so the key
+  must be in one of the other two catalogs: a self-check error otherwise (the text was reworded or removed there).
 - Literal check: every literal first argument of Loc.T / Loc.Format / Loc.Plural("...") in a
   .cs file, and every {local:T Text='...'} in a .xaml file, under windows/src/EchoDiar.App
-  must be a key of one of the catalogs: a warning when generating, an error with --check.
+  (with --extra, under linux/src/EchoDiar.Linux.App too) must be a key of one of the catalogs or a
+  Linux-only key (not an override) of linux/src/EchoDiar.Linux.App/Strings/Linux.xcstrings (the Linux app
+  compiles the Windows app's files, so they hold Linux-only texts): a warning when generating, an error with --check.
   Other arguments (variables, ternaries, concatenations) are not checked.
 
-Usage: python3 -I windows/tools/xcstrings_to_resw.py [--check]
-  --check  regenerates in memory and diffs against the committed files; exit 1 on a mismatch,
-           a self-check error or a literal in neither catalog.
+Usage: python3 -I windows/tools/xcstrings_to_resw.py [--extra <xcstrings>] [--out <dir>] [--check]
+  --extra  a catalog laid over the other two: its entry replaces the whole entry of the same key, in every
+           language (one it does not translate falls back to en-US).
+  --out    the folder that gets <folder>/Resources.resw and LocKeys.g.cs, instead of
+           windows/src/EchoDiar.App/Strings.
+  --check  regenerates in memory and diffs against the committed files (those under --out); exit 1 on a
+           mismatch, a self-check error or a literal in no catalog.
 """
 
+import argparse
 import difflib
 import html
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -52,7 +63,8 @@ SOURCE = ROOT / "EchoDiar" / "Localizable.xcstrings"
 APP = ROOT / "windows" / "src" / "EchoDiar.App"
 STRINGS = APP / "Strings"
 WINDOWS_SOURCE = STRINGS / "Windows.xcstrings"
-KEYS_TARGET = STRINGS / "LocKeys.g.cs"
+LINUX_APP = ROOT / "linux" / "src" / "EchoDiar.Linux.App"
+LINUX_SOURCE = LINUX_APP / "Strings" / "Linux.xcstrings"
 # xcstrings language -> resw folder (an MRT language qualifier). en is the source language: every key.
 LANGUAGES = [("en", "en-US"), ("vi", "vi"), ("fr", "fr"), ("es", "es"), ("zh-Hans", "zh-Hans")]
 USABLE = {"translated", "needs_review"}
@@ -221,6 +233,12 @@ def forms(key, entry, lang):
     return texts, problems
 
 
+def overrides(catalog):
+    """The keys of catalog whose English ("other" form) is not the key itself: they reword another catalog's text."""
+    return {key for key, entry in catalog.items()
+            if to_net_format(forms(key, entry, "en")[0]["other"]) != to_net_format(key)}
+
+
 def check(key, text, value):
     """The problems of value, to_net_format(text): a substitution left, a printf placeholder not converted, {n}
     indices other than 0..n-1 for the key's n placeholders. Checked in text: PLACEHOLDER reads %2$#@ as a %@
@@ -255,12 +273,18 @@ def cs_string(text):
     return '"%s"' % "".join(out)
 
 
-def keys_cs(collisions, names):
+def shown(path):
+    """path from the repo root, or the absolute path outside it."""
+    return (path.relative_to(ROOT) if path.is_relative_to(ROOT) else path).as_posix()
+
+
+def keys_cs(collisions, names, extra):
     """LocKeys.g.cs: every source text, and the exact source text of every member of a collision group -> its key."""
+    overlay = ",\n// with %s laid over them" % shown(extra) if extra else ""
     lines = [
         "// <auto-generated>\n",
         "// Generated by windows/tools/xcstrings_to_resw.py from EchoDiar/Localizable.xcstrings and\n",
-        "// windows/src/EchoDiar.App/Strings/Windows.xcstrings. Do not edit.\n",
+        "// windows/src/EchoDiar.App/Strings/Windows.xcstrings%s. Do not edit.\n" % overlay,
         "// </auto-generated>\n",
         "using System;\n",
         "using System.Collections.Generic;\n",
@@ -269,7 +293,8 @@ def keys_cs(collisions, names):
         "\n",
         "public static partial class Loc\n",
         "{\n",
-        "    // Every source text of both catalogs: the only texts Loc.T and Loc.Format look up.\n",
+        "    // Every source text of %s catalogs: the only texts Loc.T and Loc.Format look up.\n"
+        % ("the three" if extra else "both"),
         "    private static readonly HashSet<string> KnownTexts = new(StringComparer.Ordinal)\n",
         "    {\n",
     ]
@@ -294,7 +319,7 @@ def load(path):
         with open(path, encoding="utf-8") as f:
             return json.load(f)["strings"]
     except FileNotFoundError:
-        raise SystemExit("%s not found" % path.relative_to(ROOT))
+        raise SystemExit("%s not found" % shown(path))
 
 
 def resw(rows):
@@ -309,8 +334,9 @@ def resw(rows):
     return "".join(parts)
 
 
-def build():
-    """Returns (outputs as {path: text}, source keys of both catalogs, entries per resw folder as {folder: (keys,
+def build(extra, out):
+    """extra: the --extra catalog's path or None; out: the output folder.
+    Returns (outputs as {path: text}, source keys of all the catalogs, entries per resw folder as {folder: (keys,
     "one" forms)}, collision groups as {slug: [source keys]}, dropped translations as [(language, source key,
     problems)], self-check errors as [(language, source key, problem)])."""
     mac = load(SOURCE)
@@ -319,7 +345,8 @@ def build():
     if both:
         raise SystemExit("in both EchoDiar/Localizable.xcstrings and Strings/Windows.xcstrings: %s"
                          % ", ".join(repr(k) for k in both))
-    strings = {**mac, **windows}
+    overlay = load(extra) if extra else {}
+    strings = {**mac, **windows, **overlay}
     used = set()
     groups = {}
     names = {}
@@ -334,7 +361,9 @@ def build():
         names[key] = name
         groups.setdefault(base, []).append(key)
     collisions = {b: keys for b, keys in groups.items() if len(keys) > 1}
-    outputs, counts, dropped, errors = {}, {}, [], []
+    outputs, counts, dropped = {}, {}, []
+    errors = [("en", key, "overrides a text that is in neither Localizable.xcstrings nor Windows.xcstrings")
+              for key in sorted(overrides(overlay) - set(mac) - set(windows))]
     for lang, folder in LANGUAGES:
         rows = []
         for key in sorted(strings):
@@ -342,15 +371,15 @@ def build():
             values = {form: to_net_format(text) for form, text in texts.items()}
             for form, text in texts.items():
                 problems += ["%s form: %s" % (form, p) for p in check(key, text, values[form])]
-            if problems and lang != "en" and key in mac:
+            if problems and lang != "en" and key in mac and key not in overlay:
                 dropped.append((lang, key, problems))  # A broken macOS translation: MRT falls back to en-US.
                 continue
             errors += [(lang, key, p) for p in problems]
             rows += [(names[key] + (ONE if form == "one" else ""), value, key) for form, value in values.items()]
-        outputs[STRINGS / folder / "Resources.resw"] = resw(rows)
+        outputs[out / folder / "Resources.resw"] = resw(rows)
         ones = sum(1 for r in rows if r[0].endswith(ONE))
         counts[folder] = (len(rows) - ones, ones)
-    outputs[KEYS_TARGET] = keys_cs(collisions, names)
+    outputs[out / "LocKeys.g.cs"] = keys_cs(collisions, names, extra)
     return outputs, set(strings), counts, collisions, dropped, errors
 
 
@@ -364,12 +393,12 @@ def unescape_cs(text):
     return CS_ESCAPE.sub(one, text)
 
 
-def literals():
+def literals(app):
     """(text, "file:line") of every literal first argument of Loc.T / Loc.Format / Loc.Plural in a .cs file and
-    every {local:T Text='...'} in a .xaml file under windows/src/EchoDiar.App, bin and obj left out."""
+    every {local:T Text='...'} in a .xaml file under the folder app, bin and obj left out."""
     found = []
-    for path in sorted(APP.rglob("*")):
-        rel = path.relative_to(APP)
+    for path in sorted(app.rglob("*")):
+        rel = path.relative_to(app)
         if rel.parts[0] in ("bin", "obj") or path.suffix not in (".cs", ".xaml") or not path.is_file():
             continue
         with open(path, encoding="utf-8-sig") as f:
@@ -391,11 +420,22 @@ def read_committed(path):
         return ""
 
 
+def path_arg(text):
+    if not text:
+        raise argparse.ArgumentTypeError("empty path")
+    return Path(text).resolve()
+
+
 def main(argv):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    check = "--check" in argv[1:]
-    outputs, known, counts, collisions, dropped, errors = build()
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("--extra", type=path_arg, metavar="<xcstrings>", help="a catalog laid over the other two")
+    parser.add_argument("--out", type=path_arg, metavar="<dir>", help="the output folder", default=STRINGS)
+    parser.add_argument("--check", action="store_true", help="compare with the files, write nothing")
+    args = parser.parse_args(argv[1:])
+    check = args.check
+    outputs, known, counts, collisions, dropped, errors = build(args.extra, args.out)
     print("%d strings, %d collision groups" % (len(known), len(collisions)))
     for folder, (keys, ones) in counts.items():
         print("  %s: %d strings, %d one forms" % (folder, keys, ones))
@@ -408,15 +448,23 @@ def main(argv):
             print("error: %s %r: %s" % (lang, key, problem))
         print("%d self-check errors: nothing written" % len(errors))
         return 1
-    missing = [(text, where) for text, where in literals() if text not in known]
+    linux = load(LINUX_SOURCE) if LINUX_SOURCE.exists() else {}
+    known |= set(linux) - overrides(linux)
+    used = literals(APP) + (literals(LINUX_APP) if args.extra else [])
+    missing = [(text, where) for text, where in used if text not in known]
     for text, where in missing:
-        print("%s: %s %r is in neither catalog: add it to Strings/Windows.xcstrings"
+        print("%s: %s %r is in no catalog: add it to Strings/Windows.xcstrings (Linux.xcstrings if only Linux shows it)"
               % ("error" if check else "warning", where, text))
     if check:
         stale = 0
+        command = "python3 -I windows/tools/xcstrings_to_resw.py"
+        if args.extra:
+            command += " --extra " + shlex.quote(shown(args.extra))
+        if args.out != STRINGS:
+            command += " --out " + shlex.quote(shown(args.out))
         for path, generated in outputs.items():
             committed = read_committed(path)
-            name = path.relative_to(STRINGS).as_posix()
+            name = path.relative_to(args.out).as_posix()
             if committed != generated:
                 diff = difflib.unified_diff(
                     committed.splitlines(keepends=True),
@@ -425,7 +473,7 @@ def main(argv):
                     "generated/" + name,
                 )
                 sys.stdout.writelines(diff)
-                print("%s is out of date: run python3 -I windows/tools/xcstrings_to_resw.py" % name)
+                print("%s is out of date: run %s" % (name, command))
                 stale += 1
             else:
                 print("%s is up to date" % name)
@@ -434,7 +482,7 @@ def main(argv):
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(generated)
-        print("wrote %s" % path.relative_to(ROOT))
+        print("wrote %s" % shown(path))
     return 0
 
 

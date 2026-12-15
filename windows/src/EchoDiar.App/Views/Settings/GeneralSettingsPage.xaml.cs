@@ -5,6 +5,9 @@ using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
 using EchoDiar.Core.Settings;
+#if HAS_UNO
+using EchoDiar.Platform.SystemServices;
+#endif
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
@@ -40,6 +43,9 @@ public sealed partial class GeneralSettingsPage : UserControl
         new("Entries per page", ["page", "pagination", "sidebar", "list", "library"]),
         new("Notes position", ["notes", "panel", "tab", "layout"]),
         new("Copy consent message", ["consent", "privacy", "tell people"]),
+#if HAS_UNO
+        new("GNOME helper", ["extension", "GNOME Shell", "window titles", "clicks"]),
+#endif
         new("Show onboarding again", ["permissions", "welcome", "setup"]),
     ];
 
@@ -89,6 +95,9 @@ public sealed partial class GeneralSettingsPage : UserControl
         };
         CopyConsentButton.Click += (_, _) => CopyConsent();
         ShowOnboardingButton.Click += (_, _) => _model.ShowOnboarding();
+#if HAS_UNO
+        GnomeHelperButton.Click += (_, _) => _ = InstallGnomeHelperAsync();
+#endif
 
         Loaded += (_, _) =>
         {
@@ -98,12 +107,20 @@ public sealed partial class GeneralSettingsPage : UserControl
             Refresh();
             RefreshRelaunch();
             _ = _settings.SyncLaunchAtLoginAsync();
+#if HAS_UNO
+            ShellHelper.StateChanged += OnGnomeHelperChanged;
+            ShowGnomeHelper();
+            _ = ShellHelper.RefreshAsync(); // a change made elsewhere, e.g. in Extensions
+#endif
         };
         Unloaded += (_, _) =>
         {
             _settings.PropertyChanged -= OnSettingsChanged;
             _model.PropertyChanged -= OnModelChanged;
             _model.Updater.PropertyChanged -= OnUpdaterChanged;
+#if HAS_UNO
+            ShellHelper.StateChanged -= OnGnomeHelperChanged;
+#endif
         };
     }
 
@@ -243,6 +260,56 @@ public sealed partial class GeneralSettingsPage : UserControl
         }
     }
 
+#if HAS_UNO
+    /// <summary>An install started by the GNOME helper row is running.</summary>
+    private bool _installingGnomeHelper;
+
+    /// <summary>The GNOME helper row says that its button also turns on GNOME's user extensions.</summary>
+    private bool _saysUserExtensions;
+
+    /// <summary>Background thread.</summary>
+    private void OnGnomeHelperChanged(ShellHelperState state) => DispatcherQueue.TryEnqueue(() => ShowGnomeHelper());
+
+    /// <summary>The GNOME helper row shows the helper's last known state, or that the install just failed.</summary>
+    private void ShowGnomeHelper(bool failed = false)
+    {
+        GnomeHelperButton.IsEnabled = !_installingGnomeHelper;
+        if (_installingGnomeHelper)
+        {
+            GnomeHelperStatus.Text = Loc.T("Checking…");
+            return;
+        }
+        var state = ShellHelper.State;
+        GnomeHelperStatus.Text = failed ? Loc.T("Could not turn on the GNOME helper.") : state switch
+        {
+            ShellHelperState.Checking => Loc.T("Checking…"),
+            ShellHelperState.Unsupported => Loc.T("This desktop or GNOME version is not supported."),
+            ShellHelperState.NotInstalled => Loc.T("Not installed"),
+            ShellHelperState.Disabled => Loc.T("Off"),
+            ShellHelperState.NeedsRelogin => Loc.T("Log out and back in to finish."),
+            _ => Loc.T("On"),
+        };
+        GnomeHelperButton.Content = state == ShellHelperState.NotInstalled ? Loc.T("Install") : Loc.T("Enable");
+        GnomeHelperButton.Visibility =
+            state is ShellHelperState.NotInstalled or ShellHelperState.Disabled ? Visibility.Visible : Visibility.Collapsed;
+        _saysUserExtensions = ShellHelper.UserExtensionsOff;
+        GnomeHelperCard.Description =
+            Loc.T("A GNOME extension that lets EchoDiar read browser meeting titles, attach the indicator to the meeting window, highlight the window you pick to record, and show clicks in screen recordings.")
+            + (_saysUserExtensions ? "\n" + Loc.T("GNOME's user extensions are off. The button turns them on, including any others you have installed.") : "");
+    }
+
+    /// <summary>Install or Enable: turns on GNOME's user extensions only when the row said so before the click.</summary>
+    private async Task InstallGnomeHelperAsync()
+    {
+        var turnOnUserExtensions = _saysUserExtensions;
+        _installingGnomeHelper = true;
+        ShowGnomeHelper();
+        var installed = await Task.Run(() => ShellHelper.Install(turnOnUserExtensions: turnOnUserExtensions));
+        _installingGnomeHelper = false;
+        ShowGnomeHelper(failed: !installed);
+    }
+
+#endif
     /// <summary>The message on the clipboard; the button says "Copied" from then on (macOS).</summary>
     private void CopyConsent()
     {

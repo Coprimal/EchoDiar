@@ -3,7 +3,8 @@
 #
 #   buildvm.sh <arm64|amd64> setup             apt packages + .NET SDK (idempotent), then sync
 #   buildvm.sh <arm64|amd64> sync              copy this checkout into /build/EchoDiar/src
-#   buildvm.sh <arm64|amd64> gate              sync, build linux/EchoDiar.Linux.slnx, run the tests
+#   buildvm.sh <arm64|amd64> gate              check the generated strings, sync, build linux/EchoDiar.Linux.slnx, run
+#                                               the tests
 #   buildvm.sh <arm64|amd64> publish [--debug] sync, self-contained publish with the pinned ffmpeg and the libVLC
 #                                               bundle next to the app, copy back to $OUT/publish/<rid>
 #   buildvm.sh amd64 smoke [<dir|.AppImage>]   run the app with --smoke under xvfb (amd64 only)
@@ -125,6 +126,11 @@ TOP="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 if [[ $MODE == publish && ! -f $TOP/$APP_PROJECT ]]; then
   echo "publish: $APP_PROJECT not found in $TOP (the Linux head comes with task 2.3)" >&2
   exit 1
+fi
+if [[ $MODE == gate ]]; then
+  STRINGS_DIR=linux/src/EchoDiar.Linux.App/Strings
+  CHECK="$(cd "$TOP" && python3 -I windows/tools/xcstrings_to_resw.py --extra $STRINGS_DIR/Linux.xcstrings \
+    --out $STRINGS_DIR --check 2>&1)" || { printf '%s\n' "$CHECK" "gate: the Linux strings check failed" >&2; exit 1; }
 fi
 
 # --- preflight ------------------------------------------------------------------------------------

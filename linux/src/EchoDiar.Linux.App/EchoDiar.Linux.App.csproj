@@ -35,10 +35,11 @@
   </PropertyGroup>
 
   <!-- Windows App files not compiled on Linux: the Windows-only Debug probes, replaced by the stubs in
-       Debug/DebugProbeStubs.cs. -->
+       Debug/DebugProbeStubs.cs, and the Windows string keys, replaced by Strings/LocKeys.g.cs. -->
   <ItemGroup>
     <LinuxReplaced Include="Debug/CaptureProbe.cs" />
     <LinuxReplaced Include="Debug/CalendarProbe.cs" />
+    <LinuxReplaced Include="Strings/LocKeys.g.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -47,11 +48,11 @@
     <ApplicationDefinition Include="$(AppSrc)App.xaml" Link="App.xaml" />
     <Page Include="$(AppSrc)**/*.xaml" Exclude="$(AppSrc)App.xaml;$(AppSrc)bin/**;$(AppSrc)obj/**"
       Link="%(RecursiveDir)%(Filename)%(Extension)" />
-    <!-- Uno's ResourceLoader (x:Uid, Loc.T) reads them as PRIResource; the ResourceManager shim (Loc plurals) reads the
-         same files loose, from Strings/<language>/Resources.resw next to the binary. -->
-    <PRIResource Include="$(AppSrc)Strings/**/*.resw" Link="Strings/%(RecursiveDir)%(Filename)%(Extension)" />
-    <None Include="$(AppSrc)Strings/**/*.resw" Link="Strings/%(RecursiveDir)%(Filename)%(Extension)"
-      CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- This folder's Strings (the Windows strings with Linux.xcstrings laid over them, linux/README.md), not the Windows
+         app's. Uno's ResourceLoader (x:Uid, Loc.T) reads them as PRIResource, which Uno.Sdk's default items add; the
+         ResourceManager shim (Loc plurals) reads the same files loose, from Strings/<language>/Resources.resw next to
+         the binary. -->
+    <None Update="Strings/**/*.resw" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- ms-appx:///Assets/... and the Acknowledgements page's license text. -->
     <Content Include="$(AppSrc)Assets/**" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
     <Content Include="$(AppSrc)Licenses/ThirdPartyNotices.txt" Link="Licenses/ThirdPartyNotices.txt" />

@@ -10,7 +10,10 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:CommunityToolkit.WinUI.Controls"
-    xmlns:local="using:EchoDiar.App">
+    xmlns:local="using:EchoDiar.App"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:not_win="http://uno.ui/not_win#using:CommunityToolkit.WinUI.Controls"
+    mc:Ignorable="not_win">
 
     <UserControl.Resources>
         <Style x:Key="SectionHeaderStyle" TargetType="StackPanel">
@@ -165,6 +168,23 @@
                         </StackPanel>
                     </Button>
                 </controls:SettingsCard>
+
+                <!-- Linux only (WinUI ignores not_win): the GNOME Shell helper extension. All but the header is set in code. -->
+                <not_win:SettingsCard
+                    x:Name="GnomeHelperCard"
+                    Margin="0,24,0,0"
+                    Header="{local:T Text='GNOME helper'}"
+                    Tag="GNOME helper">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock
+                            x:Name="GnomeHelperStatus"
+                            MaxWidth="300"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            TextWrapping="Wrap" />
+                        <Button x:Name="GnomeHelperButton" />
+                    </StackPanel>
+                </not_win:SettingsCard>
 
                 <!-- macOS: a section of its own, without a header. -->
                 <controls:SettingsCard

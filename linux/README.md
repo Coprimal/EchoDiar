@@ -138,6 +138,19 @@ ECHODIAR_SESSION=<session> linux/scripts/vm-deploy.sh <dir|.AppImage|.deb> [--la
 
 Portal tests (GlobalShortcuts, ScreenCast) launch the app from the GNOME launcher instead: the portals identify the app by its registered `.desktop` app id (`dinh.thi.EchoDiar`), which a `systemd-run` unit doesn't have.
 
+## Localization
+
+The app's texts are the Windows app's, with a Linux catalog laid over them: `EchoDiar/Localizable.xcstrings` (macOS) + `windows/src/EchoDiar.App/Strings/Windows.xcstrings` + `src/EchoDiar.Linux.App/Strings/Linux.xcstrings`. A key of `Linux.xcstrings` replaces the whole entry of the same key in the other two ("Recycle Bin" becomes "Trash"), or adds a Linux-only text. Translate each of its keys in all 5 languages: a missing language falls back to English, not to the Windows translation.
+
+The head compiles and ships the generated `src/EchoDiar.Linux.App/Strings/<language>/Resources.resw` and `LocKeys.g.cs`, not the Windows ones. After a change in any of the three catalogs, regenerate them from the repo root (with `--check` at the end: exit 1 when they are out of date or a literal is in no catalog):
+
+```sh
+python3 -I windows/tools/xcstrings_to_resw.py --extra linux/src/EchoDiar.Linux.App/Strings/Linux.xcstrings --out linux/src/EchoDiar.Linux.App/Strings
+python3 -I windows/tools/xcstrings_to_resw.py --extra linux/src/EchoDiar.Linux.App/Strings/Linux.xcstrings --out linux/src/EchoDiar.Linux.App/Strings --check
+```
+
+Always pass `--out` with `--extra`, or the Linux texts land in the Windows folder. A Linux-only text in a shared Windows App file (under `#if HAS_UNO`, or a `not_win:` element) goes into `Linux.xcstrings` only: the Windows check (`xcstrings_to_resw.py --check`, run by `windows.yml`) accepts its Linux-only keys (English equal to the key) too, but not its overrides. `scripts/buildvm.sh <arch> gate` runs the Linux `--check` on the Mac before it syncs, and fails when the files are stale.
+
 ## Calendar and notes editor
 
 - **Calendar:** Evolution Data Server, the calendar store of GNOME, through libecal P/Invoke (`libecal-2.0`, `libedataserver-1.2`, `libical-glib`; no NuGet package). The library names differ per release (Ubuntu 26.04 `libecal-2.0.so.3`, 22.04 `.so.1`), so they are probed at runtime. Without them the calendar is unavailable, not an error. EchoDiar keeps its own local calendar beside the user's; changes made by other apps arrive through a live view on a GLib main-loop thread. The iCalendar text in and out is mapped by `src/EchoDiar.Linux.Core/Calendar/ICalMapping.cs` and treated as untrusted. GNOME Calendar is not on a default Ubuntu desktop, so the VM checks use an independent EDS client. Two EDS file-backend faults (3.44 and 3.56) are worked around in `AppointmentCalendarStore.cs`: a changed or removed occurrence stays stale in the backend's time-range index until the calendar is reloaded (each series is expanded again from its stored master), and a this-and-future removal sets UNTIL off by the series' UTC offset (the series is then cut on the day before, as on Windows).
