@@ -17,6 +17,15 @@
   });
 })();
 
+// The visitor's own system stands out among the downloads. Phones and unknown systems: all three look the same.
+(() => {
+  const agent = navigator.userAgent;
+  const phone = /Android|iPhone|iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  const os = phone ? null : /Macintosh/.test(agent) ? "mac" : /Windows/.test(agent) ? "windows" : /Linux/.test(agent) ? "linux" : null;
+  if (!os) return;
+  for (const element of document.querySelectorAll(`[data-os="${os}"]`)) element.toggleAttribute("data-current", true);
+})();
+
 // Docs scroll-spy: the active section is the last one whose top has passed near the viewport top.
 (() => {
   const links = [...document.querySelectorAll(".toc a[href^='#']")];
