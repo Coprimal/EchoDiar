@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 
 // Evolution Data Server through P/Invoke (libecal-2.0, libedataserver-1.2, libical-glib), from the measured spike 1.8
 // binding (spikes/8-calendar.md). The sonames differ per release (26.04: libecal-2.0.so.3, libedataserver-1.2.so.27;
@@ -192,8 +193,22 @@ internal static unsafe class Eds
     /// component's RECURRENCE-ID as EDS writes it (<c>e_cal_util_component_get_recurid_as_string</c>); a recurring
     /// component without one gets its instance start; a one-off has none.
     /// </summary>
-    /// <summary>The UID of an instance's component (borrowed, copied), without serializing it.</summary>
-    public static string? UidOf(nint component) => Borrowed(i_cal_component_get_uid(component));
+    /// <summary>
+    /// The UID of an instance's component (borrowed, copied), without serializing it. A UID longer than
+    /// <see cref="MaxUidBytes"/> (untrusted text) is not decoded: they all read as one key, at a cost that does not
+    /// grow with their length.
+    /// </summary>
+    public static unsafe string? UidOf(nint component)
+    {
+        var uid = (byte*)i_cal_component_get_uid(component);
+        if (uid == null) return null;
+        var length = 0;
+        while (uid[length] != 0)
+            if (++length > MaxUidBytes) return "\0oversized-uid";
+        return Encoding.UTF8.GetString(uid, length);
+    }
+
+    private const int MaxUidBytes = 1024;
 
     public static Instance ReadInstance(nint component, nint start, nint end, TimeZoneInfo zone)
     {

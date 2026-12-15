@@ -394,12 +394,14 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
     /// <see cref="MaxPerEvent"/> occurrences and <see cref="MaxTextPerEvent"/> characters of text; its later ones are
     /// skipped by uid alone, before their text is made, and charged to nothing, so a flooding event never uses up the
     /// budget of the others (libical still generates its occurrences, within the 7-day range). Past
-    /// <see cref="MaxInstances"/> kept or <see cref="MaxText"/> characters read in all, the expansion stops.
+    /// <see cref="MaxInstances"/> kept or <see cref="MaxText"/> characters read in all, or after <see cref="MaxTime"/>
+    /// (a hard bound on the work, well inside the call timeout), the expansion stops.
     /// </summary>
     private sealed class Expansion(bool oneEvent)
     {
         public const int MaxPerEvent = 500, MaxInstances = 5000;
         public const long MaxTextPerEvent = 4L << 20, MaxText = 32L << 20;
+        public static readonly TimeSpan MaxTime = TimeSpan.FromSeconds(10);
 
         public enum Verdict { Take, Skip, Stop }
 
@@ -407,6 +409,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         private readonly Dictionary<string, (int Count, long Text)> _perEvent = new(StringComparer.Ordinal);
         private readonly HashSet<string> _full = new(StringComparer.Ordinal);
         private long _text;
+        private readonly long _started = System.Diagnostics.Stopwatch.GetTimestamp();
 
         public int Skipped { get; private set; }
         public bool Stopped { get; private set; }
@@ -414,6 +417,11 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         /// <summary>Whether an occurrence of event <paramref name="uid"/> is worth reading, from its uid alone.</summary>
         public Verdict Admit(string? uid)
         {
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(_started) > MaxTime)
+            {
+                Skipped++;
+                return Stop();
+            }
             if (_full.Contains(uid ?? ""))
             {
                 Skipped++;
@@ -424,10 +432,11 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
             return Stop();
         }
 
-        /// <summary>Keeps <paramref name="instance"/> when it fits; false when the expansion must stop.</summary>
-        public bool Add(Eds.Instance instance)
+        /// <summary>Keeps <paramref name="instance"/> of event <paramref name="uid"/> (as <see cref="Admit"/> read it)
+        /// when it fits; false when the expansion must stop.</summary>
+        public bool Add(Eds.Instance instance, string? uid)
         {
-            var key = instance.Uid ?? "";
+            var key = uid ?? "";
             _perEvent.TryGetValue(key, out var used);
             if (used.Text + instance.Text.Length > MaxTextPerEvent)
             {
@@ -861,11 +870,12 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         try
         {
             var expansion = (Expansion)GCHandle.FromIntPtr(data).Target!;
-            switch (expansion.Admit(Eds.UidOf(component)))
+            var uid = Eds.UidOf(component);
+            switch (expansion.Admit(uid))
             {
                 case Expansion.Verdict.Stop:
                     return 0;
-                case Expansion.Verdict.Take when !expansion.Add(Eds.ReadInstance(component, start, end, TimeZoneInfo.Local)):
+                case Expansion.Verdict.Take when !expansion.Add(Eds.ReadInstance(component, start, end, TimeZoneInfo.Local), uid):
                     return 0;
             }
         }
