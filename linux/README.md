@@ -267,7 +267,7 @@ Always pass `--out` with `--extra`, or the Linux texts land in the Windows folde
 
 **Install and run**
 
-- **Switching from the AppImage to the .deb:** the first launcher start after installing the .deb can still run the AppImage, because its user desktop entry shadows the .deb's. That AppImage run then removes its own user entry and icon. GNOME may then show a blank dock icon and not find EchoDiar in the launcher until you log out and back in.
+- **Switching from the AppImage to the .deb:** the first launcher start after installing the .deb can still run the AppImage, because its user desktop entry shadows the .deb's. That AppImage run then removes its own user entry and icon. GNOME may then show a blank dock icon and not find EchoDiar in the launcher until you log out and back in. When the AppImage file is already deleted, its user entry (same id) keeps hiding the .deb from the launcher, even after logging out and in: run `echodiar` once from a terminal (the .deb app removes the stale entry and icon), then log out and in.
 - **Old GNOME helper after switching:** an AppImage's user copy of the extension (`~/.local/share/gnome-shell/extensions/echodiar-helper@coprimal.dev`) shadows the .deb's and is not refreshed.
 - **`apt purge` leaves per-user files:** the autostart entry (`~/.config/autostart/dinh.thi.EchoDiar.desktop`, when Launch at login was on), the extension in `org.gnome.shell enabled-extensions`, and your library.
 - **GNOME helper says "Log out and back in to finish.":** GNOME Shell loads a new extension only at log in. "not supported": the desktop is not GNOME Shell 50.

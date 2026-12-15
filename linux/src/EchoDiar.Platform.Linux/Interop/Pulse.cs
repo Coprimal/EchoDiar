@@ -602,9 +602,10 @@ internal sealed unsafe class PulseContext : IDisposable
 /// <summary>
 /// One record stream at 48 kHz Float32 stereo (as Windows asks process loopback for), downmixed to mono and placed on a
 /// <see cref="CaptureClock"/>: a source (a mic), a sink's monitor, or one sink input of it. The constructor waits until
-/// the stream is ready or throws an <see cref="IOException"/>. Blocks go to <c>onBlock</c> (mono samples, valid only
-/// during the call, and their first timeline frame) on the mainloop thread; once the stream fails, or
-/// <c>onBlock</c> throws, <c>onEnded</c> runs there once and no more blocks come.
+/// the stream is ready or throws an <see cref="IOException"/>, except for one sink input: that stream gets ready (or
+/// fails, which runs <c>onEnded</c>) later. Blocks go to <c>onBlock</c> (mono samples, valid only during the call, and
+/// their first timeline frame) on the mainloop thread; once the stream fails, or <c>onBlock</c> throws, <c>onEnded</c>
+/// runs there once and no more blocks come.
 /// </summary>
 internal sealed unsafe class PulseRecordStream : IDisposable
 {
@@ -621,6 +622,8 @@ internal sealed unsafe class PulseRecordStream : IDisposable
     private IntPtr _stream;
     private float[] _mono = new float[SampleRate / 10];
     private bool _ready;
+    /// <summary>The constructor waits until the stream is ready (all but the monitor of one sink input).</summary>
+    private bool _waitsReady;
     private bool _ended;
 
     /// <param name="device">A source name, or a sink's monitor (<c>&lt;sink&gt;.monitor</c>).</param>
@@ -640,6 +643,10 @@ internal sealed unsafe class PulseRecordStream : IDisposable
             MaxLength = uint.MaxValue, TLength = uint.MaxValue, PreBuf = uint.MaxValue, MinReq = uint.MaxValue,
             FragSize = FragmentBytes,
         };
+        // The monitor of one sink input is not waited for: pipewire-pulse may keep it from getting ready while that stream
+        // is corked (a paused speech-dispatcher stream held "All system audio" on "Starting..." for 20-60 s, QA 18.2). Its
+        // readiness or failure comes later through OnState; it delivers once ready. Set before any callback can run.
+        _waitsReady = monitorSinkInput is null;
         context.Lock();
         try
         {
@@ -651,11 +658,12 @@ internal sealed unsafe class PulseRecordStream : IDisposable
             Pa.pa_stream_set_read_callback(_stream, &OnRead, GCHandle.ToIntPtr(_self));
             if (Pa.pa_stream_connect_record(_stream, device, &attr, Pa.StreamAdjustLatency | Pa.StreamDontMove) < 0)
                 throw new IOException($"Could not record \"{device}\": {context.ErrorText()}.");
-            int state;
-            while ((state = Pa.pa_stream_get_state(_stream)) is not (Pa.StreamReady or Pa.StreamFailed or Pa.StreamTerminated))
+            while (_waitsReady
+                   && Pa.pa_stream_get_state(_stream) is not (Pa.StreamReady or Pa.StreamFailed or Pa.StreamTerminated))
                 context.Wait();
-            if (state != Pa.StreamReady) throw new IOException($"Could not record \"{device}\": {context.ErrorText()}.");
-            _ready = true;
+            if (_waitsReady && Pa.pa_stream_get_state(_stream) != Pa.StreamReady)
+                throw new IOException($"Could not record \"{device}\": {context.ErrorText()}.");
+            _ready = _waitsReady;
         }
         catch
         {
@@ -709,7 +717,10 @@ internal sealed unsafe class PulseRecordStream : IDisposable
         try
         {
             var me = Of(ud);
-            if (me._ready && Pa.pa_stream_get_state(s) is Pa.StreamFailed or Pa.StreamTerminated)
+            var state = Pa.pa_stream_get_state(s);
+            if (state == Pa.StreamReady && !me._waitsReady) me._ready = true; // a waited stream: set by the constructor
+            // A stream not waited for ends here also when it fails before it is ready.
+            if ((me._ready || !me._waitsReady) && state is Pa.StreamFailed or Pa.StreamTerminated)
                 me.End(new IOException($"The audio stream ended: {me._context.ErrorText()}."));
             me._context.Signal();
         }

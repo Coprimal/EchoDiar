@@ -104,8 +104,8 @@ public static class GraphicsCapture
 /// </summary>
 /// <remarks>
 /// Threading: <see cref="OpenAsync"/> once, then <see cref="Read"/> from any thread; <see cref="Close"/> from any thread
-/// but the callbacks'. The arrival callback runs on the capture thread, inside the frame lock; the end callback runs
-/// once, on the thread pool, and never after <see cref="Close"/> began.
+/// but the callbacks'. The arrival callback runs on the capture thread (a window's first frame: inside OpenAsync), inside
+/// the frame lock; the end callback runs once, on the thread pool, and never after <see cref="Close"/> began.
 /// </remarks>
 internal sealed class ScreenCastStream
 {
@@ -156,7 +156,10 @@ internal sealed class ScreenCastStream
         _ended = ended;
     }
 
-    /// <summary>The frame size: negotiated by the pipeline, else the portal stream's <c>size</c>. Set by the open.</summary>
+    /// <summary>
+    /// The frame size: negotiated by the pipeline, else the portal stream's <c>size</c>; for a window, its first frame's
+    /// crop when one came in time. Set by the open.
+    /// </summary>
     public ScreenGeometry.Size Size { get; private set; }
 
     /// <summary>A monitor stream's <c>position</c> in the compositor's logical coordinates; null when not given.</summary>
@@ -240,6 +243,10 @@ internal sealed class ScreenCastStream
         OpenPipeline(node, fps);
         Size = await NegotiatedSizeAsync(cancellationToken).ConfigureAwait(false) ?? portalSize
             ?? throw new InvalidOperationException("The ScreenCast stream has no size.");
+        // Mutter's window stream is as large as the window's monitor, the window being its crop (Store): the video is made
+        // for the window's size, read from the first frame.
+        if (kind == ScreenSourceKind.Window && await FirstFrameSizeAsync(cancellationToken).ConfigureAwait(false) is { } window)
+            Size = window;
         if (Volatile.Read(ref _endRaised) != 0) throw new InvalidOperationException("The screen share ended while it started.");
         _thread = new Thread(Pump) { IsBackground = true, Name = "EchoDiar screen capture" };
         _thread.Start();
@@ -447,6 +454,41 @@ internal sealed class ScreenCastStream
         }
     }
 
+    /// <summary>
+    /// The size of the first frame (its crop: the window), pulled and stored before the capture thread runs; null when
+    /// none came within <see cref="NegotiationWait"/> (a restored session may send none until the pointer moves). Throws
+    /// on a pipeline error or end, as <see cref="NegotiatedSizeAsync"/>.
+    /// </summary>
+    private async Task<ScreenGeometry.Size?> FirstFrameSizeAsync(CancellationToken cancellationToken)
+    {
+        var waited = Stopwatch.StartNew();
+        while (waited.Elapsed < NegotiationWait)
+        {
+            if (GStreamer.PopEnd(_bus, out var isError) is { } end)
+            {
+                throw new InvalidOperationException(isError ? $"The capture pipeline failed: {end}" : "The capture stream ended at once.");
+            }
+            var sample = GStreamer.gst_app_sink_try_pull_sample(_sink, 0);
+            if (sample != 0)
+            {
+                try
+                {
+                    Store(sample);
+                }
+                finally
+                {
+                    GStreamer.gst_mini_object_unref(sample);
+                }
+                lock (_frameGate)
+                {
+                    if (_width > 0) return new ScreenGeometry.Size(_width, _height);
+                }
+            }
+            await Task.Delay(20, cancellationToken).ConfigureAwait(false);
+        }
+        return null;
+    }
+
     /// <summary>The capture thread: pulls frames until <see cref="Close"/>, or until the stream ends or fails.</summary>
     private void Pump()
     {
@@ -482,7 +524,10 @@ internal sealed class ScreenCastStream
         }
     }
 
-    /// <summary>Copies the sample's frame as the latest one and reports it.</summary>
+    /// <summary>
+    /// Copies the sample's frame as the latest one and reports it: only its crop when the buffer has one (a window stream),
+    /// in rows of the crop's width.
+    /// </summary>
     private unsafe void Store(nint sample)
     {
         if (GStreamer.Size(GStreamer.gst_sample_get_caps(sample)) is not { } size) return;
@@ -493,12 +538,27 @@ internal sealed class ScreenCastStream
             var bytes = (long)map.Size;
             if (bytes < (long)size.Width * 4 * size.Height) return;
             var stride = (int)(bytes / size.Height); // BGRx rows: width * 4, padded by the converter when it pads
-            var length = stride * size.Height;
+            var crop = GStreamer.Crop(buffer, size.Width, size.Height);
+            if (crop is { X: 0, Y: 0 } whole && whole.Width == size.Width && whole.Height == size.Height) crop = null;
+            var (width, height) = crop is { } c ? (c.Width, c.Height) : (size.Width, size.Height);
+            var rowStride = crop is null ? stride : width * 4;
+            var length = rowStride * height;
             lock (_frameGate)
             {
                 if (_frame.Length < length) _frame = new byte[length];
-                new ReadOnlySpan<byte>((void*)map.Data, length).CopyTo(_frame);
-                (_width, _height, _stride) = (size.Width, size.Height, stride);
+                if (crop is { } part)
+                {
+                    for (var row = 0; row < height; row++)
+                    {
+                        new ReadOnlySpan<byte>((byte*)map.Data + (long)(part.Y + row) * stride + part.X * 4, rowStride)
+                            .CopyTo(_frame.AsSpan(row * rowStride));
+                    }
+                }
+                else
+                {
+                    new ReadOnlySpan<byte>((void*)map.Data, length).CopyTo(_frame);
+                }
+                (_width, _height, _stride) = (width, height, rowStride);
                 Interlocked.Increment(ref _sequence);
                 _arrived(_frame.AsSpan(0, length), _width, _height, _stride);
             }

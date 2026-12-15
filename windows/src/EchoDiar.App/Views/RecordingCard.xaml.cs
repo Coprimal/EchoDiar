@@ -194,7 +194,12 @@ public sealed partial class RecordingCard : UserControl
     /// </summary>
     internal static void SetMuteIcon(FontIcon icon, bool muted, Style mutedStyle)
     {
+#if HAS_UNO
+        // Linux: Uno's symbol font has no MicOff glyph (U+F781): the mic with a slash drawn over it.
+        MicOffSlash.Show(icon, muted);
+#else
         icon.Glyph = muted ? MicOffGlyph : MicGlyph;
+#endif
         if (muted) icon.Style = mutedStyle;
         else icon.ClearValue(FrameworkElement.StyleProperty);
     }

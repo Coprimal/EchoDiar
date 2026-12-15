@@ -28,8 +28,9 @@ namespace EchoDiar.Platform.SystemServices;
 /// It returns an error only for what is already known: a key with no layout-independent keysym, no usable portal
 /// (<c>ERROR_NOT_SUPPORTED</c>, or <c>ERROR_ACCESS_DENIED</c> when the portal refuses the app for lack of an app id), or
 /// this key for this id refused before (the dialog cancelled: <c>ERROR_ACCESS_DENIED</c>; the bind call failed:
-/// <c>ERROR_NOT_SUPPORTED</c>). A refusal that comes later is logged, the id has no shortcut, and the next
-/// <see cref="Register"/> of the same key reports it. <see cref="ErrorAlreadyRegistered"/> is never returned (GNOME
+/// <c>ERROR_NOT_SUPPORTED</c>). A refusal that comes later is logged, the id has no shortcut, the next
+/// <see cref="Register"/> of the same key reports it, and <see cref="Refused"/> names the key bound before, if any. A
+/// Cancel refuses only the keys GNOME's dialog asked about. <see cref="ErrorAlreadyRegistered"/> is never returned (GNOME
 /// does not report a clash). Nothing here throws to the caller except <see cref="ObjectDisposedException"/>, as on
 /// Windows.
 /// </para>
@@ -73,34 +74,6 @@ public sealed class GlobalHotKeys : IDisposable
         [3] = "Mark this moment",
     };
 
-    /// <summary><see cref="Describe"/>'s names (GetKeyNameText's on a US layout) of the other keys PortalAccelerator maps.</summary>
-    private static readonly Dictionary<uint, string> KeyNames = new()
-    {
-        [0x08] = "Backspace",
-        [0x09] = "Tab",
-        [0x0D] = "Enter",
-        [0x13] = "Pause",
-        [0x1B] = "Esc",
-        [0x20] = "Space",
-        [0x21] = "Page Up",
-        [0x22] = "Page Down",
-        [0x23] = "End",
-        [0x24] = "Home",
-        [0x25] = "Left",
-        [0x26] = "Up",
-        [0x27] = "Right",
-        [0x28] = "Down",
-        [0x2C] = "Prnt Scrn",
-        [0x2D] = "Insert",
-        [0x2E] = "Delete",
-        [0x6A] = "Num *",
-        [0x6B] = "Num +",
-        [0x6D] = "Num -",
-        [0x6E] = "Num Del",
-        [0x6F] = "Num /",
-        [0x91] = "Scroll Lock",
-    };
-
     private readonly Action<string>? _log;
     private readonly DispatcherQueue? _dispatcher;
     private readonly CancellationTokenSource _disposing = new();
@@ -111,6 +84,10 @@ public sealed class GlobalHotKeys : IDisposable
     private readonly Dictionary<int, WindowsHotKey> _wanted = [];
     /// <summary>Keys the portal refused, by id, with the error <see cref="Register"/> reports for them again.</summary>
     private readonly Dictionary<int, (WindowsHotKey Key, int Error)> _refused = [];
+    /// <summary>The shortcut ids GNOME bound in this process (it keeps them per app id): binding them again asks nothing.</summary>
+    private readonly HashSet<string> _granted = new(StringComparer.Ordinal);
+    /// <summary>The key last bound for each id in this process, for <see cref="Refused"/>.</summary>
+    private readonly Dictionary<int, WindowsHotKey> _boundKeys = [];
     /// <summary>Bumped by every change of <see cref="_wanted"/>; the binder works until it has bound the latest.</summary>
     private int _generation;
     private int _boundGeneration;
@@ -121,6 +98,8 @@ public sealed class GlobalHotKeys : IDisposable
     private bool _bindPosted;
     private bool _binding;
     private IDisposable? _activatedWatch;
+    /// <summary>Key repeats are no presses (as Windows' MOD_NOREPEAT).</summary>
+    private readonly ShortcutPressFilter _presses = new();
     private bool _disposed;
 
     /// <summary>Talks to no service yet: the portal is reached at the first <see cref="Register"/>. Never throws.</summary>
@@ -132,6 +111,18 @@ public sealed class GlobalHotKeys : IDisposable
 
     /// <summary>A registered shortcut was pressed: its id. UI thread.</summary>
     public event Action<int>? Pressed;
+
+    /// <summary>
+    /// LINUX-PERMANENT: the keys of a registered shortcut went up (the portal's <c>Deactivated</c>): its id. UI thread.
+    /// </summary>
+    public event Action<int>? Released;
+
+    /// <summary>
+    /// LINUX-PERMANENT: the portal refused a key after <see cref="Register"/> returned 0 for it (GNOME's dialog
+    /// cancelled): the id, the refused key and the key bound for that id before, which GNOME binds again without asking.
+    /// Only raised when there is such a key. UI thread.
+    /// </summary>
+    public event Action<int, WindowsHotKey, WindowsHotKey>? Refused;
 
     /// <summary>
     /// Replaces the shortcut <paramref name="id"/> with <paramref name="key"/>. Returns 0 (the portal binds it in the
@@ -193,9 +184,9 @@ public sealed class GlobalHotKeys : IDisposable
     }
 
     /// <summary>
-    /// How Windows writes a shortcut: "Ctrl+Alt+R" (modifiers in the order Ctrl, Alt, Shift, Win); the other keys a
-    /// shortcut can use here by their names on a US layout ("Space", "Page Down", "Num 7"), any other as
-    /// "Key &lt;virtual key&gt;".
+    /// How Windows writes a shortcut: "Ctrl+Alt+R" (modifiers in the order Ctrl, Alt, Shift, Win); other keys by their
+    /// names on a US layout ("Space", "Page Down", "Num 7", ","), any other as "Key &lt;virtual key&gt;"
+    /// (<see cref="HotKeyNames"/>).
     /// </summary>
     public static string Describe(WindowsHotKey key)
     {
@@ -204,13 +195,7 @@ public sealed class GlobalHotKeys : IDisposable
         if ((key.Modifiers & WindowsHotKey.ModAlt) != 0) text += "Alt+";
         if ((key.Modifiers & WindowsHotKey.ModShift) != 0) text += "Shift+";
         if ((key.Modifiers & WindowsHotKey.ModWin) != 0) text += "Win+";
-        return text + (key.VirtualKey switch
-        {
-            >= 'A' and <= 'Z' or >= '0' and <= '9' => ((char)key.VirtualKey).ToString(),
-            >= 0x60 and <= 0x69 => $"Num {key.VirtualKey - 0x60}", // VK_NUMPAD0…VK_NUMPAD9
-            >= 0x70 and <= 0x87 => $"F{key.VirtualKey - 0x6F}", // VK_F1…VK_F24
-            _ => KeyNames.GetValueOrDefault(key.VirtualKey, $"Key {key.VirtualKey}"),
-        });
+        return text + HotKeyNames.KeyName(key.VirtualKey);
     }
 
     /// <summary>
@@ -347,6 +332,7 @@ public sealed class GlobalHotKeys : IDisposable
                 bound = null;
                 refusal = ErrorNotSupported;
             }
+            List<(int Id, WindowsHotKey Key, WindowsHotKey Previous)> reverts = [];
             lock (_lock)
             {
                 if (_disposed || generation != _generation)
@@ -354,18 +340,42 @@ public sealed class GlobalHotKeys : IDisposable
                     // Changed meanwhile: the loop binds the new set (asking again for what is new).
                     return;
                 }
+                // A Cancel refuses only what the dialog asked about: the shortcuts bound before stay wanted and are bound
+                // again (silently) in a new session, so changing one shortcut and cancelling keeps the others working.
+                var refused = refusal == ErrorAccessDenied ? ShortcutRefusal.Refused(shortcuts.Select(s => s.Id), _granted) : null;
+                var rebind = false;
                 foreach (var (id, key) in wanted)
                 {
-                    if (refusal == 0 && (bound is null || bound.ContainsKey(ShortcutId(id, key)))) continue;
+                    var shortcutId = ShortcutId(id, key);
+                    if (refusal == 0 && (bound is null || bound.ContainsKey(shortcutId)))
+                    {
+                        _granted.Add(shortcutId);
+                        _boundKeys[id] = key;
+                        continue;
+                    }
+                    if (refused is not null && !refused.Contains(shortcutId))
+                    {
+                        rebind = true;
+                        continue;
+                    }
                     _refused[id] = (key, refusal == 0 ? ErrorAccessDenied : refusal);
                     _wanted.Remove(id);
+                    // Only a refusal in GNOME's dialog: a failed call (ERROR_NOT_SUPPORTED) says nothing about the key.
+                    if (refusal != ErrorNotSupported && _boundKeys.TryGetValue(id, out var before) && before != key)
+                        reverts.Add((id, key, before));
                 }
                 _boundGeneration = generation;
+                if (rebind) _generation++; // the loop binds what is left
                 if (refusal == 0 && _wanted.Count > 0)
                 {
                     _session = session;
                     adopted = true;
                 }
+            }
+            foreach (var (id, key, before) in reverts)
+            {
+                if (_dispatcher is null || !_dispatcher.TryEnqueue(() => OnRefused(id, key, before)))
+                    Log($"refusal of shortcut {id} not reported: no UI thread");
             }
         }
         finally
@@ -471,15 +481,43 @@ public sealed class GlobalHotKeys : IDisposable
             },
             ObserverFlags.EmitOnConnectionClosed, false, null).ConfigureAwait(false);
 
-    /// <summary>Watches the portal's <c>Activated</c> signal once for this object's lifetime.</summary>
+    /// <summary>
+    /// Watches the portal's <c>Activated</c> and <c>Deactivated</c> signals once for this object's lifetime; each is
+    /// handled on the UI thread with the time it was received (<see cref="ShortcutPressFilter"/>).
+    /// </summary>
     private async Task WatchActivatedAsync(DBusConnection connection)
     {
         lock (_lock)
         {
             if (_activatedWatch is not null) return;
         }
-        var watch = await connection.WatchSignalAsync<(string Session, string Shortcut)>(null, PortalPath,
-            ShortcutsInterface, "Activated",
+        var activated = await WatchShortcutSignalAsync(connection, "Activated", OnActivated).ConfigureAwait(false);
+        IDisposable deactivated;
+        try
+        {
+            deactivated = await WatchShortcutSignalAsync(connection, "Deactivated", OnDeactivated).ConfigureAwait(false);
+        }
+        catch
+        {
+            activated.Dispose(); // the next bind watches both again
+            throw;
+        }
+        var watch = new Watches(activated, deactivated);
+        lock (_lock)
+        {
+            if (_activatedWatch is null && !_disposed)
+            {
+                _activatedWatch = watch;
+                return;
+            }
+        }
+        watch.Dispose();
+    }
+
+    /// <summary>Watches the portal signal <paramref name="member"/> (<c>o session, s shortcut_id, t, a{sv}</c>).</summary>
+    private async Task<IDisposable> WatchShortcutSignalAsync(DBusConnection connection, string member,
+        Action<string, string, long> onUiThread) =>
+        await connection.WatchSignalAsync<(string Session, string Shortcut)>(null, PortalPath, ShortcutsInterface, member,
             (Message m, object? _) =>
             {
                 try
@@ -496,27 +534,42 @@ public sealed class GlobalHotKeys : IDisposable
             {
                 if (!notification.HasValue) return;
                 var (session, shortcut) = notification.Value;
-                // No UI thread (created off it, or shutting down): the press is dropped, Pressed is UI-thread only.
-                if (_dispatcher is null || !_dispatcher.TryEnqueue(() => OnActivated(session, shortcut)))
-                    Log($"press of {shortcut} dropped: no UI thread");
+                var received = Environment.TickCount64;
+                // No UI thread (created off it, or shutting down): the signal is dropped, Pressed is UI-thread only.
+                if (_dispatcher is null || !_dispatcher.TryEnqueue(() => onUiThread(session, shortcut, received)))
+                    Log($"{member} of {shortcut} dropped: no UI thread");
             },
             ObserverFlags.None, false, null).ConfigureAwait(false);
-        lock (_lock)
+
+    private sealed class Watches(IDisposable first, IDisposable second) : IDisposable
+    {
+        public void Dispose()
         {
-            if (_activatedWatch is null && !_disposed)
-            {
-                _activatedWatch = watch;
-                return;
-            }
+            first.Dispose();
+            second.Dispose();
         }
-        watch.Dispose();
+    }
+
+    /// <summary>UI thread: raises <see cref="Refused"/>, unless disposed meanwhile; a handler that throws is logged.</summary>
+    private void OnRefused(int id, WindowsHotKey key, WindowsHotKey previous)
+    {
+        if (_disposed) return;
+        try
+        {
+            Refused?.Invoke(id, key, previous);
+        }
+        catch (Exception e)
+        {
+            Log($"a refusal handler failed: {e}");
+        }
     }
 
     /// <summary>
     /// UI thread: a press. Dropped unless it comes from the bound session, and its shortcut id names an id still
-    /// registered with the same keys (a press of an id replaced or unregistered meanwhile).
+    /// registered with the same keys (a press of an id replaced or unregistered meanwhile), and when it is a key repeat
+    /// (<see cref="ShortcutPressFilter"/>).
     /// </summary>
-    private void OnActivated(string session, string shortcut)
+    private void OnActivated(string session, string shortcut, long received)
     {
         int id;
         lock (_lock)
@@ -524,6 +577,8 @@ public sealed class GlobalHotKeys : IDisposable
             if (_disposed || session != _session || ParseShortcutId(shortcut) is not { } pressed
                 || !_wanted.TryGetValue(pressed.Id, out var registered) || registered != pressed.Key)
                 return;
+            // A key repeat while the keys are held is no new press (Windows registers with MOD_NOREPEAT).
+            if (!_presses.Activated(shortcut, received)) return;
             id = pressed.Id;
         }
         try
@@ -533,6 +588,27 @@ public sealed class GlobalHotKeys : IDisposable
         catch (Exception e)
         {
             Log($"a shortcut handler failed: {e}");
+        }
+    }
+
+    /// <summary>UI thread: the keys of <paramref name="shortcut"/> were released.</summary>
+    private void OnDeactivated(string session, string shortcut, long received)
+    {
+        int id;
+        lock (_lock)
+        {
+            if (_disposed || session != _session) return;
+            _presses.Deactivated(shortcut, received);
+            if (ParseShortcutId(shortcut) is not { } released) return;
+            id = released.Id;
+        }
+        try
+        {
+            Released?.Invoke(id);
+        }
+        catch (Exception e)
+        {
+            Log($"a shortcut release handler failed: {e}");
         }
     }
 

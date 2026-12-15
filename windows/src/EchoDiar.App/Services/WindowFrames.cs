@@ -50,9 +50,11 @@ internal sealed partial class WindowFrames
         // Linux: Uno 7's MoveAndResize does nothing on X11, so Move and Resize; mapped where it is put, not where the
         // window manager would place a new window.
         var frame = SavedFrame() ?? CenteredFrame();
-        X11Windows.KeepPosition(Win32Interop.GetWindowFromWindowId(_window.Id));
         _window.Move(new PointInt32(frame.X, frame.Y));
         _window.Resize(new SizeInt32(frame.Width, frame.Height));
+        // After Move: its XSync sends Uno's queued WM_NORMAL_HINTS (ApplyBounds' minimum size, without USPosition) first,
+        // so this read-modify-write on another connection keeps both. Before it, Uno's write replaced it (QA 18.2).
+        X11Windows.KeepPosition(Win32Interop.GetWindowFromWindowId(_window.Id));
 #else
         _window.MoveAndResize(SavedFrame() ?? CenteredFrame());
 #endif

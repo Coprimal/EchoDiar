@@ -211,10 +211,27 @@ public sealed partial class MomentsBar : UserControl
         chip.Click += (_, _) => MomentSelected?.Invoke(moment);
         var rename = new MenuFlyoutItem { Text = Loc.T("Rename") };
         // On a later turn: a flyout opened while the menu closes would be dismissed with it.
+#if HAS_UNO
+        // Linux: below, once the menu exists.
+#else
         rename.Click += (_, _) => DispatcherQueue.TryEnqueue(() => OpenRename(moment, chip));
+#endif
         var delete = new MenuFlyoutItem { Text = Loc.T("Delete") };
         delete.Click += (_, _) => DeleteMoment(moment.Id);
         var menu = new MenuFlyout();
+#if HAS_UNO
+        // Linux: Uno raises Click before it closes the menu, then queues the menu's Closed followed by a Hide of the
+        // flyout open by then, which would be the rename one: opened from Closed, on the turn after it (QA 18.2).
+        rename.Click += (_, _) =>
+        {
+            void OpenAfterClosed(object? sender, object e)
+            {
+                menu.Closed -= OpenAfterClosed;
+                DispatcherQueue.TryEnqueue(() => OpenRename(moment, chip));
+            }
+            menu.Closed += OpenAfterClosed;
+        };
+#endif
         menu.Items.Add(rename);
         menu.Items.Add(delete);
         chip.ContextFlyout = menu;

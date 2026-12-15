@@ -109,6 +109,16 @@ public sealed partial class FloatingPillWindow : Window
             LanguageOptions.Fill(LanguageMenu.Items, _model);
         };
         LanguageMenu.Closed += OnMenuClosed;
+#if HAS_UNO
+        // Linux: Uno draws a flyout inside its window, which cut the menu to the pill's height: the list opens in a small
+        // window of its own (PillLanguageWindow). And Uno's symbol font has no MicOff glyph: a slash over the mic.
+        LanguageButton.Flyout = null;
+        LanguageButton.Click += (_, _) => ToggleLanguageWindow();
+        MicOffSlash.Show(MutedIcon, true);
+        // Never focused, as WS_EX_NOACTIVATE: GNOME may focus a new window when it is mapped, which would take the focus
+        // from the meeting app, and leave a held global shortcut's key repeating in XWayland (OnRecordHotKeyPressed).
+        X11Windows.RefuseFocus(Hwnd);
+#endif
 
         RootCanvas.PointerEntered += OnPointerEntered;
         RootCanvas.PointerExited += OnPointerExited;
@@ -121,7 +131,23 @@ public sealed partial class FloatingPillWindow : Window
         RootCanvas.AddHandler(UIElement.PointerReleasedEvent, _anyReleased, true);
         Capsule.SizeChanged += OnCapsuleSizeChanged;
         RootCanvas.Loaded += OnRootLoaded;
+#if HAS_UNO
+        // Linux: an exception in a Closed handler stops Uno's Close before it destroys the window, and Uno's host runs
+        // until every window is gone: Quit would hang (QA 18.2).
+        Closed += (sender, args) =>
+        {
+            try
+            {
+                OnClosed(sender, args);
+            }
+            catch (Exception e)
+            {
+                StartupTrace.Write($"The pill's teardown failed: {e}");
+            }
+        };
+#else
         Closed += OnClosed;
+#endif
     }
 
     /// <summary>The capsule's size in physical pixels changed (content, size setting, DPI): the window must match.</summary>
@@ -649,7 +675,12 @@ public sealed partial class FloatingPillWindow : Window
         RootCanvas.RemoveHandler(UIElement.PointerReleasedEvent, _anyReleased);
         Capsule.SizeChanged -= OnCapsuleSizeChanged;
         RootCanvas.Loaded -= OnRootLoaded;
+#if HAS_UNO
+        // Linux: the menu is no longer the button's flyout, and Uno keeps named elements by weak reference only, so
+        // LanguageMenu is null once it was collected. It never opens here: nothing to unsubscribe.
+#else
         LanguageMenu.Closed -= OnMenuClosed;
+#endif
         if (_xamlRoot is not null) _xamlRoot.Changed -= OnXamlRootChanged;
         _xamlRoot = null;
         ContentSizeChanged = null;

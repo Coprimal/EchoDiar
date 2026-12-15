@@ -1447,7 +1447,13 @@ public sealed partial class TranscriptView : UserControl
             button.Click += (_, _) =>
             {
                 MoreSpeakersFlyout.Hide();
+#if HAS_UNO
+                // Linux: Uno's Hide queues the list's Closed followed by a Hide of the flyout open by then, which would be
+                // the rename one: opened on a later turn, after that (QA 18.2).
+                DispatcherQueue.TryEnqueue(() => OpenRename(chip, target));
+#else
                 OpenRename(chip, target);
+#endif
             };
             MoreSpeakersList.Children.Add(button);
         }

@@ -75,6 +75,16 @@ public static class MarkdownView
         target.Blocks.Clear();
         foreach (var block in MarkdownParser.Parse(markdown, links.References))
             target.Blocks.Add(ToParagraph(block, links, checklist));
+#if HAS_UNO
+        // Linux: Uno works out whether the pointer can hit a RichTextBlock (it has blocks) only when its visibility, load or
+        // hit-test flag changes, not when blocks are added: a text shown while still empty took no clicks or selection until
+        // it was hidden and shown again (QA 18.2). Flipping the flag works it out again.
+        if (target.IsHitTestVisible)
+        {
+            target.IsHitTestVisible = false;
+            target.IsHitTestVisible = true;
+        }
+#endif
         if (highlight.Length == 0) return;
         var highlighter = new TextHighlighter
         {
@@ -182,8 +192,17 @@ public static class MarkdownView
             var (version, ordinal, toggle) = (checklist.Version, block.Ordinal, checklist.Toggle);
             // After the click event: the toggle renders this text again, which removes the clicked hyperlink.
             hyperlink.Click += (sender, _) => sender.DispatcherQueue.TryEnqueue(() => toggle(version, ordinal));
+#if HAS_UNO
+            // Linux: Uno finds the link under the pointer from the caret position nearest to it, so a one-glyph link only
+            // answered on the left half of the box (QA 18.2). The spaces after the glyph are in the link: the whole box,
+            // and a little to its right, toggle. Same text, so the search's positions still match. Added before the link
+            // joins the paragraph: Uno may not refresh a paragraph's cached inline tree when a nested span changes.
+            hyperlink.Inlines.Add(new Run { Text = prefix[glyph.Text.Length..] });
+            paragraph.Inlines.Add(hyperlink);
+#else
             paragraph.Inlines.Add(hyperlink);
             paragraph.Inlines.Add(new Run { Text = prefix[glyph.Text.Length..] });
+#endif
         }
         else if (block.Kind == MarkdownBlockKind.Task)
         {

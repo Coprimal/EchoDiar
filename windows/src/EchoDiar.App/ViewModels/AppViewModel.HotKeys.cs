@@ -67,6 +67,10 @@ public sealed partial class AppViewModel
         {
             var hotKeys = new GlobalHotKeys(Trace);
             hotKeys.Pressed += OnHotKeyPressed;
+#if HAS_UNO
+            hotKeys.Refused += OnHotKeyRefused;
+            hotKeys.Released += OnHotKeyReleased;
+#endif
             _hotKeys = hotKeys;
         }
         catch (Exception e)
@@ -133,6 +137,13 @@ public sealed partial class AppViewModel
     private void OnHotKeyPressed(int id)
     {
         Trace($"hot key {id} pressed");
+#if HAS_UNO
+        if (id == RecordHotKeyId)
+        {
+            OnRecordHotKeyPressed();
+            return;
+        }
+#endif
         Post(() =>
         {
             switch (id)
@@ -150,6 +161,103 @@ public sealed partial class AppViewModel
         });
     }
 
+#if HAS_UNO
+    /// <summary>After the keys went up, for the last of them (GNOME reports the shortcut's end, not each key's).</summary>
+    private static readonly TimeSpan RecordKeysSettle = TimeSpan.FromMilliseconds(150);
+
+    /// <summary>Goes on without a release the portal never reported.</summary>
+    private static readonly TimeSpan RecordKeysWait = TimeSpan.FromSeconds(5);
+
+    private bool _recordKeysDown;
+    private Action? _whenRecordKeysUp;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _recordKeysTimer;
+
+    /// <summary>
+    /// Linux: the record shortcut does what it does on Windows, but no EchoDiar window takes the focus before its keys are
+    /// up. A window that gets it while they are held leaves XWayland with a key it believes pressed for good (GNOME keeps
+    /// the release), repeated into that window: "r" in a text field, and the in-app Ctrl+R once Alt is up (QA 18.2). So the
+    /// recording starts at once, and the main window comes forward on the release; the screen picker, which takes the
+    /// focus itself, opens on the release.
+    /// </summary>
+    private void OnRecordHotKeyPressed()
+    {
+        _recordKeysDown = true;
+        Views.InAppKeyShield.Arm((global::Windows.System.VirtualKey)Settings.GlobalHotKeyWindows.VirtualKey);
+        Post(() =>
+        {
+            if (IsRecording || IsStarting)
+            {
+                ToggleRecording();
+            }
+            else if (ScreenRecordingOn)
+            {
+                WhenRecordKeysUp(() =>
+                {
+                    if (!IsRecording && !IsStarting) ToggleRecording();
+                });
+            }
+            else
+            {
+                _ = StartRecordingAsync(SelectedTarget, bringForward: false);
+                WhenRecordKeysUp(() =>
+                {
+                    if (IsRecording || IsStarting) ShowRecording();
+                    MainWindowRequested?.Invoke();
+                });
+            }
+        });
+    }
+
+    private void OnHotKeyReleased(int id)
+    {
+        if (id != RecordHotKeyId) return;
+        _recordKeysDown = false;
+        if (_whenRecordKeysUp is { } action) WhenRecordKeysUp(action);
+    }
+
+    /// <summary>Runs <paramref name="action"/> once the record shortcut's keys are up; the last one asked for only.</summary>
+    private void WhenRecordKeysUp(Action action)
+    {
+        _whenRecordKeysUp = action;
+        if (_recordKeysTimer is null)
+        {
+            _recordKeysTimer = _dispatcher.CreateTimer();
+            _recordKeysTimer.IsRepeating = false;
+            _recordKeysTimer.Tick += (_, _) =>
+            {
+                _recordKeysDown = false;
+                var run = _whenRecordKeysUp;
+                _whenRecordKeysUp = null;
+                if (!_closing) run?.Invoke();
+            };
+        }
+        _recordKeysTimer.Stop();
+        _recordKeysTimer.Interval = _recordKeysDown ? RecordKeysWait : RecordKeysSettle;
+        _recordKeysTimer.Start();
+    }
+
+    /// <summary>
+    /// Linux: GNOME's shortcuts dialog was cancelled for <paramref name="refused"/> after it was saved: the setting goes
+    /// back to <paramref name="previous"/>, the key bound before, so the field shows the shortcut that works. GNOME binds
+    /// that one again without a dialog, and a refusal of it reports no other key, so this does not repeat. Nothing when
+    /// the setting changed meanwhile.
+    /// </summary>
+    private void OnHotKeyRefused(int id, WindowsHotKey refused, WindowsHotKey previous)
+    {
+        if (_closing) return;
+        var settings = Settings;
+        AppSettings? reverted = id switch
+        {
+            RecordHotKeyId when settings.GlobalHotKeyWindows == refused => settings with { GlobalHotKeyWindows = previous },
+            PauseHotKeyId when settings.GlobalPauseHotKeyWindows == refused => settings with { GlobalPauseHotKeyWindows = previous },
+            MarkHotKeyId when settings.GlobalMarkHotKeyWindows == refused => settings with { GlobalMarkHotKeyWindows = previous },
+            _ => null,
+        };
+        Trace($"hot key {id}: refused by the portal, {(reverted is null ? "setting changed meanwhile" : "back to the key bound before")}");
+        if (reverted is not null) ApplySettings(reverted);
+    }
+
+#endif
     /// <summary>A shortcut or its on/off changed (macOS <c>updateSettings</c> hotKeyChanged).</summary>
     private static bool HotKeysChanged(AppSettings old, AppSettings updated) =>
         old.GlobalHotKeyWindows != updated.GlobalHotKeyWindows

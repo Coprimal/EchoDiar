@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 // GStreamer 1.x through P/Invoke (libgstreamer, libgstapp, GLib) for the in-process ScreenCast capture of spike 1.5:
@@ -10,6 +11,7 @@ internal static unsafe class GStreamer
     private const string Lib = "libgstreamer-1.0.so.0";
     private const string App = "libgstapp-1.0.so.0";
     private const string GLib = "libglib-2.0.so.0";
+    private const string Video = "libgstvideo-1.0.so.0";
 
     // GstState
     public const int StateNull = 1;
@@ -27,6 +29,9 @@ internal static unsafe class GStreamer
 
     private static readonly Lock InitGate = new();
     private static bool? _initialized;
+
+    /// <summary>The GType of GstVideoCropMeta's API; 0 without libgstvideo. Set by the first <see cref="Crop"/>.</summary>
+    private static nint? _cropApi;
 
     /// <summary>A mapped buffer (GstMapInfo; the padding covers its user_data and reserved pointers).</summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -145,6 +150,35 @@ internal static unsafe class GStreamer
         }
     }
 
+    /// <summary>
+    /// The buffer's <c>GstVideoCropMeta</c> (pipewiresrc sets it from PipeWire's video crop: a window stream of Mutter is
+    /// as large as the window's monitor, and the crop is the window), when it lies inside a <paramref name="width"/> x
+    /// <paramref name="height"/> frame and is at least 2 x 2; null otherwise, or without libgstvideo.
+    /// </summary>
+    public static (int X, int Y, int Width, int Height)? Crop(nint buffer, int width, int height)
+    {
+        nint api;
+        try
+        {
+            api = _cropApi ??= gst_video_crop_meta_api_get_type();
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        {
+            _cropApi = 0;
+            return null;
+        }
+        if (api == 0) return null;
+        var meta = gst_buffer_get_meta(buffer, api);
+        if (meta == 0) return null;
+        // GstVideoCropMeta { GstMeta meta (flags, info: 16 bytes on 64-bit); guint x, y, width, height; }
+        Debug.Assert(nint.Size == 8, "The GstVideoCropMeta offsets are those of a 64-bit process.");
+        var fields = (uint*)((byte*)meta + 16);
+        var (x, y, w, h) = (fields[0], fields[1], fields[2], fields[3]);
+        return w >= 2 && h >= 2 && x + (ulong)w <= (ulong)width && y + (ulong)h <= (ulong)height
+            ? ((int)x, (int)y, (int)w, (int)h)
+            : null;
+    }
+
     /// <summary>The GError's message, freeing it; null for none.</summary>
     private static string? TakeError(nint error)
     {
@@ -208,6 +242,12 @@ internal static unsafe class GStreamer
 
     [DllImport(Lib, ExactSpelling = true)]
     public static extern void gst_buffer_unmap(nint buffer, ref MapInfo info);
+
+    [DllImport(Lib, ExactSpelling = true)]
+    private static extern nint gst_buffer_get_meta(nint buffer, nint api);
+
+    [DllImport(Video, ExactSpelling = true)]
+    private static extern nint gst_video_crop_meta_api_get_type();
 
     [DllImport(App, ExactSpelling = true)]
     public static extern nint gst_app_sink_try_pull_sample(nint sink, ulong timeoutNs);
