@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Meeting detection for Tencent Meeting (and VooV Meeting), WeCom, Feishu / Lark and DingTalk, so they can be recorded automatically too (macOS and Windows).
 - Calendar events with a Tencent Meeting, VooV Meeting, Feishu, Lark or DingTalk link count as meetings (macOS and Windows).
 - Custom prompts: summaries, meeting chat, catch-ups, chat while recording and Library chat can each use your own system prompt, which fully replaces EchoDiar's, set in Settings > AI Settings (macOS and Windows).
+- EchoDiar for Linux (x86_64 and arm64), tested on Ubuntu 26.04 LTS with GNOME: the Windows app's features and the same library format, as an AppImage (x86_64, aarch64) that updates itself from a signed feed, or a .deb (amd64, arm64) that you update from the releases page. An optional GNOME helper extension, in Settings > General > GNOME helper, gives EchoDiar meeting window titles and clicks in screen recordings (log out and back in after enabling it). PDF export and Share are not available on Linux. (Linux)
 
 ### Changed
 

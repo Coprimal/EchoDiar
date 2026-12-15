@@ -19,7 +19,11 @@ public sealed record Acknowledgement(string Name, string? Version, string Purpos
 /// <summary>Settings › Acknowledgements (macOS AcknowledgementsSettingsView.swift).</summary>
 public sealed partial class AcknowledgementsSettingsPage : UserControl
 {
-    /// <summary>The software, versions as in windows/Directory.Packages.props (native libraries: the package that ships them).</summary>
+    /// <summary>
+    /// The software, versions as in windows/Directory.Packages.props (native libraries: the package that ships them). On
+    /// Linux, what the AppImage and the .deb ship: linux/Directory.Packages.props, linux/global.json, linux/ThirdParty and
+    /// the libVLC and FFmpeg that linux/scripts/buildvm.sh bundles.
+    /// </summary>
     public static IReadOnlyList<Acknowledgement> Software { get; } =
     [
         new("Whisper.net", "1.9.1", "Whisper transcription", "MIT", "https://github.com/sandrohanea/whisper.net"),
@@ -30,11 +34,29 @@ public sealed partial class AcknowledgementsSettingsPage : UserControl
         new("PP-HumanSeg", "2023mar", "Blur background", "Apache-2.0", "https://huggingface.co/opencv/human_segmentation_pphumanseg"),
         new("LLamaSharp", "0.30.0", "Local language and embedding models", "MIT", "https://github.com/SciSharp/LLamaSharp"),
         new("llama.cpp", "LLamaSharp.Backend.Cpu 0.30.0", "Used by LLamaSharp", "MIT", "https://github.com/ggml-org/llama.cpp"),
+#if HAS_UNO
+        new("NAudio", "NAudio.Core 3.3.0", "Audio resampling", "MIT", "https://github.com/naudio/NAudio"),
+        new("LibVLCSharp", "3.9.7.1", "Audio and video playback", "LGPL-2.1-or-later", "https://code.videolan.org/videolan/LibVLCSharp"),
+        new("libVLC", "3.0.16 (Ubuntu 22.04)", "Used by LibVLCSharp", "LGPL-2.1-or-later", "https://www.videolan.org/vlc/libvlc.html",
+            "Some of its plugins are under GPL-2.0-or-later. The .deb uses the system's libVLC."),
+        new("FFmpeg", "9.1", "Audio and video encoding and decoding", "GPL-3.0", "https://ffmpeg.org",
+            "The AppImage includes a GPL build, run as a separate program. The .deb uses the system's FFmpeg."),
+#else
         new("NAudio", "3.3.0", "Audio capture and playback", "MIT", "https://github.com/naudio/NAudio"),
+#endif
         new(".NET Community Toolkit", "8.4.2", "App structure (MVVM)", "MIT", "https://github.com/CommunityToolkit/dotnet"),
+#if HAS_UNO
+        new("Windows Community Toolkit", "SettingsControls 8.3.260402-preview2", "Settings cards", "MIT", "https://github.com/CommunityToolkit/Windows",
+            "Built from its source for Uno Platform."),
+        new("Bouncy Castle", "BouncyCastle.Cryptography 2.7.0", "Update signature checks", "MIT", "https://github.com/bcgit/bc-csharp"),
+        new("Tmds.DBus", "Tmds.DBus.Protocol 0.95.2", "Desktop integration (D-Bus)", "MIT", "https://github.com/tmds/Tmds.DBus"),
+        new("Uno Platform", "Uno.WinUI 7.0.65, Uno.Sdk 7.0.22", "WinUI and the app platform on Linux", "Apache-2.0", "https://github.com/unoplatform/uno"),
+        new("SkiaSharp", "SkiaSharp 4.156.0, HarfBuzzSharp 14.4.0.100", "Used by Uno Platform", "MIT", "https://github.com/mono/SkiaSharp"),
+#else
         new("Windows Community Toolkit", "8.3.260402-preview2", "Settings cards", "MIT", "https://github.com/CommunityToolkit/Windows"),
         new("Windows App SDK", "2.5.1", "WinUI 3 and the app platform", "MIT", "https://github.com/microsoft/WindowsAppSDK",
             "Its runtime files come under the Microsoft Software License Terms."),
+#endif
     ];
 
     /// <summary>The models EchoDiar downloads (Core ModelCatalog).</summary>

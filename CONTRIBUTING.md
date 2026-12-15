@@ -50,6 +50,14 @@ The script builds Debug on this Mac, zips the app with `ditto`, copies it into `
 
 The Windows app can't build on a Mac. Build it locally in the Windows VM (`windows/scripts/vm-build.sh`) or on the x64 build PC (`windows/scripts/pc-build.sh`), or let CI build it. See [Local Windows build](windows/README.md#local-windows-build) for details.
 
+## Linux build
+
+The Linux app is an Uno Platform head that compiles the Windows app's sources. `linux/scripts/buildvm.sh` builds, tests and packages it (AppImage and .deb) in the two shared Linux build VMs, never on the Mac or in the Linux test VM (arm64 native, amd64 through Rosetta and about 4x slower, used at gates and releases). GUI tests run in the Linux test VM (`linux/scripts/vm-deploy.sh`). Only one Linux VM runs at a time, under the lock `~/.vmpal-locks/linux.lock` (`linux/scripts/vmlock.sh`; exit 75 when it is held). See [linux/README.md](linux/README.md) for details.
+
+## Three-OS parity
+
+Every change that isn't OS-specific goes into the macOS, Windows and Linux apps. The three apps share one version and ship in one vX.Y.Z release.
+
 ## Tests
 
 ```sh

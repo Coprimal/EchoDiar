@@ -450,9 +450,17 @@
     <value>Audio and transcripts stay on this PC.</value>
     <comment>Audio and transcripts stay on this PC.</comment>
   </data>
+  <data name="AudioAndVideoEncodingAndDecoding" xml:space="preserve">
+    <value>Audio and video encoding and decoding</value>
+    <comment>Audio and video encoding and decoding</comment>
+  </data>
   <data name="AudioAndVideoKeepTranscriptSummaryAndChat" xml:space="preserve">
     <value>Audio and video (keep transcript, summary and chat)</value>
     <comment>Audio and video (keep transcript, summary and chat)</comment>
+  </data>
+  <data name="AudioAndVideoPlayback" xml:space="preserve">
+    <value>Audio and video playback</value>
+    <comment>Audio and video playback</comment>
   </data>
   <data name="AudioCaptureAndPlayback" xml:space="preserve">
     <value>Audio capture and playback</value>
@@ -513,6 +521,10 @@
   <data name="AudioOnlyKeepTranscriptSummaryAndChat" xml:space="preserve">
     <value>Audio only (keep transcript, summary and chat)</value>
     <comment>Audio only (keep transcript, summary and chat)</comment>
+  </data>
+  <data name="AudioResampling" xml:space="preserve">
+    <value>Audio resampling</value>
+    <comment>Audio resampling</comment>
   </data>
   <data name="AudioTranscriptsSummariesAndChatsStay" xml:space="preserve">
     <value>Audio, transcripts, summaries and chats stay.</value>
@@ -645,6 +657,10 @@
   <data name="BrowseModels" xml:space="preserve">
     <value>Browse models</value>
     <comment>Browse models</comment>
+  </data>
+  <data name="BuiltFromItsSourceForUnoPlatform" xml:space="preserve">
+    <value>Built from its source for Uno Platform.</value>
+    <comment>Built from its source for Uno Platform.</comment>
   </data>
   <data name="BuiltIn" xml:space="preserve">
     <value>Built in</value>
@@ -1325,6 +1341,10 @@
   <data name="DeploymentName" xml:space="preserve">
     <value>Deployment name</value>
     <comment>Deployment name</comment>
+  </data>
+  <data name="DesktopIntegrationDBus" xml:space="preserve">
+    <value>Desktop integration (D-Bus)</value>
+    <comment>Desktop integration (D-Bus)</comment>
   </data>
   <data name="DetectMeetings" xml:space="preserve">
     <value>Detect meetings</value>
@@ -2107,7 +2127,7 @@
     <comment>Italian</comment>
   </data>
   <data name="ItsRuntimeFilesComeUnderTheMicrosoftSoftwareLicenseTerms" xml:space="preserve">
-    <value>Only the Windows version of EchoDiar includes it.</value>
+    <value>Its runtime files come under the Microsoft Software License Terms.</value>
     <comment>Its runtime files come under the Microsoft Software License Terms.</comment>
   </data>
   <data name="Japanese" xml:space="preserve">
@@ -4186,6 +4206,10 @@
     <value>Smaller</value>
     <comment>Smaller</comment>
   </data>
+  <data name="SomeOfItsPluginsAreUnderGPL20OrLaterTheDebUsesTheSystemSLibV" xml:space="preserve">
+    <value>Some of its plugins are under GPL-2.0-or-later. The .deb uses the system's libVLC.</value>
+    <comment>Some of its plugins are under GPL-2.0-or-later. The .deb uses the system's libVLC.</comment>
+  </data>
   <data name="SonnetOpusOrHaikuEmptyDefault" xml:space="preserve">
     <value>sonnet, opus or haiku (empty = default)</value>
     <comment>sonnet, opus or haiku (empty = default)</comment>
@@ -4549,6 +4573,10 @@
   <data name="TheApp" xml:space="preserve">
     <value>The app</value>
     <comment>The app</comment>
+  </data>
+  <data name="TheAppImageIncludesAGPLBuildRunAsASeparateProgramTheDebUsesT" xml:space="preserve">
+    <value>The AppImage includes a GPL build, run as a separate program. The .deb uses the system's FFmpeg.</value>
+    <comment>The AppImage includes a GPL build, run as a separate program. The .deb uses the system's FFmpeg.</comment>
   </data>
   <data name="TheAppQuitStopRecording" xml:space="preserve">
     <value>The app quit — stop recording?</value>
@@ -5354,6 +5382,10 @@
     <value>Update available…</value>
     <comment>Update available…</comment>
   </data>
+  <data name="UpdateSignatureChecks" xml:space="preserve">
+    <value>Update signature checks</value>
+    <comment>Update signature checks</comment>
+  </data>
   <data name="UpdateToEchoDiar" xml:space="preserve">
     <value>Update to EchoDiar {0}…</value>
     <comment>Update to EchoDiar %@…</comment>
@@ -5406,6 +5438,10 @@
     <value>Used by LLamaSharp</value>
     <comment>Used by LLamaSharp</comment>
   </data>
+  <data name="UsedByLibVLCSharp" xml:space="preserve">
+    <value>Used by LibVLCSharp</value>
+    <comment>Used by LibVLCSharp</comment>
+  </data>
   <data name="UsedByMLXSwift" xml:space="preserve">
     <value>Used by MLX Swift</value>
     <comment>Used by MLX Swift</comment>
@@ -5421,6 +5457,10 @@
   <data name="UsedBySwiftTransformers" xml:space="preserve">
     <value>Used by swift-transformers</value>
     <comment>Used by swift-transformers</comment>
+  </data>
+  <data name="UsedByUnoPlatform" xml:space="preserve">
+    <value>Used by Uno Platform</value>
+    <comment>Used by Uno Platform</comment>
   </data>
   <data name="UsedByWhisperNet" xml:space="preserve">
     <value>Used by Whisper.net</value>
@@ -5633,6 +5673,10 @@
   <data name="WinUI3AndTheAppPlatform" xml:space="preserve">
     <value>WinUI 3 and the app platform</value>
     <comment>WinUI 3 and the app platform</comment>
+  </data>
+  <data name="WinUIAndTheAppPlatformOnLinux" xml:space="preserve">
+    <value>WinUI and the app platform on Linux</value>
+    <comment>WinUI and the app platform on Linux</comment>
   </data>
   <data name="Window" xml:space="preserve">
     <value>Window</value>

@@ -385,6 +385,126 @@
         }
       }
     },
+    "Audio and video encoding and decoding" : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codificación y decodificación de audio y vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encodage et décodage audio et vidéo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mã hoá và giải mã âm thanh, video"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频和视频编解码"
+          }
+        }
+      }
+    },
+    "Audio and video playback" : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducción de audio y vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture audio et vidéo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát âm thanh và video"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频和视频播放"
+          }
+        }
+      }
+    },
+    "Audio resampling" : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remuestreo de audio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rééchantillonnage audio"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lấy mẫu lại âm thanh"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音频重采样"
+          }
+        }
+      }
+    },
+    "Built from its source for Uno Platform." : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compilado desde su código fuente para Uno Platform."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compilé à partir de son code source pour Uno Platform."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Được biên dịch từ mã nguồn cho Uno Platform."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从其源代码为 Uno Platform 构建。"
+          }
+        }
+      }
+    },
     "Calendar access is off. Turn on EchoDiar in Windows Settings › Privacy & security › Calendar." : {
       "comment" : "Linux wording: Views/CalendarPage.xaml.",
       "extractionState" : "manual",
@@ -513,6 +633,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法启用 GNOME 辅助扩展。"
+          }
+        }
+      }
+    },
+    "Desktop integration (D-Bus)" : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Integración con el escritorio (D-Bus)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intégration au bureau (D-Bus)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tích hợp với môi trường desktop (D-Bus)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌面集成（D-Bus）"
           }
         }
       }
@@ -753,42 +903,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安装"
-          }
-        }
-      }
-    },
-    "Its runtime files come under the Microsoft Software License Terms." : {
-      "comment" : "Linux wording: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only the Windows version of EchoDiar includes it."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo lo incluye la versión de EchoDiar para Windows."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seule la version Windows d’EchoDiar l’inclut."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ phiên bản EchoDiar cho Windows mới có thư viện này."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有 Windows 版 EchoDiar 包含它。"
           }
         }
       }
@@ -1147,6 +1261,36 @@
         }
       }
     },
+    "Some of its plugins are under GPL-2.0-or-later. The .deb uses the system's libVLC." : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos de sus complementos están bajo GPL-2.0-or-later. El .deb usa el libVLC del sistema."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains de ses modules sont sous GPL-2.0-or-later. Le .deb utilise le libVLC du système."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một số plugin của thư viện này theo giấy phép GPL-2.0-or-later. Gói .deb dùng libVLC của hệ thống."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其部分插件采用 GPL-2.0-or-later 许可。.deb 使用系统的 libVLC。"
+          }
+        }
+      }
+    },
     "The API key is longer than %lld bytes, the most Credential Manager keeps." : {
       "comment" : "Linux wording: ViewModels/ProvidersViewModel.cs.",
       "extractionState" : "manual",
@@ -1179,6 +1323,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "API 密钥超过 %lld 字节，这是 EchoDiar 可保存的上限。"
+          }
+        }
+      }
+    },
+    "The AppImage includes a GPL build, run as a separate program. The .deb uses the system's FFmpeg." : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La AppImage incluye una compilación GPL, que se ejecuta como un programa aparte. El .deb usa el FFmpeg del sistema."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’AppImage inclut une version GPL, exécutée comme un programme distinct. Le .deb utilise le FFmpeg du système."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản AppImage kèm một bản dựng GPL, chạy như một chương trình riêng. Gói .deb dùng FFmpeg của hệ thống."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppImage 包含一个 GPL 版本，作为独立程序运行。.deb 使用系统的 FFmpeg。"
           }
         }
       }
@@ -2317,6 +2491,36 @@
         }
       }
     },
+    "Update signature checks" : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobación de la firma de las actualizaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de la signature des mises à jour"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiểm tra chữ ký của bản cập nhật"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新签名校验"
+          }
+        }
+      }
+    },
     "Updates need an .appinstaller install" : {
       "comment" : "Linux wording: Services/Updater.cs.",
       "extractionState" : "manual",
@@ -2349,6 +2553,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新需要通过 AppImage 或 .deb 安装"
+          }
+        }
+      }
+    },
+    "Used by LibVLCSharp" : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usado por LibVLCSharp"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisé par LibVLCSharp"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Được LibVLCSharp sử dụng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由 LibVLCSharp 使用"
+          }
+        }
+      }
+    },
+    "Used by Uno Platform" : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usado por Uno Platform"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisé par Uno Platform"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Được Uno Platform sử dụng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由 Uno Platform 使用"
           }
         }
       }
@@ -2457,6 +2721,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如何校验下载的 EchoDiar"
+          }
+        }
+      }
+    },
+    "WinUI and the app platform on Linux" : {
+      "comment" : "Linux only: Views/Settings/AcknowledgementsSettingsPage.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WinUI y la plataforma de apps en Linux"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WinUI et la plateforme d’app sous Linux"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WinUI và nền tảng ứng dụng trên Linux"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linux 上的 WinUI 和应用平台"
           }
         }
       }

@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Privacy · EchoDiar</title>
-    <meta name="description" content="EchoDiar keeps your recordings on your Mac or PC. Audio and transcripts leave it only for the cloud services you set up." />
+    <meta name="description" content="EchoDiar keeps your recordings on your computer. Audio and transcripts leave it only for the cloud services you set up." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Privacy · EchoDiar" />
-    <meta property="og:description" content="EchoDiar keeps your recordings on your Mac or PC. Audio and transcripts leave it only for the cloud services you set up." />
+    <meta property="og:description" content="EchoDiar keeps your recordings on your computer. Audio and transcripts leave it only for the cloud services you set up." />
     <meta property="og:image" content="https://echodiar.coprimal.dev/poster.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="logo.png" type="image/png" />
@@ -76,14 +76,14 @@
     <main id="main">
       <div class="page-head wrap">
         <h1>Privacy</h1>
-        <p>EchoDiar keeps your recordings on your Mac or PC. Audio and transcripts leave it only for the cloud services you set up.</p>
+        <p>EchoDiar keeps your recordings on your computer. Audio and transcripts leave it only for the cloud services you set up.</p>
       </div>
 
       <div class="prose wrap">
         <section>
           <h2>What the app sends over the network</h2>
           <ul class="list">
-            <li><strong>Update checks.</strong> EchoDiar fetches its update feed (<code>appcast.xml</code>) from this website and downloads updates from GitHub Releases. On Windows, EchoDiar is updated by the Microsoft Store; a copy installed earlier with EchoDiar's certificate checks the feed <code>EchoDiar.appinstaller</code>, from the same places.</li>
+            <li><strong>Update checks.</strong> EchoDiar fetches its update feed (<code>appcast.xml</code>) from this website and downloads updates from GitHub Releases. On Windows, EchoDiar is updated by the Microsoft Store; a copy installed earlier with EchoDiar's certificate checks the feed <code>EchoDiar.appinstaller</code>, from the same places. On Linux, EchoDiar fetches its signed feed (<code>linux/update-feed.json</code> and its <code>.sig</code>) from this website; the AppImage downloads updates from GitHub Releases, the .deb opens the release page so you download it yourself.</li>
             <li><strong>Model downloads.</strong> Only when you click Download, from huggingface.co, at pinned versions. Apple Speech language assets are installed by macOS from Apple. On Copilot+ PCs, Phi Silica is installed by Windows from Microsoft.</li>
             <li><strong>Cloud transcription.</strong> Only if you set up a cloud engine and confirm once for that provider and address. The recording's audio then goes to that provider, with your key. This includes an imported audio file you transcribe with it.</li>
             <li><strong>Live realtime transcription.</strong> Only when you start "Live with … realtime" (or turn on realtime in Settings) and confirm the provider's address: the microphone and the system audio are streamed to that provider while you record, with your key, on top of the transcription after Stop.</li>
@@ -98,14 +98,15 @@
         </section>
 
         <section>
-          <h2>What stays on your Mac or PC</h2>
+          <h2>What stays on your computer</h2>
           <ul class="list">
-            <li>Recordings, transcripts, summaries and chats are in <code>~/Library/Application Support/EchoDiar/Conversations</code> on macOS and in <code>%LOCALAPPDATA%\EchoDiar\Conversations</code> on Windows.</li>
+            <li>Recordings, transcripts, summaries and chats are in <code>~/Library/Application Support/EchoDiar/Conversations</code> on macOS, in <code>%LOCALAPPDATA%\EchoDiar\Conversations</code> on Windows and in <code>~/.local/share/EchoDiar/Conversations</code> on Linux.</li>
             <li>Downloaded models and <code>settings.json</code> are in the same <code>EchoDiar</code> folder.</li>
-            <li>API keys are stored in the Keychain on macOS and in Windows Credential Manager on Windows, not in the settings file.</li>
-            <li><strong>Uninstalling keeps your data.</strong> Deleting EchoDiar on macOS or uninstalling it on Windows leaves the <code>EchoDiar</code> folder and your API keys in place, so a reinstall opens your library as before. Settings &gt; Storage says so next to the data folder. To remove everything: click <strong>Remove</strong> on each saved key, in <strong>Settings &gt; AI Providers &gt; Cloud</strong> on macOS or <strong>Settings &gt; API Keys</strong> on Windows; quit EchoDiar; then delete the whole <code>EchoDiar</code> folder, <code>~/Library/Application Support/EchoDiar</code> on macOS or <code>%LOCALAPPDATA%\EchoDiar</code> on Windows (<strong>Settings &gt; Storage &gt; Open in Finder</strong> or <strong>Open in File Explorer</strong> opens its <code>Conversations</code> folder inside it). Keys left behind after an uninstall can be deleted in Keychain Access on macOS or Credential Manager &gt; Windows Credentials on Windows: their names start with <code>dinh.thi.EchoDiar.provider.</code></li>
+            <li>API keys are stored in the Keychain on macOS, in Windows Credential Manager on Windows and in your login keyring (Secret Service) on Linux, not in the settings file.</li>
+            <li><strong>Uninstalling keeps your data.</strong> Deleting EchoDiar on macOS or uninstalling it on Windows (or removing it on Linux, even with <code>apt purge</code>) leaves the <code>EchoDiar</code> folder and your API keys in place, so a reinstall opens your library as before. Settings &gt; Storage says so next to the data folder. To remove everything: click <strong>Remove</strong> on each saved key, in <strong>Settings &gt; AI Providers &gt; Cloud</strong> on macOS or <strong>Settings &gt; API Keys</strong> on Windows and Linux; quit EchoDiar; then delete the whole <code>EchoDiar</code> folder, <code>~/Library/Application Support/EchoDiar</code> on macOS or <code>%LOCALAPPDATA%\EchoDiar</code> on Windows or <code>~/.local/share/EchoDiar</code> on Linux (<strong>Settings &gt; Storage &gt; Open in Finder</strong>, <strong>Open in File Explorer</strong> or <strong>Open in Files</strong> opens its <code>Conversations</code> folder inside it). Keys left behind after an uninstall can be deleted in Keychain Access on macOS, Credential Manager &gt; Windows Credentials on Windows or Passwords and Keys (Seahorse) on Linux: their names start with <code>dinh.thi.EchoDiar.provider.</code></li>
             <li>Calendars are read on your Mac. EchoDiar writes only to its own "EchoDiar" calendar (On My Mac when available, otherwise your default calendar account, e.g. iCloud, which then syncs those events like any other) and stores only that calendar's id, the ids of calendars you don't watch and the ids of meetings you skip. Don't share the EchoDiar calendar: anyone who can add events to it could start a recording. A recording started from an event takes the event's title and the display names of the people invited to it. It never takes email addresses, and it leaves out your own name. Like the title, these names go to the AI provider you choose, only when you use AI. That provider can be a cloud provider.</li>
             <li>On Windows, calendars are read on your PC and EchoDiar's own "EchoDiar" calendar is an app calendar that only EchoDiar can add events to. EchoDiar stores the same ids as on macOS. A recording started from an event keeps the invitees' display names in the same way; Windows does not say which invitee is you, so your own name may be among them.</li>
+            <li>On Linux, calendars are read on your computer from GNOME's calendar store (Evolution Data Server), and EchoDiar's own "EchoDiar" calendar is a local calendar there. Other apps you run can add events to it, as with any calendar of your account. EchoDiar stores the same ids and keeps the invitees' display names as on Windows, so your own name may be among them.</li>
             <li><strong>Meeting detection</strong> looks on your computer at which apps use the microphone and, for a browser, at its window title, only to recognise Google Meet, Teams or Zoom and offer to record. Titles are not stored, logged or sent anywhere.</li>
             <li>On Windows, microphone, camera and calendar access can be turned off in Settings &gt; Privacy &amp; security.</li>
             <li><strong>Screen recording</strong> (on Mac, only when you choose it): the screen video (a display, a window or a portion of the screen), with the camera bubble's picture and the key presses drawn into it, is stored only on your Mac, in the conversation's folder. The camera's background blur is done on your Mac, and no camera picture is stored or logged on its own. EchoDiar never uploads it: cloud transcription gets the audio only. A file you save with Export video goes where you choose.</li>
@@ -149,7 +150,7 @@
             <img src="logo.png" alt="" width="24" height="24" />
             <span>EchoDiar</span>
           </a>
-          <p>Local-first meeting recorder for Mac and Windows. AGPLv3, by <a href="https://coprimal.dev" target="_blank" rel="noopener noreferrer">Coprimal</a>.</p>
+          <p>Local-first meeting recorder for Mac, Windows and Linux. AGPLv3, by <a href="https://coprimal.dev" target="_blank" rel="noopener noreferrer">Coprimal</a>.</p>
         </div>
         <nav class="site-footer__links" aria-label="Footer">
           <a href="./#features">Features</a>

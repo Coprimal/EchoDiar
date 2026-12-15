@@ -53,9 +53,9 @@
          ResourceManager shim (Loc plurals) reads the same files loose, from Strings/<language>/Resources.resw next to
          the binary. -->
     <None Update="Strings/**/*.resw" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- ms-appx:///Assets/... and the Acknowledgements page's license text. -->
+    <!-- ms-appx:///Assets/... and the Acknowledgements page's license text (this folder's: what the Linux build ships). -->
     <Content Include="$(AppSrc)Assets/**" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
-    <Content Include="$(AppSrc)Licenses/ThirdPartyNotices.txt" Link="Licenses/ThirdPartyNotices.txt" />
+    <Content Include="Licenses/ThirdPartyNotices.txt" />
     <!-- The icon of the user-level desktop entry (DesktopRegistration); the packages install the same file. -->
     <Content Include="../../../assets/logo_square_256.png" Link="Assets/logo_square_256.png" />
     <!-- The GNOME Shell helper extension, which ShellHelper.Install copies to the user's extensions folder. -->

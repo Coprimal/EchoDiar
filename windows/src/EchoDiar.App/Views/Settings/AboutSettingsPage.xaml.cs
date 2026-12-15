@@ -19,8 +19,13 @@ public sealed partial class AboutSettingsPage : UserControl
     /// <summary>macOS <c>AboutInfo.repository</c>.</summary>
     private static readonly Uri Repository = new("https://github.com/Coprimal/EchoDiar");
 
+#if HAS_UNO
+    /// <summary>The website's Linux install steps, with how to check a download's SHA-256 checksum.</summary>
+    private static readonly Uri WindowsWarnings = new("https://echodiar.coprimal.dev/docs.html#install-linux");
+#else
     /// <summary>The website's explanation of the certificate import and its warnings (Windows only).</summary>
     private static readonly Uri WindowsWarnings = new("https://echodiar.coprimal.dev/docs.html#windows-warnings");
+#endif
 
     /// <summary>The searchable rows (macOS SettingsSearch.swift, About), each the Tag of its card.</summary>
     public static IReadOnlyList<SettingsEntry> SearchEntries { get; } =
@@ -29,7 +34,12 @@ public sealed partial class AboutSettingsPage : UserControl
         new("Updates", ["update", "check for updates", "App Installer", "appinstaller", "Microsoft Store", "last check"]),
         new(
             "Why Windows warns about EchoDiar",
+#if HAS_UNO
+            // Shown as "How to check your EchoDiar download" (Linux.xcstrings); the key stays the card's Tag.
+            ["checksum", "SHA-256", "verify", "download", "AppImage", "security"]),
+#else
             ["SmartScreen", "certificate", "signature", "unknown publisher", "UAC", "security"]),
+#endif
         new("Licensed under AGPL-3.0", ["license", "open source"]),
         new("github.com/Coprimal/EchoDiar", ["GitHub", "source code", "repository"]),
     ];

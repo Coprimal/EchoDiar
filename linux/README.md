@@ -1,6 +1,64 @@
 # EchoDiar for Linux
 
-The Linux port of EchoDiar: an Uno Platform head (Skia desktop, X11 host, `net10.0-desktop`) that will compile the Windows app's WinUI sources, for x64 and arm64. It will read and write the same library layout and JSON as the macOS and Windows apps. The Windows port is described in [windows/README.md](../windows/README.md), the macOS app in [CONTRIBUTING.md](../CONTRIBUTING.md).
+The Linux port of EchoDiar: an Uno Platform head (Skia desktop, X11 host, `net10.0-desktop`) that compiles the Windows app's WinUI sources, for x64 and arm64. It reads and writes the same library layout and JSON as the macOS and Windows apps. It ships as an AppImage and a .deb per architecture, in the same vX.Y.Z release as the other two apps. The Windows port is described in [windows/README.md](../windows/README.md), the macOS app in [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Supported systems
+
+- GUI-tested on Ubuntu 26.04 LTS with GNOME, on arm64 only.
+- amd64 is covered only by an automated smoke run (`buildvm.sh amd64 smoke <AppImage>`): the app starts under xvfb and its main window loads. There is no GUI test on amd64.
+- Builds link against glibc 2.35 (the Ubuntu 22.04 build VMs), and the .deb asks for `libc6 (>= 2.35)`. That is a floor, not a promise that every distro works:
+  - arm64 local language models (llama.cpp) need glibc 2.38.
+  - Ubuntu 22.04's GStreamer lacks `videoconvertscale`, which screen capture and the camera use.
+  - Other distros, desktops and GNOME versions are untested.
+
+## Install
+
+Arch names: `x86_64` / `aarch64` for the AppImage, `amd64` / `arm64` for the .deb.
+
+**.deb:**
+
+```sh
+sudo apt install ./echodiar_<version>_<arch>.deb
+```
+
+It uses the distro's ffmpeg and libVLC (as dependencies) and installs `/usr/bin/echodiar`, `/usr/bin/echodiar-mcp` and the GNOME extension in `/usr/share/gnome-shell/extensions/echodiar-helper@coprimal.dev`. To remove it, and the ffmpeg and libVLC packages it pulled in:
+
+```sh
+sudo apt purge echodiar
+sudo apt autoremove --purge
+```
+
+**AppImage:**
+
+```sh
+chmod +x EchoDiar-<version>-<arch>.AppImage
+./EchoDiar-<version>-<arch>.AppImage
+```
+
+It bundles a static FFmpeg (BtbN's GPL build) and Ubuntu 22.04's libVLC. On its first run it writes a user desktop entry and icon (`~/.local/share/applications/dinh.thi.EchoDiar.desktop`, `~/.local/share/icons/hicolor/256x256/apps/dinh.thi.EchoDiar.png`), so EchoDiar shows up in the launcher.
+
+## Updates
+
+- **AppImage:** it reads the signed feed `https://echodiar.coprimal.dev/linux/update-feed.json` (with its Ed25519 signature in `update-feed.json.sig`), downloads a newer AppImage in the background, checks its size and sha256 against the feed, and replaces its own file. The Update button then relaunches into the new version. The AppImage's folder must be writable.
+- **.deb:** it does not update itself. Its update dialog opens the GitHub releases page, where you download the new .deb.
+
+The feed and its key are described in [Update feed and key](#update-feed-and-key).
+
+## GNOME helper
+
+A GNOME Shell extension (`gnome-extension/echodiar-helper@coprimal.dev`) gives the app what a Wayland client can't read itself: the titles and geometry of other windows, the window under the pointer, and clicks anywhere on the desktop. EchoDiar uses it to read browser meeting titles, attach the indicator to the meeting window, highlight the window you pick to record, and show clicks in screen recordings.
+
+- It talks to the app over a private socket (`$XDG_RUNTIME_DIR/echodiar/shell-helper.sock`, folder 0700) that only the running EchoDiar app can use. The protocol is in the header of its `extension.js`.
+- Its `metadata.json` lists GNOME Shell 50 only. On another version, or another desktop, the row says it is not supported.
+- **Settings › General › GNOME helper** shows its state and an Install or Enable button. The AppImage copies its bundled extension to `~/.local/share/gnome-shell/extensions/echodiar-helper@coprimal.dev`; the .deb's system copy is used as it is. The button then adds it to `org.gnome.shell enabled-extensions`. When GNOME's user extensions are off, the row says so and the button turns them on (with any other extensions you installed).
+- GNOME Shell on Wayland loads a new extension only at log in: the row says "Log out and back in to finish." It also shows that while the screen is locked (the shell turns extensions off there).
+
+## External access (MCP)
+
+**Settings › External access** shows the MCP command to give an MCP client:
+
+- .deb: `/usr/bin/echodiar-mcp`.
+- AppImage: `"$APPIMAGE" --mcp`, that is the AppImage file with `--mcp` as its own argument (`"args": ["--mcp"]` in the JSON). `AppRun` starts the bundled `echodiar-mcp` for it.
 
 ## Layout
 
@@ -14,26 +72,38 @@ linux/
                                 sources of windows/src/EchoDiar.App; Shims/ (shims and the Linux parts
                                 of shared partial classes) and Debug/ are Linux-only, differences
                                 inside a shared file are under #if HAS_UNO; Program.cs handles
-                                --smoke
+                                --smoke and the bundled libVLC; Strings/ (Linux catalog, below)
+  src/EchoDiar.Platform.Linux/  same-name twins of the Windows EchoDiar.Platform types (assembly
+                                EchoDiar.Platform): AI/ Audio/ Calendar/ Interop/ Screen/ System/
+                                Windowing/, with PipeWire/Pulse, portals, D-Bus, X11, libVLC, ffmpeg, EDS
+  src/EchoDiar.Linux.Core/      net10.0, no Uno: pure logic (update feed, shell-helper contract, iCal
+                                mapping, audio, hotkeys, media)
+  src/EchoDiar.Linux.Mcp/       the MCP helper echodiar-mcp (links the Windows MCP server's Program.cs)
+  tests/EchoDiar.Linux.Tests/   xunit tests of EchoDiar.Linux.Core (plus the linked AppImageUpdater.cs)
+  tools/FeedSigner/             signs the update feed (keygen | sign; the key from the environment only)
+  gnome-extension/echodiar-helper@coprimal.dev/
+                                the GNOME helper extension (shipped next to the app)
+  packaging/                    AppRun, the .desktop file, the AppStream metainfo, deb/ (control.in and
+                                the /usr/bin/echodiar wrapper)
   ThirdParty/CommunityToolkit.SettingsControls/
                                 vendored MIT source of the SettingsControls package (its NuGet builds
                                 fail on Uno 7), same assembly name
   scripts/vmlock.sh             the Linux VM lock (one Linux VM at a time)
-  scripts/buildvm.sh            from the Mac: builds, tests and publishes in the Linux build VMs
+  scripts/buildvm.sh            from the Mac: builds, tests, publishes and packages in the Linux build VMs
+  scripts/bundle-vlc.py         in a build VM: the libVLC bundle next to the published app
   scripts/vm-deploy.sh          from the Mac: copies a build into the Linux test VM, optionally launches it
+  scripts/sign-feed.sh          on the release Mac: signs the update feed with the Keychain key
 ```
-
-Later phases add the Linux platform layer (`src/EchoDiar.Platform.Linux`), pure logic (`src/EchoDiar.Linux.Core`) with its tests, the MCP server, the GNOME extension and the packaging (AppImage, .deb).
 
 ## Prerequisites
 
 - The SSD `/Volumes/Thi2TB`, mounted. The build VMs' disks, their outputs and the VM registry live there.
-- Two shared Linux build VMs (VMPal Agent OS, headless, used by several projects): the **Linux build VM (arm64)**, native, and the **Linux build VM (amd64)**, through Rosetta and much slower (only at gate points and releases). Both run Ubuntu 22.04 (glibc 2.35), so the binaries run on every supported distro. Each has the non-root build account `builder`.
+- Two shared Linux build VMs (VMPal Agent OS, headless, used by several projects): the **Linux build VM (arm64)**, native, and the **Linux build VM (amd64)**, through Rosetta and about 4x slower (only at gate points and releases). Both run Ubuntu 22.04, so the builds link against glibc 2.35 (see [Supported systems](#supported-systems) for what that does and doesn't cover). Each has the non-root build account `builder`.
 - The **Linux test VM** for GUI tests (see [Linux test VM](#linux-test-vm)).
 - The VM registry `/Volumes/Thi2TB/vmpal-build/linux-vms.conf` (outside git), with the lines `build-arm64=<id>`, `build-amd64=<id>` and `test=<id>`. The scripts read the VM ids only from there (`ECHODIAR_LINUX_VMS_CONF` overrides the path for `buildvm.sh` and `vm-deploy.sh`). The repo and these docs name the VMs by role only.
 - `vmpal`, the VMPal CLI. When it is not on the PATH, the scripts call `'/Applications/VMPal.app/Contents/Helpers/VMPalMachine.app/Contents/MacOS/VMPalMachine' --cli`.
 - `jq` on the Mac (the scripts read `vmpal ... --json` with it).
-- .NET SDK 10.0.402 on the Mac (`~/.dotnet/dotnet`) for Mac-side builds of the shared libraries, e.g. `cd linux && ~/.dotnet/dotnet build EchoDiar.Linux.slnx`. Their `bin/` and `obj/` are gitignored and never synced into a VM.
+- .NET SDK 10.0.402 on the Mac (`~/.dotnet/dotnet`) for Mac-side builds of the shared libraries, e.g. `cd linux && ~/.dotnet/dotnet build EchoDiar.Linux.slnx`, and for `sign-feed.sh`. Their `bin/` and `obj/` are gitignored and never synced into a VM.
 
 No OrbStack: Linux builds run only in the Linux build VMs.
 
@@ -77,8 +147,8 @@ ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh amd64 smoke [<dir|.AppImage>
 
 - `setup`: installs the missing apt packages (machine-wide, as root) and the .NET SDK 10.0.402 into `/build/EchoDiar/dotnet` (as the build account), then syncs. Idempotent: a second run reports both as already installed. It does not create the build account; without it, it stops with `not ready`.
 - `sync`: copies this checkout into `/build/EchoDiar/src` (below).
-- `gate`: `dotnet build EchoDiar.Linux.slnx -warnaserror`, then `dotnet test` of each project under `linux/tests` (once it exists) and of `windows/tests/EchoDiar.Tests` with `Category!=Native&Category!=NativeLLM` (minus `KNOWN_LINUX_FAILURES`, empty today). Prints `UNO0001 <n>` as a trend number and ends with `LINUX GATE OK <arch>`. amd64 runs the tests with `-- xUnit.MaxParallelThreads=1`. Log: `$OUT/logs/gate-<arch>.log`.
-- `publish [--debug]`: a self-contained `dotnet publish` of the app (Release, or Debug with `--debug`) for `linux-arm64` or `linux-x64`, each in its own VM, copied back to `$OUT/publish/<rid>`. Next to the `EchoDiar` binary it puts the codecs, so the folder runs on a stock desktop with nothing installed:
+- `gate`: `dotnet build EchoDiar.Linux.slnx -warnaserror`, then `dotnet test` of each project under `linux/tests` and of `windows/tests/EchoDiar.Tests` with `Category!=Native&Category!=NativeLLM` (minus `KNOWN_LINUX_FAILURES`, empty today). Prints `UNO0001 <n>` as a trend number and ends with `LINUX GATE OK <arch>`. amd64 runs the tests with `-- xUnit.MaxParallelThreads=1`. Log: `$OUT/logs/gate-<arch>.log`.
+- `publish [--debug]`: a self-contained `dotnet publish` of the app (Release, or Debug with `--debug`) for `linux-arm64` or `linux-x64`, each in its own VM, copied back to `$OUT/publish/<rid>`. Next to the `EchoDiar` binary it puts the codecs, so the folder needs no ffmpeg or libVLC from the system:
   - `ffmpeg`: BtbN's static 9.1 GPL build, pinned in `buildvm.sh` (URL of a month-end autobuild, which BtbN keeps two years, and the sha256 per arch), downloaded once into `/build/EchoDiar/cache` and checked on every publish.
   - `vlc/`: libVLC 3.0.16 from the VM's Ubuntu 22.04 packages, made by `scripts/bundle-vlc.py`: `vlc/lib` holds only `libvlc*` and the `libvlc.so` symlink Uno probes, `vlc/lib/vlc/plugins` the plugins EchoDiar plays with, `vlc/deps` their library closure, found through `$ORIGIN` RUNPATHs only. At start the app restarts itself once with `vlc/lib` first on `LD_LIBRARY_PATH` (Program.cs). Uno's Windows libVLC (`libvlc/`) is never in the folder.
 
@@ -118,7 +188,7 @@ Everything of this project inside each build VM lives in `/build/EchoDiar/`, own
 The **Linux test VM** (Ubuntu 26.04, GNOME) is for GUI tests of builds made in the build VMs, and only that:
 
 - Never build in it: no SDK, no sources, no clone.
-- Keep it stock: no apt installs. Behaviour evidence and the .deb's dependency names come from it, never from a build VM.
+- Keep it stock: no apt installs, except the .deb under test. `vm-deploy.sh` only copies a .deb, so install it by hand in the VM (`sudo apt install ./echodiar_<version>_<arch>.deb`) and remove it after the test (`sudo apt purge echodiar`, then `sudo apt autoremove --purge`). Behaviour evidence and the .deb's dependency names come from it, never from a build VM.
 - Delete what a test left behind (big files, models, caches) and check `du -sh` before and after.
 
 ### Linux GUI test flow
@@ -140,6 +210,27 @@ ECHODIAR_SESSION=<session> linux/scripts/vm-deploy.sh <dir|.AppImage|.deb> [--la
 
 Portal tests (GlobalShortcuts, ScreenCast) launch the app from the GNOME launcher instead: the portals identify the app by its registered `.desktop` app id (`dinh.thi.EchoDiar`), which a `systemd-run` unit doesn't have.
 
+## Packages
+
+`ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> package` publishes the app with the version of `project.yml` (the version macOS, Windows and Linux share), then makes both packages in the build VM and copies them to `$OUT/release/v<x.y.z>/`. `buildvm.sh all package` does arm64, then amd64, and writes `SHA256SUMS-linux.txt` over the four files. The package step stops when `EchoDiar.dll` or `echodiar-mcp.dll` does not carry `<x.y.z>.0`.
+
+- `EchoDiar-<version>-<x86_64|aarch64>.AppImage`: the app in `usr/lib/echodiar/` with the pinned static ffmpeg, the libVLC bundle and the GNOME extension next to it, and their licences and source pointers in `usr/share/doc/echodiar/` (`ffmpeg/`, `vlc/`). [packaging/AppRun](packaging/AppRun) starts the app, or with `--mcp` first the MCP helper. Made with pinned appimagetool and type2-runtime releases (sha256 per arch in `buildvm.sh`).
+- `echodiar_<version>_<amd64|arm64>.deb`: the app in `/usr/lib/echodiar/`, without ffmpeg or the libVLC bundle (they come from `Depends` in [packaging/deb/control.in](packaging/deb/control.in)); the wrapper [packaging/deb/echodiar](packaging/deb/echodiar) as `/usr/bin/echodiar`, the link `/usr/bin/echodiar-mcp`, and the extension in `/usr/share/gnome-shell/extensions/`. Every file is owned by root.
+- Both carry the .desktop file and the AppStream metainfo of [packaging/](packaging) (checked with `desktop-file-validate` and `appstreamcli validate`) and the 256 and 512 px icons.
+
+## Update feed and key
+
+- The feed is `https://echodiar.coprimal.dev/linux/update-feed.json`, with `update-feed.json.sig` beside it: the base64 Ed25519 signature of the feed's exact bytes. A release writes and signs it (see docs/RELEASING.md).
+- The app reads both as untrusted input: it refuses a feed whose signature does not verify with `UpdateFeed.ProductionPublicKey`, and downloads only from `https://github.com/Coprimal/EchoDiar/releases/download/`.
+- The private key is in the release Mac's login Keychain, item `echodiar-linux-update-key` (account `echodiar`). It is a separate key from Sparkle's. Never print it, write it to a file or pass it in argv.
+- [scripts/sign-feed.sh](scripts/sign-feed.sh) signs a feed:
+
+  ```sh
+  linux/scripts/sign-feed.sh <feed.json>   # writes <feed.json>.sig
+  ```
+
+  It builds `tools/FeedSigner` from the checkout into a temporary owner-only folder on the internal disk, passes the key to it through its environment only, and keeps the `.sig` only when it verifies with `ProductionPublicKey`. macOS may ask to allow the Keychain access. Exit codes: `1` not signed (the reason is on stderr; no `.sig` is left), `2` usage.
+
 ## Localization
 
 The app's texts are the Windows app's, with a Linux catalog laid over them: `EchoDiar/Localizable.xcstrings` (macOS) + `windows/src/EchoDiar.App/Strings/Windows.xcstrings` + `src/EchoDiar.Linux.App/Strings/Linux.xcstrings`. A key of `Linux.xcstrings` replaces the whole entry of the same key in the other two ("Recycle Bin" becomes "Trash"), or adds a Linux-only text. Translate each of its keys in all 5 languages: a missing language falls back to English, not to the Windows translation.
@@ -156,4 +247,30 @@ Always pass `--out` with `--extra`, or the Linux texts land in the Windows folde
 ## Calendar and notes editor
 
 - **Calendar:** Evolution Data Server, the calendar store of GNOME, through libecal P/Invoke (`libecal-2.0`, `libedataserver-1.2`, `libical-glib`; no NuGet package). The library names differ per release (Ubuntu 26.04 `libecal-2.0.so.3`, 22.04 `.so.1`), so they are probed at runtime. Without them the calendar is unavailable, not an error. EchoDiar keeps its own local calendar beside the user's; changes made by other apps arrive through a live view on a GLib main-loop thread. The iCalendar text in and out is mapped by `src/EchoDiar.Linux.Core/Calendar/ICalMapping.cs` and treated as untrusted. GNOME Calendar is not on a default Ubuntu desktop, so the VM checks use an independent EDS client. Two EDS file-backend faults (3.44 and 3.56) are worked around in `AppointmentCalendarStore.cs`: a changed or removed occurrence stays stale in the backend's time-range index until the calendar is reloaded (each series is expanded again from its stored master), and a this-and-future removal sets UNTIL off by the series' UTC offset (the series is then cut on the day before, as on Windows).
-- **Notes editor:** Uno's `RichEditBox` with the shared `Views/NotesMarkdownEditor.cs`. Uno 7.0.65's `RichEditBox` sets no `DefaultStyleKey`, so `Program.cs` gives the editor the `DefaultRichEditBoxStyle` at start (without it the notes pane is blank). The other Linux fixes (hover and click in a scrolled note, the level-1 bullet marker, one newline on Enter) are in the shared file under `#if HAS_UNO`. Typing latency is measured again on real hardware (Phase 18).
+- **Notes editor:** Uno's `RichEditBox` with the shared `Views/NotesMarkdownEditor.cs`. Uno 7.0.65's `RichEditBox` sets no `DefaultStyleKey`, so `Program.cs` gives the editor the `DefaultRichEditBoxStyle` at start (without it the notes pane is blank). The other Linux fixes (hover and click in a scrolled note, the level-1 bullet marker, one newline on Enter) are in the shared file under `#if HAS_UNO`.
+
+## Known limits
+
+- PDF export and Share are not available on Linux (hidden).
+- There are no Linux screenshots. Don't relabel macOS or Windows ones as Linux.
+
+## Troubleshooting
+
+**Builds and VMs**
+
+- Exit `75` from any script: another project or session holds the Linux lock. Wait and run it again; never take the lock over.
+- Exit `76`: a Linux VM runs without a lock. Ask the user; don't retry.
+- Exit `124`: a VM command timed out. Raise `ECHODIAR_GATE_TIMEOUT` (seconds, default 1800).
+- `not ready: ... is busy`: another controller, a mask, or no command execution in that build VM. Wait.
+- `gate: the Linux strings check failed`: regenerate the Linux strings ([Localization](#localization)).
+- After any failure, run `vmlock.sh release`: the scripts never release the lock themselves.
+
+**Install and run**
+
+- **Switching from the AppImage to the .deb:** the first launcher start after installing the .deb can still run the AppImage, because its user desktop entry shadows the .deb's. That AppImage run then removes its own user entry and icon. GNOME may then show a blank dock icon and not find EchoDiar in the launcher until you log out and back in.
+- **Old GNOME helper after switching:** an AppImage's user copy of the extension (`~/.local/share/gnome-shell/extensions/echodiar-helper@coprimal.dev`) shadows the .deb's and is not refreshed.
+- **`apt purge` leaves per-user files:** the autostart entry (`~/.config/autostart/dinh.thi.EchoDiar.desktop`, when Launch at login was on), the extension in `org.gnome.shell enabled-extensions`, and your library.
+- **GNOME helper says "Log out and back in to finish.":** GNOME Shell loads a new extension only at log in. "not supported": the desktop is not GNOME Shell 50.
+- **`APPIMAGE_EXTRACT_AND_RUN=1`:** the AppImage runtime then deletes its extracted folder when one process ends, so a restart or a second process can lose files. The amd64 smoke run sets it only because that build VM has no FUSE.
+- **The AppImage does not update:** its folder must be writable, so the new file can replace it.
+- **The .deb does not update:** expected. Download the new .deb from the releases page and install it with `apt` again.

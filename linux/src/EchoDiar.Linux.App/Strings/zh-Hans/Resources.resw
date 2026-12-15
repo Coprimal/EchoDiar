@@ -426,9 +426,17 @@
     <value>音频和转写文本会保留在这台电脑上。</value>
     <comment>Audio and transcripts stay on this PC.</comment>
   </data>
+  <data name="AudioAndVideoEncodingAndDecoding" xml:space="preserve">
+    <value>音频和视频编解码</value>
+    <comment>Audio and video encoding and decoding</comment>
+  </data>
   <data name="AudioAndVideoKeepTranscriptSummaryAndChat" xml:space="preserve">
     <value>音频和视频（保留转写文本、摘要和聊天）</value>
     <comment>Audio and video (keep transcript, summary and chat)</comment>
+  </data>
+  <data name="AudioAndVideoPlayback" xml:space="preserve">
+    <value>音频和视频播放</value>
+    <comment>Audio and video playback</comment>
   </data>
   <data name="AudioCaptureAndPlayback" xml:space="preserve">
     <value>音频捕获和播放</value>
@@ -489,6 +497,10 @@
   <data name="AudioOnlyKeepTranscriptSummaryAndChat" xml:space="preserve">
     <value>仅音频（保留转写文本、摘要和聊天）</value>
     <comment>Audio only (keep transcript, summary and chat)</comment>
+  </data>
+  <data name="AudioResampling" xml:space="preserve">
+    <value>音频重采样</value>
+    <comment>Audio resampling</comment>
   </data>
   <data name="AudioTranscriptsSummariesAndChatsStay" xml:space="preserve">
     <value>音频、转写文本、摘要和聊天会保留。</value>
@@ -621,6 +633,10 @@
   <data name="BrowseModels" xml:space="preserve">
     <value>浏览模型</value>
     <comment>Browse models</comment>
+  </data>
+  <data name="BuiltFromItsSourceForUnoPlatform" xml:space="preserve">
+    <value>从其源代码为 Uno Platform 构建。</value>
+    <comment>Built from its source for Uno Platform.</comment>
   </data>
   <data name="BuiltIn" xml:space="preserve">
     <value>内置</value>
@@ -1273,6 +1289,10 @@
   <data name="DeploymentName" xml:space="preserve">
     <value>部署名称</value>
     <comment>Deployment name</comment>
+  </data>
+  <data name="DesktopIntegrationDBus" xml:space="preserve">
+    <value>桌面集成（D-Bus）</value>
+    <comment>Desktop integration (D-Bus)</comment>
   </data>
   <data name="DetectMeetings" xml:space="preserve">
     <value>检测会议</value>
@@ -2051,7 +2071,7 @@
     <comment>Italian</comment>
   </data>
   <data name="ItsRuntimeFilesComeUnderTheMicrosoftSoftwareLicenseTerms" xml:space="preserve">
-    <value>只有 Windows 版 EchoDiar 包含它。</value>
+    <value>其运行时文件受 Microsoft 软件许可条款约束。</value>
     <comment>Its runtime files come under the Microsoft Software License Terms.</comment>
   </data>
   <data name="Japanese" xml:space="preserve">
@@ -4074,6 +4094,10 @@
     <value>更小</value>
     <comment>Smaller</comment>
   </data>
+  <data name="SomeOfItsPluginsAreUnderGPL20OrLaterTheDebUsesTheSystemSLibV" xml:space="preserve">
+    <value>其部分插件采用 GPL-2.0-or-later 许可。.deb 使用系统的 libVLC。</value>
+    <comment>Some of its plugins are under GPL-2.0-or-later. The .deb uses the system's libVLC.</comment>
+  </data>
   <data name="SonnetOpusOrHaikuEmptyDefault" xml:space="preserve">
     <value>sonnet、opus 或 haiku（留空 = 默认）</value>
     <comment>sonnet, opus or haiku (empty = default)</comment>
@@ -4437,6 +4461,10 @@
   <data name="TheApp" xml:space="preserve">
     <value>该应用</value>
     <comment>The app</comment>
+  </data>
+  <data name="TheAppImageIncludesAGPLBuildRunAsASeparateProgramTheDebUsesT" xml:space="preserve">
+    <value>AppImage 包含一个 GPL 版本，作为独立程序运行。.deb 使用系统的 FFmpeg。</value>
+    <comment>The AppImage includes a GPL build, run as a separate program. The .deb uses the system's FFmpeg.</comment>
   </data>
   <data name="TheAppQuitStopRecording" xml:space="preserve">
     <value>该应用已退出 — 要停止录音吗？</value>
@@ -5178,6 +5206,10 @@
     <value>有可用更新…</value>
     <comment>Update available…</comment>
   </data>
+  <data name="UpdateSignatureChecks" xml:space="preserve">
+    <value>更新签名校验</value>
+    <comment>Update signature checks</comment>
+  </data>
   <data name="UpdateToEchoDiar" xml:space="preserve">
     <value>更新到 EchoDiar {0}…</value>
     <comment>Update to EchoDiar %@…</comment>
@@ -5230,6 +5262,10 @@
     <value>由 LLamaSharp 使用</value>
     <comment>Used by LLamaSharp</comment>
   </data>
+  <data name="UsedByLibVLCSharp" xml:space="preserve">
+    <value>由 LibVLCSharp 使用</value>
+    <comment>Used by LibVLCSharp</comment>
+  </data>
   <data name="UsedByMLXSwift" xml:space="preserve">
     <value>由 MLX Swift 使用</value>
     <comment>Used by MLX Swift</comment>
@@ -5245,6 +5281,10 @@
   <data name="UsedBySwiftTransformers" xml:space="preserve">
     <value>由 swift-transformers 使用</value>
     <comment>Used by swift-transformers</comment>
+  </data>
+  <data name="UsedByUnoPlatform" xml:space="preserve">
+    <value>由 Uno Platform 使用</value>
+    <comment>Used by Uno Platform</comment>
   </data>
   <data name="UsedByWhisperNet" xml:space="preserve">
     <value>由 Whisper.net 使用</value>
@@ -5457,6 +5497,10 @@
   <data name="WinUI3AndTheAppPlatform" xml:space="preserve">
     <value>WinUI 3 和应用平台</value>
     <comment>WinUI 3 and the app platform</comment>
+  </data>
+  <data name="WinUIAndTheAppPlatformOnLinux" xml:space="preserve">
+    <value>Linux 上的 WinUI 和应用平台</value>
+    <comment>WinUI and the app platform on Linux</comment>
   </data>
   <data name="Window" xml:space="preserve">
     <value>窗口</value>
