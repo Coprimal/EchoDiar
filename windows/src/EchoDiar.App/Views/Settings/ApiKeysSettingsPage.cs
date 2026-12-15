@@ -297,7 +297,7 @@ internal sealed class ProviderCardList
             };
             _authRow = _fields.Add(Loc.T("Authentication"), _authCombo);
 
-            // Windows addition: macOS has no field for them. Saved in settings.json, never a key.
+            // macOS ExtraHeadersField. Saved in settings.json, never a key.
             // A line naming a key header is not saved; _headersRefused says why it went away.
             _headersRefused = Note(resources, "CautionNoteStyle");
             _headersRefused.Visibility = Visibility.Collapsed;

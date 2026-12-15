@@ -12,6 +12,8 @@ import SwiftUI
 struct MainView: View {
     let model: AppModel
     let updater: Updater
+    /// File › Import Audio…'s panel, for the toolbar's button.
+    let importAudio: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The sidebar's search query; empty whenever the search field is collapsed, so the cards are never filtered by
     /// a query that is not on screen.
@@ -75,9 +77,10 @@ struct MainView: View {
         }
     }
 
-    init(model: AppModel, updater: Updater) {
+    init(model: AppModel, updater: Updater, importAudio: @escaping () -> Void) {
         self.model = model
         self.updater = updater
+        self.importAudio = importAudio
     }
 
     var body: some View {
@@ -212,7 +215,8 @@ struct MainView: View {
     }
 
     /// On the library page the sidebar button in its own capsule, then Back in its own capsule (off the list only: the
-    /// library chat is a sidebar tab, not a page to go back from), the record capsule, then a conversation's title.
+    /// library chat is a sidebar tab, not a page to go back from), the record capsule, Import Audio… (library pages), then
+    /// a conversation's title.
     /// The record capsule: while idle Record (with "Record the screen too" on, it opens the screen source chooser
     /// first) and a chevron popover: screen options, the target and the language; while recording, Stop (red, pulsing
     /// unless paused or Reduce Motion) and Pause/Resume. ⌘R and ⇧⌘P come from the main menu. In a narrow window the
@@ -237,9 +241,16 @@ struct MainView: View {
         }
         ToolbarItemGroup(placement: leadingPlacement) { recordButtons }
             .highVisibilityPriority()
+        if Page(model.route) == .library {
+            fixedSpacer
+            ToolbarItem(placement: leadingPlacement) {
+                SingleToolbarButton(title: "Import Audio…", systemImage: "arrow.up.doc", action: importAudio)
+                    .help("Import Audio… (⇧⌘I)")
+            }
+        }
         settingsTabsItem
         if let conversation = toolbarConversation, titleFits {
-            // As far from the record capsule as Back is.
+            // As far from Import Audio… as Back is from the record capsule.
             fixedSpacer
             titleItem(conversation)
         }
@@ -450,10 +461,10 @@ struct MainView: View {
 
     private static let titleMaxWidth: CGFloat = 360
     private static let titleMinWidth: CGFloat = 120
-    /// Approximate widths of the other items: the traffic lights, the sidebar button, Back and the record capsule;
-    /// Reveal in Finder with Delete, Settings and Calendar (36 pt per button, as `recordingButtonsWidth`). Only the
-    /// conversation page has a title.
-    private static let leadingWidth: CGFloat = 302
+    /// Approximate widths of the other items: the traffic lights, the sidebar button, Back, the record capsule and
+    /// Import Audio…; Reveal in Finder with Delete, Settings and Calendar (36 pt per button, as
+    /// `recordingButtonsWidth`). Only the conversation page has a title.
+    private static let leadingWidth: CGFloat = 354
     private static let trailingButtonsWidth: CGFloat = 208
 
     private var updateWidth: CGFloat { showsUpdate ? 52 : 0 }

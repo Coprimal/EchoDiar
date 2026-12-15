@@ -1934,6 +1934,10 @@
     <value>Nhập âm thanh…</value>
     <comment>Import Audio…</comment>
   </data>
+  <data name="ImportAudioI" xml:space="preserve">
+    <value>Nhập âm thanh… (⇧⌘I)</value>
+    <comment>Import Audio… (⇧⌘I)</comment>
+  </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>Nhập không thành công</value>
     <comment>Import failed</comment>
@@ -2937,6 +2941,10 @@
   <data name="NotSavedPutTheKeyInTheAPIKeyFieldWhichKeepsItInCredentialMan" xml:space="preserve">
     <value>{0} chưa được lưu: hãy nhập khoá vào ô Khoá API, nơi khoá được giữ trong chùm khoá của bạn.</value>
     <comment>%@ not saved: put the key in the API key field, which keeps it in Credential Manager.</comment>
+  </data>
+  <data name="NotSavedPutTheKeyInTheAPIKeyFieldWhichKeepsItInTheKeychain" xml:space="preserve">
+    <value>{0} chưa được lưu: hãy nhập khoá vào ô Khoá API, nơi khoá được giữ trong Keychain.</value>
+    <comment>%@ not saved: put the key in the API key field, which keeps it in the Keychain.</comment>
   </data>
   <data name="NotSetForEnterItInItsCardInAIProviders" xml:space="preserve">
     <value>Chưa được đặt cho {0}. Hãy nhập trong thẻ của nhà cung cấp này ở Nhà cung cấp AI.</value>
@@ -4485,6 +4493,10 @@
   <data name="TheAPIKeyIsLongerThanLldBytesTheMostCredentialManagerKeeps" xml:space="preserve">
     <value>Khoá API dài hơn {0} byte, mức tối đa mà EchoDiar lưu được.</value>
     <comment>The API key is longer than %lld bytes, the most Credential Manager keeps.</comment>
+  </data>
+  <data name="TheAPIKeyIsSentUnencryptedOverHttpToUseHttpsOrAHostOnThisMac" xml:space="preserve">
+    <value>Khoá API được gửi qua http không mã hoá đến {0}. Hãy dùng https, hoặc một máy chủ trên máy Mac này.</value>
+    <comment>The API key is sent unencrypted over http to %@. Use https, or a host on this Mac.</comment>
   </data>
   <data name="TheAPIKeyIsSentUnencryptedOverHttpToUseHttpsOrAHostOnThisPC" xml:space="preserve">
     <value>Khoá API được gửi qua http không mã hoá đến {0}. Hãy dùng https, hoặc một máy chủ trên máy tính này.</value>

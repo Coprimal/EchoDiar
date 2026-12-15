@@ -359,6 +359,34 @@
         }
       }
     },
+    "%@ not saved: put the key in the API key field, which keeps it in the Keychain." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no se ha guardado: pon la clave en el campo Clave de API, que la guarda en el Llavero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ non enregistré : saisissez la clé dans le champ Clé API, qui la conserve dans le Trousseau."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ chưa được lưu: hãy nhập khoá vào ô Khoá API, nơi khoá được giữ trong Keychain."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未保存 %@：请将密钥填入“API 密钥”栏，它会保存在钥匙串中。"
+          }
+        }
+      }
+    },
     "%@ RAM" : {
       "localizations" : {
         "es" : {
@@ -5464,6 +5492,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "内置"
+          }
+        }
+      }
+    },
+    "Check that the base URL ends with /v1." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba que la URL base termine en /v1."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vérifiez que l’URL de base se termine par /v1."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hãy kiểm tra xem URL gốc có kết thúc bằng /v1 không."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查基础 URL 是否以 /v1 结尾。"
           }
         }
       }
@@ -12059,6 +12115,34 @@
         }
       }
     },
+    "Extra headers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encabezados adicionales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "En-têtes supplémentaires"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Header bổ sung"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额外标头"
+          }
+        }
+      }
+    },
     "Failed" : {
       "localizations" : {
         "es" : {
@@ -13203,6 +13287,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导入音频…"
+          }
+        }
+      }
+    },
+    "Import Audio… (⇧⌘I)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar audio… (⇧⌘I)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Importer de l’audio… (⇧⌘I)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nhập âm thanh… (⇧⌘I)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入音频… (⇧⌘I)"
           }
         }
       }
@@ -15965,6 +16077,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "麦克风已断开 — 要停止录音吗？"
+          }
+        }
+      }
+    },
+    "Microphone level" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nivel del micrófono"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Niveau du microphone"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mức âm lượng micrô"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麦克风音量"
           }
         }
       }
@@ -19410,6 +19550,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每天一次，将超过以下时长的已转写对话移到废纸篓。"
+          }
+        }
+      }
+    },
+    "One per line, Name: value. Saved in the settings file: put API keys in the API key field." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uno por línea, Nombre: valor. Se guardan en el archivo de ajustes: pon las claves de API en el campo Clave de API."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un par ligne, Nom: valeur. Enregistrés dans le fichier de réglages : mettez les clés API dans le champ Clé API."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mỗi dòng một header, dạng Tên: giá trị. Được lưu trong tệp cài đặt: hãy nhập khoá API vào ô Khoá API."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每行一个，格式为“名称: 值”。保存在设置文件中：请将 API 密钥填入“API 密钥”栏。"
           }
         }
       }
@@ -28220,6 +28388,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI 标签页的模型。在上方选择一个提供商即可选择其他模型。"
+          }
+        }
+      }
+    },
+    "The API key is sent unencrypted over http to %@. Use https, or a host on this Mac." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clave de API se envía sin cifrar por http a %@. Usa https o un host de este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La clé API est envoyée sans chiffrement via http à %@. Utilisez https, ou un hôte sur ce Mac."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Khoá API được gửi qua http không mã hoá đến %@. Hãy dùng https, hoặc một máy chủ trên máy Mac này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 密钥会通过 http 以未加密方式发送到 %@。请使用 https，或这台 Mac 上的主机。"
           }
         }
       }

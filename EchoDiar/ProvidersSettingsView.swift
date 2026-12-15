@@ -585,7 +585,7 @@ struct ModelField: View {
             models = try await load().sorted()
             error = nil
         } catch {
-            self.error = shortMessage(error)
+            self.error = shortMessage(error, config: config)
         }
     }
 }

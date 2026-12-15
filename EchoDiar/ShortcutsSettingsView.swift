@@ -15,6 +15,7 @@ struct ShortcutsSettingsView: View {
         ("Show the recording", "⌘1"),
         ("Show the recordings list", "⌘2"),
         ("Open the chat of the open conversation", "⌘I"),
+        ("Copy as prompt", "⇧⌘C"),
         ("Search conversations or settings", "⌘F"),
         ("Settings", "⌘,"),
         ("Back", "⌘[ / Esc"),

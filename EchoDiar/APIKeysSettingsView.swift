@@ -44,9 +44,9 @@ struct ProviderCardSections: View {
 
 /// A cloud provider's card: collapsed, its name, a checkmark once it is available, and "Base URL not set" for Azure or a
 /// custom endpoint without one (else a custom endpoint's base URL); expanded, its key and Test, plus the base URL for
-/// Azure and custom endpoints, and a custom endpoint's name, authentication and Remove; then its default model for each
-/// kind of work it can do (text generation, transcription, diarization, embedding). No enabled toggle: a cloud API is
-/// available once its key is saved.
+/// Azure and custom endpoints, and a custom endpoint's name, authentication, extra headers and Remove; then its default
+/// model for each kind of work it can do (text generation, transcription, diarization, embedding). No enabled toggle: a
+/// cloud API is available once its key is saved.
 struct APIKeyCard: View {
     let config: ProviderConfig
     let model: AppModel
@@ -74,6 +74,15 @@ struct APIKeyCard: View {
             }
     }
 
+    /// The host the saved or typed key would go to unencrypted (`ProviderInput.sendsKeyInClear`), nil when it would not.
+    private var clearKeyHost: String? {
+        // Saving or removing a key bumps it; `hasSavedKey` reads a cache it clears.
+        _ = model.keychainVersion
+        let hasKey = model.hasSavedKey(config.id) || !pendingKey.isEmpty
+        guard ProviderInput.sendsKeyInClear(config, hasKey: hasKey) else { return nil }
+        return URL(string: config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines))?.host()
+    }
+
     private var disclosure: some View {
         DisclosureGroup(isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 12) {
@@ -98,7 +107,16 @@ struct APIKeyCard: View {
                         TextField("Base URL", text: binding(\.baseURL), prompt: Text(config.id == "azure" ? "https://<resource>.openai.azure.com/openai/v1" : ""))
                             .labelsHidden()
                     }
+                    if let host = clearKeyHost {
+                        Label("The API key is sent unencrypted over http to \(host). Use https, or a host on this Mac.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.yellow)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .inputColumn()
+                    }
                 }
+                if isCustom { ExtraHeadersField(config: config, model: model) }
                 if config.id == "azure" {
                     Text("Required: your resource's https://<resource>.openai.azure.com/openai/v1 URL.")
                         .font(.caption)
@@ -292,8 +310,80 @@ struct EmbeddingModelField: View {
             loaded = all.filter(RAGSettingsView.isEmbeddingModel).sorted()
             error = nil
         } catch {
-            self.error = shortMessage(error)
+            self.error = shortMessage(error, config: config)
         }
+    }
+}
+
+/// A custom endpoint's extra request headers, one `Name: value` per line, saved in settings.json as they are typed (a
+/// click on Test does not take the focus first). Once a line names a header that carries a key, nothing more is saved
+/// until the field is left, which drops that line: the names typed over it meanwhile would save the key. A note says
+/// where the key goes.
+private struct ExtraHeadersField: View {
+    let config: ProviderConfig
+    let model: AppModel
+
+    @State private var text = ""
+    @State private var refused: [String] = []
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            FieldRow("Extra headers") {
+                TextEditor(text: $text)
+                    .font(.body.monospaced())
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .frame(height: 64)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.inputSurface))
+                    .focused($focused)
+                    .onChange(of: text) { typed() }
+                    .onChange(of: focused) { _, focused in if focused { refused = [] } else { leave() } }
+                    .accessibilityLabel("Extra headers")
+            }
+            Text("One per line, Name: value. Saved in the settings file: put API keys in the API key field.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .inputColumn()
+            if !refused.isEmpty {
+                Text("\(refused.joined(separator: ", ")) not saved: put the key in the API key field, which keeps it in the Keychain.")
+                    .font(.caption)
+                    .foregroundStyle(.yellow)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .inputColumn()
+            }
+        }
+        .onAppear { text = Self.text(config.extraHeaders) }
+        .onDisappear {
+            // Not a removed endpoint.
+            guard model.settings.providers.contains(where: { $0.id == config.id }) else { return }
+            leave()
+        }
+    }
+
+    private func typed() {
+        // The saved headers shown as the card opens: not an edit, so ones set by hand in settings.json stay.
+        guard text != Self.text(config.extraHeaders) else { return }
+        let parsed = ProviderInput.parseHeaders(text)
+        if !parsed.refused.isEmpty { refused = parsed.refused }
+        if refused.isEmpty { save(parsed.headers) }
+    }
+
+    private func leave() {
+        guard text != Self.text(config.extraHeaders) else { return }
+        let parsed = ProviderInput.parseHeaders(text)
+        save(parsed.headers)
+        if !parsed.refused.isEmpty { text = Self.text(parsed.headers) }
+    }
+
+    private func save(_ headers: [String: String]) {
+        guard headers != config.extraHeaders else { return }
+        model.updateProvider(id: config.id) { $0.extraHeaders = headers }
+    }
+
+    private static func text(_ headers: [String: String]) -> String {
+        headers.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "\n")
     }
 }
 
@@ -599,7 +689,7 @@ struct TestButton: View {
                 result = (true, String(localized: "OK"))
             } catch {
                 // Cancel surfaces as CancellationError or URLError.cancelled: no result then.
-                result = Task.isCancelled ? nil : (false, shortMessage(error))
+                result = Task.isCancelled ? nil : (false, shortMessage(error, config: config))
             }
             task = nil
         }
@@ -620,4 +710,11 @@ struct TestButton: View {
 func shortMessage(_ error: Error) -> String {
     let line = error.localizedDescription.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
     return line.count > 160 ? String(line.prefix(160)) + "..." : line
+}
+
+/// `shortMessage` of a request to `config`'s server; a local host or custom endpoint answering 404 likely lacks `/v1`.
+func shortMessage(_ error: Error, config: ProviderConfig) -> String {
+    let message = shortMessage(error)
+    guard ProviderInput.suggestsV1(config, error) else { return message }
+    return "\(message) \(String(localized: "Check that the base URL ends with /v1."))"
 }

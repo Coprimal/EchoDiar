@@ -1986,6 +1986,10 @@
     <value>Importar audio…</value>
     <comment>Import Audio…</comment>
   </data>
+  <data name="ImportAudioI" xml:space="preserve">
+    <value>Importar audio… (⇧⌘I)</value>
+    <comment>Import Audio… (⇧⌘I)</comment>
+  </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>Error de importación</value>
     <comment>Import failed</comment>
@@ -3041,6 +3045,10 @@
   <data name="NotSavedPutTheKeyInTheAPIKeyFieldWhichKeepsItInCredentialMan" xml:space="preserve">
     <value>{0} no se ha guardado: pon la clave en el campo Clave de API, que la guarda en tu depósito de claves.</value>
     <comment>%@ not saved: put the key in the API key field, which keeps it in Credential Manager.</comment>
+  </data>
+  <data name="NotSavedPutTheKeyInTheAPIKeyFieldWhichKeepsItInTheKeychain" xml:space="preserve">
+    <value>{0} no se ha guardado: pon la clave en el campo Clave de API, que la guarda en el Llavero.</value>
+    <comment>%@ not saved: put the key in the API key field, which keeps it in the Keychain.</comment>
   </data>
   <data name="NotSetForEnterItInItsCardInAIProviders" xml:space="preserve">
     <value>No configurado para {0}. Introdúcelo en su tarjeta, en Proveedores de IA.</value>
@@ -4589,6 +4597,10 @@
   <data name="TheAPIKeyIsLongerThanLldBytesTheMostCredentialManagerKeeps" xml:space="preserve">
     <value>La clave de API ocupa más de {0} bytes, el máximo que EchoDiar puede guardar.</value>
     <comment>The API key is longer than %lld bytes, the most Credential Manager keeps.</comment>
+  </data>
+  <data name="TheAPIKeyIsSentUnencryptedOverHttpToUseHttpsOrAHostOnThisMac" xml:space="preserve">
+    <value>La clave de API se envía sin cifrar por http a {0}. Usa https o un host de este Mac.</value>
+    <comment>The API key is sent unencrypted over http to %@. Use https, or a host on this Mac.</comment>
   </data>
   <data name="TheAPIKeyIsSentUnencryptedOverHttpToUseHttpsOrAHostOnThisPC" xml:space="preserve">
     <value>La clave de API se envía sin cifrar por http a {0}. Usa https o un host de este PC.</value>

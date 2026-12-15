@@ -1986,6 +1986,10 @@
     <value>Importer de l’audio…</value>
     <comment>Import Audio…</comment>
   </data>
+  <data name="ImportAudioI" xml:space="preserve">
+    <value>Importer de l’audio… (⇧⌘I)</value>
+    <comment>Import Audio… (⇧⌘I)</comment>
+  </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>Échec de l’importation</value>
     <comment>Import failed</comment>
@@ -3041,6 +3045,10 @@
   <data name="NotSavedPutTheKeyInTheAPIKeyFieldWhichKeepsItInCredentialMan" xml:space="preserve">
     <value>{0} non enregistré : saisissez la clé dans le champ Clé API, qui la conserve dans votre trousseau de clés.</value>
     <comment>%@ not saved: put the key in the API key field, which keeps it in Credential Manager.</comment>
+  </data>
+  <data name="NotSavedPutTheKeyInTheAPIKeyFieldWhichKeepsItInTheKeychain" xml:space="preserve">
+    <value>{0} non enregistré : saisissez la clé dans le champ Clé API, qui la conserve dans le Trousseau.</value>
+    <comment>%@ not saved: put the key in the API key field, which keeps it in the Keychain.</comment>
   </data>
   <data name="NotSetForEnterItInItsCardInAIProviders" xml:space="preserve">
     <value>Non défini pour {0}. Saisissez-le dans sa carte, dans Fournisseurs d’IA.</value>
@@ -4589,6 +4597,10 @@
   <data name="TheAPIKeyIsLongerThanLldBytesTheMostCredentialManagerKeeps" xml:space="preserve">
     <value>La clé API dépasse {0} octets, le maximum qu’EchoDiar peut conserver.</value>
     <comment>The API key is longer than %lld bytes, the most Credential Manager keeps.</comment>
+  </data>
+  <data name="TheAPIKeyIsSentUnencryptedOverHttpToUseHttpsOrAHostOnThisMac" xml:space="preserve">
+    <value>La clé API est envoyée sans chiffrement via http à {0}. Utilisez https, ou un hôte sur ce Mac.</value>
+    <comment>The API key is sent unencrypted over http to %@. Use https, or a host on this Mac.</comment>
   </data>
   <data name="TheAPIKeyIsSentUnencryptedOverHttpToUseHttpsOrAHostOnThisPC" xml:space="preserve">
     <value>La clé API est envoyée sans chiffrement via http à {0}. Utilisez https, ou un hôte sur ce PC.</value>

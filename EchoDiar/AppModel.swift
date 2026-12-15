@@ -43,6 +43,8 @@ final class AppModel {
     /// Bumped by an explicit request for the open conversation's Chat (the View menu's Chat), so its question takes the
     /// focus even when Chat is already the tab; a conversation merely opened on Chat leaves the focus to the list.
     private(set) var chatFocusRequests = 0
+    /// Counts Edit › Copy as prompt: the open conversation's AI panel copies on each change.
+    private(set) var copyPromptRequests = 0
     /// The recording page's right panel tab: `.catchUp` at start; the finished recording opens on the matching
     /// `DetailTab` when its page was showing at Stop.
     var recordingTab: RecordingTab = .catchUp
@@ -330,13 +332,7 @@ final class AppModel {
 
         /// Whether `baseURL`'s host is this Mac: localhost, 127.0.0.0/8 or ::1.
         static func isLoopback(baseURL: String) -> Bool {
-            guard let host = URL(string: baseURL.trimmingCharacters(in: .whitespaces))?.host()?.lowercased() else {
-                return false
-            }
-            let bare = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-            if bare == "localhost" || bare == "::1" { return true }
-            let octets = bare.split(separator: ".", omittingEmptySubsequences: false)
-            return octets.count == 4 && octets[0] == "127" && octets.allSatisfy { UInt8($0) != nil }
+            ProviderInput.isLoopback(baseURL: baseURL)
         }
     }
 
@@ -2840,6 +2836,17 @@ extension AppModel {
         detailTab = .chat
         aiPanelCollapsed = false
         chatFocusRequests += 1
+    }
+
+    /// Edit › Copy as prompt (⇧⌘C) applies on an open transcribed conversation's Summary tab only, as its button does.
+    var canCopyPrompt: Bool {
+        guard case .conversation(let id) = route, detailTab == .summary else { return false }
+        return conversations.first { $0.id == id }?.hasTranscript == true
+    }
+
+    func requestCopyPrompt() {
+        guard canCopyPrompt else { return }
+        copyPromptRequests += 1
     }
 
     /// The id of the template the next summary of conversation `id` is made with: the one picked for it, else `shown`

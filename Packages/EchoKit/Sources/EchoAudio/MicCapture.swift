@@ -16,7 +16,7 @@ public enum MicCaptureError: Error, Sendable {
 /// into `currentSource`'s ring. Its output IO is off and it never touches the default output: an `AVAudioEngine`
 /// input opens a `CADefaultDeviceAggregate` of the default input and output, which switched AirPods to their
 /// hands-free profile (24 kHz mono) even with the built-in mic picked.
-/// Never requests microphone permission (onboarding does); open it only while recording.
+/// Never requests microphone permission (onboarding does); open it only while recording, or for its level meter.
 ///
 /// `@unchecked Sendable`: unit state is owned by a private serial queue; `start`/`stop` and the getters hop onto it.
 public final class MicCapture: @unchecked Sendable {

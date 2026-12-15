@@ -1874,6 +1874,10 @@
     <value>导入音频…</value>
     <comment>Import Audio…</comment>
   </data>
+  <data name="ImportAudioI" xml:space="preserve">
+    <value>导入音频… (⇧⌘I)</value>
+    <comment>Import Audio… (⇧⌘I)</comment>
+  </data>
   <data name="ImportFailed" xml:space="preserve">
     <value>导入失败</value>
     <comment>Import failed</comment>
@@ -2869,6 +2873,10 @@
   <data name="NotSavedPutTheKeyInTheAPIKeyFieldWhichKeepsItInCredentialMan" xml:space="preserve">
     <value>未保存 {0}：请将密钥填入“API 密钥”栏，它会保存在凭据管理器中。</value>
     <comment>%@ not saved: put the key in the API key field, which keeps it in Credential Manager.</comment>
+  </data>
+  <data name="NotSavedPutTheKeyInTheAPIKeyFieldWhichKeepsItInTheKeychain" xml:space="preserve">
+    <value>未保存 {0}：请将密钥填入“API 密钥”栏，它会保存在钥匙串中。</value>
+    <comment>%@ not saved: put the key in the API key field, which keeps it in the Keychain.</comment>
   </data>
   <data name="NotSetForEnterItInItsCardInAIProviders" xml:space="preserve">
     <value>尚未为 {0} 设置。请在“AI 提供商”中它的卡片里输入。</value>
@@ -4413,6 +4421,10 @@
   <data name="TheAPIKeyIsLongerThanLldBytesTheMostCredentialManagerKeeps" xml:space="preserve">
     <value>API 密钥超过 {0} 字节，这是凭据管理器可保存的上限。</value>
     <comment>The API key is longer than %lld bytes, the most Credential Manager keeps.</comment>
+  </data>
+  <data name="TheAPIKeyIsSentUnencryptedOverHttpToUseHttpsOrAHostOnThisMac" xml:space="preserve">
+    <value>API 密钥会通过 http 以未加密方式发送到 {0}。请使用 https，或这台 Mac 上的主机。</value>
+    <comment>The API key is sent unencrypted over http to %@. Use https, or a host on this Mac.</comment>
   </data>
   <data name="TheAPIKeyIsSentUnencryptedOverHttpToUseHttpsOrAHostOnThisPC" xml:space="preserve">
     <value>API 密钥会通过 http 以未加密方式发送到 {0}。请使用 https，或这台电脑上的主机。</value>

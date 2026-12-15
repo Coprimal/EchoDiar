@@ -1177,36 +1177,6 @@
         }
       }
     },
-    "Check that the base URL ends with /v1." : {
-      "comment" : "Windows only: Views/Settings/ProvidersSettingsPage.xaml.cs.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprueba que la URL base termine en /v1."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Vérifiez que l’URL de base se termine par /v1."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Hãy kiểm tra xem URL gốc có kết thúc bằng /v1 không."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请检查基础 URL 是否以 /v1 结尾。"
-          }
-        }
-      }
-    },
     "Check that your speakers or headphones are on and not muted, then test again." : {
       "comment" : "Windows only: Views/OnboardingWindow.xaml.cs.",
       "extractionState" : "manual",
@@ -1983,36 +1953,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上述所有许可证，汇总在一个文本文件中。"
-          }
-        }
-      }
-    },
-    "Extra headers" : {
-      "comment" : "Windows only: Views/Settings/ProvidersSettingsPage.xaml.cs.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Encabezados adicionales"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "En-têtes supplémentaires"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Header bổ sung"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "额外标头"
           }
         }
       }
@@ -2827,36 +2767,6 @@
         }
       }
     },
-    "Microphone level" : {
-      "comment" : "Windows only: Views/OnboardingWindow.xaml.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nivel del micrófono"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Niveau du microphone"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Mức âm lượng micrô"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "麦克风音量"
-          }
-        }
-      }
-    },
     "Models EchoDiar downloads when you choose them. Choose one to read its license." : {
       "comment" : "Windows only: Views/Settings/AcknowledgementsSettingsPage.xaml.",
       "extractionState" : "manual",
@@ -3303,36 +3213,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每天一次，将超过以下时长的已转写对话移到回收站。"
-          }
-        }
-      }
-    },
-    "One per line, Name: value. Saved in the settings file: put API keys in the API key field." : {
-      "comment" : "Windows only: Views/Settings/ProvidersSettingsPage.xaml.cs.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uno por línea, Nombre: valor. Se guardan en el archivo de ajustes: pon las claves de API en el campo Clave de API."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Un par ligne, Nom: valeur. Enregistrés dans le fichier de réglages : mettez les clés API dans le champ Clé API."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Mỗi dòng một header, dạng Tên: giá trị. Được lưu trong tệp cài đặt: hãy nhập khoá API vào ô Khoá API."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每行一个，格式为“名称: 值”。保存在设置文件中：请将 API 密钥填入“API 密钥”栏。"
           }
         }
       }

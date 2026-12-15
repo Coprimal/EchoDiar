@@ -201,7 +201,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func showMainWindow() {
         if window == nil {
-            let hosting = NSHostingController(rootView: MainView(model: model, updater: updater))
+            let hosting = NSHostingController(rootView: MainView(model: model, updater: updater) { [weak self] in
+                self?.importAudio()
+            })
             // The sizer owns the window's size and bounds, not the SwiftUI content.
             hosting.sizingOptions = []
             // The SwiftUI toolbar (Back, Record, Settings, Search) becomes the window's toolbar, in the traffic-light row.
@@ -337,6 +339,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         showMainWindow()
     }
 
+    @objc private func copyAsPrompt() { model.requestCopyPrompt() }
+
     /// mp3, m4a, wav or aiff files to import, several at once; on the main window as a sheet when it shows. The
     /// placeholders are selected before the window is shown, so a new window opens on the first.
     @objc private func importAudio() {
@@ -393,6 +397,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case #selector(openChat):
             if case .conversation = model.route { return true }
             return false
+        case #selector(copyAsPrompt):
+            return model.canCopyPrompt
         case #selector(goBack):
             return model.route != .list
         case #selector(toggleSidebar):
@@ -512,6 +518,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         editMenu.addItem(.separator())
         editMenu.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         editMenu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: String(localized: "Copy as prompt"), action: #selector(copyAsPrompt),
+                         keyEquivalent: "C").target = self
         editMenu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)),
                          keyEquivalent: "a")

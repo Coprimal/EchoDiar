@@ -125,6 +125,10 @@ struct AIPanelView: View {
         .onChange(of: model.chatFocusRequests) {
             if model.detailTab == .chat { focusPending = true }
         }
+        // ⇧⌘C; not a panel sliding away.
+        .onChange(of: model.copyPromptRequests) {
+            if model.route == .conversation(conversation.id) { copyPrompt() }
+        }
         .task(id: LoadKey(id: conversation.id, hasTranscript: conversation.hasTranscript,
                           jobsEnded: model.aiJobEnds[conversation.id] ?? 0)) { await load() }
         // Start fresh, Resume, a new title and a live answer saved: the chat and the history only (`load()` resets the

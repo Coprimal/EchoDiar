@@ -12,11 +12,13 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
 
     private var window: NSWindow?
     private var test: SystemAudioTest?
+    private var micMeter: MicMeter?
 
     func show(model: AppModel) {
         if window == nil {
             let test = SystemAudioTest()
-            let view = OnboardingView(test: test) { [weak self] in
+            let micMeter = MicMeter(deviceUID: model.settings.micDeviceUID)
+            let view = OnboardingView(test: test, micMeter: micMeter) { [weak self] in
                 model.updateSettings { $0.onboardingCompleted = true }
                 self?.window?.close()
             }
@@ -30,6 +32,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
             window.delegate = self
             self.window = window
             self.test = test
+            self.micMeter = micMeter
         }
         NSApp.setActivationPolicy(.regular)
         Task { @MainActor [window] in
@@ -42,9 +45,11 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
         test?.cancel()
+        micMeter?.stop()
         Task { @MainActor [weak self] in
             self?.window = nil
             self?.test = nil
+            self?.micMeter = nil
             let otherWindowOpen = NSApp.windows.contains {
                 $0 !== closing && $0.isVisible && $0.styleMask.contains(.titled)
             }
@@ -181,10 +186,72 @@ final class SystemAudioTest {
     }
 }
 
+/// The live level of the microphone a recording would use (`deviceUID`, nil for the default one), only while the
+/// Microphone step shows. Nothing is kept.
+@MainActor
+@Observable
+final class MicMeter {
+    /// Live peak (0...1).
+    private(set) var level: Float = 0
+    /// No microphone could be opened.
+    private(set) var failed = false
+
+    @ObservationIgnored private let deviceUID: String?
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    nonisolated private static let ticksPerSecond = 15.0
+
+    init(deviceUID: String?) {
+        self.deviceUID = deviceUID
+    }
+
+    /// Opens the microphone off the main actor; does nothing while it is open.
+    func start() {
+        guard task == nil else { return }
+        failed = false
+        task = Task.detached(priority: .userInitiated) { [weak self, deviceUID] in
+            let mic = MicCapture()
+            do {
+                try mic.start(deviceUID: deviceUID)
+            } catch {
+                AppLog.error("app", "could not open the microphone for the onboarding meter: \(AppLog.describe(error))")
+                await self?.openFailed()
+                return
+            }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1 / Self.ticksPerSecond))
+                // The ring is never drained: its levels keep coming once it is full.
+                guard !Task.isCancelled, let self else { break }
+                await setLevel(mic.currentSource?.ring.readLevels().peak ?? 0)
+            }
+            mic.stop()
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+        level = 0
+    }
+
+    private func setLevel(_ peak: Float) {
+        guard task != nil else { return }
+        level = peak
+    }
+
+    /// The next `start` tries again.
+    private func openFailed() {
+        guard !Task.isCancelled else { return }
+        task = nil
+        failed = true
+    }
+}
+
 // MARK: - Views
 
 private struct OnboardingView: View {
     let test: SystemAudioTest
+    let micMeter: MicMeter
     let onDone: () -> Void
 
     @State private var step = 0
@@ -213,7 +280,7 @@ private struct OnboardingView: View {
             Group {
                 switch step {
                 case 0: ConsentStep()
-                case 1: MicrophoneStep()
+                case 1: MicrophoneStep(meter: micMeter)
                 default: SystemAudioStep(test: test)
                 }
             }
@@ -272,9 +339,13 @@ private struct ConsentStep: View {
 }
 
 private struct MicrophoneStep: View {
+    let meter: MicMeter
+
     @State private var status = AVCaptureDevice.authorizationStatus(for: .audio)
     /// Access is on, but the Mac has no microphone.
-    @State private var missing = AVCaptureDevice.default(for: .audio) == nil
+    @State private var noDevice = AVCaptureDevice.default(for: .audio) == nil
+
+    private var missing: Bool { noDevice || meter.failed }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -297,13 +368,22 @@ private struct MicrophoneStep: View {
                     .foregroundStyle(.secondary)
                 Button("Open Microphone Settings") { PrivacySettings.openMicrophone() }
             default:
-                EmptyView()
+                if !missing { LevelMeter(level: meter.level, label: "Microphone level") }
             }
         }
+        .onAppear(perform: updateMeter)
+        .onChange(of: status) { updateMeter() }
+        .onDisappear { meter.stop() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             status = AVCaptureDevice.authorizationStatus(for: .audio)
-            missing = AVCaptureDevice.default(for: .audio) == nil
+            noDevice = AVCaptureDevice.default(for: .audio) == nil
+            updateMeter()
         }
+    }
+
+    /// The microphone opens only with access on: opening it without would ask for it.
+    private func updateMeter() {
+        if status == .authorized, !noDevice { meter.start() } else { meter.stop() }
     }
 
     private var statusText: LocalizedStringResource {
@@ -347,7 +427,7 @@ private struct SystemAudioStep: View {
             case .idle:
                 Button("Test System Audio", systemImage: "speaker.wave.2") { test.run() }
             case .running:
-                LevelMeter(level: test.level)
+                LevelMeter(level: test.level, label: "System audio level")
                 Text("Listening…")
                     .foregroundStyle(.secondary)
             case .heard:
@@ -384,6 +464,7 @@ private struct SystemAudioStep: View {
 /// Peak meter on a -60...0 dBFS scale.
 private struct LevelMeter: View {
     let level: Float
+    let label: LocalizedStringKey
 
     private var fraction: CGFloat {
         guard level > 0 else { return 0 }
@@ -399,7 +480,7 @@ private struct LevelMeter: View {
             }
         }
         .frame(height: 8)
-        .accessibilityLabel("System audio level")
+        .accessibilityLabel(label)
         .accessibilityValue("\(Int((fraction * 100).rounded())) percent")
     }
 }

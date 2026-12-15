@@ -11,8 +11,8 @@ namespace EchoDiar.App.Views;
 
 /// <summary>
 /// What an in-app shortcut does (macOS EchoDiarApp.swift: the main menu's actions, and Esc and Space).
-/// <see cref="CopyPrompt"/> is Windows only (the AI panel's Copy as prompt). <see cref="DeleteSelection"/> is Windows'
-/// Delete key, not one of the page's shortcuts (<see cref="MainWindow"/>).
+/// <see cref="CopyPrompt"/> is the AI panel's Copy as prompt. <see cref="DeleteSelection"/> is Windows' Delete key,
+/// not one of the page's shortcuts (<see cref="MainWindow"/>).
 /// </summary>
 public enum InAppAction { RecordStop, PauseResume, ImportAudio, ShowRecording, ShowList, OpenChat, CopyPrompt, Search, Settings, Back, PlayPause, DeleteSelection }
 
@@ -35,8 +35,7 @@ public sealed record InAppShortcut(InAppAction Action, string Title, IReadOnlyLi
 public sealed partial class ShortcutsSettingsPage : UserControl
 {
     /// <summary>
-    /// The shortcuts used inside EchoDiar (macOS <c>inAppShortcuts</c>, in its order and with its titles), plus Windows'
-    /// Ctrl+Shift+C for the AI panel's Copy as prompt.
+    /// The shortcuts used inside EchoDiar (macOS <c>inAppShortcuts</c>, in its order and with its titles).
     /// </summary>
     public static IReadOnlyList<InAppShortcut> InAppShortcuts { get; } =
     [
