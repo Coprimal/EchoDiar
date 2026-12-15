@@ -30,7 +30,7 @@ struct VideoClip: Equatable, Sendable {
             guard start.isFinite, end.isFinite, end > start else { return nil }
             return VideoClip(url: url, shown: start...end)
         } catch {
-            NSLog("EchoDiar: could not read the video \(url.lastPathComponent): \(error)")
+            AppLog.error("playback", "could not read the .\(url.pathExtension) video: \(AppLog.describe(error))")
             return nil
         }
     }
@@ -280,7 +280,7 @@ private final class PlayerNSView: NSView {
 /// DEBUG timings of opening a conversation (VM checks of "click reacts first, then loading state"): `AppModel.open`
 /// stamps the open (with how long after the click's event), and `TranscriptView` logs its placeholder (at appear),
 /// its content, the video opened (asset measured, player loaded) and the layer's first frame once each, in milliseconds after it, on `ProcessInfo.systemUptime` (the clock of
-/// `NSEvent.timestamp`). Read with `log stream --predicate 'eventMessage CONTAINS "EchoDiar timing"'`.
+/// `NSEvent.timestamp`). Read with `log stream --predicate 'eventMessage CONTAINS "[app] timing:"'`.
 @MainActor
 enum DetailTiming {
     private static var opened: (id: UUID, at: TimeInterval)?
@@ -291,7 +291,7 @@ enum DetailTiming {
         opened = (id, now)
         logged = []
         let event = NSApp.currentEvent.map { String(format: " (event +%.1f ms)", (now - $0.timestamp) * 1000) } ?? ""
-        NSLog("EchoDiar timing: open %@%@", id.uuidString, event)
+        AppLog.debug("app", "timing: open \(id.uuidString)\(event)")
     }
 
     /// An import placeholder (`id`) became its conversation (`newID`): the conversation's stages log against the
@@ -306,7 +306,7 @@ enum DetailTiming {
         guard let opened, opened.id == id, !logged.contains(stage) else { return }
         logged.insert(stage)
         let elapsed = (ProcessInfo.processInfo.systemUptime - opened.at) * 1000
-        NSLog("EchoDiar timing: %@ %@ +%.1f ms", stage, id.uuidString, elapsed)
+        AppLog.debug("app", "timing: \(stage) \(id.uuidString) +\(String(format: "%.1f", elapsed)) ms")
     }
 }
 #endif

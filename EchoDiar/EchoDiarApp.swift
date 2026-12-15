@@ -104,8 +104,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // Before `start`: the end prompt's notification buttons reach the model through it.
         model.endPromptNotifier.install(model: model)
         model.start()
-        // The provider URLs, hosts, names and header values join the redactor (`updateSettings` replaces them on edits).
-        Redactor.shared.setProviderLiterals(DiagnosticReport.providerLiterals(model.settings))
         if !harness { logHeader() }
         modelStarted = true
         for url in pendingURLs { model.handle(url) }
@@ -174,10 +172,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// Another EchoDiar runs: opens it again, which shows its main window (`applicationShouldHandleReopen`) unless this
     /// launch was in the background, then exits before anything here started.
     private func quit(handingOffTo running: NSRunningApplication, showWindow: Bool) {
-        NSLog("EchoDiar: already running (pid \(running.processIdentifier)), quitting")
+        AppLog.info("app", "already running (pid \(running.processIdentifier)), quitting")
+        AppLog.flushSync()
         guard showWindow, let url = running.bundleURL else { exit(0) }
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-            if let error { NSLog("EchoDiar: could not bring the running instance forward: \(error)") }
+            if let error {
+                AppLog.errorSync("app", "could not bring the running instance forward: \(AppLog.describe(error))")
+            }
             exit(0)
         }
     }

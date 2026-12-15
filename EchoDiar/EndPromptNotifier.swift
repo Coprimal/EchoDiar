@@ -1,4 +1,5 @@
 import AppKit
+import EchoCore
 import UserNotifications
 
 /// The OS notification beside the pill's "meeting ended" prompt, while EchoDiar is in the background: "Stop now"
@@ -41,7 +42,9 @@ final class EndPromptNotifier: NSObject, UNUserNotificationCenterDelegate {
         // No sound: a chime would land in the recording (speakers into the mic, or the global tap).
         let request = UNNotificationRequest(identifier: Self.identifier, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { error in
-            if let error { NSLog("EchoDiar: could not post the end prompt notification: \(error)") }
+            if let error {
+                AppLog.error("recording", "could not post the end prompt notification: \(AppLog.describe(error))")
+            }
         }
     }
 

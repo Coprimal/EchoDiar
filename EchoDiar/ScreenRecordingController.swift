@@ -133,7 +133,7 @@ final class ScreenRecordingController {
                 hideScreen()
                 // A pause or turn-off during the turn-on stopped it: nothing went wrong.
                 guard !paused, !(error is CancellationError) else { return }
-                NSLog("EchoDiar: could not turn the screen recording on: \(error)")
+                AppLog.error("screen", "could not turn the screen recording on: \(AppLog.describe(error))")
                 notice = Self.notice(for: .startFailed, skipsTranscription: self.skipsTranscription)
                 return
             }
@@ -220,7 +220,7 @@ final class ScreenRecordingController {
             } catch {
                 // A `finish(at:)` during the start took the recorder: nothing to say.
                 guard let self, self.recorder === recorder else { return }
-                NSLog("EchoDiar: could not start the screen recording: \(error)")
+                AppLog.error("screen", "could not start the screen recording: \(AppLog.describe(error))")
                 end(.startFailed)
                 return
             }
@@ -252,7 +252,7 @@ final class ScreenRecordingController {
             try await recorder.resume()
         } catch {
             guard self.recorder === recorder else { return }
-            NSLog("EchoDiar: could not resume the screen recording: \(error)")
+            AppLog.error("screen", "could not resume the screen recording: \(AppLog.describe(error))")
             end(.resumeFailed)
         }
     }
@@ -484,7 +484,7 @@ final class ScreenRecordingController {
             do {
                 try await recorder.stop(at: fileTime)
             } catch {
-                finishError = String(describing: error)
+                finishError = AppLog.describe(error)
             }
             let stats = recorder.stats
             if stats.frames == 0, let url { try? FileManager.default.removeItem(at: url) }

@@ -532,6 +532,9 @@ final class AppModel {
     /// `--measure`, `--measure-chat`, `--transcribe`, `--download-model` and `--delete-model`.
     func start() {
         settings = store.load()
+        // The provider URLs, hosts, names and header values join the redactor before anything here can log
+        // (`updateSettings` replaces them on edits).
+        Redactor.shared.setProviderLiterals(DiagnosticReport.providerLiterals(settings))
         aiService.setSpellingTerms(settings.vocabulary)
         aiService.setModelIdleMinutes(settings.modelIdleMinutes)
         // Before anything here or the updater (started after this) reaches the network.
@@ -1247,7 +1250,7 @@ final class AppModel {
                 }
             }.value
             if let failure {
-                NSLog("EchoDiar: could not resume recording: \(failure)")
+                AppLog.error("recording", "could not resume recording: \(AppLog.describe(failure))")
                 recordingError = Self.captureFailureMessage(failure, action: .resume)
             } else if state == .paused {
                 await screenRecording.resume()
@@ -1348,7 +1351,7 @@ final class AppModel {
         guard case .app(let group) = target else { return target }
         let groups = AudioProcessList.groups()
         guard let fresh = groups.first(where: { $0.bundleID == group.bundleID }) else {
-            NSLog("EchoDiar: \(group.bundleID) has no current audio process")
+            AppLog.warning("recording", "\(group.bundleID) has no current audio process")
             return target
         }
         return .app(fresh)
@@ -1411,7 +1414,9 @@ final class AppModel {
                         // Its last save lands before the transcription reads `call-names.json`.
                         await callNames?.stop()
                         let outcome = await video?.value
-                        if let error = outcome?.finishError { NSLog("EchoDiar: could not finish the screen video: \(error)") }
+                        if let error = outcome?.finishError {
+                            AppLog.error("screen", "could not finish the screen video: \(error)")
+                        }
                         #if DEBUG
                         if self.harnessRecordingRoot != nil {
                             self.harnessRecordingEnded?(folder, outcome)
@@ -1545,7 +1550,8 @@ final class AppModel {
                     Task { await library.refresh() }
                 }
                 if let failure = result.failure {
-                    NSLog("EchoDiar: compression failed for \(folder.lastPathComponent): \(failure)")
+                    AppLog.error("recording", "compression failed for \(folder.lastPathComponent): "
+                        + "\(AppLog.describe(failure))")
                 }
                 transcribe(after: result)
             }
@@ -1615,7 +1621,7 @@ final class AppModel {
             Task { await library.refresh() }
         }
         if let failure = result.failure {
-            NSLog("EchoDiar: compression failed for \(folder.lastPathComponent): \(failure)")
+            AppLog.error("recording", "compression failed for \(folder.lastPathComponent): \(AppLog.describe(failure))")
         }
         return result
     }
@@ -2107,7 +2113,7 @@ final class AppModel {
             do {
                 try await Task.detached(priority: .utility) { [modelStore] in try modelStore.delete(id) }.value
             } catch {
-                NSLog("EchoDiar: could not delete model \(id): \(error)")
+                AppLog.error("models", "could not delete model \(id): \(AppLog.describe(error))")
                 downloadErrors[id] = error.localizedDescription
             }
             // Otherwise every new recording would stop at "Needs model".
@@ -2197,7 +2203,7 @@ final class AppModel {
             do {
                 try await library.rename(id: id, title: title)
             } catch {
-                NSLog("EchoDiar: could not rename conversation \(id): \(error)")
+                AppLog.error("library", "could not rename conversation \(id): \(AppLog.describe(error))")
             }
         }
     }
@@ -2222,7 +2228,7 @@ final class AppModel {
             do {
                 try await library.delete(id: id)
             } catch {
-                NSLog("EchoDiar: could not delete conversation \(id): \(error)")
+                AppLog.error("library", "could not delete conversation \(id): \(AppLog.describe(error))")
             }
             deletingConversationIDs.remove(id)
         }
@@ -2245,7 +2251,7 @@ final class AppModel {
         do {
             try await library.deleteAudio(id: id)
         } catch {
-            NSLog("EchoDiar: could not delete the audio of conversation \(id): \(error)")
+            AppLog.error("library", "could not delete the audio of conversation \(id): \(AppLog.describe(error))")
         }
     }
 
@@ -2254,7 +2260,7 @@ final class AppModel {
         do {
             try await library.deleteVideo(id: id)
         } catch {
-            NSLog("EchoDiar: could not delete the video of conversation \(id): \(error)")
+            AppLog.error("library", "could not delete the video of conversation \(id): \(AppLog.describe(error))")
         }
     }
 
@@ -2331,7 +2337,8 @@ final class AppModel {
             do {
                 try await library.deleteTranscriptsAndAI(id: id)
             } catch {
-                NSLog("EchoDiar: could not delete the transcript of conversation \(id): \(error)")
+                AppLog.error("library", "could not delete the transcript of conversation \(id): "
+                    + "\(AppLog.describe(error))")
             }
         }
     }
@@ -2438,7 +2445,7 @@ final class AppModel {
         do {
             try store.save(updated)
         } catch {
-            NSLog("EchoDiar: could not save settings: \(error)")
+            AppLog.error("app", "could not save settings: \(AppLog.describe(error))")
         }
         if detectionChanged { syncMeetingDetection() }
         if calendarChanged { syncCalendar() }
@@ -2552,7 +2559,7 @@ final class AppModel {
             return
         }
         guard settings.urlRecordingCommandsEnabled else {
-            NSLog("EchoDiar: URL recording commands are off, \(url) ignored")
+            AppLog.info("app", "URL recording commands are off, \(url) ignored")
             return
         }
         switch url {
@@ -2565,7 +2572,7 @@ final class AppModel {
 
     private func openFromURL(_ id: UUID) {
         guard conversations.contains(where: { $0.id == id }) else {
-            NSLog("EchoDiar: no conversation \(id) for the URL")
+            AppLog.warning("app", "no conversation \(id) for the URL")
             return
         }
         open(id)
@@ -3079,7 +3086,7 @@ extension AppModel {
                     if case .text(let text) = update { title += text }
                 }
             } catch {
-                NSLog("EchoDiar: could not title conversation \(id): \(error)")
+                AppLog.error("ai", "could not title conversation \(id): \(AppLog.describe(error))")
                 return
             }
             guard !title.isEmpty, !deletingConversationIDs.contains(id), await !isCustomTitled(id) else { return }
@@ -3520,7 +3527,8 @@ extension AppModel {
         do {
             try Conversation.writeNotes(text, to: folder)
         } catch {
-            NSLog("EchoDiar: could not save the notes of \(folder.lastPathComponent): \(error)")
+            AppLog.error("library", "could not save the notes of \(folder.lastPathComponent): "
+                + "\(AppLog.describe(error))")
         }
     }
 
@@ -3582,7 +3590,7 @@ extension AppModel {
             do {
                 try change()
             } catch {
-                NSLog("EchoDiar: could not \(action) in \(folder.lastPathComponent): \(error)")
+                AppLog.error("library", "could not \(action) in \(folder.lastPathComponent): \(AppLog.describe(error))")
             }
         }
         Task {
@@ -4263,7 +4271,7 @@ extension AppModel {
             }
             return nil
         } catch {
-            NSLog("EchoDiar: could not save the calendar event: \(error)")
+            AppLog.error("calendar", "could not save the calendar event: \(AppLog.describe(error))")
             return error.localizedDescription
         }
     }
@@ -4276,7 +4284,7 @@ extension AppModel {
             syncCalendar()
             return nil
         } catch {
-            NSLog("EchoDiar: could not delete the calendar event: \(error)")
+            AppLog.error("calendar", "could not delete the calendar event: \(AppLog.describe(error))")
             return error.localizedDescription
         }
     }
@@ -4339,7 +4347,7 @@ extension AppModel {
     func requestNotificationAccess() {
         guard notificationStatus == .notDetermined else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] _, error in
-            if let error { NSLog("EchoDiar: notification access request failed: \(error)") }
+            if let error { AppLog.error("app", "notification access request failed: \(AppLog.describe(error))") }
             Task { @MainActor in self?.refreshNotificationStatus() }
         }
     }
@@ -4430,7 +4438,7 @@ extension AppModel {
     private func handleCalendar(_ action: CalendarScheduler.Action) {
         guard case .start(let event, let late) = action else { return }
         guard !isRecording, !isStarting else {
-            NSLog("EchoDiar: calendar event \(event.id) skipped: already recording")
+            AppLog.info("calendar", "calendar event \(event.id) skipped: already recording")
             return
         }
         switch settings.calendar.mode {
@@ -4521,7 +4529,7 @@ extension AppModel {
             }
             guard settings.perAppBehavior[match.service.settingsKey] == .always, asking, !isRecording, !isStarting
             else { return }
-            NSLog("EchoDiar: web meeting auto-start: \(match.service)")
+            AppLog.info("recording", "web meeting auto-start: \(match.service)")
             if case .meetingDetected? = prompt { pillPrompt = nil }
             calendarWaitEvent = nil
             autoStartedAppName = match.service.displayName
@@ -4703,7 +4711,7 @@ extension AppModel {
             if case .meetingEnded(reason, _)? = pillPrompt { return }
             pillPrompt = .meetingEnded(reason: reason, deadline: now.addingTimeInterval(TimeInterval(countdown)))
         case .stopNow(let reason):
-            NSLog("EchoDiar: recording stopped: \(reason.rawValue)")
+            AppLog.info("recording", "recording stopped: \(reason.rawValue)")
             endEndWatch()
             logRecordingStopped(elapsed: engine.currentSnapshot().elapsed)
             // Synchronous: a `willSleep` handler has little time before the system sleeps.
@@ -4770,7 +4778,7 @@ extension AppModel {
                 recordEnd(.systemSleep)
             } else if engine.currentSnapshot().state != .idle {
                 // Started but its end watch not armed yet. Synchronous: little time before the system sleeps.
-                NSLog("EchoDiar: recording stopped: \(MeetingEndMonitor.Reason.systemSleep.rawValue)")
+                AppLog.info("recording", "recording stopped: \(MeetingEndMonitor.Reason.systemSleep.rawValue)")
                 logRecordingStopped(elapsed: engine.currentSnapshot().elapsed)
                 engine.stop(reason: .user)
             }

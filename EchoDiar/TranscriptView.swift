@@ -622,7 +622,9 @@ struct TranscriptView: View {
                 try stored.write(to: folder)
                 await model.transcriptEdited(id)
             } catch {
-                NSLog("EchoDiar: could not save the speaker name in \(folder.lastPathComponent): \(error)")
+                AppLog.error(
+                    "library",
+                    "could not save the speaker name in \(folder.lastPathComponent): \(AppLog.describe(error))")
             }
         }
     }

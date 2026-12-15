@@ -221,7 +221,7 @@ private final class TranscriptTextCoordinator: NSObject, NSTextViewDelegate {
         textView.delegate = self
         #if DEBUG
         if textView.textLayoutManager?.delegate != nil {
-            NSLog("EchoDiar: the transcript text view's layout manager already had a delegate")
+            AppLog.debug("app", "the transcript text view's layout manager already had a delegate")
         }
         #endif
         textView.textLayoutManager?.delegate = highlight
@@ -267,7 +267,7 @@ private final class TranscriptTextCoordinator: NSObject, NSTextViewDelegate {
         observers.append(center.addObserver(
             forName: NSTextView.didSwitchToNSLayoutManagerNotification, object: textView, queue: .main
         ) { _ in
-            NSLog("EchoDiar: the transcript text view fell back to TextKit 1 (something read its layoutManager)")
+            AppLog.debug("app", "the transcript text view fell back to TextKit 1 (something read its layoutManager)")
         })
         #endif
         self.textView = textView
@@ -900,7 +900,8 @@ private final class LiveCaptionsCoordinator: NSObject {
         observers.append(center.addObserver(
             forName: NSTextView.didSwitchToNSLayoutManagerNotification, object: textView, queue: .main
         ) { _ in
-            NSLog("EchoDiar: the live captions text view fell back to TextKit 1 (something read its layoutManager)")
+            AppLog.debug(
+                "app", "the live captions text view fell back to TextKit 1 (something read its layoutManager)")
         })
         #endif
         self.textView = textView

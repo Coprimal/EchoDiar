@@ -186,7 +186,7 @@ struct VideoExportSheet: View {
                 sink.finish()
             } catch {
                 sink.finish()
-                NSLog("EchoDiar: video export failed: \(error)")
+                AppLog.error("export", "video export failed: \(AppLog.describe(error))")
                 phase = .failed(String(localized: "The video could not be exported."))
             }
         }
