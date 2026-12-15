@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Meeting detection for Tencent Meeting (and VooV Meeting), WeCom, Feishu / Lark and DingTalk, so they can be recorded automatically too (macOS and Windows).
 - Calendar events with a Tencent Meeting, VooV Meeting, Feishu, Lark or DingTalk link count as meetings (macOS and Windows).
 - Custom prompts: summaries, meeting chat, catch-ups, chat while recording and Library chat can each use your own system prompt, which fully replaces EchoDiar's, set in Settings > AI Settings (macOS and Windows).
-- Diagnostic logs: EchoDiar keeps a log of what happens, with the app version, the system and the errors, and Settings > Diagnostics shows it, with "Export logs…" to save a zip you can attach to a GitHub issue, "Show logs folder" and "Report an issue on GitHub". Paths, keys, titles and transcripts are kept out of it; look at the zip before you attach it to a public issue (macOS and Windows).
+- Diagnostic logs: EchoDiar keeps a log of what happens, with the app version, the system and the errors. Settings > Diagnostics shows the app and system details, with "Export logs…" to save a zip you can attach to a GitHub issue, "Show logs folder" and "Report an issue on GitHub". Paths, keys, titles and transcripts are kept out of it; look at the zip before you attach it to a public issue (macOS and Windows).
 
 ### Changed
 
