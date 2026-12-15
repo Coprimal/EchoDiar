@@ -135,6 +135,8 @@ public sealed partial class ConversationListView : UserControl
                 if (_model.IsRecording != _listedWhileRecording) UpdateRows();
                 break;
             case nameof(AppViewModel.InstalledModelIds):
+            // The cloud providers or their keys.
+            case nameof(AppViewModel.CloudEngineConfigs):
             case nameof(AppViewModel.Settings):
             case nameof(AppViewModel.Downloads):
             case nameof(AppViewModel.DownloadErrors):
@@ -695,8 +697,8 @@ public sealed partial class ConversationListView : UserControl
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
 
     /// <summary>
-    /// The models still missing: speech models until one is installed, then speaker models while "Tell speakers
-    /// apart" is on and none is installed.
+    /// The models still missing: speech models until one is installed or a configured cloud engine is the default, then
+    /// speaker models while "Tell speakers apart" is on and nothing can tell them apart.
     /// </summary>
     private void UpdateBanner()
     {

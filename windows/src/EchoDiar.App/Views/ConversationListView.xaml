@@ -26,8 +26,9 @@
         </Grid.RowDefinitions>
 
         <!--
-            Shown until a speech model is installed (and a speaker model, with "Tell speakers apart" on), at the top of
-            the 360 px sidebar: the model on its own row (long names end in an ellipsis), then Download or Cancel.
+            Shown until a speech model is installed or a cloud engine is the default (and a speaker model, with "Tell
+            speakers apart" on), at the top of the 360 px sidebar: the model on its own row (long names end in an
+            ellipsis), then Download or Cancel.
             Collapsed while closed, so its margin goes too.
         -->
         <InfoBar

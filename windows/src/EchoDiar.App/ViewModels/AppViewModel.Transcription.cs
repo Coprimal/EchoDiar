@@ -697,6 +697,11 @@ public sealed partial class AppViewModel
             ? CloudTranscription.Diarizes(config, CloudTranscription.Model(config))
             : RealtimeStreamsSpeakers(config, realtimeModel);
 
+    /// <summary>The default cloud ASR labels the speakers of the transcript it makes (its realtime one when that is the result).</summary>
+    private bool DefaultASRLabelsSpeakers =>
+        DefaultCloudConfig is { } config
+        && AsrLabelsSpeakers(config, Settings.RealtimeAsFinal ? CloudRealtime.Model(config) : null);
+
     // Cloud live transcript settings
 
     /// <summary>The default ASR's cloud config when it is an available cloud engine.</summary>
@@ -970,6 +975,7 @@ public sealed partial class AppViewModel
     {
         if (_closing) return;
         OnPropertyChanged(nameof(CloudEngineConfigs));
+        OnPropertyChanged(nameof(HasTranscriptionModel));
         OnPropertyChanged(nameof(NeedsDiarizer));
     }
 }

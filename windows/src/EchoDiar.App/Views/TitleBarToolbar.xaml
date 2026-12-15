@@ -276,7 +276,7 @@
                         Style="{StaticResource SubtleButtonStyle}"
                         AutomationProperties.Name="{local:T Text='Import Audio…'}"
                         ToolTipService.ToolTip="{local:T Text='Import Audio…'}">
-                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE8B5;" />
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE8E5;" />
                     </Button>
                     <Button
                         x:Name="RevealButton"

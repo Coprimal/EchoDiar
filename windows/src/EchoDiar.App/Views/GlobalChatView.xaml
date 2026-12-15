@@ -73,12 +73,16 @@
                 <TextBlock
                     Style="{StaticResource SecondaryTextStyle}"
                     Text="{local:T Text='It needs an index of your transcripts, built on this PC by default.'}" />
+                <!-- The path as text: in the button it was cut in the 360 px sidebar. -->
+                <TextBlock
+                    Style="{StaticResource SecondaryTextStyle}"
+                    Text="{local:T Text='Turn on in Settings › AI Settings › Library chat'}" />
                 <Button
                     x:Name="TurnOnButton"
                     Margin="0,4,0,0"
                     HorizontalAlignment="Center"
                     Style="{StaticResource AccentButtonStyle}"
-                    Content="{local:T Text='Turn on in Settings › AI Settings › Library chat'}" />
+                    Content="{local:T Text='Open Settings'}" />
             </StackPanel>
         </Border>
 

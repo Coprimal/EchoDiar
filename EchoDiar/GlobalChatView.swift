@@ -96,7 +96,11 @@ struct GlobalChatView: View {
             Text("It needs an index of your transcripts, built on this Mac by default.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Button("Turn on in Settings › AI Settings › Library chat") { model.openSettings(tab: .aiSettings, subTab: "library") }
+            // The path as text: too long for a button in the sidebar.
+            Text("Turn on in Settings › AI Settings › Library chat")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Button("Open Settings") { model.openSettings(tab: .aiSettings, subTab: "library") }
                 .buttonStyle(BottomBarButtonStyle(prominent: true))
                 .padding(.top, 4)
         }

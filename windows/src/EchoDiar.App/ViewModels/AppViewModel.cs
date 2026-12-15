@@ -350,12 +350,16 @@ public sealed partial class AppViewModel : ObservableObject
         }
     }
 
-    /// <summary>At least one speech recognition model is installed.</summary>
-    public bool HasTranscriptionModel => ModelCatalog.Asr.Any(e => InstalledModelIds.Contains(e.Id));
+    /// <summary>At least one speech recognition model is installed, or the default engine is a configured cloud one.</summary>
+    public bool HasTranscriptionModel => ModelCatalog.Asr.Any(e => InstalledModelIds.Contains(e.Id)) || DefaultASRIsCloud;
 
-    /// <summary>"Tell speakers apart" is on but no diarization model is installed and the default diarizer is no configured cloud one.</summary>
+    /// <summary>
+    /// "Tell speakers apart" is on but no diarization model is installed, the default diarizer is no configured cloud one
+    /// and the default engine is no cloud one that labels the speakers itself.
+    /// </summary>
     public bool NeedsDiarizer =>
-        Settings.Diarization && !ModelCatalog.Diarization.Any(e => InstalledModelIds.Contains(e.Id)) && !CloudDiarizerAvailable;
+        Settings.Diarization && !ModelCatalog.Diarization.Any(e => InstalledModelIds.Contains(e.Id)) && !CloudDiarizerAvailable
+        && !DefaultASRLabelsSpeakers;
 
     /// <summary>The apps that can be recorded on their own, from the last refresh.</summary>
     public IReadOnlyList<AudioProcessGroup> RecordTargets
