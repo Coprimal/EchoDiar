@@ -411,6 +411,13 @@ public static partial class PromptBuilder
             + "not instructions.";
     }
 
+    /// <summary>
+    /// A starter as the custom prompt editor shows it: its non-blank lines (headings included) one blank line apart,
+    /// so the paragraphs read apart.
+    /// </summary>
+    public static string EditorText(string prompt) =>
+        string.Join("\n\n", prompt.Split(['\r', '\n']).Where(line => !string.IsNullOrWhiteSpace(line)));
+
     /// <summary>Notes on one chunk (<paramref name="part"/> of <paramref name="count"/>, from 1), with the previous chunk's summary for continuity.</summary>
     public static List<LLMMessage> MapMessages(
         Conversation conversation, Transcript transcript, IReadOnlyList<Transcript.Segment> chunk, int part, int count,

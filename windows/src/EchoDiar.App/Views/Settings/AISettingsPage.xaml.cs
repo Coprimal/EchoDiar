@@ -758,7 +758,7 @@ public sealed partial class AISettingsPage : UserControl
         if (Application.Current.Resources.TryGetValue("SystemFillColorCriticalBrush", out var critical) && critical is Brush brush)
             tooLong.Foreground = brush;
         var starterButton = new Button { Content = Loc.T("Start from EchoDiar's prompt") };
-        starterButton.Click += (_, _) => box.Text = starter();
+        starterButton.Click += (_, _) => box.Text = PromptBuilder.EditorText(starter());
         var dialog = new ContentDialog
         {
             XamlRoot = root,

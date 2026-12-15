@@ -341,6 +341,12 @@ public enum PromptBuilder {
             """
     }
 
+    /// A starter as the custom prompt editor shows it: its non-blank lines (headings included) one blank line apart,
+    /// so the paragraphs read apart.
+    public static func editorText(_ prompt: String) -> String {
+        prompt.split(whereSeparator: \.isNewline).filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n\n")
+    }
+
     /// Notes on one chunk (`part` of `count`, from 1), with the previous chunk's summary for continuity.
     public static func mapMessages(
         conversation: Conversation, transcript: Transcript, chunk: [Transcript.Segment], part: Int, count: Int,

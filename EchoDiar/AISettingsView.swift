@@ -644,7 +644,9 @@ struct CustomPromptEditor: View {
             TextEditor(text: $text)
                 .font(.body.monospaced())
                 .scrollContentBackground(.hidden)
-                .padding(6)
+                // No trailing padding, so the scroll bar stays on the box's right edge (contentMargins does not inset
+                // a macOS TextEditor's text).
+                .padding([.leading, .vertical], 6)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.inputSurface))
             if tooLong {
                 Text("Too long: \(bytes) of \(CustomPrompt.maxBytes) bytes. EchoDiar's limit keeps room for the meeting in small models.")
@@ -652,7 +654,7 @@ struct CustomPromptEditor: View {
                     .foregroundStyle(.red)
             }
             HStack {
-                Button("Start from EchoDiar's prompt") { text = starter() }
+                Button("Start from EchoDiar's prompt") { text = PromptBuilder.editorText(starter()) }
                 Spacer()
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
