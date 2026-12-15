@@ -12,6 +12,13 @@ struct ProviderRequestTests {
         [LLMMessage(role: .system, content: "Summarize the meeting."), LLMMessage(role: .user, content: transcript)]
     }
 
+    /// app.log goes into public issues: a provider's error body (which can echo the question) never reaches it.
+    @Test func providerErrorsLogNoBody() {
+        let text = AppLog.describe(LLMError.httpStatus(500, "secret body text"))
+        #expect(text == "LLMError: HTTP 500")
+        #expect(AppLog.describe(LLMError.provider("secret message")) == "LLMError: provider error")
+    }
+
     @Test func openAICompatibleRequestUsesBearerAndKeepsTranscriptInUserMessage() throws {
         let request = try OpenAICompatibleClient.makeRequest(
             config: try preset("openai"), apiKey: key, messages: messages, model: "m", maxTokens: 100)

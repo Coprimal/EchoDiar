@@ -9,6 +9,16 @@ namespace EchoDiar.Core.Diagnostics;
 public sealed record PreviousSession(DateTimeOffset StartedAt);
 
 /// <summary>
+/// An exception whose message can quote a provider's answer or the user's content (a question, a title, a path):
+/// <see cref="AppLog.Describe"/> logs its <see cref="LogDescription"/> instead of its message.
+/// </summary>
+public interface ILogSafeError
+{
+    /// <summary>Fixed text for app.log, the same on macOS: no response body, provider name, path or user content.</summary>
+    string LogDescription { get; }
+}
+
+/// <summary>
 /// The diagnostic log: <c>Logs\app.log</c> under the library root (rotated past 2 MB to <c>app.log.1</c>,
 /// <c>app.log.2</c>), one line per call: <c>2026-12-14T10:31:02.417+01:00 ERROR [transcribe] …</c>. Every message goes
 /// through <see cref="Redactor.Shared"/> before it is written and before it is forwarded to
@@ -53,8 +63,9 @@ public static class AppLog
     /// <summary>
     /// The only way to log an exception. A file-system exception (<see cref="IOException"/> and its subclasses, or
     /// <see cref="UnauthorizedAccessException"/>), found on the exception itself or down its inner exceptions, gives
-    /// only that exception's <c>&lt;type&gt; 0x&lt;HResult&gt;</c> (its message quotes file names); any other gives
-    /// <c>&lt;type&gt;: &lt;redacted message&gt;</c>, at most 300 characters.
+    /// only that exception's <c>&lt;type&gt; 0x&lt;HResult&gt;</c> (its message quotes file names); an
+    /// <see cref="ILogSafeError"/>, found the same way, gives <c>&lt;type&gt;: &lt;redacted LogDescription&gt;</c>; any
+    /// other gives <c>&lt;type&gt;: &lt;redacted message&gt;</c>; both at most 300 characters.
     /// </summary>
     public static string Describe(Exception error) => AppLogger.Shared.Describe(error);
 }
@@ -168,7 +179,9 @@ internal sealed class AppLogger
         {
             if (FileSystemError(error) is { } file)
                 return string.Create(CultureInfo.InvariantCulture, $"{file.GetType().Name} 0x{file.HResult:X8}");
-            var text = $"{error.GetType().Name}: {Redactor.Redact(error.Message)}";
+            var text = LogSafeError(error) is { } safe
+                ? $"{safe.GetType().Name}: {Redactor.Redact(((ILogSafeError)safe).LogDescription)}"
+                : $"{error.GetType().Name}: {Redactor.Redact(error.Message)}";
             // Counted in text elements, as Swift counts Characters, so a cut never splits a surrogate pair.
             var info = new StringInfo(text);
             return info.LengthInTextElements > MaxDescription ? info.SubstringByTextElements(0, MaxDescription - 1) + "…" : text;
@@ -297,12 +310,21 @@ internal sealed class AppLogger
     }
 
     /// <summary>The exception itself or the first one down its inner exceptions (at most 8) that is a file-system exception.</summary>
-    private static Exception? FileSystemError(Exception error)
+    private static Exception? FileSystemError(Exception error) =>
+        FirstInChain(error, e => e is IOException or UnauthorizedAccessException);
+
+    /// <summary>
+    /// The exception itself or the first one down its inner exceptions (at most 8) that is an <see cref="ILogSafeError"/>:
+    /// a wrapper's message can quote it (<see cref="AggregateException"/> does).
+    /// </summary>
+    private static Exception? LogSafeError(Exception error) => FirstInChain(error, e => e is ILogSafeError);
+
+    private static Exception? FirstInChain(Exception error, Func<Exception, bool> match)
     {
         Exception? current = error;
         for (var depth = 0; depth < MaxInnerDepth && current is not null; depth++)
         {
-            if (current is IOException or UnauthorizedAccessException) return current;
+            if (match(current)) return current;
             current = current is AggregateException { InnerExceptions.Count: > 0 } aggregate
                 ? aggregate.InnerExceptions[0]
                 : current.InnerException;

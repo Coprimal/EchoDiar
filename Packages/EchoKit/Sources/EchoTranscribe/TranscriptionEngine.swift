@@ -208,7 +208,7 @@ public struct JobProgress: Codable, Equatable, Sendable {
     }
 }
 
-public enum TranscriptionError: Error, LocalizedError {
+public enum TranscriptionError: Error, LocalizedError, LogSafeError {
     /// The catalog entry is not installed (or its tokenizer is missing).
     case needsModel(String)
     case unknownEngine(String)
@@ -226,6 +226,18 @@ public enum TranscriptionError: Error, LocalizedError {
         case .audioUnreadable(let detail): "Could not read the audio (\(detail))."
         case .engineFailed(let detail): "Transcription failed (\(detail))."
         case .cloud(let provider, let reason): "\(provider): \(reason)"
+        }
+    }
+
+    /// A provider name, path or engine message is never logged: the case only (and the catalog id), as on Windows.
+    public var logDescription: String {
+        switch self {
+        case .needsModel(let id): "needs model \(id)"
+        case .unknownEngine: "unknown engine"
+        case .sessionUnreadable: "session unreadable"
+        case .audioUnreadable: "audio unreadable"
+        case .engineFailed: "engine failed"
+        case .cloud: "cloud"
         }
     }
 }

@@ -72,6 +72,19 @@ public sealed class AppLogTests
         Assert.DoesNotContain("Weekly", text);
     }
 
+    // A provider error's message can echo the request (a question, a title): an ILogSafeError logs its fixed text only.
+    private sealed class ProviderFailure() : Exception("HTTP 400: could not answer \"what did Anna say?\""), ILogSafeError
+    {
+        public string LogDescription => "HTTP 400";
+    }
+
+    [Fact]
+    public void DescribeUsesTheLogDescriptionOfLogSafeErrors()
+    {
+        var logger = new AppLogger(new Redactor(@"C:\Users\Alex", null));
+        Assert.Equal("ProviderFailure: HTTP 400", logger.Describe(new ProviderFailure()));
+    }
+
     [Fact]
     public void DescribeCapsOtherErrorsAt300Characters()
     {

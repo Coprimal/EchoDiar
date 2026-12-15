@@ -6,6 +6,13 @@ public struct PreviousSession: Equatable, Sendable {
     public var startedAt: Date
 }
 
+/// An error whose text can quote a provider's answer or the user's content (a question, a title, a path):
+/// `AppLog.describe(_:)` logs its `logDescription` instead of its `localizedDescription`.
+public protocol LogSafeError: Error {
+    /// Fixed text for app.log, the same on Windows: no response body, provider name, path or user content.
+    var logDescription: String { get }
+}
+
 /// The diagnostic log: `Logs/app.log` (rotated past 2 MB to `app.log.1`, `app.log.2`), one line per call:
 /// `2026-12-14T10:31:02.417+01:00 ERROR [transcribe] …`. Every message goes through `Redactor.shared` before it is
 /// written and before it is forwarded to `NSLog("EchoDiar: …")`. Calls never block and never throw; until
@@ -59,8 +66,8 @@ public enum AppLog {
 
     /// The only way to log an error. A file-system error (`NSCocoaErrorDomain` file codes 0...1023 or
     /// `NSPOSIXErrorDomain`), found on the error itself or down its `NSUnderlyingError` chain, gives only that error's
-    /// `<domain> <code>` (its text quotes file names); any other gives `<type>: <redacted localizedDescription>`, at
-    /// most 300 characters.
+    /// `<domain> <code>` (its text quotes file names); a `LogSafeError` gives `<type>: <redacted logDescription>`; any
+    /// other gives `<type>: <redacted localizedDescription>`; both at most 300 characters.
     public static func describe(_ error: Error) -> String {
         AppLogger.shared.describe(error)
     }
@@ -148,7 +155,8 @@ final class AppLogger: @unchecked Sendable {
 
     func describe(_ error: Error) -> String {
         if let file = Self.fileSystemError(error as NSError) { return "\(file.domain) \(file.code)" }
-        let text = "\(String(describing: type(of: error))): \(redactor.redact(error.localizedDescription))"
+        let message = (error as? LogSafeError)?.logDescription ?? error.localizedDescription
+        let text = "\(String(describing: type(of: error))): \(redactor.redact(message))"
         return text.count > Self.maxDescription ? String(text.prefix(Self.maxDescription - 1)) + "…" : text
     }
 

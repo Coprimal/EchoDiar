@@ -64,6 +64,16 @@ struct AppLogTests {
         #expect(logger.describe(url) == "NSPOSIXErrorDomain 2")
     }
 
+    /// A provider error's text can echo the request (a question, a title): a `LogSafeError` logs its fixed text only.
+    @Test func describeUsesTheLogDescriptionOfLogSafeErrors() {
+        struct ProviderFailure: LogSafeError, LocalizedError {
+            var errorDescription: String? { "HTTP 400: could not answer \"what did Anna say?\"" }
+            var logDescription: String { "HTTP 400" }
+        }
+        let logger = AppLogger(redactor: Redactor(home: "/Users/alex"))
+        #expect(logger.describe(ProviderFailure()) == "ProviderFailure: HTTP 400")
+    }
+
     @Test func describeCapsOtherErrorsAt300Characters() {
         let logger = AppLogger(redactor: Redactor(home: "/Users/alex"))
         let long = NSError(

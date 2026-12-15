@@ -2,6 +2,7 @@ using EchoDiar.AI;
 using EchoDiar.AI.Cloud;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Transcribe;
@@ -232,6 +233,17 @@ public sealed class PipelineTests : IDisposable
         Assert.Equal("Deepgram: invalid API key", failure);
         Assert.Equal(ConversationStatus.TranscriptionFailed, Conversation.Read(folder).Status);
         Assert.False(File.Exists(Path.Combine(folder, Transcript.FileName)));
+    }
+
+    // A cloud error names the provider (a custom one's display name is never logged) and its reason: the log keeps only
+    // the kind (Swift EngineRoutingTests).
+    [Fact]
+    public void TranscriptionErrorsLogOnlyTheirKind()
+    {
+        Assert.Equal("TranscriptionException: cloud",
+            AppLog.Describe(new TranscriptionException(TranscriptionErrorKind.Cloud, "Alex Lab: quota")));
+        Assert.Equal("TranscriptionException: needs model parakeet-v3",
+            AppLog.Describe(new TranscriptionException(TranscriptionErrorKind.NeedsModel, "parakeet-v3")));
     }
 
     // Stop (Swift CancelPipelineTests): cancelling the job's token ends it as Cancelled, not Failed, the conversation

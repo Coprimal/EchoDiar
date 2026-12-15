@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
@@ -9,6 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 
 namespace EchoDiar.AI;
@@ -142,7 +144,7 @@ public interface ILocalLLMGenerator
 public enum LLMErrorKind { InvalidBaseUrl, HttpStatus, Provider }
 
 /// <summary>Swift <c>LLMError</c>; <see cref="Exception.Message"/> is its <c>errorDescription</c>.</summary>
-public sealed class LLMException : Exception
+public sealed class LLMException : Exception, ILogSafeError
 {
     private LLMException(LLMErrorKind kind, string message, int statusCode = 0, string body = "") : base(message)
     {
@@ -173,6 +175,14 @@ public sealed class LLMException : Exception
         new(LLMErrorKind.HttpStatus, body.Length == 0 ? $"HTTP {statusCode}." : $"HTTP {statusCode}: {body}", statusCode, body);
 
     public static LLMException Provider(string message) => new(LLMErrorKind.Provider, message);
+
+    /// <summary>The body or message can echo the request (a question, a title): app.log gets the kind only, as on macOS.</summary>
+    public string LogDescription => Kind switch
+    {
+        LLMErrorKind.InvalidBaseUrl => "invalid base URL",
+        LLMErrorKind.HttpStatus => string.Create(CultureInfo.InvariantCulture, $"HTTP {StatusCode}"),
+        _ => "provider error",
+    };
 }
 
 public static class EmbeddingMath

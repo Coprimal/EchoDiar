@@ -134,4 +134,11 @@ struct EngineRoutingTests {
         #expect(viOnlyForVietnamese.entry.id == "phowhisper-medium")
         #expect(viOnlyForVietnamese.engineFallback == "parakeet-v3")
     }
+
+    /// A cloud error names the provider (a custom one's display name is never logged) and its reason: the log keeps
+    /// only the case.
+    @Test func transcriptionErrorsLogOnlyTheirCase() {
+        #expect(AppLog.describe(TranscriptionError.cloud(provider: "Alex Lab", reason: "quota")) == "TranscriptionError: cloud")
+        #expect(AppLog.describe(TranscriptionError.needsModel("parakeet-v3")) == "TranscriptionError: needs model parakeet-v3")
+    }
 }
