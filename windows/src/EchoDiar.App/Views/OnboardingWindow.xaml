@@ -137,7 +137,12 @@
                         Spacing="12"
                         Visibility="Collapsed">
                         <TextBlock Text="{local:T Text='EchoDiar records your voice on its own channel, so the transcript knows what you said.'}" TextWrapping="Wrap" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <!-- One of the three icons, then the text, which wraps. -->
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <FontIcon
                                 x:Name="MicOnIcon"
                                 Margin="0"
@@ -161,9 +166,10 @@
                                 VerticalAlignment="Center" />
                             <TextBlock
                                 x:Name="MicStatusText"
+                                Grid.Column="1"
                                 VerticalAlignment="Center"
                                 TextWrapping="Wrap" />
-                        </StackPanel>
+                        </Grid>
                         <Border
                             x:Name="MicTrack"
                             AutomationProperties.Name="{local:T Text='Microphone level'}"

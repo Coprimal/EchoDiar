@@ -341,12 +341,8 @@ internal sealed class FloatingPillController : IDisposable
     /// <summary>The pill's frame once placed; before that the main window's, whose monitor it first shows on.</summary>
     private RectInt32 CurrentFrame(FloatingPillWindow window)
     {
-        // Not one variable for both windows: on Linux the pill's AppWindow is a wrapper, which would turn into Uno's
-        // AppWindow, whose position is an old one after the pill was hidden and shown again.
-        var (position, size) = _placed
-            ? (window.AppWindow.Position, window.AppWindow.Size)
-            : (_mainWindow.AppWindow.Position, _mainWindow.AppWindow.Size);
-        return new RectInt32(position.X, position.Y, size.Width, size.Height);
+        var appWindow = _placed ? window.AppWindow : _mainWindow.AppWindow;
+        return new RectInt32(appWindow.Position.X, appWindow.Position.Y, appWindow.Size.Width, appWindow.Size.Height);
     }
 
     /// <summary>A drag: while following, the offset from the window changes at once; saved 0.5 s after the last move.</summary>
