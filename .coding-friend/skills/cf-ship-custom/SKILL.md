@@ -348,9 +348,10 @@ scripts/linux-leg.sh preflight; echo "linux preflight: exit $?"
       | grep -cxF "chore(release): linux feed $T" | grep -qvx 0; then
     echo "linux feed: pulled"   # it was on main, and was reverted
   fi
-  # packages kept on the SSD by an earlier run: built from the tag's commit, and still the right five files
+  # packages kept on the SSD by an earlier run: built from the tag's commit, and still the five files recorded then
   test "$(head -n 1 "release/linux/$T.leg.status" 2>/dev/null)" = 0 \
     && grep -qxF "sha=$(git rev-parse "$T^{commit}")" "release/linux/$T.leg" \
+    && grep -qxF "commit=$(git rev-parse "$T^{commit}")" "release/linux/$T.packages" \
     && linux/scripts/release.sh --check "$T" && echo "linux packages: yes"
   ```
 
@@ -369,7 +370,8 @@ scripts/linux-leg.sh preflight; echo "linux preflight: exit $?"
     `/cf-ship` run, in the background like Step A1 (a build can take up to 2 h), and wait for its exit:
     - `linux packages: yes` (an earlier `finish` exited 2, its attach failed, or `ship.sh` stopped after
       the tag and kept them) → `linux/scripts/release.sh --attach vA.B.C --yes`.
-    - No `linux packages: yes` (an earlier `finish` exited 1, or the packages are gone) → build them
+    - No `linux packages: yes` (an earlier `finish` exited 1, or the packages or their
+      record `release/linux/vA.B.C.packages` are gone, changed or of another commit) → build them
       again from the tag: `scripts/linux-leg.sh start vA.B.C vA.B.C && scripts/linux-leg.sh finish vA.B.C vA.B.C`.
       It takes and releases the Linux lock itself; never call `buildvm.sh` or `vmlock.sh` by hand.
 

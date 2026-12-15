@@ -19,7 +19,8 @@
 #   buildvm.sh <arm64|amd64> clean             empty the VM's build output (artifacts/, publish/), keep its caches and
 #                                               SDK; prints the size before and after. No sync
 #
-# A ship-* session builds committed files only: HEAD, or --ref.
+# A ship-* session builds committed files only: HEAD, or --ref. Its package is always a full build: it empties the VM's
+# build output first.
 #
 # VM ids come from the registry linux-vms.conf (ECHODIAR_LINUX_VMS_CONF overrides its path). The
 # script takes the Linux lock (vmlock.sh acquire + switch) and never releases it. ECHODIAR_SESSION is
@@ -482,6 +483,9 @@ do_package() {
   # The other arch's files stay and may be from an older run, so one arch never leaves checksums: only "all" writes them.
   mkdir -p "$RELEASE_DIR"
   rm -f "$RELEASE_DIR/$APPIMAGE" "$RELEASE_DIR/$DEB" "$RELEASE_DIR/SHA256SUMS-linux.txt"
+  # A commit's files have its time, which can be older than the output of a later development build: MSBuild would then
+  # take that output, made from other sources, as up to date.
+  [[ $SESSION != ship-* ]] || do_clean
   do_sync
   vm_build "$NOT_ROOT
 $(publish_script "-p:EchoDiarVersion=$VERSION")"

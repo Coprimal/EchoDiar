@@ -157,7 +157,7 @@ ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> clean
   - `vlc/`: libVLC 3.0.16 from the VM's Ubuntu 22.04 packages, made by `scripts/bundle-vlc.py`: `vlc/lib` holds only `libvlc*` and the `libvlc.so` symlink Uno probes, `vlc/lib/vlc/plugins` the plugins EchoDiar plays with, `vlc/deps` their library closure, found through `$ORIGIN` RUNPATHs only. At start the app restarts itself once with `vlc/lib` first on `LD_LIBRARY_PATH` (Program.cs). Uno's Windows libVLC (`libvlc/`) is never in the folder.
 
   Prints the folder's path.
-- `package [--debug] [--version <x.y.z>] [--ref <sha|tag>]`: publishes with the version of `project.yml`, then makes and checks the AppImage and the .deb in `$OUT/release/v<x.y.z>/` (`all`: arm64, then amd64). `all` deletes both arches' old files first and writes `SHA256SUMS-linux.txt` over the four files once both succeed; a single arch keeps the other arch's files and deletes the checksums. With `--debug` or `--version` it is a test build, in `$OUT/release/test-<x.y.z>/`. `--ref` (only for `ship-*` sessions) takes the version and the sources from that commit instead of `HEAD`.
+- `package [--debug] [--version <x.y.z>] [--ref <sha|tag>]`: publishes with the version of `project.yml`, then makes and checks the AppImage and the .deb in `$OUT/release/v<x.y.z>/` (`all`: arm64, then amd64). `all` deletes both arches' old files first and writes `SHA256SUMS-linux.txt` over the four files once both succeed; a single arch keeps the other arch's files and deletes the checksums. With `--debug` or `--version` it is a test build, in `$OUT/release/test-<x.y.z>/`. `--ref` (only for `ship-*` sessions) takes the version and the sources from that commit instead of `HEAD`. In a `ship-*` session it first empties the VM's build output (as `clean`), so a release is a full build of the commit: MSBuild compares file times, and a commit's files can be older than the output of a later development build.
 - `smoke [<dir|.AppImage>]` (amd64 only): runs the app with `--smoke` under `dbus-run-session -- xvfb-run` (the Agent OS image has no systemd or session bus) and expects `smoke: main window shown`, then ends with `LINUX SMOKE OK amd64`. Without an argument it runs the VM's `/build/EchoDiar/publish/linux-x64` (publish amd64 first); a Mac folder or AppImage is copied in first (an AppImage runs with `APPIMAGE_EXTRACT_AND_RUN=1`, as there is no FUSE). Log: `$OUT/logs/smoke-amd64.log`.
 
 `OUT` is `/Volumes/Thi2TB/vmpal-build/EchoDiar` on the Mac (`incoming/`, `logs/`, `publish/`, `release/`). Exit codes: `2` usage, `1` not ready, `75` lock held, `76` a Linux VM runs without a lock, `124` a VM command timed out. `ECHODIAR_GATE_TIMEOUT` sets the timeout of every VM command in seconds (default 1800).
@@ -233,16 +233,16 @@ scripts/linux-leg.sh finish <tag> <sha> [--no-attach]   # wait for them, attach 
 scripts/linux-leg.sh abort <tag>                        # end the build, release the lock
 ```
 
-The build log is `$OUT/logs/<tag>.build.log`, the state `release/linux/<tag>.leg` (gitignored). `finish` attaches only packages built from the tag's commit.
+The build log is `$OUT/logs/<tag>.build.log`, the state `release/linux/<tag>.leg` (gitignored). Right after the build, the leg records the commit and the SHA-256 and size of the five files in `release/linux/<tag>.packages` (gitignored, owner-only): the packages themselves are on the SSD, which is mounted without ownership. `finish` attaches only the recorded files, built from the tag's commit.
 
 [scripts/release.sh](scripts/release.sh) does the attaching, and can be re-run on its own:
 
 ```sh
-linux/scripts/release.sh --check vX.Y.Z [--dir <dir>]   # read-only check of the five files
+linux/scripts/release.sh --check vX.Y.Z [--dir <dir>]   # read-only check of the five files (against the record, if any)
 linux/scripts/release.sh --attach vX.Y.Z --yes          # upload what the release lacks, sign and push the feed
 ```
 
-`--attach` needs `main`, equal to `origin/main`, without uncommitted or untracked files. It never replaces an asset, and it can't tell which commit the files were built from: `linux-leg.sh` checks that. It refuses a version whose feed was on `main` and is not any more (a pulled update, or one a newer release replaced); `--republish` overrides that. Right before signing, it checks that the feed's hashes and sizes are those of the assets on the release. `linux/scripts/release.test.sh` tests it with stubs.
+`--attach` needs `main`, equal to `origin/main`, without uncommitted or untracked files. It never replaces an asset. It needs the record of `linux-leg.sh` (so packages built with `buildvm.sh` alone can't be attached): the files must be the recorded ones, the commit the tag's, and the feed gets its hashes and sizes from the record. What the release lacks is copied to a private folder on the internal disk first, checked against the record there, and uploaded from there (it needs the room of those files, and the copy is deleted at the end). It refuses a version whose feed was on `main` and is not any more (a pulled update, or one a newer release replaced); `--republish` overrides that. After an upload, and right before signing, it checks that the feed's hashes and sizes and all five recorded hashes are those of the assets on the release. `linux/scripts/release.test.sh` tests it with stubs.
 
 ## Update feed and key
 

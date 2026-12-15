@@ -11,7 +11,14 @@
 # The five files are those of "buildvm.sh all package": EchoDiar-X.Y.Z-{x86_64,aarch64}.AppImage,
 # echodiar_X.Y.Z_{amd64,arm64}.deb and SHA256SUMS-linux.txt. The check wants exactly them, the four hashes in
 # SHA256SUMS-linux.txt, each AppImage's ELF machine, and each .deb's Architecture and Version. It reads the files as
-# data and never runs them. It can't tell which commit they were built from: that is the caller's job.
+# data and never runs them.
+#
+# scripts/linux-leg.sh records the files it built, with their commit, in release/linux/<tag>.packages, on the internal
+# disk: the files are on the SSD, which is mounted without ownership, so any account could swap them. --check compares
+# them with the record when there is one. --attach needs it: the files must be the recorded ones and the commit the
+# tag's, and the feed and every comparison with GitHub take the hashes and sizes from the record, never from the files.
+# It uploads from a private copy on the internal disk, checked against the record, so a later swap on the SSD is not
+# published.
 #
 # --attach never replaces an asset: one that differs stops it before anything is uploaded. The feed is committed only
 # with the assets on the release and signed by sign-feed.sh, never over a newer one, and the two feed files go back to
@@ -82,13 +89,50 @@ DIR="${DIR:-$OUT/release/$TAG}"
 [[ "$DIR" == /* ]] || DIR="$PWD/$DIR"
 X64_APPIMAGE="EchoDiar-$VERSION-x86_64.AppImage"
 ARM64_APPIMAGE="EchoDiar-$VERSION-aarch64.AppImage"
+RECORD="release/linux/$TAG.packages"
+REBUILD="scripts/linux-leg.sh start $TAG $TAG && scripts/linux-leg.sh finish $TAG $TAG"
 FILES=("$X64_APPIMAGE" "$ARM64_APPIMAGE" "echodiar_${VERSION}_amd64.deb" "echodiar_${VERSION}_arm64.deb" "$SUMS")
 
 cd "$REPO_ROOT"
 
 # --- the check of the files ------------------------------------------------------------------------
 
-# Arguments: the folder, the two AppImages (x86_64, aarch64), the two .debs, the checksum file. Prints every problem.
+# Reads the record argv[1] of the files in the other arguments: prints its commit, the size of each file on one line, then
+# name=sha256 lines. Fails unless it is our own file, that nobody else can write, with exactly these files.
+read -r -d '' RECORD_PY <<'PY' || true
+import os
+import re
+import stat
+import sys
+
+path, *names = sys.argv[1:]
+with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), encoding="utf-8") as file:
+    info = os.fstat(file.fileno())
+    lines = file.read().splitlines()
+if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+    sys.exit(f"error: {path} is not a file only you can write")
+commit = re.fullmatch(r"commit=([0-9a-f]{40})", lines[0]) if lines else None
+files = [re.fullmatch(r"([0-9a-f]{64}) ([1-9][0-9]*) (\S+)", line) for line in lines[1:]]
+if not commit or not all(files) or [match[3] for match in files] != names:
+    sys.exit(f"error: {path} is not a record of the five files")
+print(commit[1])
+print(*(match[2] for match in files))
+for match in files:
+    print(f"{match[3]}={match[1]}")
+PY
+
+# Reads RECORD into BUILT_FROM (the commit), SIZES and HASHES (name=sha256), in the order of FILES.
+BUILT_FROM=""
+SIZES=()
+HASHES=()
+read_record() {
+  local lines line
+  lines="$("$PYTHON" -I -c "$RECORD_PY" "$RECORD" "${FILES[@]}")" || die "cannot use $RECORD (see above): build again: $REBUILD"
+  { read -r BUILT_FROM; read -r -a SIZES; while IFS= read -r line; do HASHES+=("$line"); done; } <<<"$lines"
+}
+
+# Arguments: the folder, the two AppImages (x86_64, aarch64), the two .debs, the checksum file, then name=sha256 of the
+# record when there is one. Prints every problem.
 read -r -d '' CHECK_PY <<'PY' || true
 import hashlib
 import os
@@ -96,8 +140,9 @@ import re
 import struct
 import sys
 
-out, x64, arm64, *debs, sums_name = sys.argv[1:]
-packages = [x64, arm64, *debs]
+out, x64, arm64, deb_x64, deb_arm64, sums_name, *record = sys.argv[1:]
+packages = [x64, arm64, deb_x64, deb_arm64]
+record = dict(entry.split("=", 1) for entry in record)
 problems = []
 
 present = set(os.listdir(out)) - {".DS_Store"}
@@ -112,22 +157,29 @@ if problems:
     sys.exit("\n".join(f"error: {problem}" for problem in problems))
 
 sums = {}
-with open(os.path.join(out, sums_name), encoding="utf-8", errors="replace") as file:
-    for line in file.read().splitlines():
-        match = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line)
-        if not match or match[2] in sums or match[2] not in packages:
-            problems.append(f"{sums_name}: unexpected line {line!r}")
-        else:
-            sums[match[2]] = match[1]
+with open(os.path.join(out, sums_name), "rb") as file:
+    data = file.read()
+digests = {sums_name: hashlib.sha256(data).hexdigest()}
+for line in data.decode("utf-8", "replace").splitlines():
+    match = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line)
+    if not match or match[2] in sums or match[2] not in packages:
+        problems.append(f"{sums_name}: unexpected line {line!r}")
+    else:
+        sums[match[2]] = match[1]
 for name in packages:
     digest = hashlib.sha256()
     with open(os.path.join(out, name), "rb") as file:
         for chunk in iter(lambda: file.read(1 << 20), b""):
             digest.update(chunk)
+    digests[name] = digest.hexdigest()
     if name not in sums:
         problems.append(f"{sums_name} has no line for {name}")
     elif sums[name] != digest.hexdigest():
         problems.append(f"{name}: its sha256 is {digest.hexdigest()}, {sums_name} says {sums[name]}")
+
+for name, recorded in record.items():
+    if digests[name] != recorded:
+        problems.append(f"{name} is not the file that was built: its sha256 is {digests[name]}, the record says {recorded}")
 
 machines = {62: "x86_64", 183: "aarch64"}
 for name, machine in ((x64, "x86_64"), (arm64, "aarch64")):
@@ -145,11 +197,12 @@ if problems:
     sys.exit("\n".join(f"error: {problem}" for problem in problems))
 PY
 
-# check_files <dir>: prints every problem; fails unless <dir> holds exactly the five right files.
+# check_files <dir>: prints every problem; fails unless <dir> holds exactly the five right files (those of HASHES, once
+# the record is read).
 check_files() {
   local rc=0 deb arch control found
   [[ -d "$1" ]] || { echo "error: $1 is not a folder" >&2; return 1; }
-  "$PYTHON" -I -c "$CHECK_PY" "$1" "${FILES[@]}" || return 1
+  "$PYTHON" -I -c "$CHECK_PY" "$1" "${FILES[@]}" ${HASHES[@]+"${HASHES[@]}"} || return 1
   for arch in amd64 arm64; do
     deb="echodiar_${VERSION}_$arch.deb"
     control="$("$TAR" -xOf "$1/$deb" 'control.tar*' | "$TAR" -xOf - ./control)" \
@@ -183,35 +236,28 @@ if bad:
 print("\n".join(missing))
 PY
 
-# Writes the feed (schema v1, UpdateFeed.cs) to stdout. Arguments: the folder, the version, build, pub_date, the
-# repository, the two AppImages. The same release and files always give the same bytes.
+# Writes the feed (schema v1, UpdateFeed.cs) to stdout. Arguments: the version, build, pub_date, the repository, then
+# name=sha256 and the size of the two AppImages. The same release and record always give the same bytes.
 read -r -d '' RENDER_PY <<'PY' || true
-import hashlib
 import json
-import os
 import re
 import sys
 
-out, version, build, pub_date, repo, x64, arm64 = sys.argv[1:]
+version, build, pub_date, repo, x64, x64_size, arm64, arm64_size = sys.argv[1:]
 if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", pub_date):
     sys.exit(f"error: the release's publishedAt {pub_date!r} is not a UTC time")
 
-def asset(name):
-    path = os.path.join(out, name)
-    digest = hashlib.sha256()
-    with open(path, "rb") as file:
-        for chunk in iter(lambda: file.read(1 << 20), b""):
-            digest.update(chunk)
-    return {"url": f"https://github.com/{repo}/releases/download/v{version}/{name}",
-            "sha256": digest.hexdigest(), "size": os.path.getsize(path)}
+def asset(entry, size):
+    name, digest = entry.split("=", 1)
+    return {"url": f"https://github.com/{repo}/releases/download/v{version}/{name}", "sha256": digest, "size": int(size)}
 
 feed = {"version": version, "build": int(build), "pub_date": pub_date,
         "notes_url": f"https://github.com/{repo}/releases/tag/v{version}",
-        "assets": {"x86_64": asset(x64), "aarch64": asset(arm64)}}
+        "assets": {"x86_64": asset(x64, x64_size), "aarch64": asset(arm64, arm64_size)}}
 sys.stdout.buffer.write((json.dumps(feed, indent=2) + "\n").encode("utf-8"))
 PY
 
-# The rendered feed (argv[1]) against the release's assets (stdin: gh release view --json assets) and the local files
+# The rendered feed (argv[1]) against the release's assets (stdin: gh release view --json assets) and the record
 # (name=sha256 arguments): fails unless the release has every file with that hash, and the feed has the hashes and sizes
 # of its assets.
 read -r -d '' SIGNABLE_PY <<'PY' || true
@@ -219,16 +265,16 @@ import json
 import sys
 
 assets = {a.get("name"): a for a in json.load(sys.stdin).get("assets") or []}
-local = dict(arg.split("=", 1) for arg in sys.argv[2:])
-bad = [name for name, digest in local.items() if assets.get(name, {}).get("digest") != f"sha256:{digest}"]
+record = dict(arg.split("=", 1) for arg in sys.argv[2:])
+bad = [name for name, digest in record.items() if assets.get(name, {}).get("digest") != f"sha256:{digest}"]
 with open(sys.argv[1], encoding="utf-8") as file:
     feed = json.load(file)
 for entry in feed["assets"].values():
     name = entry["url"].rsplit("/", 1)[1]
-    if entry["sha256"] != local.get(name) or entry["size"] != assets.get(name, {}).get("size"):
+    if entry["sha256"] != record.get(name) or entry["size"] != assets.get(name, {}).get("size"):
         bad.append(f"{name} (as in the feed)")
 if bad:
-    sys.exit(f"error: the release's assets are not the checked files (or have no digest yet): {', '.join(bad)}")
+    sys.exit(f"error: the release's assets are not the packages that were built (or have no digest yet): {', '.join(bad)}")
 PY
 
 # The committed feed (stdin; empty when there is none) against the version argv[1]: prints "none", or "older", "same"
@@ -299,13 +345,11 @@ check_feed() {
   fi
 }
 
-# Fails with "<what> (see above)..." unless the rendered feed and the local files (name=sha256 arguments) are what the
-# release has now.
+# Fails with "<what> (see above)..." unless the rendered feed and the recorded files are what the release has now.
 check_release() {
   local what="$1" assets
-  shift
   assets="$(gh release view "$TAG" --repo "$GH_REPO" --json assets)" || die "gh release view $TAG failed; re-run $RERUN"
-  "$PYTHON" -I -c "$SIGNABLE_PY" "$RENDERED" "$@" <<<"$assets" \
+  "$PYTHON" -I -c "$SIGNABLE_PY" "$RENDERED" "${HASHES[@]}" <<<"$assets" \
     || die "$what (see above): check the assets of the release, then re-run $RERUN"
 }
 
@@ -322,19 +366,68 @@ restore_feed() {
   done
 }
 
+# The copies in the folder argv[1] against name=sha256 and size arguments, in pairs: prints every problem.
+read -r -d '' COPIES_PY <<'PY' || true
+import hashlib
+import os
+import sys
+
+folder, *pairs = sys.argv[1:]
+bad = []
+for entry, size in zip(pairs[::2], pairs[1::2]):
+    name, recorded = entry.split("=", 1)
+    path = os.path.join(folder, name)
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        for chunk in iter(lambda: file.read(1 << 20), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != recorded or os.path.getsize(path) != int(size):
+        bad.append(f"error: {name} is not the file that was built: it changed after the check")
+if bad:
+    sys.exit("\n".join(bad))
+PY
+
+# copy_files <name>...: copies these files of DIR into COPY, a new owner-only folder on the internal disk, and checks the
+# copies against the record. Not in the caller's TMPDIR, which could be on another disk.
+COPY=""
+copy_files() {
+  local temp i name need=0 free pairs=()
+  temp="$(getconf DARWIN_USER_TEMP_DIR)" || die "no temporary folder on the internal disk"
+  for name in "$@"; do
+    for i in "${!FILES[@]}"; do
+      [[ "${FILES[i]}" == "$name" ]] || continue
+      need=$((need + SIZES[i]))
+      pairs+=("${HASHES[i]}" "${SIZES[i]}")
+    done
+  done
+  free="$(df -kP "$temp" | awk 'NR == 2 { print $4 }')"
+  [[ "$free" =~ ^[0-9]+$ ]] || die "cannot read the free space of $temp"
+  # 100 MB more, so that the copy does not fill the disk.
+  (( free * 1024 >= need + 100000000 )) \
+    || die "not enough room in $temp for a copy of the files: $((need / 1000000 + 100)) MB needed, $((free * 1024 / 1000000)) MB free. Nothing was uploaded"
+  COPY="$(mktemp -d "${temp%/}/linux-release.XXXXXX")" || die "cannot make a folder in $temp"
+  for name in "$@"; do
+    cp "$DIR/$name" "$COPY/$name" || die "cannot copy $DIR/$name: nothing was uploaded"
+  done
+  "$PYTHON" -I -c "$COPIES_PY" "$COPY" "${pairs[@]}" \
+    || die "the files in $DIR changed (see above): nothing was uploaded. Build again: $REBUILD"
+}
+
 RENDERED=""
 RESTORE=false
 cleanup() {
-  [[ -z "$RENDERED" ]] || rm -f "$RENDERED"
+  # A failed removal must not end the trap (set -e) before the feed is restored.
+  [[ -z "$COPY" ]] || rm -rf "${COPY:?}" || echo "warning: could not delete $COPY" >&2
+  [[ -z "$RENDERED" ]] || rm -f "$RENDERED" || true
   [[ "$RESTORE" == false ]] || restore_feed || echo "warning: $FEED and $SIG are not as committed: git status" >&2
 }
 
 attach() {
-  local dirty state published project build name assets missing hashes=() upload=()
+  local dirty state published project build name assets missing upload=()
   RERUN="linux/scripts/release.sh --attach $TAG --yes"
   [[ "$REPUBLISH" == false ]] || RERUN="$RERUN --republish"
   COMMIT_SUBJECT="chore(release): linux feed $TAG"
-  for name in gh git shasum; do
+  for name in gh git; do
     command -v "$name" >/dev/null 2>&1 || die "$name not found"
   done
 
@@ -367,8 +460,13 @@ attach() {
   build="$(sed -n 's/^ *CURRENT_PROJECT_VERSION: *//p' <<<"$project" | tr -d '"')"
   [[ "$build" =~ ^[1-9][0-9]{0,8}$ ]] || die "project.yml of $TAG has the build '$build', not a positive number."
 
-  echo "==> Checking the Linux files in $DIR"
-  check_files "$DIR" || die "the files in $DIR are not the release files of $TAG (see above): nothing was uploaded"
+  [[ -e "$RECORD" ]] || die "no record of the packages of $TAG ($RECORD), so they can't be trusted: build them again: $REBUILD"
+  read_record
+  [[ "$BUILT_FROM" == "$SHA" ]] \
+    || die "the packages of $TAG were built from $BUILT_FROM, but the tag is the commit $SHA: build again: $REBUILD"
+  echo "==> Checking the Linux files in $DIR against $RECORD"
+  check_files "$DIR" || die "the files in $DIR are not the release files of $TAG (see above): nothing was uploaded.
+       When they are not the ones that were built, build again: $REBUILD"
 
   echo "About to attach the Linux app to the release $TAG:"
   echo "  commit  : $SHA (on main)"
@@ -378,18 +476,19 @@ attach() {
   echo
   confirm "Attach?" || { echo "aborted."; exit 1; }
 
-  # Upload what the release lacks; what it has must be these bytes (never --clobber).
-  for name in "${FILES[@]}"; do
-    hashes+=("$name=$(shasum -a 256 "$DIR/$name" | cut -d' ' -f1)")
-  done
+  # Upload what the release lacks; what it has must be the recorded bytes (never --clobber).
   assets="$(gh release view "$TAG" --repo "$GH_REPO" --json assets)" || die "gh release view $TAG failed"
-  missing="$("$PYTHON" -I -c "$ASSETS_PY" "${hashes[@]}" <<<"$assets")" || die "nothing was uploaded (see above)"
+  missing="$("$PYTHON" -I -c "$ASSETS_PY" "${HASHES[@]}" <<<"$assets")" || die "nothing was uploaded (see above)"
   while IFS= read -r name; do
-    [[ -z "$name" ]] || upload+=("$DIR/$name")
+    [[ -z "$name" ]] || upload+=("$name")
   done <<<"$missing"
+  trap cleanup EXIT
+  # A signal ends the script through the EXIT trap, once the running command is done.
+  trap 'exit 1' HUP INT TERM
   if (( ${#upload[@]} > 0 )); then
+    copy_files "${upload[@]}"
     echo "==> Uploading to $TAG: ${missing//$'\n'/, }"
-    gh release upload "$TAG" "${upload[@]}" --repo "$GH_REPO" || die "gh release upload failed; re-run $RERUN"
+    gh release upload "$TAG" "${upload[@]/#/$COPY/}" --repo "$GH_REPO" || die "gh release upload failed; re-run $RERUN"
   else
     echo "==> The release $TAG already has the five Linux assets"
   fi
@@ -397,23 +496,24 @@ attach() {
   # The feed on main (pages.yml serves it at $FEED_URI).
   check_main
   check_feed
-  trap cleanup EXIT
-  # A signal ends the script through the EXIT trap, once the running command is done.
-  trap 'exit 1' HUP INT TERM
   RENDERED="$(mktemp "${TMPDIR:-/tmp}/update-feed.XXXXXX")"
-  "$PYTHON" -I -c "$RENDER_PY" "$DIR" "$VERSION" "$build" "$published" "$GH_REPO" "$X64_APPIMAGE" "$ARM64_APPIMAGE" \
-    >"$RENDERED" || die "cannot render $FEED (see above); the assets are attached: fix it, then re-run $RERUN"
+  "$PYTHON" -I -c "$RENDER_PY" "$VERSION" "$build" "$published" "$GH_REPO" "${HASHES[0]}" "${SIZES[0]}" "${HASHES[1]}" \
+    "${SIZES[1]}" >"$RENDERED" || die "cannot render $FEED (see above); the assets are attached: fix it, then re-run $RERUN"
   # Never roll the feed back: attaching an older tag after a newer one leaves main's feed as it is.
   if [[ "$FEED_STATE" == newer ]]; then
     echo "==> main's $FEED already has $FEED_VERSION (newer than $VERSION): not committing the feed"
+    (( ${#upload[@]} == 0 )) || check_release "the upload to $TAG went wrong"
   elif [[ "$FEED_STATE" == same ]] && git show "HEAD:$FEED" | cmp -s - "$RENDERED" && git cat-file -e "HEAD:$SIG" 2>/dev/null; then
     echo "==> main's $FEED already has $VERSION: not committing the feed"
     # This release's feed commit of an earlier run, whose push failed: the release may have changed since.
-    [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] \
-      || check_release "the feed commit of $TAG is not pushed" "${hashes[@]}"
+    if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+      check_release "the feed commit of $TAG is not pushed"
+    elif (( ${#upload[@]} > 0 )); then
+      check_release "the upload to $TAG went wrong"
+    fi
   else
     # The last look before the key: the signed hashes must be those of the bytes on GitHub.
-    check_release "$FEED is not signed" "${hashes[@]}"
+    check_release "$FEED is not signed"
     echo "==> Signing $FEED ($VERSION)"
     RESTORE=true
     cat "$RENDERED" >"$FEED"
@@ -437,7 +537,12 @@ attach() {
 
 case "$MODE" in
   check)
-    echo "==> Checking the Linux files of $TAG in $DIR (read-only)"
+    if [[ -e "$RECORD" ]]; then
+      read_record
+      echo "==> Checking the Linux files of $TAG in $DIR against $RECORD (built from ${BUILT_FROM:0:7}; read-only)"
+    else
+      echo "==> Checking the Linux files of $TAG in $DIR (read-only; no $RECORD, so not that they are the ones built)"
+    fi
     check_files "$DIR" || die "the files in $DIR are not the release files of $TAG (see above)"
     echo "OK: $TAG checked in $DIR"
     ;;

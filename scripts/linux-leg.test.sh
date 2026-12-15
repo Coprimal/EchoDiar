@@ -9,7 +9,7 @@
 # packages of one commit only.
 #
 # Usage:
-#   scripts/linux-leg.test.sh      # prints "15 passed", exit 0
+#   scripts/linux-leg.test.sh      # prints "17 passed", exit 0
 #
 set -euo pipefail
 
@@ -83,6 +83,7 @@ EOF
 cat >"$TOOLS/release.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "release.sh $*" >>"$STUB_LOG"
+if [ "$1" = --check ]; then echo "OK: checked"; exit "${STUB_CHECK_RC:-0}"; fi
 echo "Done. Linux is attached"
 exit "${STUB_ATTACH_RC:-0}"
 EOF
@@ -99,7 +100,11 @@ for vm in stub-arm64 stub-amd64; do
   [ "${STUB_BUILD_RC:-0}" = 0 ] || exit "$STUB_BUILD_RC"
 done
 mkdir -p "$ECHODIAR_LINUX_LEG_OUT/release/$STUB_TAG"
-echo sums >"$ECHODIAR_LINUX_LEG_OUT/release/$STUB_TAG/SHA256SUMS-linux.txt"
+cd "$ECHODIAR_LINUX_LEG_OUT/release/$STUB_TAG"
+for f in "EchoDiar-${STUB_TAG#v}-"{x86_64,aarch64}.AppImage "echodiar_${STUB_TAG#v}_"{amd64,arm64}.deb SHA256SUMS-linux.txt; do
+  echo "$f" >"$f"
+done
+[ -z "${STUB_LOSE:-}" ] || rm "$STUB_LOSE"
 echo "build-done" >>"$STUB_LOG"
 EOF
 chmod +x "$BIN"/* "$TOOLS"/*
@@ -246,7 +251,7 @@ case_finish_no_attach() {
   [ "$(last_line)" = "Linux: built, not attached ($OUT/release/$TAG)" ] || fail "last line: $(last_line)"
   [ -f "$OUT/release/$TAG/SHA256SUMS-linux.txt" ] || fail "the packages are gone"
   [ -f "$OUT/logs/$TAG.build.log" ] || fail "no log on the SSD"
-  ! called "release.sh" || fail "release.sh was called"
+  ! called "release.sh --attach" || fail "release.sh was called"
   clean_end
   # Resume: the kept packages are attached later, without a build or the lock, also after a start that failed.
   STUB_KEY_RC=44 leg 1 start "$TAG" "$SHA"
@@ -259,7 +264,7 @@ case_finish_attach() {
   reset_case
   leg 0 start "$TAG" "$SHA"
   leg 0 finish "$TAG" "$SHA"
-  [ "$(grep -nF build-done "$STUB_LOG" | cut -d: -f1)" -lt "$(grep -nF release.sh "$STUB_LOG" | cut -d: -f1)" ] ||
+  [ "$(grep -nF build-done "$STUB_LOG" | cut -d: -f1)" -lt "$(grep -nF "release.sh --attach" "$STUB_LOG" | cut -d: -f1)" ] ||
     fail "attached before the build ended"
   called "release.sh --attach $TAG --yes" || fail "not attached: $(cat "$STUB_LOG")"
   [ "$(last_line)" = "Linux: attached (AppImage + .deb, x64 + arm64)" ] || fail "last line: $(last_line)"
@@ -326,7 +331,41 @@ case_tag_mismatch() {
   leg 1 finish "$TAG" "$LATER"
   has "the tag is the commit $SHA"
   has "scripts/linux-leg.sh start $TAG $TAG"
-  ! called "release.sh" || fail "packages of another commit were attached"
+  ! called "release.sh --attach" || fail "packages of another commit were attached"
+  clean_end
+}
+
+# The record of the packages: owner-only, and needed by finish, which also stops when the files are not those in it.
+case_record() {
+  local record="$ROOT/release/linux/$TAG.packages" name="EchoDiar-${TAG#v}-x86_64.AppImage"
+  reset_case
+  leg 0 start "$TAG" "$SHA"
+  leg 0 finish "$TAG" "$SHA" --no-attach
+  called "release.sh --check $TAG" || fail "the packages were not checked"
+  [ "$(stat -f %Lp "$record")" = 600 ] || fail "the record has the mode $(stat -f %Lp "$record")"
+  [ "$(head -n 1 "$record")" = "commit=$SHA" ] || fail "the record is not of $SHA: $(head -n 1 "$record")"
+  [ "$(wc -l <"$record" | tr -d ' ')" = 6 ] || fail "the record has $(wc -l <"$record") lines, not 6"
+  grep -qxF "$(echo "$name" | shasum -a 256 | cut -d' ' -f1) $((${#name} + 1)) $name" "$record" || fail "wrong: $(cat "$record")"
+  export STUB_CHECK_RC=1
+  leg 1 finish "$TAG" "$SHA"
+  has "are not the ones that were built"
+  has "scripts/linux-leg.sh start $TAG $SHA"
+  export STUB_CHECK_RC=0
+  mv "$record" "$record.old"
+  leg 1 finish "$TAG" "$SHA"
+  has "is not the record of $SHA"
+  ! called "release.sh --attach" || fail "packages without a record were attached"
+  clean_end
+}
+
+# A build that ends well without one of the files has no packages.
+case_record_fails() {
+  reset_case
+  export STUB_LOSE="echodiar_${TAG#v}_arm64.deb"
+  leg 0 start "$TAG" "$SHA"
+  leg 1 finish "$TAG" "$SHA"
+  has "the build failed (exit 1"
+  [ ! -e "$ROOT/release/linux/$TAG.packages" ] || fail "a record was written"
   clean_end
 }
 
@@ -365,7 +404,7 @@ passed=0
 failed=0
 for c in case_held_lock case_foreign_vm case_preflight_fails case_preflight_ok case_start_abort case_finish_no_attach \
     case_finish_attach case_tag_as_ref case_attach_fails case_build_fails case_build_times_out case_sha_mismatch \
-    case_tag_mismatch case_bad_ref case_finish_interrupted; do
+    case_tag_mismatch case_record case_record_fails case_bad_ref case_finish_interrupted; do
   if ( "$c" ); then
     echo "ok   ${c#case_}"
     passed=$((passed + 1))

@@ -21,7 +21,7 @@
 # files stay, so the next run retries it.
 # ECHODIAR_SKIP_VM_CLEAN=<reason> skips the VM part (e.g. another session holds the Windows VM).
 # Linux: takes the Linux lock (session clean-vX.Y.Z) and releases it at the end, also on a failure. Under it:
-#   - deletes the older tags' release/linux/vA.B.C.leg*, build logs ($OUT/logs/vA.B.C.build.log) and packages
+#   - deletes the older tags' release/linux/vA.B.C.leg* and .packages, build logs ($OUT/logs/vA.B.C.build.log) and packages
 #     ($OUT/release/vA.B.C/), and the published apps ($OUT/publish/linux-*/; $OUT: buildvm.sh's folder on the SSD)
 #   - empties the build output in both Linux build VMs (buildvm.sh <arch> clean; its caches stay)
 # It keeps vX.Y.Z's files, every *.no-linux marker and the test builds ($OUT/release/test-*). When another
@@ -130,10 +130,11 @@ else
   trap 'exit 130' INT
   trap 'exit 143' HUP TERM
   shopt -s nullglob
-  for f in release/linux/v*.leg* "$OUT"/logs/v*.build.log "$OUT"/release/v* "$OUT"/publish/linux-*; do
+  for f in release/linux/v*.leg* release/linux/v*.packages "$OUT"/logs/v*.build.log "$OUT"/release/v* "$OUT"/publish/linux-*; do
     if [[ "$f" != "$OUT"/publish/* ]]; then
       t="${f##*/}"
       t="${t%%.leg*}"
+      t="${t%.packages}"
       n="$(tag_num "${t%.build.log}")" || continue
       (( n < release_num )) || continue
     fi

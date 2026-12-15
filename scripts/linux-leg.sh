@@ -16,10 +16,12 @@
 #            the lock, and sign-feed.sh --preflight (clean checkout, FeedSigner builds). Takes and starts nothing.
 # start      takes the Linux lock as session ship-<tag>, runs the preflight, starts the arm64 build VM, then runs
 #            buildvm.sh all package --ref <sha> detached in its own process group (stdin /dev/null, output to
-#            $OUT/logs/<tag>.build.log); when it ends, its exit code goes to <tag>.leg.status. On any failure nothing
-#            is left running and the lock is released.
+#            $OUT/logs/<tag>.build.log). Right after a good build it records the packages in <tag>.packages (below);
+#            when it ends, its exit code goes to <tag>.leg.status. On any failure nothing is left running and the lock
+#            is released.
 # finish     waits for <tag>.leg.status (a poll every ECHODIAR_LINUX_LEG_POLL s, at most ECHODIAR_LINUX_LEG_TIMEOUT s,
-#            then the build is ended), then linux/scripts/release.sh --attach <tag> --yes (not with --no-attach), then
+#            then the build is ended), checks the packages against their record (release.sh --check), then
+#            linux/scripts/release.sh --attach <tag> --yes (not with --no-attach), then
 #            releases the lock, also on a failure. Refuses (and ends the build) when <sha> is no commit or not the one start
 #            built, or when the tag on origin is another commit. The packages stay in $OUT/release/<tag>, so it can run again after --no-attach or a
 #            failed attach. A signal while the build still runs leaves the build and the lock: run finish or abort.
@@ -35,6 +37,8 @@
 # _build <tag> <sha> is internal: the detached process start runs (the build, then its exit code).
 #
 # release/linux/<tag>.leg (gitignored) holds key=value lines (data, never sourced): pid=, pgid=, sha=, log=.
+# release/linux/<tag>.packages (gitignored, owner-only) holds commit=<sha>, then "<sha256> <size> <name>" for each of the
+# five files. The packages are on the SSD, where files have no owner: release.sh attaches and signs only what is in it.
 #
 # Environment (the paths are for the test):
 #   ECHODIAR_LINUX_LEG_TIMEOUT  finish's wait for the build, seconds (default 7200: buildvm.sh's four VM steps, each
@@ -87,6 +91,7 @@ export ECHODIAR_SESSION="ship-${TAG:-preflight}"
 DIR="release/linux"
 LEG="$DIR/$TAG.leg"
 STATUS="$LEG.status"
+RECORD="$DIR/$TAG.packages"
 LOG="$OUT/logs/$TAG.build.log"
 PACKAGES="$OUT/release/$TAG"
 PID="" PGID="" SHA=""
@@ -194,9 +199,25 @@ preflight() {
 }
 
 # --- _build (internal: the detached build start runs) ------------------------------------------------------------
+# Writes RECORD: the commit, then the sha256, size and name of each file (the names of release.sh).
+record_packages() (
+  umask 077
+  version="${TAG#v}"
+  rm -f "$RECORD.tmp"
+  echo "commit=$REF" >"$RECORD.tmp" || exit 1
+  for name in "EchoDiar-$version-"{x86_64,aarch64}.AppImage "echodiar_${version}_"{amd64,arm64}.deb SHA256SUMS-linux.txt; do
+    sum="$(shasum -a 256 <"$PACKAGES/$name")" && size="$(stat -f %z "$PACKAGES/$name")" || exit 1
+    echo "${sum%% *} $size $name" >>"$RECORD.tmp" || exit 1
+  done
+  mv -f "$RECORD.tmp" "$RECORD"
+)
+
 cmd_build() {
   local rc=0
   "$TOOLS/buildvm.sh" all package --ref "$REF" || rc=$?
+  if [ "$rc" = 0 ]; then
+    record_packages || { rc=1; echo "error: could not record the packages in $RECORD" >&2; }
+  fi
   printf '%s\n' "$rc" >"$STATUS.tmp"
   mv -f "$STATUS.tmp" "$STATUS"
 }
@@ -239,7 +260,7 @@ cmd_start() {
 
   mkdir -p "$DIR" "$OUT/logs"
   # A re-run: the status of an earlier build must not count for this one.
-  rm -f "$LEG" "$STATUS" "$STATUS.tmp"
+  rm -f "$LEG" "$STATUS" "$STATUS.tmp" "$RECORD"
   # Own process group (setpgrp, then exec keeps the pid), so that the whole build can be ended.
   perl -e 'setpgrp(0, 0); exec { $ARGV[0] } @ARGV or die "exec: $!\n"' "$SELF" _build "$TAG" "$SHA" \
     </dev/null >"$LOG" 2>&1 &
@@ -311,9 +332,12 @@ cmd_finish() {
   echo "==> Linux: waited $((SECONDS - start)) s for the build"
   rc="$(head -n 1 "$STATUS")"
   [ "$rc" = 0 ] || no_packages "the build failed (exit $rc, log: $LOG)"
+  grep -qxF "commit=$SHA" "$RECORD" 2>/dev/null || no_packages "$RECORD is not the record of $SHA"
+  # Here too, not only in the attach: packages that changed have to be built again.
+  "$TOOLS/release.sh" --check "$TAG" || no_packages "the files in $PACKAGES are not the ones that were built (see above)"
 
   if [ "$ATTACH" = true ]; then
-    # release.sh can't tell which commit the packages are from.
+    # Before release.sh, which also checks it: for the hint with the tag.
     git fetch -q --no-tags origin "refs/tags/$TAG" || attach_failed "cannot fetch the tag $TAG from origin"
     tagged="$(git rev-parse --verify 'FETCH_HEAD^{commit}')"
     [ "$tagged" = "$SHA" ] || no_packages "the tag is the commit $tagged, but they were built from $SHA" "$TAG"
@@ -339,7 +363,7 @@ cmd_abort() {
   if [ -f "$LEG" ]; then
     read_leg
     end_build
-    rm -f "$LEG" "$STATUS" "$STATUS.tmp"
+    rm -f "$LEG" "$STATUS" "$STATUS.tmp" "$RECORD"
   fi
   release_lock || exit 1
   echo "==> Linux: no build of $TAG runs, and it does not hold the Linux lock"
