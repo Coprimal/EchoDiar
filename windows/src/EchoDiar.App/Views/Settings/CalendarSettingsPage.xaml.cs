@@ -3,6 +3,7 @@ using CommunityToolkit.WinUI.Controls;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core.Calendar;
+using EchoDiar.Platform.SystemServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -53,8 +54,7 @@ public sealed partial class CalendarSettingsPage : UserControl
         SetUpStopAfterEnd();
 
         CalendarGrantAccessButton.Click += (_, _) => _model.RefreshCalendar();
-        CalendarPrivacyButton.Click += (_, _) =>
-            _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-calendar"));
+        CalendarPrivacyButton.Click += (_, _) => SystemSettingsLinks.OpenCalendarPrivacy();
         CalendarModeCombo.SelectionChanged += (_, _) =>
         {
             var index = CalendarModeCombo.SelectedIndex;

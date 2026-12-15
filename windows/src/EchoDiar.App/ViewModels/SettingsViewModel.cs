@@ -61,7 +61,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             {
                 if (await _launchAtLogin.RequestEnableAsync() == LaunchAtLoginState.DisabledByUser)
                 {
-                    _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:startupapps"));
+                    SystemSettingsLinks.OpenStartupApps();
                 }
             }
             else

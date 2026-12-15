@@ -4,6 +4,7 @@ using EchoDiar.App.ViewModels;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
+using EchoDiar.Platform.SystemServices;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
@@ -110,8 +111,7 @@ public sealed partial class OnboardingWindow : Window
         _micTimer.Tick += (_, _) => ShowMicLevel();
 
         CopyConsentButton.Click += (_, _) => CopyConsent();
-        OpenMicSettingsButton.Click += (_, _) =>
-            _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-microphone"));
+        OpenMicSettingsButton.Click += (_, _) => SystemSettingsLinks.OpenMicrophonePrivacy();
         AllowMicButton.Click += (_, _) => _ = AllowMicrophoneAsync();
         TestButton.Click += (_, _) => _ = RunTestAsync();
         TestAgainButton.Click += (_, _) => _ = RunTestAsync();

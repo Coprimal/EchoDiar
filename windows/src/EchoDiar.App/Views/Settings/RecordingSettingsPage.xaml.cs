@@ -7,6 +7,7 @@ using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
+using EchoDiar.Platform.SystemServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -179,8 +180,7 @@ public sealed partial class RecordingSettingsPage : UserControl
         DetectToggle.Toggled += (_, _) => Set(() => _settings.Update(s => s with { MeetingDetection = DetectToggle.IsOn }));
         EndPromptNotificationToggle.Toggled += (_, _) =>
             Set(() => _settings.Update(s => s with { EndPromptNotification = EndPromptNotificationToggle.IsOn }));
-        NotificationSettingsButton.Click += (_, _) =>
-            _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:notifications"));
+        NotificationSettingsButton.Click += (_, _) => SystemSettingsLinks.OpenNotifications();
         AutoTranscribeToggle.Toggled += (_, _) => Set(() => _settings.AutoTranscribe = AutoTranscribeToggle.IsOn);
         DiarizationToggle.Toggled += (_, _) => Set(() => _settings.Diarization = DiarizationToggle.IsOn);
         SpeakerCountCombo.SelectionChanged += (_, _) =>

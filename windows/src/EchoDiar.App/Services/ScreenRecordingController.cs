@@ -495,7 +495,12 @@ internal sealed class ScreenRecordingController
                 bubble.Show(source.Handle, source.Region);
                 break;
             case ScreenSourceKind.Window:
+#if HAS_UNO
+                // Linux: the window's monitor through the capture layer (no user32 MonitorFromWindow).
+                bubble.Show(GraphicsCapture.MonitorOfWindow(source.Handle));
+#else
                 bubble.Show(MonitorFromWindow(source.Handle, MonitorDefaultToNearest));
+#endif
                 break;
             default:
                 bubble.Show(source.Handle);

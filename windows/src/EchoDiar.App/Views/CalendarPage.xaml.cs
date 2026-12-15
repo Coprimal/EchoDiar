@@ -4,6 +4,7 @@ using System.Globalization;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core.Calendar;
+using EchoDiar.Platform.SystemServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -54,8 +55,7 @@ public sealed partial class CalendarPage : UserControl
         NewEventButton.Click += (_, _) => _ = OpenEditorAsync(null);
         CalendarSettingsButton.Click += (_, _) => _model.OpenSettings(SettingsSearch.Calendar);
         GrantAccessButton.Click += (_, _) => _model.RefreshCalendar();
-        PrivacySettingsButton.Click += (_, _) =>
-            _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-calendar"));
+        PrivacySettingsButton.Click += (_, _) => SystemSettingsLinks.OpenCalendarPrivacy();
         OpenGeneralButton.Click += (_, _) => _model.OpenSettings(SettingsSearch.General);
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TickInterval;

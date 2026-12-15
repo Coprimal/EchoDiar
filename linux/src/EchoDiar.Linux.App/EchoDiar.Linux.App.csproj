@@ -37,10 +37,7 @@
   <!-- Windows App files replaced on Linux: the replacement twins (same relative path here) and the Windows-only Debug
        probes (stubs in Debug/DebugProbeStubs.cs). -->
   <ItemGroup>
-    <LinuxReplaced Include="Services/WindowFrames.cs" />
-    <LinuxReplaced Include="Services/ScreenRecordingController.cs" />
     <LinuxReplaced Include="Views/OnboardingWindow.xaml.cs" />
-    <LinuxReplaced Include="ViewModels/AppViewModel.cs" />
     <LinuxReplaced Include="Views/VideoPaneView.xaml.cs" />
     <LinuxReplaced Include="Views/AudioImportCard.xaml.cs" />
     <LinuxReplaced Include="Debug/CaptureProbe.cs" />

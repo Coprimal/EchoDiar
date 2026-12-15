@@ -88,6 +88,26 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
 
     /// <summary><see cref="Environment.TickCount64"/> before which the drift is not corrected (a seek or correction landing).</summary>
     private long _settleUntil;
+#if HAS_UNO
+
+    /// <summary>
+    /// Linux: the extrapolated video time never runs more than this many seconds past Position's last step (spike 1.9:
+    /// one outlier of about 140 ms of samples otherwise).
+    /// </summary>
+    private const double VideoStepCap = 0.6;
+
+    /// <summary>
+    /// Linux: records each step of the video's Position, and each change of its state (a resume starts from where it is,
+    /// not from the step before the pause), in <see cref="_videoStep"/> and <see cref="_videoStepAt"/>.
+    /// </summary>
+    private TypedEventHandler<MediaPlaybackSession, object>? _videoStepped;
+
+    /// <summary>Linux: the video's Position at its last step, in seconds; NaN before the first one.</summary>
+    private double _videoStep = double.NaN;
+
+    /// <summary>Linux: the <see cref="Stopwatch.GetTimestamp"/> of <see cref="_videoStep"/>.</summary>
+    private long _videoStepAt;
+#endif
 
     public PlaybackController(DispatcherQueue dispatcher)
     {
@@ -399,6 +419,16 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
             _video = video;
             _videoEnded = (sender, _) => _dispatcher.TryEnqueue(() => VideoEnded(sender));
             video.MediaEnded += _videoEnded;
+#if HAS_UNO
+            // Both raised on the UI thread: Position with each libVLC time change and each seek.
+            _videoStepped = (session, _) =>
+            {
+                _videoStep = session.Position.TotalSeconds;
+                _videoStepAt = Stopwatch.GetTimestamp();
+            };
+            video.PlaybackSession.PositionChanged += _videoStepped;
+            video.PlaybackSession.PlaybackStateChanged += _videoStepped;
+#endif
             var seconds = video.PlaybackSession.NaturalDuration.TotalSeconds;
             _videoDuration = double.IsFinite(seconds) && seconds > 0 ? seconds : 0;
             if (_player is null)
@@ -449,6 +479,14 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
                 video.Pause();
                 if (_videoEnded is not null) video.MediaEnded -= _videoEnded;
             }
+#if HAS_UNO
+            // Linux: the pane's player outlives the pane (one player for the process), so these go in any case.
+            if (_videoStepped is not null)
+            {
+                video.PlaybackSession.PositionChanged -= _videoStepped;
+                video.PlaybackSession.PlaybackStateChanged -= _videoStepped;
+            }
+#endif
         }
         catch (Exception e)
         {
@@ -457,6 +495,10 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         _video = null;
         _videoEnded = null;
         _videoDuration = 0;
+#if HAS_UNO
+        _videoStepped = null;
+        _videoStep = double.NaN;
+#endif
         if (_pane is not null) _pane.ShowsGap = false;
     }
 
@@ -622,6 +664,9 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         try
         {
             var seconds = video.PlaybackSession.Position.TotalSeconds;
+#if HAS_UNO
+            seconds = Extrapolated(video, seconds);
+#endif
             return double.IsFinite(seconds) ? Math.Max(0, seconds) : null;
         }
         catch (Exception e)
@@ -631,6 +676,20 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
     }
 
+#if HAS_UNO
+    /// <summary>
+    /// Linux: Uno's Position moves in steps of 250–500 ms (libVLC's time changes), so about a third of the drift checks
+    /// would move the video for nothing (spike 1.9). While the video plays, the time since the last step is added to
+    /// <paramref name="seconds"/>, at most <see cref="VideoStepCap"/> and never past the video's end.
+    /// </summary>
+    private double Extrapolated(MediaPlayer video, double seconds)
+    {
+        if (seconds != _videoStep || video.PlaybackSession.PlaybackState != MediaPlaybackState.Playing) return seconds;
+        var time = seconds + Math.Min(Stopwatch.GetElapsedTime(_videoStepAt).TotalSeconds, VideoStepCap);
+        return _videoDuration > 0 ? Math.Min(time, _videoDuration) : time;
+    }
+
+#endif
     /// <summary>Moves the video to <paramref name="time"/> (kept inside it); nothing without a video.</summary>
     private void SetVideoPosition(double time)
     {

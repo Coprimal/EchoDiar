@@ -555,8 +555,28 @@ public sealed partial class AppViewModel : ObservableObject
 
     private const uint WaitObject0 = 0;
 
-    [DllImport("kernel32.dll")]
-    private static extern uint WaitForSingleObject(Microsoft.Win32.SafeHandles.SafeWaitHandle handle, uint milliseconds);
+    private const uint WaitTimeout = 0x102;
+
+    /// <summary>
+    /// Waits on a task's wait handle: kernel32's wait on Windows (no message pumping, so no reentrancy on the UI thread,
+    /// unlike <see cref="WaitHandle.WaitOne(int)"/> on an STA thread); elsewhere <see cref="WaitHandle.WaitOne(int)"/>,
+    /// which has no STA to pump. Either way <see cref="WaitObject0"/> once the handle is set, else
+    /// <see cref="WaitTimeout"/>, with no throw when the task faulted (unlike <see cref="Task.Wait()"/>).
+    /// </summary>
+    private static uint WaitForSingleObject(Microsoft.Win32.SafeHandles.SafeWaitHandle handle, uint milliseconds)
+    {
+        if (OperatingSystem.IsWindows()) return Kernel32WaitForSingleObject(handle, milliseconds);
+        return new BorrowedWaitHandle(handle).WaitOne((int)milliseconds) ? WaitObject0 : WaitTimeout;
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "WaitForSingleObject")]
+    private static extern uint Kernel32WaitForSingleObject(Microsoft.Win32.SafeHandles.SafeWaitHandle handle, uint milliseconds);
+
+    /// <summary>Waits on a handle another WaitHandle owns (the task's); never disposed, so the handle stays open.</summary>
+    private sealed class BorrowedWaitHandle : WaitHandle
+    {
+        public BorrowedWaitHandle(Microsoft.Win32.SafeHandles.SafeWaitHandle handle) => SafeWaitHandle = handle;
+    }
 
     /// <summary>Runs <paramref name="action"/> on the UI thread, unless the window closed before or meanwhile.</summary>
     private void Post(Action action)

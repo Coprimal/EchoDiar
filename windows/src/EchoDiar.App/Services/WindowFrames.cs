@@ -1,5 +1,8 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+#if HAS_UNO
+using EchoDiar.Platform.Windowing;
+#endif
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Windows.Graphics;
@@ -43,7 +46,16 @@ internal sealed partial class WindowFrames
     public void Place()
     {
         ApplyBounds();
+#if HAS_UNO
+        // Linux: Uno 7's MoveAndResize does nothing on X11, so Move and Resize; mapped where it is put, not where the
+        // window manager would place a new window.
+        var frame = SavedFrame() ?? CenteredFrame();
+        X11Windows.KeepPosition(Win32Interop.GetWindowFromWindowId(_window.Id));
+        _window.Move(new PointInt32(frame.X, frame.Y));
+        _window.Resize(new SizeInt32(frame.Width, frame.Height));
+#else
         _window.MoveAndResize(SavedFrame() ?? CenteredFrame());
+#endif
         // It may have moved to a display of another DPI.
         ApplyBounds();
     }
@@ -132,6 +144,13 @@ internal sealed partial class WindowFrames
 
     private static int Px(double dips, double scale) => (int)Math.Round(dips * scale);
 
+#if HAS_UNO
+    // LINUX-PERMANENT: X pixels per DIP, one scale for every monitor under XWayland (spike 1.3).
+    private double WindowScale() => X11Displays.Scale();
+
+    // LINUX-PERMANENT: as WindowScale.
+    private double DisplayScale(DisplayArea display) => WindowScale();
+#else
     private double WindowScale()
     {
         var dpi = GetDpiForWindow(Win32Interop.GetWindowFromWindowId(_window.Id));
@@ -151,4 +170,5 @@ internal sealed partial class WindowFrames
 
     [DllImport("shcore.dll")]
     private static extern int GetDpiForMonitor(nint monitor, int dpiType, out uint dpiX, out uint dpiY);
+#endif
 }
