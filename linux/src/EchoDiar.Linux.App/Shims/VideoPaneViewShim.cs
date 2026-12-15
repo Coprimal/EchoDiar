@@ -8,7 +8,10 @@
 // - Pause() pauses only (Uno's toggles, Shims/UnoMediaPlayer.cs), and each opened video plays for a moment, hidden,
 //   then pauses: opened paused (Uno's --start-paused), libVLC neither shows a paused seek's frame nor draws the picture
 //   again after a resize (white, Uno's window background) until it has played (6.4, measured in the build VM).
-// - A size change while paused also seeks to the same position, so the picture is drawn again at the new size.
+// - A size change while paused also seeks to the same position, so the picture is drawn again at the new size; so does
+//   showing libVLC's window again while paused: a paused libVLC draws a seek's frame once, and the one drawn while its
+//   window was hidden is not on it (after an open the controller's seek can come before the window is shown, or libVLC's
+//   first pictures are counted late; the pane stayed black, 16.4).
 // - A poster frame (extracted by ffmpeg, Platform's PosterFrames) covers the picture where libVLC draws none: before its
 //   first picture of the file (its window is white) and after a seek into a stretch without frames (a macOS recording
 //   has them; libVLC drops the frames before a seek's target). The pane's placeholder shows until the poster is there;
@@ -51,7 +54,10 @@ public sealed partial class VideoPaneView
     private static readonly TimeSpan KickInterval = TimeSpan.FromMilliseconds(30);
     private const int KickMaxTicks = 20;
 
-    /// <summary>How long after the last size change a paused picture is drawn again (a splitter drag sends many).</summary>
+    /// <summary>
+    /// How long after the last size change (a splitter drag sends many), or after libVLC's window is shown again, a paused
+    /// picture is drawn again.
+    /// </summary>
     private static readonly TimeSpan RedrawDelay = TimeSpan.FromMilliseconds(200);
 
     /// <summary>How long after the last seek the poster is extracted (a drag of the play head seeks many times).</summary>
@@ -79,7 +85,7 @@ public sealed partial class VideoPaneView
     /// <summary>Pauses the just-opened video once libVLC plays it (<see cref="Kick"/>).</summary>
     private readonly DispatcherQueueTimer _kickTimer;
 
-    /// <summary>Draws the paused picture again after a size change (<see cref="RedrawWhenPaused"/>).</summary>
+    /// <summary>Draws the paused picture again after a size change or a show (<see cref="RedrawWhenPaused"/>).</summary>
     private readonly DispatcherQueueTimer _redrawTimer;
 
     /// <summary>Extracts the poster <see cref="PosterDelay"/> after the last seek.</summary>
@@ -514,7 +520,10 @@ public sealed partial class VideoPaneView
         Ready?.Invoke();
     }
 
-    /// <summary>Draws the paused picture again <see cref="RedrawDelay"/> after the last size change.</summary>
+    /// <summary>
+    /// Draws the paused picture again <see cref="RedrawDelay"/> after the last size change or after libVLC's window is
+    /// shown again (<see cref="UpdateCover"/>).
+    /// </summary>
     private void RedrawWhenPaused()
     {
         if (!IsReady || _owner != this) return;
@@ -524,7 +533,8 @@ public sealed partial class VideoPaneView
 
     /// <summary>
     /// A paused video seeks to its own position: libVLC draws that frame again at the new size (after a resize while
-    /// paused the picture stayed white, Uno's window background, until it played again: 6.4).
+    /// paused the picture stayed white, Uno's window background, until it played again: 6.4), or after libVLC's window is
+    /// shown again (the frame drawn while it was hidden is lost: 16.4).
     /// </summary>
     private void Redraw()
     {
@@ -533,6 +543,7 @@ public sealed partial class VideoPaneView
         {
             var session = player.PlaybackSession;
             if (session.PlaybackState != MediaPlaybackState.Paused) return;
+            TracePoster($"drawn again at {session.Position.TotalSeconds:F3} s");
             session.Position = session.Position;
         }
         catch (Exception e)
@@ -764,9 +775,16 @@ public sealed partial class VideoPaneView
         var shows = IsReady && note is null;
         // Collapsed, not transparent: Uno's X11 host ignores a native element's opacity (its window stays on screen,
         // with its last frame after Close), and a XAML element over it does not always cover it (its airspace clip).
-        Picture.Visibility = !_pictureTemplated || (shows && _hasPicture && _posterAt is null)
+        var picture = !_pictureTemplated || (shows && _hasPicture && _posterAt is null)
             ? Visibility.Visible
             : Visibility.Collapsed;
+        if (picture == Visibility.Visible && Picture.Visibility == Visibility.Collapsed && IsReady)
+        {
+            // Shown again: what a paused libVLC drew while its window was hidden is not on it.
+            TracePoster("libVLC's window shown: drawn again if paused");
+            RedrawWhenPaused();
+        }
+        Picture.Visibility = picture;
         _poster.Visibility = shows && _posterAt is not null ? Visibility.Visible : Visibility.Collapsed;
         NoteText.Text = note ?? "";
         NoteText.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;

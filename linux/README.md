@@ -71,6 +71,7 @@ ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> setup
 ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> sync
 ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> gate
 ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> publish [--debug]
+ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64|all> package [--debug] [--version <x.y.z>]
 ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh amd64 smoke [<dir|.AppImage>]
 ```
 
@@ -82,9 +83,10 @@ ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh amd64 smoke [<dir|.AppImage>
   - `vlc/`: libVLC 3.0.16 from the VM's Ubuntu 22.04 packages, made by `scripts/bundle-vlc.py`: `vlc/lib` holds only `libvlc*` and the `libvlc.so` symlink Uno probes, `vlc/lib/vlc/plugins` the plugins EchoDiar plays with, `vlc/deps` their library closure, found through `$ORIGIN` RUNPATHs only. At start the app restarts itself once with `vlc/lib` first on `LD_LIBRARY_PATH` (Program.cs). Uno's Windows libVLC (`libvlc/`) is never in the folder.
 
   Prints the folder's path.
+- `package [--debug] [--version <x.y.z>]`: publishes with the version of `project.yml`, then makes and checks the AppImage and the .deb in `$OUT/release/v<x.y.z>/` (`all`: arm64, then amd64). `all` deletes both arches' old files first and writes `SHA256SUMS-linux.txt` over the four files once both succeed; a single arch keeps the other arch's files and deletes the checksums. With either option it is a test build, in `$OUT/release/test-<x.y.z>/`.
 - `smoke [<dir|.AppImage>]` (amd64 only): runs the app with `--smoke` under `dbus-run-session -- xvfb-run` (the Agent OS image has no systemd or session bus) and expects `smoke: main window shown`, then ends with `LINUX SMOKE OK amd64`. Without an argument it runs the VM's `/build/EchoDiar/publish/linux-x64` (publish amd64 first); a Mac folder or AppImage is copied in first (an AppImage runs with `APPIMAGE_EXTRACT_AND_RUN=1`, as there is no FUSE). Log: `$OUT/logs/smoke-amd64.log`.
 
-`OUT` is `/Volumes/Thi2TB/vmpal-build/EchoDiar` on the Mac (`incoming/`, `logs/`, `publish/`). Exit codes: `2` usage, `1` not ready, `75` lock held, `76` a Linux VM runs without a lock, `124` a VM command timed out. `ECHODIAR_GATE_TIMEOUT` sets the timeout of every VM command in seconds (default 1800).
+`OUT` is `/Volumes/Thi2TB/vmpal-build/EchoDiar` on the Mac (`incoming/`, `logs/`, `publish/`, `release/`). Exit codes: `2` usage, `1` not ready, `75` lock held, `76` a Linux VM runs without a lock, `124` a VM command timed out. `ECHODIAR_GATE_TIMEOUT` sets the timeout of every VM command in seconds (default 1800).
 
 **Copy-in, never a clone.** `sync` tars the script's own checkout on the Mac: the tracked and untracked-unignored files that exist, without `bin/`, `obj/`, `node_modules/` or dotenv files (`COPYFILE_DISABLE=1`, no xattrs). A `ship-*` session tars committed `HEAD` only (`git archive`). The tar goes in with `vmpal cp` to `/build/EchoDiar/incoming/` and is mirrored into `/build/EchoDiar/src` (`rsync -a --delete`). The build VMs have no shared folders.
 
@@ -100,7 +102,7 @@ Everything of this project inside each build VM lives in `/build/EchoDiar/`, own
   nuget/       NuGet package cache (NUGET_PACKAGES)
   artifacts/   build output of every dotnet call (--artifacts-path)
   home/        HOME and DOTNET_CLI_HOME of the build commands
-  cache/       XDG_CACHE_HOME (and dotnet-install.sh, the pinned ffmpeg tarball)
+  cache/       XDG_CACHE_HOME (and dotnet-install.sh, the pinned ffmpeg tarball and AppImage tools)
   publish/     publish output per RID, before the copy back to $OUT/publish/
   src/         the synced sources
   spikes/      spike code copied in from $OUT/spikes (never committed)

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dinh.thi.EchoDiar</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>EchoDiar</name>
+  <summary>Record any meeting, see who said what, and ask AI about it</summary>
+  <description>
+    <p>EchoDiar is a local-first meeting recorder: recordings, transcripts and chats stay on your computer. There is no account and no analytics.</p>
+    <ul>
+      <li>Record a meeting app or all system audio, plus your microphone, and the screen when you need it.</li>
+      <li>Transcribe on your computer, with speakers and live captions, or with a cloud provider of your choice.</li>
+      <li>Get AI summaries and chat with local or cloud models; answers cite timestamps you can click.</li>
+      <li>Keep your own notes and marked moments next to the transcript.</li>
+      <li>Let EchoDiar offer to record when a meeting starts, and stop when the call ends.</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">dinh.thi.EchoDiar.desktop</launchable>
+  <url type="homepage">https://echodiar.coprimal.dev</url>
+  <url type="bugtracker">https://github.com/Coprimal/EchoDiar/issues</url>
+  <url type="help">https://echodiar.coprimal.dev/docs.html</url>
+  <developer id="dev.coprimal">
+    <name>Coprimal</name>
+  </developer>
+  <content_rating type="oars-1.1" />
+  <!-- The packager may put <releases><release version="X.Y.Z" date="YYYY-MM-DD" /></releases> here. -->
+</component>

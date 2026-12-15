@@ -1,0 +1,12 @@
+#!/bin/sh
+# /usr/bin/echodiar of the .deb. /usr/lib/echodiar/vlc holds only the link libvlc.so to the distribution's libvlc.so.5:
+# Uno loads libVLC by the unversioned name, which Ubuntu ships only in libvlc-dev.
+# An inherited path keeps its entries, except empty ones: they mean the current directory.
+libraries=/usr/lib/echodiar/vlc
+set -f
+IFS=:
+for entry in ${LD_LIBRARY_PATH:-}; do
+  [ -z "$entry" ] || libraries="$libraries:$entry"
+done
+export LD_LIBRARY_PATH="$libraries"
+exec /usr/lib/echodiar/EchoDiar "$@"

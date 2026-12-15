@@ -6,6 +6,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using EchoDiar.App.Services;
 using EchoDiar.Platform.Interop;
@@ -133,6 +134,7 @@ namespace Microsoft.Windows.AppLifecycle
         {
             try
             {
+                KeepInheritedFilesFromRelaunch();
                 var info = new ProcessStartInfo(EchoDiar.App.DesktopRegistration.Executable()) { UseShellExecute = false };
                 info.ArgumentList.Add(WaitPidArgument);
                 info.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
@@ -150,6 +152,37 @@ namespace Microsoft.Windows.AppLifecycle
             Environment.Exit(0);
             return global::Windows.ApplicationModel.Core.AppRestartFailureReason.Other; // Not reached.
         }
+
+        /// <summary>
+        /// Marks every file this process inherited (above stderr) close-on-exec, so the relaunch does not inherit it. The
+        /// AppImage runtime hands the app the write end of its keep-alive pipe: the old runtime, its mount in /tmp and the
+        /// replaced AppImage file stayed until the relaunched app quit, one more after each update (16.4). .NET opens its
+        /// own files close-on-exec already. Best effort: a file it cannot mark stays inherited.
+        /// </summary>
+        private static void KeepInheritedFilesFromRelaunch()
+        {
+            try
+            {
+                foreach (var entry in Directory.EnumerateFileSystemEntries("/proc/self/fd"))
+                {
+                    if (!int.TryParse(Path.GetFileName(entry), NumberStyles.None, CultureInfo.InvariantCulture, out var fd)
+                        || fd <= 2) continue;
+                    var flags = fcntl(fd, GetFdFlags, 0);
+                    if (flags >= 0 && (flags & CloseOnExec) == 0) fcntl(fd, SetFdFlags, flags | CloseOnExec);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log($"could not mark inherited files: {e.Message}");
+            }
+        }
+
+        private const int GetFdFlags = 1; // F_GETFD
+        private const int SetFdFlags = 2; // F_SETFD
+        private const int CloseOnExec = 1; // FD_CLOEXEC
+
+        [DllImport("libc", SetLastError = true)]
+        private static extern int fcntl(int fd, int command, int argument);
 
         /// <summary>The activation that <paramref name="args"/> (a command line without the program) asks for.</summary>
         private static AppActivationArguments Parse(IReadOnlyList<string> args)
@@ -291,7 +324,8 @@ namespace EchoDiar.App
     /// writes <c>$XDG_DATA_HOME/applications/dinh.thi.EchoDiar.desktop</c> (<c>~/.local/share</c> when unset), marked
     /// <c>X-EchoDiar-Generated=true</c>, with <c>Exec</c> = the AppImage file or the running binary; rewritten when it
     /// changed, never over a user's own file without the mark; and, when written, makes it the <c>echodiar</c> scheme
-    /// handler (<c>xdg-mime default</c>).</item>
+    /// handler (<c>xdg-mime default</c>). The entry's icon goes into the user's hicolor theme beside it, and is deleted
+    /// with it.</item>
     /// <item>Rewrites a stale autostart entry (<see cref="LaunchAtLogin.RewriteIfStale"/>).</item>
     /// <item><c>org.freedesktop.host.portal.Registry.Register("dinh.thi.EchoDiar")</c> on the shared session connection,
     /// so the portals know an app started outside its launcher scope (an AppImage from a terminal or Files, autostart;
@@ -354,11 +388,13 @@ namespace EchoDiar.App
                 if (existing is not null && ours)
                 {
                     File.Delete(path);
+                    if (File.Exists(UserIconPath())) File.Delete(UserIconPath());
                     Log("deleted the user-level desktop entry: the .deb's is installed");
                 }
                 return;
             }
             if (!ours) return;
+            InstallIcon();
             var entry = Entry(Executable());
             if (existing == entry) return;
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -369,13 +405,36 @@ namespace EchoDiar.App
             SetSchemeHandler();
         }
 
+        /// <summary>Copies the app's 256 px icon to <see cref="UserIconPath"/>, when it is missing or different there.</summary>
+        private static void InstallIcon()
+        {
+            try
+            {
+                var icon = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "logo_square_256.png"));
+                var path = UserIconPath();
+                if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(icon)) return;
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, icon);
+                Log($"wrote {path}");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log($"could not install the icon: {e.Message}"); // the entry still works, with a generic icon
+            }
+        }
+
+        private static string UserEntryPath() => Path.Combine(UserDataHome(), "applications", AppId + ".desktop");
+
+        private static string UserIconPath() =>
+            Path.Combine(UserDataHome(), "icons", "hicolor", "256x256", "apps", AppId + ".png");
+
         /// <summary><c>$XDG_DATA_HOME</c> counts only when it is an absolute path (XDG Base Directory).</summary>
-        private static string UserEntryPath()
+        private static string UserDataHome()
         {
             var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
             if (string.IsNullOrEmpty(data) || !Path.IsPathRooted(data))
                 data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
-            return Path.Combine(data, "applications", AppId + ".desktop");
+            return data;
         }
 
         /// <summary>The program that starts the app: the AppImage file for an AppImage, else the running binary.</summary>
@@ -394,6 +453,7 @@ namespace EchoDiar.App
             Exec={LaunchAtLogin.QuoteExec(executable)} %u
             Icon={AppId}
             Terminal=false
+            StartupWMClass=EchoDiar
             Categories=AudioVideo;Audio;
             MimeType=x-scheme-handler/echodiar;
             {GeneratedMark}

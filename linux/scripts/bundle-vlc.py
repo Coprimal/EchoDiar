@@ -33,7 +33,7 @@ KEEP = {
 EXCLUDE = re.compile(
     r'^(ld-linux|libc\.|libm\.|libdl\.|libpthread\.|librt\.|libresolv\.|libutil\.|libanl\.|libnsl\.|libgcc_s\.'
     r'|libstdc\+\+\.|libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libdrm\.|libgbm|libvulkan|libX11\.so|libX11-xcb\.so'
-    r'|libxcb\.so|libwayland-client\.so|libasound\.|libpulse\.|libpulse-simple\.|libdbus-1\.|libsystemd\.|libudev\.'
+    r'|libxcb\.so|libwayland-|libasound\.|libpulse\.|libpulse-simple\.|libdbus-1\.|libsystemd\.|libudev\.'
     r'|libglib-2|libgobject-2|libgio-2|libgmodule-2|libgthread-2|libfontconfig\.|libfreetype\.|libz\.|libexpat\.'
     r'|libuuid\.|libselinux\.|libmount\.|libblkid\.|libpcre2-8\.|libffi\.)')
 
@@ -78,6 +78,9 @@ def main():
     os.symlink('libvlc.so.5', os.path.join(lib, 'libvlc.so'))
     shutil.copytree(os.path.join(system, 'vlc'), vlcpriv, symlinks=True, ignore=shutil.ignore_patterns('lua'))
     kept = trim(os.path.join(vlcpriv, 'plugins'))
+    # Without vlc-plugin-video-output the bundle still builds, and videos play with sound only.
+    if not os.path.exists(os.path.join(vlcpriv, 'plugins/video_output/libxcb_window_plugin.so')):
+        sys.exit('bundle-vlc: no X11 video output: install the packages with buildvm.sh <arch> setup')
 
     # The closure of everything kept, minus the desktop's own libraries.
     todo = [os.path.join(r, n) for r, _, fs in os.walk(lib) for n in fs

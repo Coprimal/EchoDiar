@@ -1,0 +1,16 @@
+Package: echodiar
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Coprimal <Coprimal@users.noreply.github.com>
+Installed-Size: @INSTALLED_SIZE@
+Section: sound
+Priority: optional
+Homepage: https://echodiar.coprimal.dev
+Depends: ca-certificates, ffmpeg, gstreamer1.0-pipewire, gstreamer1.0-plugins-base, libc6 (>= 2.35), libfontconfig1, libgcc-s1, libgl1, libglib2.0-0t64 | libglib2.0-0, libglib2.0-bin, libgomp1, libgstreamer-plugins-base1.0-0, libgstreamer1.0-0, libicu78 | libicu74 | libicu70, libpulse0, libsecret-1-0, libssl3t64 | libssl3, libstdc++6, libvlc5, libx11-6, libxext6, libxfixes3, libxi6, libxrandr2, libxres1, pipewire-pulse, vlc-plugin-base, vlc-plugin-video-output
+Recommends: gstreamer1.0-plugins-good, libecal-2.0-3 | libecal-2.0-1, xdg-desktop-portal-gnome, xdg-utils
+Description: Record any meeting, see who said what, and ask AI about it
+ EchoDiar records a meeting app or all system audio, plus your microphone,
+ and can record the screen too. It transcribes on your computer, tells the
+ speakers apart, and writes summaries and answers questions with local or
+ cloud AI models of your choice. Recordings, transcripts and chats stay on
+ your computer.

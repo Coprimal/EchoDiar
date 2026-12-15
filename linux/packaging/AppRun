@@ -1,0 +1,30 @@
+#!/bin/sh
+# Entry point of the EchoDiar AppImage: starts the app, or, with --mcp first, the bundled MCP helper (the command that
+# Settings > External access shows). The other arguments go through unchanged.
+#
+# Only LD_LIBRARY_PATH is set: the app finds its bundled ffmpeg next to itself, and libVLC its plugins from its own
+# place. With vlc/lib already on it the app skips a restart (Program.cs, UseBundledVlc), so the path is spelled as the
+# app sees its folder: links resolved. Never set or change APPDIR or APPIMAGE: the updater trusts the runtime's values.
+set -eu
+
+here="$(dirname "$(readlink -f "$0")")"
+app="$here/usr/lib/echodiar"
+
+if [ "${1:-}" = --mcp ]; then
+  shift
+  exec "$app/echodiar-mcp" "$@"
+fi
+
+# An inherited path keeps its entries, except empty ones (they mean the current directory) and the vlc/lib of the
+# AppImage that restarted into this one: its mount in /tmp is gone, and another user could create that folder again.
+libraries="$app/vlc/lib"
+set -f
+IFS=:
+for entry in ${LD_LIBRARY_PATH:-}; do
+  case "$entry" in
+    '' | */usr/lib/echodiar/vlc/lib) ;;
+    *) libraries="$libraries:$entry" ;;
+  esac
+done
+export LD_LIBRARY_PATH="$libraries"
+exec "$app/EchoDiar" "$@"

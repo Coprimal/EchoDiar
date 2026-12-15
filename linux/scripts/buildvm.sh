@@ -7,6 +7,12 @@
 #                                               the tests
 #   buildvm.sh <arm64|amd64> publish [--debug] sync, self-contained publish with the pinned ffmpeg and the libVLC
 #                                               bundle next to the app, copy back to $OUT/publish/<rid>
+#   buildvm.sh <arm64|amd64|all> package [--debug] [--version <x.y.z>]
+#                                               publish, then make the AppImage and the .deb of project.yml's version in
+#                                               $OUT/release/v<x.y.z>; with either option (test builds) in
+#                                               $OUT/release/test-<x.y.z>. all: deletes both arches' old files, then
+#                                               arm64, then amd64, then SHA256SUMS-linux.txt over the four files. One
+#                                               arch: the other arch's files stay, SHA256SUMS-linux.txt is deleted
 #   buildvm.sh amd64 smoke [<dir|.AppImage>]   run the app with --smoke under xvfb (amd64 only)
 #
 # VM ids come from the registry linux-vms.conf (ECHODIAR_LINUX_VMS_CONF overrides its path). The
@@ -31,7 +37,12 @@ APP_EXE=EchoDiar
 TEST_FILTER='Category!=Native&Category!=NativeLLM'
 # The static ffmpeg bundled next to the app (spikes/decisions.md 1.5): BtbN's 9.1 GPL build from a month-end
 # autobuild, which BtbN keeps for two years (daily builds only 14 days). Asset name and sha256 per arch below.
-FFMPEG_RELEASE=https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45
+FFMPEG_TAG=autobuild-2026-11-30-12-45
+FFMPEG_RELEASE=https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/$FFMPEG_TAG
+FFMPEG_COMMIT=b19b76de5528db185d0887a931957afbb16d3194 # the upstream commit in the asset's name
+# The AppImage tools, sha256 per arch below (the tags are releases, but GitHub does not lock their assets).
+APPIMAGETOOL_RELEASE=https://github.com/AppImage/appimagetool/releases/download/1.9.1
+APPIMAGE_RUNTIME_RELEASE=https://github.com/AppImage/type2-runtime/releases/download/20251108
 # Windows tests that fail on Linux, by FullyQualifiedName (baseline from spikes/decisions.md 1.0).
 KNOWN_LINUX_FAILURES=()
 # apt packages (phase 1 task 1.0 list, plus the libVLC packages spike 1.9 added).
@@ -47,6 +58,7 @@ DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1"
 
 usage() {
   echo "usage: ECHODIAR_SESSION=<session> buildvm.sh <arm64|amd64> <setup|sync|gate|publish [--debug]|smoke [<dir|.AppImage>]>" >&2
+  echo "       ECHODIAR_SESSION=<session> buildvm.sh <arm64|amd64|all> package [--debug] [--version <x.y.z>]" >&2
   exit 2
 }
 
@@ -92,21 +104,48 @@ case "$ARCH" in
     ROLE=build-arm64 RID=linux-arm64
     FFMPEG_ASSET=ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-9.1
     FFMPEG_SHA256=4d1269102e02fc809d6564c8c914b955e8210c7cda4a0ae6abaa8601a6388c0f
+    APPIMAGE_ARCH=aarch64
+    APPIMAGETOOL_SHA256=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+    APPIMAGE_RUNTIME_SHA256=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
     ;;
   amd64)
     ROLE=build-amd64 RID=linux-x64
     FFMPEG_ASSET=ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1
     FFMPEG_SHA256=1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173
+    APPIMAGE_ARCH=x86_64
+    APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+    APPIMAGE_RUNTIME_SHA256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+    ;;
+  all)
+    [[ $MODE == package ]] || usage
+    PACKAGE_ARGS=("$@")
     ;;
   *) usage ;;
 esac
 CONFIG=Release
 SMOKE_ARG=""
+VERSION=""
+RELEASE_PREFIX=v
 case "$MODE" in
   setup | sync | gate) [[ $# -eq 0 ]] || usage ;;
   publish)
     [[ $# -eq 0 || ($# -eq 1 && $1 == --debug) ]] || usage
     [[ $# -eq 1 ]] && CONFIG=Debug
+    ;;
+  package)
+    while [[ $# -gt 0 ]]; do
+      RELEASE_PREFIX=test-
+      case "$1" in
+        --debug) CONFIG=Debug ;;
+        --version)
+          [[ $# -ge 2 && -n $2 ]] || usage
+          VERSION="$2"
+          shift
+          ;;
+        *) usage ;;
+      esac
+      shift
+    done
     ;;
   smoke)
     [[ $ARCH == amd64 ]] || { echo "smoke runs only in the amd64 build VM" >&2; exit 2; }
@@ -126,6 +165,33 @@ TOP="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 if [[ $MODE == publish && ! -f $TOP/$APP_PROJECT ]]; then
   echo "publish: $APP_PROJECT not found in $TOP (the Linux head comes with task 2.3)" >&2
   exit 1
+fi
+if [[ $MODE == package ]]; then
+  if [[ -z $VERSION ]]; then
+    # The version macOS, Windows and Linux share, from the sources do_sync copies.
+    if [[ $SESSION == ship-* ]]; then PROJECT="$(git -C "$TOP" show HEAD:project.yml)"; else PROJECT="$(<"$TOP/project.yml")"; fi
+    VERSION="$(sed -n 's/^ *MARKETING_VERSION: *//p' <<<"$PROJECT" | head -n 1 | tr -d '"')"
+  fi
+  [[ $VERSION =~ ^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]] || { echo "package: \"$VERSION\" is not a version x.y.z" >&2; exit 2; }
+  RELEASE_DIR="$OUT/release/$RELEASE_PREFIX$VERSION"
+  if [[ $ARCH == all ]]; then
+    [[ -d $SSD ]] || not_ready "$SSD is not mounted"
+    # The lock first: the files may be those of another session's run.
+    "$VMLOCK" acquire "buildvm all package"
+    # Both arches' files before either build: a run that fails half-way leaves no file of an earlier one.
+    FILES=("EchoDiar-$VERSION-"{aarch64,x86_64}.AppImage "echodiar_${VERSION}_"{arm64,amd64}.deb)
+    mkdir -p "$RELEASE_DIR"
+    (cd "$RELEASE_DIR" && rm -f -- "${FILES[@]}" SHA256SUMS-linux.txt)
+    for ARCH in arm64 amd64; do
+      "${BASH_SOURCE[0]}" "$ARCH" package ${PACKAGE_ARGS[@]+"${PACKAGE_ARGS[@]}"}
+    done
+    SUMS="$(cd "$RELEASE_DIR" && shasum -a 256 -- "${FILES[@]}")"
+    tee "$RELEASE_DIR/SHA256SUMS-linux.txt" <<<"$SUMS"
+    echo "$RELEASE_DIR"
+    exit
+  fi
+  APPIMAGE="EchoDiar-$VERSION-$APPIMAGE_ARCH.AppImage"
+  DEB="echodiar_${VERSION}_$ARCH.deb"
 fi
 if [[ $MODE == gate ]]; then
   STRINGS_DIR=linux/src/EchoDiar.Linux.App/Strings
@@ -204,7 +270,7 @@ if dotnet --list-sdks 2>/dev/null | grep -q '^$DOTNET_SDK '; then
   echo 'dotnet: SDK $DOTNET_SDK already installed'
 else
   echo 'dotnet: installing SDK $DOTNET_SDK'
-  curl -fsSL https://dot.net/v1/dotnet-install.sh -o $ROOT/cache/dotnet-install.sh
+  curl --proto '=https' -fsSL https://dot.net/v1/dotnet-install.sh -o $ROOT/cache/dotnet-install.sh
   bash $ROOT/cache/dotnet-install.sh --version $DOTNET_SDK --install-dir $ROOT/dotnet --no-path
 fi
 dotnet --version"
@@ -237,19 +303,31 @@ dotnet test windows/tests/EchoDiar.Tests/EchoDiar.Tests.csproj --filter $(printf
   echo "LINUX GATE OK $ARCH"
 }
 
+# fetch_pinned <sha256> <url> <file>, run in the VM: downloads <file> once, and checks its sha256 on every use.
+fetch_pinned() {
+  if ! echo "$1  $3" | sha256sum --check --status 2>/dev/null; then
+    echo "downloading ${3##*/}"
+    curl --proto '=https' -fsSL -o "$3.part" "$2"
+    echo "$1  $3.part" | sha256sum --check --quiet
+    mv "$3.part" "$3"
+  fi
+}
+
+# clear_appimage_magic <file>, run in the VM: zeroes the "AI\x02" in an AppImage's ELF header. With them the amd64 VM
+# (Rosetta) can't run the file ("Exec format error"), probably because its binfmt entry expects zeros there.
+clear_appimage_magic() {
+  printf '\0\0\0' | dd of="$1" bs=1 seek=8 conv=notrunc status=none
+}
+
 # codecs_script: the VM script that puts the codecs next to the published app ($ROOT/publish/$RID): the pinned ffmpeg
 # (downloaded once into $ROOT/cache, checked against its sha256 on every use) and the libVLC bundle built from the
 # VM's packages by linux/scripts/bundle-vlc.py. The Windows libVLC (libvlc/) must not be there.
 codecs_script() {
   local dir="$ROOT/publish/$RID" tarball="$ROOT/cache/$FFMPEG_ASSET.tar.xz"
   cat <<EOF
-if ! echo '$FFMPEG_SHA256  $tarball' | sha256sum --check --status 2>/dev/null; then
-  echo 'ffmpeg: downloading $FFMPEG_ASSET'
-  curl -fsSL -o '$tarball.part' '$FFMPEG_RELEASE/$FFMPEG_ASSET.tar.xz'
-  echo '$FFMPEG_SHA256  $tarball.part' | sha256sum --check --quiet
-  mv '$tarball.part' '$tarball'
-fi
-tar -xJf '$tarball' -C $ROOT/cache '$FFMPEG_ASSET/bin/ffmpeg'
+$(declare -f fetch_pinned)
+fetch_pinned '$FFMPEG_SHA256' '$FFMPEG_RELEASE/$FFMPEG_ASSET.tar.xz' '$tarball'
+tar -xJf '$tarball' -C $ROOT/cache '$FFMPEG_ASSET/bin/ffmpeg' '$FFMPEG_ASSET/LICENSE.txt'
 install -m 755 '$ROOT/cache/$FFMPEG_ASSET/bin/ffmpeg' $dir/ffmpeg
 echo "ffmpeg: \$($dir/ffmpeg -hide_banner -version | head -n 1)"
 if [ -e $dir/libvlc ]; then echo 'publish: dropping the Windows libVLC (libvlc/)'; rm -rf $dir/libvlc; fi
@@ -258,20 +336,140 @@ echo "vlc: \$(du -sh $dir/vlc | cut -f1), \$(find $dir/vlc -name '*_plugin.so' |
 EOF
 }
 
-do_publish() {
-  do_sync
-  vm_build "$NOT_ROOT
+# publish_script [<dotnet argument>]: the VM script that publishes the app, with its codecs, into $ROOT/publish/$RID.
+publish_script() {
+  cat <<EOF
 mkdir -p $ROOT/publish/$RID
 find $ROOT/publish/$RID -mindepth 1 -delete
 cd $ROOT/src
 dotnet publish $APP_PROJECT -c $CONFIG -f $APP_TFM -r $RID --self-contained true \
-  --artifacts-path $ROOT/artifacts -o $ROOT/publish/$RID -nologo -v:minimal
+  --artifacts-path $ROOT/artifacts -o $ROOT/publish/$RID -nologo -v:minimal $*
 $(codecs_script)
+EOF
+}
+
+do_publish() {
+  do_sync
+  vm_build "$NOT_ROOT
+$(publish_script)
 tar -C $ROOT/publish -cf $ROOT/publish/$RID.tar $RID"
   vmpal cp "$VM:$ROOT/publish/$RID.tar" "$OUT/incoming/$RID.tar" >/dev/null
   rm -rf -- "${OUT:?}/publish/${RID:?}"
   tar -xf "$OUT/incoming/$RID.tar" -C "$OUT/publish"
   echo "$OUT/publish/$RID"
+}
+
+# Run in the VM: makes $APPIMAGE and $DEB in $ROOT/publish/package from the published app ($ROOT/publish/$RID).
+package_in_vm() {
+  local work="$ROOT/publish/package" src="$ROOT/src" id=dinh.thi.EchoDiar uuid=echodiar-helper@coprimal.dev
+  local tool="$ROOT/cache/appimagetool-${APPIMAGETOOL_RELEASE##*/}-$APPIMAGE_ARCH"
+  local runtime="$ROOT/cache/appimage-runtime-${APPIMAGE_RUNTIME_RELEASE##*/}-$APPIMAGE_ARCH"
+  local appdir="$work/AppDir" deb="$work/deb" app tree doc f list
+  app="$appdir/usr/lib/echodiar"
+  rm -rf "$work"
+  mkdir -p "$appdir/usr/lib" "$deb/usr/lib" "$deb/usr/bin" "$deb/usr/share/gnome-shell/extensions" "$deb/DEBIAN"
+
+  # The app reports its assembly version (Package.Current.Id.Version), so read it from the built files.
+  for f in EchoDiar.dll echodiar-mcp.dll; do
+    list="$(python3 -I -c 'import sys
+data, key = open(sys.argv[1], "rb").read(), "Assembly Version".encode("utf-16-le")
+at = data.rindex(key) + len(key)
+print(data[at:at + 60].decode("utf-16-le").strip("\0").split("\0")[0])' "$ROOT/publish/$RID/$f")"
+    echo "$f: version $list"
+    [[ $list == "$VERSION.0" ]] || { echo "package: $f is $list, not $VERSION.0" >&2; exit 1; }
+  done
+
+  # The app folder: Whisper.net and LLamaSharp load only runtimes/<this RID>; no symbols in a Release, as on Windows.
+  cp -a "$ROOT/publish/$RID" "$app"
+  find "$app/runtimes" -mindepth 1 -maxdepth 1 ! -name "$RID" -exec rm -r {} +
+  [[ $CONFIG == Debug ]] || find "$app" -name '*.pdb' -delete
+  cp -a "$app" "$deb/usr/lib/"
+  for tree in "$appdir" "$deb"; do
+    install -D "$src/linux/packaging/$id.desktop" "$tree/usr/share/applications/$id.desktop"
+    install -D "$src/linux/packaging/$id.metainfo.xml" "$tree/usr/share/metainfo/$id.metainfo.xml"
+    for f in 256 512; do
+      install -D "$src/assets/logo_square_$f.png" "$tree/usr/share/icons/hicolor/${f}x$f/apps/$id.png"
+    done
+    install -D "$src/LICENSE" "$tree/usr/share/doc/echodiar/copyright"
+  done
+
+  # The .deb: the distribution's ffmpeg and libVLC (Depends), the GNOME extension in the system's folder.
+  mv "$deb/usr/lib/echodiar/gnome-extension/$uuid" "$deb/usr/share/gnome-shell/extensions/"
+  rm -r "$deb/usr/lib/echodiar/"{ffmpeg,vlc,gnome-extension}
+  mkdir "$deb/usr/lib/echodiar/vlc"
+  ln -s "../../$(dpkg-architecture -qDEB_HOST_MULTIARCH)/libvlc.so.5" "$deb/usr/lib/echodiar/vlc/libvlc.so"
+  install "$src/linux/packaging/deb/echodiar" "$deb/usr/bin/echodiar"
+  ln -s ../lib/echodiar/echodiar-mcp "$deb/usr/bin/echodiar-mcp"
+  sed -e "s/@VERSION@/$VERSION/" -e "s/@ARCH@/$ARCH/" -e "s/@INSTALLED_SIZE@/$(du -sk "$deb/usr" | cut -f1)/" \
+    "$src/linux/packaging/deb/control.in" >"$deb/DEBIAN/control"
+
+  # The AppImage: the bundled GPL ffmpeg and Ubuntu's libVLC, with their licences and where their sources are.
+  install "$src/linux/packaging/AppRun" "$appdir/AppRun"
+  sed -i 's/^Exec=.*/Exec=AppRun %u/' "$appdir/usr/share/applications/$id.desktop"
+  cp "$appdir/usr/share/applications/$id.desktop" "$appdir/usr/share/icons/hicolor/256x256/apps/$id.png" "$appdir/"
+  doc="$appdir/usr/share/doc/echodiar"
+  install -D "$ROOT/cache/$FFMPEG_ASSET/LICENSE.txt" "$doc/ffmpeg/LICENSE.txt"
+  printf '%s\n' "usr/lib/echodiar/ffmpeg is an unmodified build of FFmpeg under the GNU GPL version 3 (LICENSE.txt)." \
+    "EchoDiar runs it as a separate program." \
+    "Binary: $FFMPEG_RELEASE/$FFMPEG_ASSET.tar.xz" \
+    "FFmpeg source: https://github.com/FFmpeg/FFmpeg/tree/$FFMPEG_COMMIT" \
+    "Build scripts, with the exact source of every library in it (x264 and others):" \
+    "https://github.com/FFmpeg-Builds/FFmpeg-Builds/tree/$FFMPEG_TAG" >"$doc/ffmpeg/SOURCE.txt"
+  find "$app/vlc" -name '*.so*' -type f -printf '*/%f\n' | sort -u | xargs dpkg -S | cut -d: -f1 | sort -u >"$work/vlc-packages"
+  while read -r f; do
+    install -D "/usr/share/doc/$f/copyright" "$doc/vlc/$f.copyright"
+  done <"$work/vlc-packages"
+  {
+    echo "usr/lib/echodiar/vlc holds files of these Ubuntu 22.04 packages; only their RUNPATH was changed. Their sources:"
+    # shellcheck disable=SC2016 # dpkg-query's fields
+    xargs dpkg-query -W -f '${Package} ${Version}: https://launchpad.net/ubuntu/+source/${source:Package}/${source:Version}\n' \
+      <"$work/vlc-packages"
+  } >"$doc/vlc/SOURCE.txt"
+  list="$(find "$appdir" -name 'libwayland*')"
+  [[ -z $list ]] || { echo "package: libwayland must come from the system: $list" >&2; exit 1; }
+
+  for tree in "$appdir" "$deb"; do
+    find "$tree" -type d -exec chmod 755 {} +
+    find "$tree" -type f -exec chmod 644 {} +
+    for f in AppRun usr/bin/echodiar usr/lib/echodiar/{EchoDiar,echodiar-mcp,createdump,ffmpeg}; do
+      [[ ! -e $tree/$f ]] || chmod 755 "$tree/$f"
+    done
+    desktop-file-validate "$tree/usr/share/applications/$id.desktop"
+    appstreamcli validate --no-net "$tree/usr/share/metainfo/$id.metainfo.xml"
+  done
+
+  cd "$work"
+  dpkg-deb --build --root-owner-group deb "$DEB"
+  dpkg-deb -I "$DEB"
+  list="$(dpkg-deb -c "$DEB")"
+  [[ "$(awk '{ print $2 }' <<<"$list" | sort -u)" == root/root ]] || { echo "package: $DEB has files not owned by root" >&2; exit 1; }
+  if grep '/ffmpeg$' <<<"$list"; then echo "package: $DEB has an ffmpeg" >&2; exit 1; fi
+
+  fetch_pinned "$APPIMAGETOOL_SHA256" "$APPIMAGETOOL_RELEASE/appimagetool-$APPIMAGE_ARCH.AppImage" "$tool"
+  fetch_pinned "$APPIMAGE_RUNTIME_SHA256" "$APPIMAGE_RUNTIME_RELEASE/runtime-$APPIMAGE_ARCH" "$runtime"
+  install "$tool" "$work/appimagetool"
+  clear_appimage_magic "$work/appimagetool"
+  # No FUSE in the VM. appstreamcli ran above: appimagetool looks only for *.appdata.xml.
+  ARCH="$APPIMAGE_ARCH" APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool --no-appstream --runtime-file "$runtime" AppDir "$APPIMAGE"
+}
+
+do_package() {
+  local f
+  # The other arch's files stay and may be from an older run, so one arch never leaves checksums: only "all" writes them.
+  mkdir -p "$RELEASE_DIR"
+  rm -f "$RELEASE_DIR/$APPIMAGE" "$RELEASE_DIR/$DEB" "$RELEASE_DIR/SHA256SUMS-linux.txt"
+  do_sync
+  vm_build "$NOT_ROOT
+$(publish_script "-p:EchoDiarVersion=$VERSION")"
+  vm_build "$NOT_ROOT
+$(declare -p ROOT RID ARCH CONFIG VERSION APPIMAGE DEB APPIMAGE_ARCH FFMPEG_TAG FFMPEG_RELEASE FFMPEG_ASSET FFMPEG_COMMIT \
+    APPIMAGETOOL_RELEASE APPIMAGETOOL_SHA256 APPIMAGE_RUNTIME_RELEASE APPIMAGE_RUNTIME_SHA256)
+$(declare -f fetch_pinned clear_appimage_magic package_in_vm)
+package_in_vm"
+  for f in "$APPIMAGE" "$DEB"; do
+    vmpal cp "$VM:$ROOT/publish/package/$f" "$RELEASE_DIR/$f" >/dev/null
+  done
+  echo "$RELEASE_DIR"
 }
 
 do_smoke() {
@@ -291,7 +489,9 @@ chown -R $BUILD_USER:$BUILD_USER $ROOT/publish/smoke"
     vm_root "mkdir -p $ROOT/publish/smoke
 find $ROOT/publish/smoke -mindepth 1 -delete"
     vmpal cp "$SMOKE_ARG" "$VM:$ROOT/publish/smoke/$name" >/dev/null
-    vm_root "chown -R $BUILD_USER:$BUILD_USER $ROOT/publish/smoke && chmod +x $(printf '%q' "$ROOT/publish/smoke/$name")"
+    vm_root "$(declare -f clear_appimage_magic)
+clear_appimage_magic $(printf '%q' "$ROOT/publish/smoke/$name")
+chown -R $BUILD_USER:$BUILD_USER $ROOT/publish/smoke && chmod +x $(printf '%q' "$ROOT/publish/smoke/$name")"
     dir="$ROOT/publish/smoke" app="./$name" extra="export APPIMAGE_EXTRACT_AND_RUN=1;"
   fi
   vm_build "$NOT_ROOT
@@ -309,5 +509,6 @@ case "$MODE" in
   sync) do_sync ;;
   gate) do_gate ;;
   publish) do_publish ;;
+  package) do_package ;;
   smoke) do_smoke ;;
 esac
