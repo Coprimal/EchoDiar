@@ -6,7 +6,7 @@
 //   and Dispose cancel it as they do a check. In a folder it can't write to, the update is a ManualDownload instead.
 // - .deb: a newer version sets UpdateAvailable and ManualDownload; the toolbar's dialog opens the release's page.
 // - None (a dev run, a publish folder): never checks.
-using System.Diagnostics;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Linux.Core.Update;
 using EchoDiar.Platform.SystemServices;
 using Microsoft.UI.Xaml;
@@ -68,10 +68,11 @@ internal sealed partial class Updater
         var result = await linux.CheckAsync(token);
         if (result is UpdateFeedRejected rejected)
         {
-            Debug.WriteLine($"EchoDiar: update feed refused: {rejected.Error}");
+            AppLog.Error("update", $"update feed refused: {rejected.Error}");
             return await ReportAsync(UpdateReportKind.CheckFailed, () => Loc.T("The update information could not be verified."));
         }
         var offer = result as UpdateFeedOffer;
+        if (offer is null) AppLog.Info("update", "update check: no update found");
         if (Source == UpdateSource.Deb)
         {
             Post(() =>
@@ -109,7 +110,7 @@ internal sealed partial class Updater
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            Debug.WriteLine($"EchoDiar: update download failed: {e.GetType().Name} 0x{e.HResult:X8}");
+            AppLog.Error("update", $"update download failed: {AppLog.Describe(e)} (0x{e.HResult:X8})");
             return await ReportAsync(UpdateReportKind.InstallFailed, () => AppImageUpdater.RunningAppImage is null
                 ? AppImageGone
                 : Loc.Format("The download failed: %@", Reason(e)));

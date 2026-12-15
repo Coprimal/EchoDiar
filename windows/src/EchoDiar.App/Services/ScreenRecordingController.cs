@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Screen;
 using EchoDiar.Core.Settings;
@@ -351,7 +352,7 @@ internal sealed class ScreenRecordingController
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not release the camera: {e}");
+                    AppLog.Warning("screen", $"could not release the camera: {AppLog.Describe(e)}");
                 }
             }, TaskScheduler.Default));
         }
@@ -373,7 +374,7 @@ internal sealed class ScreenRecordingController
         {
             // A Finish during the start took the recorder: nothing to say. Low disk at the start is a failed start, as on macOS.
             if (!ReferenceEquals(_recorder, recorder)) return;
-            Debug.WriteLine($"EchoDiar: could not start the screen recording: {e}");
+            AppLog.Error("screen", $"could not start the screen recording: {AppLog.Describe(e)}");
             End(EndReason.StartFailed);
             return;
         }
@@ -390,7 +391,7 @@ internal sealed class ScreenRecordingController
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not add the screen video to the session: {e}");
+                    AppLog.Error("screen", $"could not add the screen video to the session: {AppLog.Describe(e)}");
                 }
             });
         }
@@ -409,7 +410,7 @@ internal sealed class ScreenRecordingController
             if (!ReferenceEquals(_recorder, recorder) || generation != _generation) return;
             HideScreen();
             if (_paused) return;
-            Debug.WriteLine($"EchoDiar: could not turn the screen recording on: {e}");
+            AppLog.Error("screen", $"could not turn the screen recording on: {AppLog.Describe(e)}");
             Notice = NoticeText(EndReason.StartFailed, _skipsTranscription);
             Changed?.Invoke();
             return;
@@ -548,7 +549,7 @@ internal sealed class ScreenRecordingController
             }
             return;
         }
-        Log($"camera bubble: the camera did not open ({result.Status}) {result.Message}");
+        AppLog.Warning("screen", $"camera bubble: the camera did not open ({result.Status})");
         _showsCamera = false;
         CameraOff();
         if (result.Status != CameraOpenStatus.AccessDenied) return;
@@ -568,7 +569,7 @@ internal sealed class ScreenRecordingController
     private void OnBlurFailed(CameraSource camera, string message)
     {
         if (!_cameraOn || !_cameraBlur || !ReferenceEquals(_camera, camera) || _bubble is not { } bubble) return;
-        Log($"camera bubble: no background blur: {message}");
+        AppLog.Warning("screen", "camera bubble: no background blur");
         ClearCameraPicture(camera, bubble);
         Notice = BlurNotice;
         Changed?.Invoke();
@@ -597,7 +598,7 @@ internal sealed class ScreenRecordingController
     {
         // A failure of a camera stopped before (its session is gone) and opened again meanwhile changes nothing.
         if (!_cameraOn || !ReferenceEquals(_camera, camera) || camera.IsRunning) return;
-        Log($"camera bubble: the camera stopped: {message}");
+        AppLog.Warning("screen", "camera bubble: the camera stopped");
         _showsCamera = false;
         CameraOff();
     }
@@ -690,7 +691,7 @@ internal sealed class ScreenRecordingController
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not finish the screen video: {e}");
+            AppLog.Error("screen", $"could not finish the screen video: {AppLog.Describe(e)}");
         }
     }
 
@@ -708,7 +709,7 @@ internal sealed class ScreenRecordingController
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not turn the screen recording off: {e}");
+            AppLog.Error("screen", $"could not turn the screen recording off: {AppLog.Describe(e)}");
         }
     }
 

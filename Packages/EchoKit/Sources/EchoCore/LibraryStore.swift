@@ -171,7 +171,7 @@ public actor LibraryStore {
                 }
                 done.append(deletion)
             } catch {
-                NSLog("EchoDiar: auto-delete failed for \(deletion.conversationID): \(error)")
+                AppLog.error("library", "auto-delete failed for \(deletion.conversationID): \(AppLog.describe(error))")
             }
         }
         return done

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using EchoDiar.AI;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 using EchoDiar.Transcribe;
@@ -316,7 +317,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: the AI job of {id} failed: {e.GetType().Name}");
+            AppLog.Error("ai", $"the AI job of {id} failed: {AppLog.Describe(e)}");
             // A conversation being deleted: its job was cancelled before the app's token, which its stream reports.
             if (!_closing && !_deletingConversationIds.Contains(id)) AIError = new AIErrorInfo(id, e.Message);
         }
@@ -373,13 +374,13 @@ public sealed partial class AppViewModel
         catch (ModelStoreException e) when (e.Kind == ModelStoreError.ChecksumMismatch)
         {
             // The install was deleted (InstallRemoved refreshes its row to Download).
-            Debug.WriteLine($"EchoDiar: {provider.Id} failed its integrity check");
+            AppLog.Error("models", $"{provider.Id} failed its integrity check");
             if (!_closing) AIError = new AIErrorInfo(id, Loc.Format("%@ failed its integrity check. Download it again.", provider.Name));
             return null;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            Debug.WriteLine($"EchoDiar: could not make the client of {provider.Id}: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not make the client of {provider.Id}: {AppLog.Describe(e)}");
             if (!_closing) AIError = new AIErrorInfo(id, Loc.Format("%@: %@", provider.Name, ProvidersViewModel.ShortMessage(e)));
             return null;
         }
@@ -597,7 +598,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not change the chats of {id}: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not change the chats of {id}: {AppLog.Describe(e)}");
             if (!_closing) AIError = new AIErrorInfo(id, e.Message);
         }
         if (_closing) return;
@@ -647,7 +648,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: no title for chat {entry.Id}: {e.GetType().Name}");
+            AppLog.Warning("ai", $"no title for chat {entry.Id}: {AppLog.Describe(e)}");
             return;
         }
         if (titled && !_closing) ChatHistoryChanges++;
@@ -683,7 +684,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not title conversation {id}: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not title conversation {id}: {AppLog.Describe(e)}");
             return;
         }
         if (title.Length == 0 || _closing || _deletingConversationIds.Contains(id) || IsCustomTitled(id)) return;

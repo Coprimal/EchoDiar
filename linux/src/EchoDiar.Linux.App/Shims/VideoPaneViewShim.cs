@@ -26,6 +26,7 @@
 // - No CommandManager, no StorageFile, no HEVC check (not implemented in Uno; libVLC decodes HEVC in software).
 using System.Diagnostics;
 using EchoDiar.App.Services;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Linux.Core.Media;
 using EchoDiar.Platform.Screen;
 using Microsoft.UI.Dispatching;
@@ -299,7 +300,7 @@ public sealed partial class VideoPaneView
         catch (Exception e)
         {
             if (generation != _generation) return;
-            Debug.WriteLine($"EchoDiar: could not open the video {path}: {e}");
+            AppLog.Error("playback", $"could not open the {Path.GetExtension(path)} video: {AppLog.Describe(e)}");
             _failed = true;
             _spinnerTimer.Stop();
             UpdateCover();
@@ -344,7 +345,7 @@ public sealed partial class VideoPaneView
         catch (Exception e)
         {
             _openWaiting = null;
-            OnFailed($"{e.GetType().Name} {e.Message}");
+            OnFailed(AppLog.Describe(e));
         }
     }
 
@@ -399,7 +400,7 @@ public sealed partial class VideoPaneView
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not stop the video: {e}");
+            AppLog.Warning("playback", $"could not stop the video: {AppLog.Describe(e)}");
         }
         Picture.SetMediaPlayer(null);
     }
@@ -469,7 +470,7 @@ public sealed partial class VideoPaneView
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not start the opened video: {e}");
+            AppLog.Error("playback", $"could not start the opened video: {AppLog.Describe(e)}");
             FinishOpen();
             return;
         }
@@ -496,7 +497,7 @@ public sealed partial class VideoPaneView
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not pause the opened video: {e}");
+            AppLog.Warning("playback", $"could not pause the opened video: {AppLog.Describe(e)}");
         }
         FinishOpen();
     }
@@ -548,7 +549,7 @@ public sealed partial class VideoPaneView
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not draw the paused video again: {e}");
+            AppLog.Warning("playback", $"could not draw the paused video again: {AppLog.Describe(e)}");
         }
     }
 
@@ -563,7 +564,7 @@ public sealed partial class VideoPaneView
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not reopen the video after its end: {e}");
+            AppLog.Warning("playback", $"could not reopen the video after its end: {AppLog.Describe(e)}");
         }
     }
 
@@ -571,7 +572,7 @@ public sealed partial class VideoPaneView
     private void OnFailed(string reason)
     {
         if (Environment.TickCount64 - _endedAt < EndFailureMilliseconds) return;
-        Debug.WriteLine($"EchoDiar: the video {_path} failed: {reason}");
+        AppLog.Error("playback", $"the {Path.GetExtension(_path)} video failed: {reason}");
         _spinnerTimer.Stop();
         StopKick();
         _watchTimer.Stop();
@@ -631,7 +632,7 @@ public sealed partial class VideoPaneView
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not extract the poster of {path} at {position}: {e}");
+            AppLog.Warning("playback", $"could not extract a poster at {position}: {AppLog.Describe(e)}");
             image = null;
         }
         if (generation != _generation || cancel.IsCancellationRequested || !_posterGate.Wants(ticket)) return;
@@ -654,7 +655,7 @@ public sealed partial class VideoPaneView
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not show the poster of {path} at {position}: {e}");
+            AppLog.Warning("playback", $"could not show the poster at {position}: {AppLog.Describe(e)}");
         }
         finally
         {
@@ -696,7 +697,7 @@ public sealed partial class VideoPaneView
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not look at the video player: {e}");
+            AppLog.Debug("playback", $"could not look at the video player: {AppLog.Describe(e)}");
         }
     }
 

@@ -1,6 +1,10 @@
 using System.Diagnostics;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.SystemServices;
+#if HAS_UNO
+using EchoDiar.Core.Audio;
+#endif
 
 namespace EchoDiar.App.ViewModels;
 
@@ -76,7 +80,7 @@ public sealed partial class AppViewModel
         catch (Exception e)
         {
             // The app runs on without global shortcuts.
-            Debug.WriteLine($"EchoDiar: could not set up the global shortcuts: {e}");
+            AppLog.Error("app", $"could not set up the global shortcuts: {AppLog.Describe(e)}");
             return;
         }
         SyncHotKeys();
@@ -91,7 +95,7 @@ public sealed partial class AppViewModel
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not unregister the global shortcuts: {e}");
+            AppLog.Warning("app", $"could not unregister the global shortcuts: {AppLog.Describe(e)}");
         }
         _hotKeys = null;
     }
@@ -162,14 +166,12 @@ public sealed partial class AppViewModel
     }
 
 #if HAS_UNO
-    /// <summary>After the keys went up, for the last of them (GNOME reports the shortcut's end, not each key's).</summary>
-    private static readonly TimeSpan RecordKeysSettle = TimeSpan.FromMilliseconds(150);
-
-    /// <summary>Goes on without a release the portal never reported.</summary>
-    private static readonly TimeSpan RecordKeysWait = TimeSpan.FromSeconds(5);
+    /// <summary>The last resort, should the release never be reported (key repeats put it off for as long as they come).</summary>
+    private static readonly TimeSpan RecordKeysMaxWait = TimeSpan.FromMinutes(1);
 
     private bool _recordKeysDown;
     private Action? _whenRecordKeysUp;
+    private RecordingEngine.Snapshot? _endWaitingForKeys;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _recordKeysTimer;
 
     /// <summary>
@@ -177,12 +179,22 @@ public sealed partial class AppViewModel
     /// up. A window that gets it while they are held leaves XWayland with a key it believes pressed for good (GNOME keeps
     /// the release), repeated into that window: "r" in a text field, and the in-app Ctrl+R once Alt is up (QA 18.2). So the
     /// recording starts at once, and the main window comes forward on the release; the screen picker, which takes the
-    /// focus itself, opens on the release.
+    /// focus itself, opens on the release. A stop stops the audio at once, and the windows follow on the release
+    /// (<see cref="ApplySnapshotKeysUp"/>).
     /// </summary>
     private void OnRecordHotKeyPressed()
     {
         _recordKeysDown = true;
-        Views.InAppKeyShield.Arm((global::Windows.System.VirtualKey)Settings.GlobalHotKeyWindows.VirtualKey);
+        ShieldRecordKey();
+        if (_recordKeysTimer is null)
+        {
+            _recordKeysTimer = _dispatcher.CreateTimer();
+            _recordKeysTimer.Interval = RecordKeysMaxWait;
+            _recordKeysTimer.IsRepeating = false;
+            _recordKeysTimer.Tick += (_, _) => RecordKeysUp();
+        }
+        _recordKeysTimer.Stop();
+        _recordKeysTimer.Start();
         Post(() =>
         {
             if (IsRecording || IsStarting)
@@ -210,30 +222,49 @@ public sealed partial class AppViewModel
 
     private void OnHotKeyReleased(int id)
     {
-        if (id != RecordHotKeyId) return;
-        _recordKeysDown = false;
-        if (_whenRecordKeysUp is { } action) WhenRecordKeysUp(action);
+        if (id == RecordHotKeyId) RecordKeysUp();
     }
+
+    /// <summary>The main window's in-app shortcuts ignore the record shortcut's key until it was quiet.</summary>
+    private void ShieldRecordKey() =>
+        Views.InAppKeyShield.Arm((global::Windows.System.VirtualKey)Settings.GlobalHotKeyWindows.VirtualKey);
 
     /// <summary>Runs <paramref name="action"/> once the record shortcut's keys are up; the last one asked for only.</summary>
     private void WhenRecordKeysUp(Action action)
     {
-        _whenRecordKeysUp = action;
-        if (_recordKeysTimer is null)
-        {
-            _recordKeysTimer = _dispatcher.CreateTimer();
-            _recordKeysTimer.IsRepeating = false;
-            _recordKeysTimer.Tick += (_, _) =>
-            {
-                _recordKeysDown = false;
-                var run = _whenRecordKeysUp;
-                _whenRecordKeysUp = null;
-                if (!_closing) run?.Invoke();
-            };
-        }
-        _recordKeysTimer.Stop();
-        _recordKeysTimer.Interval = _recordKeysDown ? RecordKeysWait : RecordKeysSettle;
-        _recordKeysTimer.Start();
+        if (_recordKeysDown) _whenRecordKeysUp = action;
+        else action();
+    }
+
+    /// <summary>
+    /// Linux: the recording ended. While the record shortcut's keys are down, what follows in the windows (the pill goes,
+    /// the page and the tray icon change) waits for them: after a stop from the desktop GNOME focused the main window
+    /// before the release, though nothing here asks for it (QA 18.2). The audio is stopped already, and no other snapshot
+    /// can follow: a start needs this one applied first.
+    /// </summary>
+    private void ApplySnapshotKeysUp(RecordingEngine.Snapshot snapshot)
+    {
+        if (_recordKeysDown && snapshot.State == RecordingEngine.State.Idle) _endWaitingForKeys = snapshot;
+        else ApplySnapshot(snapshot);
+    }
+
+    /// <summary>
+    /// The record shortcut's keys are up (or the last resort's time is): does what waited for them. The shield starts
+    /// again now, as the window may take the focus long after the press: without Alt, or at the last resort, the letter
+    /// can still be down.
+    /// </summary>
+    private void RecordKeysUp()
+    {
+        _recordKeysTimer?.Stop();
+        _recordKeysDown = false;
+        var ended = _endWaitingForKeys;
+        var action = _whenRecordKeysUp;
+        _endWaitingForKeys = null;
+        _whenRecordKeysUp = null;
+        if (_closing || (ended is null && action is null)) return;
+        ShieldRecordKey();
+        if (ended is not null) ApplySnapshot(ended);
+        action?.Invoke();
     }
 
     /// <summary>

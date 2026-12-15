@@ -1,4 +1,5 @@
 using EchoDiar.App.ViewModels;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Notes;
 using Microsoft.UI.Input;
 using Microsoft.UI.Text;
@@ -645,7 +646,7 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         }
         catch (Exception exception)
         {
-            System.Diagnostics.Debug.WriteLine($"EchoDiar: could not paste into the notes: {exception.GetType().Name}");
+            AppLog.Warning("library", $"could not paste into the notes: {exception.GetType().Name}");
         }
     }
 
@@ -681,7 +682,7 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         }
         catch (Exception exception)
         {
-            System.Diagnostics.Debug.WriteLine($"EchoDiar: could not drop into the notes: {exception.GetType().Name}");
+            AppLog.Warning("library", $"could not drop into the notes: {exception.GetType().Name}");
         }
         finally
         {
@@ -913,7 +914,7 @@ public sealed partial class NotesMarkdownEditor : RichEditBox
         }
         catch (Exception e)
         {
-            System.Diagnostics.Debug.WriteLine($"EchoDiar: could not open a link: {e.GetType().Name}");
+            AppLog.Warning("library", $"could not open a link: {e.GetType().Name}");
         }
     }
 

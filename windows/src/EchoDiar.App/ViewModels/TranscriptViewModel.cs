@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EchoDiar.AI;
 using EchoDiar.AI.Cloud;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 
@@ -253,7 +254,7 @@ public sealed partial class TranscriptViewModel : ObservableObject
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            Debug.WriteLine($"EchoDiar: could not save the speaker name in {folder}: {e}");
+            AppLog.Error("library", $"could not save the speaker name in \"{folder}\": {AppLog.Describe(e)}");
             return;
         }
         if (_model.IsClosing) return;
@@ -345,7 +346,7 @@ public sealed partial class TranscriptViewModel : ObservableObject
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"EchoDiar: could not read the transcripts in {folder}: {e}");
+            AppLog.Error("library", $"could not read the transcripts in \"{folder}\": {AppLog.Describe(e)}");
             versions = [];
         }
         if (generation != _loadGeneration || !_attached || _model.IsClosing) return;

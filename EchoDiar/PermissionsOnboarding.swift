@@ -176,7 +176,7 @@ final class SystemAudioTest {
         do {
             try player.run()
         } catch {
-            NSLog("EchoDiar: could not play the test sound: \(error)")
+            AppLog.error("app", "could not play the test sound: \(AppLog.describe(error))")
         }
     }
 }

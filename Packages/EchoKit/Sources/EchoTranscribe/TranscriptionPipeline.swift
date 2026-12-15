@@ -360,8 +360,10 @@ public actor TranscriptionPipeline {
                             // A cancelled upload throws URLError, not CancellationError.
                             if Task.isCancelled { throw error }
                             // Error kind only: a provider message can carry the request or response body.
-                            NSLog("EchoDiar: cloud diarization (%@) failed: %@",
-                                  cloudDiarizer.name, String(reflecting: type(of: error)))
+                            AppLog.warning(
+                                "transcribe",
+                                "cloud diarization (\(cloudDiarizer.engineID)) failed: "
+                                    + String(reflecting: type(of: error)))
                         }
                         if turns.isEmpty { notes.append(Transcript.cloudDiarizationFailedNote) }
                     }
@@ -424,7 +426,7 @@ public actor TranscriptionPipeline {
             return try CallNames.load(from: folder).clusterNames(segments: segments, speakerNames: [:])
         } catch {
             // Error kind only: a decoding error can quote the file, and the file holds names.
-            NSLog("EchoDiar: %@ unreadable: %@", CallNames.fileName, String(reflecting: type(of: error)))
+            AppLog.warning("transcribe", "\(CallNames.fileName) unreadable: \(String(reflecting: type(of: error)))")
             return [:]
         }
     }

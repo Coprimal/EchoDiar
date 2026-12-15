@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using EchoDiar.App.ViewModels;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -238,7 +239,7 @@ public sealed partial class CatchUpCard : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not copy the catch-up: {e.GetType().Name}");
+            AppLog.Warning("ai", $"could not copy the catch-up: {e.GetType().Name}");
             return;
         }
         ShowCopied(true);

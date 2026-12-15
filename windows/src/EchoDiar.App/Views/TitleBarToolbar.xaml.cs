@@ -4,6 +4,7 @@ using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.SystemServices;
@@ -198,7 +199,7 @@ public sealed partial class TitleBarToolbar : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not show the audio file picker: {e.GetType().Name} 0x{e.HResult:X8}");
+            AppLog.Warning("import", $"could not show the audio file picker: {e.GetType().Name} 0x{e.HResult:X8}");
             return;
         }
         if (_model is null || files.Count == 0) return;
@@ -720,7 +721,7 @@ public sealed partial class TitleBarToolbar : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not reveal {conversation.Folder}: {e}");
+            AppLog.Error("library", $"could not reveal \"{conversation.Folder}\": {AppLog.Describe(e)}");
         }
     }
 
@@ -892,7 +893,7 @@ public sealed partial class TitleBarToolbar : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not show a dialog: {e}");
+            AppLog.Warning("app", $"could not show a dialog: {AppLog.Describe(e)}");
             result = ContentDialogResult.None;
         }
         finally

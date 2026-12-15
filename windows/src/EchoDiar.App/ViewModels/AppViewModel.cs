@@ -7,6 +7,7 @@ using EchoDiar.App.Services;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Calendar;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -387,7 +388,12 @@ public sealed partial class AppViewModel : ObservableObject
             });
         };
         _services.Pipeline.Progress += progress => Post(() => ApplyProgress(progress));
+#if HAS_UNO
+        // Linux: the end of a recording waits for the record shortcut's keys (OnRecordHotKeyPressed).
+        _services.Engine.SnapshotChanged += snapshot => Post(() => ApplySnapshotKeysUp(snapshot));
+#else
         _services.Engine.SnapshotChanged += snapshot => Post(() => ApplySnapshot(snapshot));
+#endif
         // An install that failed its check was deleted: its rows show Download again.
         _services.Models.InstallRemoved += removed => Post(() => _ = RefreshInstalledModelsAsync());
         FollowRouteChanges();
@@ -438,7 +444,7 @@ public sealed partial class AppViewModel : ObservableObject
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not verify model {entry.Id}: {e.GetType().Name}");
+                    AppLog.Error("models", $"could not verify model {entry.Id}: {AppLog.Describe(e)}");
                 }
             }
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -453,6 +459,12 @@ public sealed partial class AppViewModel : ObservableObject
             StartupTrace.Write("end settings load");
             return settings;
         });
+        // Before anything else can log them (recovery, a later failure in StartAsync): the provider URLs, hosts, names and
+        // header values join the redactor (ApplySettings replaces them on edits); then the launch header, one line per
+        // field (AppLog writes it only once App configured it).
+        Redactor.Shared.SetProviderLiterals(DiagnosticReport.ProviderLiterals(Settings));
+        var header = DiagnosticReport.SystemInfoText(SystemInfoCollector.Collect(Settings, _services.Paths.Root));
+        foreach (var line in header.Split('\n')) AppLog.Info("app", line);
         // Before any launch-time automatic path (library indexing, retried transcriptions) reads the providers; saved
         // through the usual delayed write (macOS migratingProviderAvailability().migratingAISettings()).
         ApplySettings(Settings.MigratingProviderAvailability().MigratingAISettings());
@@ -526,7 +538,7 @@ public sealed partial class AppViewModel : ObservableObject
             }
             catch (AggregateException e)
             {
-                Debug.WriteLine($"EchoDiar: could not finish the screen video on quit: {e}");
+                AppLog.Error("screen", $"could not finish the screen video on quit: {AppLog.Describe(e)}");
             }
             videoEnded?.Wait(); // Never faults; at once when already finished.
         });
@@ -534,21 +546,21 @@ public sealed partial class AppViewModel : ObservableObject
         var notesHandle = ((IAsyncResult)notesWrite).AsyncWaitHandle.SafeWaitHandle;
         if (WaitForSingleObject(notesHandle, NotesShutdownWaitMilliseconds) != WaitObject0)
         {
-            Debug.WriteLine("EchoDiar: the notes were not saved in time on quit.");
+            AppLog.Error("library", "the notes were not saved in time on quit.");
         }
         var handle = ((IAsyncResult)Task.WhenAll(stop, settingsWrite)).AsyncWaitHandle.SafeWaitHandle;
         if (WaitForSingleObject(handle, ShutdownWaitMilliseconds) != WaitObject0)
         {
-            Debug.WriteLine("EchoDiar: the recording did not stop in time on quit.");
+            AppLog.Error("recording", "the recording did not stop in time on quit.");
             return false;
         }
-        if (stop.Exception is { } error) Debug.WriteLine($"EchoDiar: could not stop recording on quit: {error}");
+        if (stop.Exception is { } error) AppLog.Error("recording", $"could not stop recording on quit: {AppLog.Describe(error)}");
         // The engine no longer calls the transcribers; one still decoding only delays the exit, within the same 10 s.
         var left = (uint)Math.Max(0, ShutdownWaitMilliseconds - waited.ElapsedMilliseconds);
         var transcribersHandle = ((IAsyncResult)transcribers).AsyncWaitHandle.SafeWaitHandle;
         if (WaitForSingleObject(transcribersHandle, left) != WaitObject0)
         {
-            Debug.WriteLine("EchoDiar: the live transcriber did not stop in time on quit.");
+            AppLog.Warning("transcribe", "the live transcriber did not stop in time on quit.");
         }
         return true;
     }
@@ -656,14 +668,14 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: launch failed, {url} ignored: {e.GetType().Name}");
+            AppLog.Error("app", $"launch failed, {UrlLog.Route(url)} ignored: {AppLog.Describe(e)}");
             UrlLog.Write(App.DataRoot, $"launch failed, {UrlLog.Route(url)} ignored: {e.GetType().Name}");
             return;
         }
         if (_closing) return;
         if (!Settings.UrlRecordingCommandsEnabled)
         {
-            Debug.WriteLine($"EchoDiar: URL recording commands are off, {url} ignored");
+            AppLog.Info("app", $"URL recording commands are off, {UrlLog.Route(url)} ignored");
             UrlLog.Write(App.DataRoot, $"recording commands are off, {UrlLog.Route(url)} ignored");
             return;
         }
@@ -683,7 +695,7 @@ public sealed partial class AppViewModel : ObservableObject
     {
         if (Conversations.All(c => c.Id != id))
         {
-            Debug.WriteLine($"EchoDiar: no conversation {id} for the URL");
+            AppLog.Warning("app", $"no conversation {id} for the URL");
             UrlLog.Write(App.DataRoot, $"no conversation {id} ({Conversations.Count} listed)");
             return;
         }
@@ -814,7 +826,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not delete conversation {id}: {e}");
+            AppLog.Error("library", $"could not delete conversation {id}: {AppLog.Describe(e)}");
         }
         finally
         {
@@ -832,7 +844,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not delete the audio of conversation {id}: {e}");
+            AppLog.Error("library", $"could not delete the audio of conversation {id}: {AppLog.Describe(e)}");
         }
     }
 
@@ -850,7 +862,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not delete the video of conversation {id}: {e}");
+            AppLog.Error("library", $"could not delete the video of conversation {id}: {AppLog.Describe(e)}");
         }
     }
 
@@ -948,6 +960,8 @@ public sealed partial class AppViewModel : ObservableObject
                 FlushNotes(_activeFolder);
             }
             if (screen is { } source) _screen.Start(source, _activeFolder, Settings, skipsTranscription);
+            AppLog.Info("recording", $"recording started (mic on, system audio {(systemAudio ? "on" : "off")}, "
+                + $"screen {(screen is not null ? "on" : "off")})");
             _ = LoadLiveChatAsync(_activeFolder);
             _pollTimer.Start();
             BeginEndWatch(target);
@@ -957,7 +971,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not start recording: {e}");
+            AppLog.Error("recording", $"could not start recording: {AppLog.Describe(e)}");
             CancelRecordingTranscriber();
             RecordingSkipsTranscription = false;
             RecordingSourceName = null;
@@ -1103,7 +1117,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not resume recording: {e}");
+            AppLog.Error("recording", $"could not resume recording: {AppLog.Describe(e)}");
             RecordingError = $"{Loc.T("The recording could not resume.")} ({e.Message})";
         }
     }
@@ -1111,6 +1125,7 @@ public sealed partial class AppViewModel : ObservableObject
     /// <summary>Stops the recording after the title edits still waiting for their delay; the end snapshot runs the steps after it.</summary>
     public Task StopRecordingAsync()
     {
+        if (IsRecording) AppLog.Info("recording", $"recording stopped ({LogSeconds(RecordingSnapshot.Elapsed)} s)");
         FlushRecordingTitle();
         var titleWrite = _titleWrite;
         var video = _screen.Recorder;
@@ -1182,7 +1197,7 @@ public sealed partial class AppViewModel : ObservableObject
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not save the recording title: {e}");
+                AppLog.Error("recording", $"could not save the recording title: {AppLog.Describe(e)}");
             }
         }, TaskScheduler.Default);
     }
@@ -1199,7 +1214,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not list audio apps: {e}");
+            AppLog.Warning("recording", $"could not list audio apps: {AppLog.Describe(e)}");
         }
     }
 
@@ -1324,7 +1339,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not finish {folder}: {e}");
+            AppLog.Error("recording", $"could not finish \"{folder}\": {AppLog.Describe(e)}");
         }
     }
 
@@ -1494,7 +1509,7 @@ public sealed partial class AppViewModel : ObservableObject
         catch (Exception e)
         {
             // Permissions, a cloud file not downloaded, a sharing violation...: never a fault, which would stop the queue.
-            Debug.WriteLine($"EchoDiar: could not read the notes of {Path.GetFileName(folder)}: {e.GetType().Name}");
+            AppLog.Error("library", $"could not read the notes of {Path.GetFileName(folder)}: {AppLog.Describe(e)}");
             return null;
         }
     }
@@ -1507,7 +1522,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not save the notes of {Path.GetFileName(folder)}: {e.GetType().Name}");
+            AppLog.Error("library", $"could not save the notes of {Path.GetFileName(folder)}: {AppLog.Describe(e)}");
         }
     }
 
@@ -1623,10 +1638,20 @@ public sealed partial class AppViewModel : ObservableObject
     {
         var id = job.ConversationID;
         var succeeded = false;
+        // Ids only: a custom provider is `custom (<kind>)`, never its name or URL; the folder name stays out too.
+        var engineLabel = cloud.Asr is { } asrConfig ? DiagnosticReport.ProviderLabel(asrConfig.Id, Settings) : "on-device";
+        var model = cloud.Asr is { } modelConfig ? cloud.AsrModel ?? CloudTranscription.Model(modelConfig) : job.EngineID;
+        var modelLabel = string.IsNullOrEmpty(model) ? "default" : model;
+        var knownDuration = Conversations.FirstOrDefault(c => c.Id == id)?.Duration;
+        var submitted = Stopwatch.GetTimestamp();
         try
         {
-            await Task.Run(() =>
+            var transcript = await Task.Run(() =>
             {
+                // Off the UI thread: a folder not listed yet has its duration read from disk.
+                var audioDuration = knownDuration ?? AudioDuration(job.Folder);
+                AppLog.Info("transcribe", $"transcription started (engine {engineLabel}, model {modelLabel}, audio "
+                    + $"{(audioDuration is { } seconds ? LogSeconds(seconds) + " s" : "unknown")})");
                 var asr = cloud.Asr is { } config ? _services.MakeCloudEngine(config, cloud.AsrModel) : null;
                 var diarizer = cloud.Diarizer is { } diarizerConfig
                     ? _services.MakeCloudEngine(diarizerConfig, CloudTranscription.DiarizationModel(diarizerConfig))
@@ -1634,21 +1659,27 @@ public sealed partial class AppViewModel : ObservableObject
                 return _services.Pipeline.TranscribeAsync(job, asr, diarizer, cancellationToken);
             });
             succeeded = true;
+            var segments = await Task.Run(() => SegmentCount(transcript));
+            AppLog.Info("transcribe", $"transcription finished ({LogSeconds(Stopwatch.GetElapsedTime(submitted).TotalSeconds)} s, "
+                + $"{segments?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"} segments)");
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested || _stopping.Contains(id))
         {
             // Stopped: the pipeline's Cancelled event carries it to the screens.
-            Debug.WriteLine($"EchoDiar: transcription cancelled for {job.Folder}");
+            AppLog.Info("transcribe", $"transcription cancelled ({LogSeconds(Stopwatch.GetElapsedTime(submitted).TotalSeconds)} s)");
         }
         catch (TranscriptionException e) when (e.Kind == TranscriptionErrorKind.Cloud)
         {
-            // The kind only ("HTTP 400", "invalid API key"): the reason can quote the provider's error body.
-            Debug.WriteLine($"EchoDiar: cloud transcription failed for {job.Folder}: {e.Detail.Split(':').Take(2).LastOrDefault()?.Trim()}");
+            // The kind only ("HTTP 400", "invalid API key"): the reason can quote the provider's error body, and the
+            // detail names the provider (`Describe` would show a custom provider's display name).
+            AppLog.Error("transcribe", $"transcription failed ({LogSeconds(Stopwatch.GetElapsedTime(submitted).TotalSeconds)} s, "
+                + $"engine {engineLabel}): {CloudFailureKind(e.Detail, cloud.Asr?.DisplayName, cloud.Diarizer?.DisplayName)}");
         }
         catch (Exception e)
         {
             // The pipeline's Failed or NeedsModel event carries it to the screens.
-            Debug.WriteLine($"EchoDiar: transcription failed for {job.Folder}: {e}");
+            AppLog.Error("transcribe", $"transcription failed ({LogSeconds(Stopwatch.GetElapsedTime(submitted).TotalSeconds)} s, "
+                + $"engine {engineLabel}): {AppLog.Describe(e)}");
         }
         // A Stop that lands after the transcript was written keeps the audio.
         if (succeeded && !_closing && !cancellationToken.IsCancellationRequested && !_stopping.Contains(id)
@@ -1662,7 +1693,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not reload {job.Folder}: {e}");
+            AppLog.Error("library", $"could not reload \"{job.Folder}\": {AppLog.Describe(e)}");
         }
         // Before the mark is cleared below: a stopped job's caller must not trash its audio either.
         var stopped = cancellationToken.IsCancellationRequested || _stopping.Contains(id);
@@ -1678,6 +1709,54 @@ public sealed partial class AppViewModel : ObservableObject
             }
         }
         return succeeded && !stopped;
+    }
+
+    /// <summary>Seconds with one decimal and <c>.</c> whatever the culture, for the log lines (macOS <c>%.1f</c>).</summary>
+    private static string LogSeconds(double seconds) =>
+        seconds.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>The recorded seconds from the folder's <c>conversation.json</c>; null when it cannot be read.</summary>
+    private static double? AudioDuration(string folder)
+    {
+        try
+        {
+            return Conversation.Read(folder).Duration;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The segments of the transcript at <paramref name="transcriptPath"/>; null when it cannot be read.</summary>
+    private static int? SegmentCount(string transcriptPath)
+    {
+        try
+        {
+            return Path.GetDirectoryName(transcriptPath) is { } folder ? Transcript.Read(folder).Segments.Count : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The kind of a cloud failure (<c>HTTP 400</c>, <c>invalid API key</c>) from its <c>"&lt;provider&gt;: &lt;reason&gt;"</c>
+    /// detail: the provider's display name (one of <paramref name="names"/>) is cut off, then the reason up to its first
+    /// <c>:</c>, which may quote the provider's error body. A detail without one of the names gives no text of it.
+    /// </summary>
+    private static string CloudFailureKind(string detail, params string?[] names)
+    {
+        // The longest first: one name may start with the other.
+        foreach (var name in names.OrderByDescending(n => n?.Length ?? 0))
+        {
+            if (string.IsNullOrEmpty(name) || !detail.StartsWith(name + ": ", StringComparison.Ordinal)) continue;
+            var reason = detail[(name.Length + 2)..];
+            var colon = reason.IndexOf(':', StringComparison.Ordinal);
+            return (colon < 0 ? reason : reason[..colon]).Trim();
+        }
+        return "cloud error";
     }
 
     /// <summary>The default ASR model from the settings when it is installed and handles <paramref name="language"/>; else null.</summary>
@@ -1731,7 +1810,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not reload {id}: {e}");
+            AppLog.Error("library", $"could not reload {id}: {AppLog.Describe(e)}");
         }
     }
 
@@ -1786,7 +1865,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: model download failed for {entry.Id}: {e}");
+            AppLog.Error("models", $"model download failed for {entry.Id}: {AppLog.Describe(e)}");
             DownloadErrors = With(DownloadErrors, entry.Id, e.Message);
         }
         finally
@@ -1812,7 +1891,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"EchoDiar: could not read the installed models: {e}");
+            AppLog.Error("models", $"could not read the installed models: {AppLog.Describe(e)}");
         }
     }
 

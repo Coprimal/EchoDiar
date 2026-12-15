@@ -1,7 +1,6 @@
 import EchoAudio
 import EchoCore
 import Foundation
-import os
 import UniformTypeIdentifiers
 
 /// An audio file being imported (`AppModel.importAudio`): a card above the library's until the library lists its
@@ -139,7 +138,7 @@ extension AppModel {
             guard !(error is CancellationError), let index = audioImports.firstIndex(where: { $0.id == id }) else {
                 return
             }
-            Self.importLog.error("Could not import an audio file: \(String(describing: error), privacy: .private)")
+            AppLog.error("import", "could not import an audio file: \(AppLog.describe(error))")
             audioImports[index].state = .failed(Self.importFailureMessage(error))
         }
     }
@@ -147,11 +146,9 @@ extension AppModel {
     /// An imported card whose conversation the library did not list: failed, so it can be removed. Not once adopted.
     private func failUnlistedImport(_ id: UUID) {
         guard let index = audioImports.firstIndex(where: { $0.id == id }), audioImports[index].isImported else { return }
-        Self.importLog.error("An imported audio file's conversation is not listed")
+        AppLog.error("import", "an imported audio file's conversation is not listed")
         audioImports[index].state = .failed(String(localized: "The audio could not be imported."))
     }
-
-    private static let importLog = Logger(subsystem: "dinh.thi.EchoDiar", category: "Import")
 
     /// `AudioImporterError` has no description of its own: the two a user can act on are told apart; any other error
     /// (a file system one too, whose text may hold paths) shares one.

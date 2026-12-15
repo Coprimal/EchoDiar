@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using EchoDiar.App.Services;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Platform.Screen;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -170,7 +171,7 @@ public sealed partial class VideoPaneView : UserControl
         catch (Exception e)
         {
             if (generation != _generation) return;
-            Debug.WriteLine($"EchoDiar: could not open the video {path}: {e}");
+            AppLog.Error("playback", $"could not read the {Path.GetExtension(path)} video: {AppLog.Describe(e)}");
             _failed = true;
             _spinnerTimer.Stop();
             UpdateCover();
@@ -228,7 +229,7 @@ public sealed partial class VideoPaneView : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the codec of {file.Path}: {e}");
+            AppLog.Warning("playback", $"could not read the codec of the {Path.GetExtension(file.Path)} video: {AppLog.Describe(e)}");
             return false;
         }
     }
@@ -246,7 +247,7 @@ public sealed partial class VideoPaneView : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not look for an HEVC decoder: {e}");
+            AppLog.Warning("playback", $"could not look for an HEVC decoder: {AppLog.Describe(e)}");
             return true;
         }
     }
@@ -265,7 +266,7 @@ public sealed partial class VideoPaneView : UserControl
     private void OnFailed(int generation, string reason)
     {
         if (generation != _generation) return;
-        Debug.WriteLine($"EchoDiar: the video {_path} failed: {reason}");
+        AppLog.Error("playback", $"the {Path.GetExtension(_path)} video failed: {reason}");
         _spinnerTimer.Stop();
         var wasReady = IsReady;
         IsReady = false;
@@ -304,7 +305,7 @@ public sealed partial class VideoPaneView : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not detach the video: {e}");
+            AppLog.Warning("playback", $"could not detach the video: {AppLog.Describe(e)}");
         }
         finally
         {

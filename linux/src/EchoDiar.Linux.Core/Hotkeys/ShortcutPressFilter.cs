@@ -5,13 +5,18 @@ namespace EchoDiar.Linux.Core.Hotkeys;
 /// <c>Activated</c> again for each key repeat while the keys are held (QA 18.2: holding Ctrl+Alt+R 2.5 s started 13
 /// recordings). An <c>Activated</c> counts only when the shortcut is not held (no <c>Deactivated</c> since its last
 /// <c>Activated</c>), it does not follow a <c>Deactivated</c> at once (a repeat sent as a release and a press), and the
-/// last counted press is <see cref="MinPressGap"/> old. A shortcut whose <c>Deactivated</c> never comes counts as released
-/// <see cref="HeldExpiry"/> after its last <c>Activated</c>. Times in milliseconds of one monotonic clock. Not thread-safe.
+/// last counted press is <see cref="MinPressGap"/> old. A shortcut whose <c>Deactivated</c> never comes (GNOME sends none
+/// when Alt goes up before the letter) counts as released <see cref="HeldWait"/> after its last <c>Activated</c>.
+/// <see cref="ReleaseWait"/> tells when the keys of a press are up, either way. Times in milliseconds of one monotonic
+/// clock. Not thread-safe.
 /// </summary>
 public sealed class ShortcutPressFilter
 {
-    /// <summary>Longer than a key repeat's delay (GNOME's default is 500 ms) and interval.</summary>
-    public const long HeldExpiry = 1000;
+    /// <summary><see cref="HeldWait"/> until the user's keyboard settings are read: longer than any repeat delay GNOME offers.</summary>
+    public const long HeldExpiry = KeyRepeat.UnknownWait;
+
+    /// <summary>After a <c>Deactivated</c>, for the last of the keys: GNOME reports the shortcut's end, not each key's.</summary>
+    public const long ReleaseSettle = 150;
 
     /// <summary>A <c>Deactivated</c> this close before an <c>Activated</c> is a key repeat, not a release.</summary>
     public const long RepeatPairGap = 40;
@@ -23,16 +28,19 @@ public sealed class ShortcutPressFilter
 
     private readonly Dictionary<string, State> _states = new(StringComparer.Ordinal);
 
+    /// <summary>No <c>Activated</c> for this long: a held shortcut was released (<see cref="KeyRepeat.ReleaseWait"/>).</summary>
+    public long HeldWait { get; set; } = HeldExpiry;
+
     /// <summary>The portal's <c>Activated</c> for <paramref name="shortcut"/> at <paramref name="now"/>: whether it is a press.</summary>
     public bool Activated(string shortcut, long now)
     {
         var state = StateOf(shortcut);
-        var press = !(state.Held && now - state.LastActivated < HeldExpiry)
+        var press = !(state.Held && now - state.LastActivated < HeldWait)
             && !(!state.Held && now - state.LastDeactivated < RepeatPairGap)
             && now - state.LastPress >= MinPressGap;
         state.Held = true;
         state.LastActivated = now;
-        if (press) state.LastPress = now;
+        if (press) (state.LastPress, state.ReleaseDue) = (now, true);
         return press;
     }
 
@@ -44,6 +52,20 @@ public sealed class ShortcutPressFilter
         state.LastDeactivated = now;
     }
 
+    /// <summary>
+    /// When the keys of <paramref name="shortcut"/>'s last press are up: 0 = they are (told once per press), more = ask
+    /// again after that time, null = nothing to wait for. Key repeats put it off without a limit.
+    /// </summary>
+    public long? ReleaseWait(string shortcut, long now)
+    {
+        var state = StateOf(shortcut);
+        if (!state.ReleaseDue) return null;
+        var wait = state.Held ? state.LastActivated + HeldWait - now : state.LastDeactivated + ReleaseSettle - now;
+        if (wait > 0) return wait;
+        (state.Held, state.ReleaseDue) = (false, false);
+        return 0;
+    }
+
     private State StateOf(string shortcut)
     {
         if (!_states.TryGetValue(shortcut, out var state)) _states[shortcut] = state = new State();
@@ -53,6 +75,7 @@ public sealed class ShortcutPressFilter
     private sealed class State
     {
         public bool Held;
+        public bool ReleaseDue;
         public long LastActivated = Never;
         public long LastDeactivated = Never;
         public long LastPress = Never;

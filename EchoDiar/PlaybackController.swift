@@ -135,7 +135,7 @@ final class PlaybackController {
         do {
             try engine.start()
         } catch {
-            NSLog("EchoDiar: could not start playback: \(error)")
+            AppLog.error("playback", "could not start playback: \(AppLog.describe(error))")
             return
         }
         if let videoPlayer {
@@ -234,7 +234,8 @@ final class PlaybackController {
                 MainActor.assumeIsolated { self?.reopen() }
             }
         } catch {
-            NSLog("EchoDiar: could not open \(url.lastPathComponent) for playback: \(error)")
+            AppLog.error(
+                "playback", "could not open the .\(url.pathExtension) file for playback: \(AppLog.describe(error))")
         }
     }
 
@@ -297,7 +298,8 @@ final class PlaybackController {
             do {
                 seconds = try await asset.load(.duration).seconds
             } catch {
-                NSLog("EchoDiar: could not open \(url.lastPathComponent) for playback: \(error)")
+                AppLog.error(
+                    "playback", "could not open the .\(url.pathExtension) file for playback: \(AppLog.describe(error))")
                 return
             }
             guard let self, !Task.isCancelled, self.videoPlayer === videoPlayer, seconds.isFinite else { return }

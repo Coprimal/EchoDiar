@@ -50,7 +50,8 @@ internal static unsafe class Eds
         string Text, DateTimeOffset? Start, DateTimeOffset? End, string? Rid, bool RidFromStart, string StartText,
         string? StartTzid, string? Uid);
 
-    /// <summary>A failed EDS call: the GError's domain, code and message (EDS text, no event content).</summary>
+    /// <summary>A failed EDS call: the GError's domain and code; in DEBUG builds also its text. The message goes to app.log,
+    /// which users attach to public issues, and a backend's text can name a server or an account.</summary>
     public sealed class EdsException(string message, bool notFound) : Exception(message)
     {
         /// <summary>The object (or the occurrence) is not in the calendar.</summary>
@@ -164,11 +165,17 @@ internal static unsafe class Eds
         // GError { GQuark domain; gint code; gchar *message; }
         var domain = *(uint*)error;
         var code = *(int*)((byte*)error + 4);
+#if DEBUG
         var message = Marshal.PtrToStringUTF8(*(nint*)((byte*)error + 8));
+#endif
         var domainName = Borrowed(g_quark_to_string(domain));
         g_error_free(error);
         var notFound = domain == e_cal_client_error_quark() && code == ObjectNotFound;
+#if DEBUG
         return new EdsException($"{what} failed: {domainName} {code}: {message}", notFound);
+#else
+        return new EdsException($"{what} failed: {domainName} {code}", notFound);
+#endif
     }
 
     /// <summary>Calls <paramref name="each"/> with every enabled source that has <paramref name="extension"/>, then

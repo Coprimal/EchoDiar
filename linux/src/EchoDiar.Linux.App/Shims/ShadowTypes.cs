@@ -119,6 +119,15 @@ namespace Windows.System
 
         public static global::Windows.Foundation.IAsyncOperation<bool> LaunchFolderPathAsync(string path) => Open(path);
 
+        /// <summary>The folder with the first of <see cref="FolderLauncherOptions.ItemsToSelect"/> selected, as
+        /// ShellFiles.Reveal shows it (true at once; its failures are only logged).</summary>
+        public static global::Windows.Foundation.IAsyncOperation<bool> LaunchFolderPathAsync(string path, FolderLauncherOptions options)
+        {
+            if (options.ItemsToSelect.Count == 0) return Open(path);
+            global::EchoDiar.Platform.SystemServices.ShellFiles.Reveal(options.ItemsToSelect[0].Path);
+            return Task.FromResult(true).AsAsyncOperation();
+        }
+
         private static global::Windows.Foundation.IAsyncOperation<bool> Open(string target) => Task.Run(() =>
         {
             if (target.Length == 0 || target.StartsWith('-')) return false;
@@ -132,6 +141,12 @@ namespace Windows.System
                 return false; // No xdg-open (a build VM without a desktop).
             }
         }).AsAsyncOperation();
+    }
+
+    /// <summary>The options of <see cref="Launcher.LaunchFolderPathAsync(string, FolderLauncherOptions)"/> (Uno's throws).</summary>
+    public sealed class FolderLauncherOptions
+    {
+        public IList<global::Windows.Storage.IStorageItem> ItemsToSelect { get; } = [];
     }
 }
 

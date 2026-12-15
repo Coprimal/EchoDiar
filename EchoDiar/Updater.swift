@@ -1,6 +1,5 @@
 import AppKit
 import Observation
-import os
 import EchoCore
 import Sparkle
 
@@ -22,6 +21,8 @@ final class Updater: NSObject {
     /// session is busy and `checkForUpdates` would do nothing.
     private(set) var availableUpdateVersion: String? { didSet { onAvailableUpdateChange?() } }
     var updateAvailable: Bool { availableUpdateVersion != nil }
+    /// Sparkle's `lastUpdateCheckDate`, which `@Observable` does not see, for Settings › About.
+    private(set) var lastCheck: Date?
     /// Called when `availableUpdateVersion` is set. Set by the menu bar item; without it Sparkle shows its own dialog.
     @ObservationIgnored var onAvailableUpdateChange: (() -> Void)?
 
@@ -52,12 +53,12 @@ final class Updater: NSObject {
         let key = (Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard Data(base64Encoded: key)?.count == 32 else {
-            Logger(subsystem: "dinh.thi.EchoDiar", category: "Updater")
-                .notice("Updater off: SUPublicEDKey is not a base64 32-byte EdDSA public key")
+            AppLog.info("update", "updater off: SUPublicEDKey is not a base64 32-byte EdDSA public key")
             return
         }
         controller.startUpdater()
         canCheck = true
+        lastCheck = controller.updater.lastUpdateCheckDate
         if controller.updater.automaticallyChecksForUpdates { controller.updater.checkForUpdatesInBackground() }
     }
 
@@ -118,11 +119,26 @@ extension Updater: SPUUpdaterDelegate {
                  immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
         installNow = immediateInstallHandler
         availableUpdateVersion = item.displayVersionString
+        lastCheck = updater.lastUpdateCheckDate
         return true
+    }
+
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        lastCheck = updater.lastUpdateCheckDate
     }
 
     func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
         availableUpdateVersion = nil
+    }
+
+    /// A check that ended on an error; Sparkle reports "no update found" this way too, logged as info.
+    func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
+        let error = error as NSError
+        if error.domain == SUSparkleErrorDomain, error.code == Int(SUError.noUpdateError.rawValue) {
+            AppLog.info("update", "update check: no update found")
+        } else {
+            AppLog.error("update", "update check failed: \(AppLog.describe(error))")
+        }
     }
 
     func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem,

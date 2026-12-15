@@ -1,4 +1,5 @@
 import EchoAI
+import EchoCore
 import Foundation
 import MLX
 import MLXLLM
@@ -202,7 +203,7 @@ final class PrefixCache: @unchecked Sendable {
         let promptTokens = prompt.text.tokens.asArray(Int.self)
         var start = PromptPrefix.reusableLength(snapshot: tokens, prompt: promptTokens)
         if start > 0 {
-            NSLog("EchoDiar: KV reuse: %d of %d prompt tokens reused", start, promptTokens.count)
+            AppLog.debug("ai", "KV reuse: \(start) of \(promptTokens.count) prompt tokens reused")
             return (start, cache.map { $0.copy() }, nil)
         }
         // Dropped before a new one is built: never two snapshots at once.
@@ -215,15 +216,15 @@ final class PrefixCache: @unchecked Sendable {
         let snapshot = Array(promptTokens[..<boundary])
         guard rendered.count - common <= Self.maxTemplateTail,
               PromptPrefix.reusableLength(snapshot: snapshot, prompt: promptTokens) > 0 else {
-            NSLog("EchoDiar: KV reuse: no reusable prefix (%d tokens rendered, %d start the prompt)",
-                  rendered.count, common)
+            AppLog.debug(
+                "ai", "KV reuse: no reusable prefix (\(rendered.count) tokens rendered, \(common) start the prompt)")
             return nil
         }
         let fresh = context.model.newCache(parameters: parameters)
         guard fresh.allSatisfy(Self.copyable) else {
             unsupported = true
             let types = Set(fresh.map { String(describing: type(of: $0)) }).sorted().joined(separator: ", ")
-            NSLog("EchoDiar: KV reuse: cache layers (%@) cannot be copied, no reuse for this model", types)
+            AppLog.debug("ai", "KV reuse: cache layers (\(types)) cannot be copied, no reuse for this model")
             return nil
         }
         let size = try size ?? Self.snapshotSize(prompt: prompt, context: context, parameters: parameters)
@@ -232,8 +233,10 @@ final class PrefixCache: @unchecked Sendable {
         guard estimate <= Self.snapshotBudget else {
             if !loggedOverBudget {
                 loggedOverBudget = true
-                NSLog("EchoDiar: KV reuse: a prefix of %d tokens needs about %d bytes (budget %d), no reuse",
-                      boundary, estimate, Self.snapshotBudget)
+                AppLog.debug(
+                    "ai",
+                    "KV reuse: a prefix of \(boundary) tokens needs about \(estimate) bytes"
+                        + " (budget \(Self.snapshotBudget)), no reuse")
             }
             return nil
         }
@@ -245,8 +248,10 @@ final class PrefixCache: @unchecked Sendable {
         let bytes = Self.bytes(fresh)
         (tokens, cache) = (snapshot, fresh)
         start = PromptPrefix.reusableLength(snapshot: tokens, prompt: promptTokens)
-        NSLog("EchoDiar: KV reuse: prefix of %d of %d prompt tokens saved (%d bytes, %d estimated, %.2f s)",
-              start, promptTokens.count, bytes, estimate, seconds)
+        AppLog.debug(
+            "ai",
+            "KV reuse: prefix of \(start) of \(promptTokens.count) prompt tokens saved (\(bytes) bytes,"
+                + " \(estimate) estimated, \(String(format: "%.2f", seconds)) s)")
         return (start, cache.map { $0.copy() }, (bytes, seconds))
     }
 

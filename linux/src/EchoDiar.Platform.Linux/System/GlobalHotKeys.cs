@@ -113,7 +113,10 @@ public sealed class GlobalHotKeys : IDisposable
     public event Action<int>? Pressed;
 
     /// <summary>
-    /// LINUX-PERMANENT: the keys of a registered shortcut went up (the portal's <c>Deactivated</c>): its id. UI thread.
+    /// LINUX-PERMANENT: the keys of a <see cref="Pressed"/> shortcut are up: its id, once per press. Soon after the
+    /// portal's <c>Deactivated</c>, or, as GNOME sends none when Alt goes up before the letter, once no key repeat came
+    /// for longer than the user's repeat delay (<see cref="ShortcutPressFilter.ReleaseWait"/>). Never while the repeats
+    /// go on. UI thread.
     /// </summary>
     public event Action<int>? Released;
 
@@ -491,6 +494,7 @@ public sealed class GlobalHotKeys : IDisposable
         {
             if (_activatedWatch is not null) return;
         }
+        _ = Task.Run(ReadKeyRepeat);
         var activated = await WatchShortcutSignalAsync(connection, "Activated", OnActivated).ConfigureAwait(false);
         IDisposable deactivated;
         try
@@ -581,6 +585,8 @@ public sealed class GlobalHotKeys : IDisposable
             if (!_presses.Activated(shortcut, received)) return;
             id = pressed.Id;
         }
+        // For the next check of this press and the presses after it: the user may have changed the keyboard settings.
+        _ = Task.Run(ReadKeyRepeat);
         try
         {
             Pressed?.Invoke(id);
@@ -589,18 +595,37 @@ public sealed class GlobalHotKeys : IDisposable
         {
             Log($"a shortcut handler failed: {e}");
         }
+        // Queued behind the repeats received while the handler ran, as the later looks are.
+        if (_dispatcher?.TryEnqueue(() => CheckReleased(id, shortcut)) != true) CheckReleased(id, shortcut);
     }
 
-    /// <summary>UI thread: the keys of <paramref name="shortcut"/> were released.</summary>
+    /// <summary>UI thread: the portal says <paramref name="shortcut"/> ended (<see cref="CheckReleased"/> tells the App).</summary>
     private void OnDeactivated(string session, string shortcut, long received)
     {
-        int id;
         lock (_lock)
         {
             if (_disposed || session != _session) return;
             _presses.Deactivated(shortcut, received);
-            if (ParseShortcutId(shortcut) is not { } released) return;
-            id = released.Id;
+        }
+        if (ParseShortcutId(shortcut) is { } released) CheckReleased(released.Id, shortcut);
+    }
+
+    /// <summary>
+    /// UI thread: raises <see cref="Released"/> once the keys of the last press are up, else looks again when they can be.
+    /// Each look is queued behind the signals received before it, so a busy UI thread does not make a held key look
+    /// released.
+    /// </summary>
+    private void CheckReleased(int id, string shortcut)
+    {
+        long? wait;
+        lock (_lock) wait = _disposed ? null : _presses.ReleaseWait(shortcut, Environment.TickCount64);
+        if (wait is null) return;
+        if (wait > 0)
+        {
+            _ = Task.Delay(TimeSpan.FromMilliseconds(wait.Value), _disposing.Token).ContinueWith(
+                _ => _dispatcher?.TryEnqueue(() => CheckReleased(id, shortcut)),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+            return;
         }
         try
         {
@@ -610,6 +635,15 @@ public sealed class GlobalHotKeys : IDisposable
         {
             Log($"a shortcut release handler failed: {e}");
         }
+    }
+
+    /// <summary>The user's key repeat settings, for <see cref="ShortcutPressFilter.HeldWait"/>. Off the UI thread (runs gsettings).</summary>
+    private void ReadKeyRepeat()
+    {
+        const string schema = "org.gnome.desktop.peripherals.keyboard";
+        var wait = KeyRepeat.ReleaseWait(ShellHelper.GSettings("get", schema, "repeat"),
+            ShellHelper.GSettings("get", schema, "delay"), ShellHelper.GSettings("get", schema, "repeat-interval"));
+        lock (_lock) _presses.HeldWait = wait;
     }
 
     /// <summary>

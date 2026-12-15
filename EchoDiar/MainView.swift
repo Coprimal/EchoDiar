@@ -92,7 +92,7 @@ struct MainView: View {
                 case .library: libraryPage.transition(pageTransition)
                 // Capsule buttons on these two pages only; the toolbar and the library keep their own styles.
                 case .settings:
-                    SettingsView(model: model, query: $settingsQuery)
+                    SettingsView(model: model, updater: updater, query: $settingsQuery)
                         .buttonBorderShape(.capsule).transition(pageTransition)
                 case .calendar: CalendarView(model: model).buttonBorderShape(.capsule).transition(pageTransition)
                 }

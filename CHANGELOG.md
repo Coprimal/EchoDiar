@@ -9,15 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- EchoDiar for Linux (x86_64 and arm64), tested on Ubuntu 26.04 LTS with GNOME: the Windows app's features and the same library format, as an AppImage (x86_64, aarch64) that updates itself from a signed feed, or a .deb (amd64, arm64) that you update from the releases page. An optional GNOME helper extension, in Settings > General > GNOME helper, gives EchoDiar meeting window titles and clicks in screen recordings (log out and back in after enabling it). PDF export and Share are not available on Linux. (Linux)
+
+## [1.9.0] - 2026-12-14
+
+### Added
+
 - A Brief summary length, below Concise: only the conclusions and the action items, one line each (macOS and Windows).
 - Meeting detection for Tencent Meeting (and VooV Meeting), WeCom, Feishu / Lark and DingTalk, so they can be recorded automatically too (macOS and Windows).
 - Calendar events with a Tencent Meeting, VooV Meeting, Feishu, Lark or DingTalk link count as meetings (macOS and Windows).
 - Custom prompts: summaries, meeting chat, catch-ups, chat while recording and Library chat can each use your own system prompt, which fully replaces EchoDiar's, set in Settings > AI Settings (macOS and Windows).
-- EchoDiar for Linux (x86_64 and arm64), tested on Ubuntu 26.04 LTS with GNOME: the Windows app's features and the same library format, as an AppImage (x86_64, aarch64) that updates itself from a signed feed, or a .deb (amd64, arm64) that you update from the releases page. An optional GNOME helper extension, in Settings > General > GNOME helper, gives EchoDiar meeting window titles and clicks in screen recordings (log out and back in after enabling it). PDF export and Share are not available on Linux. (Linux)
+- Diagnostic logs: EchoDiar keeps a log of what happens, with the app version, the system and the errors. Settings > Diagnostics shows the app and system details, with "Export logs…" to save a zip you can attach to a GitHub issue, "Show logs folder" and "Report an issue on GitHub". Paths, keys, titles and transcripts are kept out of it; look at the zip before you attach it to a public issue (macOS and Windows).
 
 ### Changed
 
 - Concise summaries are shorter: at most 3 key points, one short sentence each (macOS and Windows).
+
+### Fixed
+
+- Screen recording works on Macs whose Intel video encoder refuses constant-quality HEVC: it falls back to an average bit rate (macOS).
 
 ## [1.8.5] - 2026-12-13
 

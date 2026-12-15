@@ -3,6 +3,7 @@ using System.Diagnostics;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
@@ -264,7 +265,7 @@ public sealed partial class StorageSettingsPage : UserControl
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not measure the storage: {e}");
+                    AppLog.Warning("library", $"could not measure the storage: {AppLog.Describe(e)}");
                     return;
                 }
                 if (_model.IsClosing) return;
@@ -580,7 +581,7 @@ public sealed partial class StorageSettingsPage : UserControl
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not preview auto-delete: {e}");
+                    AppLog.Warning("library", $"could not preview auto-delete: {AppLog.Describe(e)}");
                     return;
                 }
                 if (_model.IsClosing) return;
@@ -631,7 +632,7 @@ public sealed partial class StorageSettingsPage : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not preview auto-delete: {e}");
+            AppLog.Warning("library", $"could not preview auto-delete: {AppLog.Describe(e)}");
             return;
         }
         if (_model.IsClosing || _model.Confirm is not { } confirm) return;
@@ -686,7 +687,7 @@ public sealed partial class StorageSettingsPage : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not preview auto-delete: {e}");
+            AppLog.Error("library", $"could not preview auto-delete: {AppLog.Describe(e)}");
             if (!_model.IsClosing) Refresh();
         }
         finally
@@ -778,7 +779,7 @@ public sealed partial class StorageSettingsPage : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not open {folder}: {e}");
+            AppLog.Error("library", $"could not open \"{folder}\": {AppLog.Describe(e)}");
         }
     }
 }

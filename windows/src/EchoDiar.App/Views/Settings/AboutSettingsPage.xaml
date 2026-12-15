@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Settings › About (macOS SettingsWindow.swift AboutSettingsView): the logo, name and version, the updates (Windows
-    only: the last check and Check now), why Windows warns (Windows only), the license and the GitHub link, as Windows 11
+    Settings › About (macOS SettingsWindow.swift AboutSettingsView): the logo, name and version, the updates (the
+    last check and Check now), why Windows warns (Windows only), the license and the GitHub link, as Windows 11
     Settings cards. Each searchable card's Tag is its search entry's title (SearchEntries).
 -->
 <UserControl

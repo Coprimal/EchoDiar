@@ -66,7 +66,9 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
     /// <summary>An occurrence being changed is read again this far around its slot and its last known times.</summary>
     private static readonly TimeSpan OccurrenceLookaround = TimeSpan.FromDays(1);
 
+#if DEBUG
     private const int LoggedInstances = 5;
+#endif
 
     private readonly Lock _sync = new();
     private readonly SemaphoreSlim _accessGate = new(1, 1);
@@ -81,7 +83,9 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
     private nint _registry;
     private readonly Dictionary<string, (nint Client, nint View)> _calendars = new(StringComparer.Ordinal);
     private readonly HashSet<string> _zonesAdded = new(StringComparer.Ordinal);
+#if DEBUG
     private int _instancesLogged;
+#endif
 
     /// <inheritdoc/>
     public event Action? Changed;
@@ -301,13 +305,15 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         DateTimeOffset from, DateTimeOffset to, string? ownCalendarId, IReadOnlyCollection<string> addresses)
     {
         var instances = Generate(client, from, to);
+#if DEBUG
         var own = calendarUid == OwnUid;
+#endif
         var read = new List<(CalendarEvent, Eds.Instance)>(instances.Count);
         foreach (var instance in instances)
         {
             if (instance.Start is not { } start || instance.End is not { } end)
             {
-                Log($"skipped an instance with an unreadable time ({instance.StartText}, {instance.StartTzid ?? "no zone"})");
+                Log("skipped an instance with an unreadable time");
                 continue;
             }
             if (ICalMapping.Event(instance.Text, calendarUid, ownCalendarId, addresses, TimeZoneInfo.Local, (start, end))
@@ -316,6 +322,8 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
                 continue;
             }
             read.Add((e, instance));
+#if DEBUG
+            // Not in Release: app.log, which users attach to public issues, would hold the events' times.
             if (own && _instancesLogged < LoggedInstances)
             {
                 _instancesLogged++;
@@ -323,6 +331,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
                     + $"rid {instance.Rid ?? "none"}{(instance.RidFromStart ? " (from the start, no RECURRENCE-ID)" : "")}; "
                     + $"lines {TimeLines(instance.Text)}");
             }
+#endif
         }
         return read;
     }
@@ -353,7 +362,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
                 if (failure.NotFound)
                 {
                     instances.RemoveAll(i => i.Uid == uid);
-                    Log($"occurrences of {uid} dropped: no longer stored");
+                    Log("occurrences of an event dropped: no longer stored");
                 }
                 // Otherwise keep the first read: an answer a little stale beats no occurrence at all.
                 else Log($"series reread skipped: {failure.Message}");
@@ -513,7 +522,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         var client = Eds.e_cal_client_connect_sync(source, Eds.SourceTypeEvents, ConnectWaitSeconds, 0, out var error);
         if (client == 0)
         {
-            Log($"calendar {uid} not connected yet: {Eds.Take(error, "e_cal_client_connect_sync").Message}");
+            Log($"a calendar is not connected yet: {Eds.Take(error, "e_cal_client_connect_sync").Message}");
             return null;
         }
         _calendars[uid] = (client, OpenView(client, uid));
@@ -542,7 +551,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         }
         catch (Eds.EdsException e)
         {
-            Log($"no change notifications for calendar {uid}: {e.Message}");
+            Log($"no change notifications for a calendar: {e.Message}");
             if (view != 0) Eds.g_object_unref(view);
             return 0;
         }
@@ -645,7 +654,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         if (found.Instance is not { } instance) throw NotFound();
         if (instance.Rid is not { } rid)
         {
-            Log($"occurrence of {uid} has no rid");
+            Log("an occurrence has no rid");
             throw NotFound();
         }
         return (rid, instance.Text);
@@ -772,7 +781,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         {
             if (Get(client, uid) is not { } master || ICalMapping.EndBefore(master, slot, TimeZoneInfo.Local) is not { } ended) return;
             Modify(client, ended, Eds.ModAll);
-            Log($"series {uid} now ends before {slot.ToUniversalTime():O}");
+            Log("a series now ends before its removed occurrences");
         }
         catch (Exception e) when (e is Eds.EdsException or CalendarStoreException)
         {

@@ -4,8 +4,8 @@ import SwiftUI
 
 /// A sidebar section. Adding one: a case, its row in `label`, its view in `SettingsView.content`.
 enum SettingsTab: CaseIterable, Identifiable {
-    case general, recording, calendar, transcription, providers, aiSettings, storage, shortcuts, externalAccess, about,
-         acknowledgements
+    case general, recording, calendar, transcription, providers, aiSettings, storage, shortcuts, externalAccess,
+         diagnostics, about, acknowledgements
 
     var id: Self { self }
 
@@ -21,6 +21,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .storage: return ("Storage", "internaldrive")
         case .shortcuts: return ("Shortcuts", "keyboard")
         case .externalAccess: return ("External access", "puzzlepiece.extension")
+        case .diagnostics: return ("Diagnostics", "stethoscope")
         case .about: return ("About", "info.circle")
         case .acknowledgements: return ("Acknowledgements", "doc.text")
         }
@@ -43,7 +44,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .storage:
             [.init(id: "usage", title: "Usage"), .init(id: "audio", title: "Audio"),
              .init(id: "autoDelete", title: "Auto-delete")]
-        case .general, .calendar, .transcription, .shortcuts, .externalAccess, .about, .acknowledgements:
+        case .general, .calendar, .transcription, .shortcuts, .externalAccess, .diagnostics, .about, .acknowledgements:
             []
         }
     }
@@ -99,6 +100,7 @@ struct AIProvidersLinkRow: View {
 /// is the selection, so `openSettings(tab:)` deep-links.
 struct SettingsView: View {
     @Bindable var model: AppModel
+    let updater: Updater
     /// The sidebar search field's query: while not empty, the sidebar lists the sections with hits and the detail
     /// shows the matching settings.
     @Binding var query: String
@@ -219,7 +221,8 @@ struct SettingsView: View {
         case .storage: StorageSettingsView(model: model)
         case .shortcuts: ShortcutsSettingsView(model: model)
         case .externalAccess: ExternalAccessSettingsView(model: model)
-        case .about: AboutSettingsView()
+        case .diagnostics: DiagnosticsSettingsView(model: model)
+        case .about: AboutSettingsView(model: model, updater: updater)
         case .acknowledgements: AcknowledgementsSettingsView()
         }
     }
@@ -272,8 +275,11 @@ private struct GlassForm: ViewModifier {
     }
 }
 
-/// Logo, version, license and the GitHub link.
+/// Logo, version, updates (Check for Updates and their status), license and the GitHub link.
 private struct AboutSettingsView: View {
+    let model: AppModel
+    let updater: Updater
+
     var body: some View {
         // Straight on the window's glass, without a grouped section's card.
         VStack(spacing: 10) {
@@ -287,6 +293,13 @@ private struct AboutSettingsView: View {
             Text("EchoDiar").font(.title2.weight(.semibold))
             Text("Version \(AboutInfo.version)")
                 .foregroundStyle(.secondary)
+            // The menus' item: Check for Updates, Update to…, Install Update and Relaunch; off while recording, as
+            // an install relaunches the app.
+            Button(updater.menuTitle) { updater.checkForUpdates() }
+                .disabled(!updater.canCheck || model.isRecording || model.isStarting)
+            Text(updateStatus)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Text("Licensed under AGPL-3.0")
                 .foregroundStyle(.secondary)
             Link("github.com/Coprimal/EchoDiar", destination: AboutInfo.repository)
@@ -297,6 +310,13 @@ private struct AboutSettingsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var updateStatus: String {
+        if let version = updater.availableUpdateVersion { return String(localized: "EchoDiar \(version) is available.") }
+        if !updater.canCheck { return String(localized: "Update checks are off in this build.") }
+        guard let last = updater.lastCheck else { return String(localized: "Not checked yet") }
+        return String(localized: "Last checked \(last.formatted(date: .abbreviated, time: .shortened))")
     }
 }
 

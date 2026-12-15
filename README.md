@@ -47,6 +47,14 @@ More in the [docs](https://echodiar.coprimal.dev/docs.html).
 
 Always tell the other participants that you are recording.
 
+## Reporting a bug
+
+1. In EchoDiar, open **Settings › Diagnostics** and click **Export logs**. The zip holds a system summary and the app's logs (on macOS also recent crash reports), with no recordings, transcripts, titles or keys. Look inside before you share it.
+2. Click **Report an issue on GitHub**: it opens the [bug report form](https://github.com/Coprimal/EchoDiar/issues/new?template=bug_report.yml) with the environment filled in.
+3. Describe what happened and attach the zip.
+
+The logs stay on your computer, in `~/Library/Application Support/EchoDiar/Logs` on macOS, `%LOCALAPPDATA%\EchoDiar\Logs` on Windows and `~/.local/share/EchoDiar/Logs` on Linux.
+
 ## Development
 
 ```sh

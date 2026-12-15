@@ -89,14 +89,14 @@ enum ConversationExporter {
         } catch CocoaError.fileReadNoSuchFile {
             return
         } catch {
-            NSLog("EchoDiar: could not list the share folders: %ld", (error as NSError).code)
+            AppLog.warning("export", "could not list the share folders: \(AppLog.describe(error))")
             return
         }
         for folder in folders {
             do {
                 try FileManager.default.removeItem(at: folder)
             } catch {
-                NSLog("EchoDiar: could not delete a share folder: %ld", (error as NSError).code)
+                AppLog.warning("export", "could not delete a share folder: \(AppLog.describe(error))")
             }
         }
     }
@@ -278,7 +278,7 @@ enum ConversationExporter {
     // MARK: - Errors
 
     private static func fail(_ error: Error, _ what: String) {
-        NSLog("EchoDiar: conversation \(what) failed: \(error)")
+        AppLog.error("export", "conversation \(what) failed: \(AppLog.describe(error))")
         alert(String(localized: "Could not export the conversation."))
     }
 

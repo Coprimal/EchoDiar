@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using EchoDiar.AI;
 using EchoDiar.AI.Cloud;
 using EchoDiar.App.Services;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.SystemServices;
@@ -254,7 +255,7 @@ public sealed partial class ProvidersViewModel : ObservableObject
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not read the key of {id}: {e.GetType().Name}");
+                    AppLog.Warning("ai", $"could not read the key of {id}: {e.GetType().Name}");
                     found[id] = false;
                 }
             }
@@ -284,7 +285,7 @@ public sealed partial class ProvidersViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not save the key of {id}: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not save the key of {id}: {e.GetType().Name}");
             error = ShortMessage(e);
         }
         if (error is null && Settings.AutoExcludedProviderIDs.Contains(id))
@@ -309,7 +310,7 @@ public sealed partial class ProvidersViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not delete the key of {id}: {e.GetType().Name}");
+            AppLog.Error("ai", $"could not delete the key of {id}: {e.GetType().Name}");
             error = ShortMessage(e);
         }
         _app.EmbeddingKeyChanged();
@@ -411,7 +412,7 @@ public sealed partial class ProvidersViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read Windows AI's state: {e}");
+            AppLog.Warning("ai", $"could not read Windows AI's state: {AppLog.Describe(e)}");
             state = WindowsAIReadyState.ApiUnavailable;
         }
         if (generation != _windowsAIGeneration || _app.IsClosing) return;
@@ -448,7 +449,7 @@ public sealed partial class ProvidersViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: the local host scan failed: {e.GetType().Name}");
+            AppLog.Warning("ai", $"the local host scan failed: {AppLog.Describe(e)}");
             hosts = [];
         }
         if (_app.IsClosing) return;
@@ -517,7 +518,7 @@ public sealed partial class ProvidersViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not look for {preset.ExecutableName()}: {e.GetType().Name}");
+            AppLog.Warning("ai", $"could not look for {preset.ExecutableName()}: {AppLog.Describe(e)}");
             status = new CLIStatus(CLIState.NotInstalled, InvalidOverride: @override.Length > 0);
         }
         if (_app.IsClosing || _cliGeneration[preset] != generation) return;

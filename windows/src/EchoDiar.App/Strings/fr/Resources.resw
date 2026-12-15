@@ -1014,6 +1014,10 @@
     <value>Impossible d’exporter la conversation.</value>
     <comment>Could not export the conversation.</comment>
   </data>
+  <data name="CouldNotExportTheLogs" xml:space="preserve">
+    <value>Impossible d’exporter les journaux.</value>
+    <comment>Could not export the logs.</comment>
+  </data>
   <data name="CouldNotInstallTheUpdate" xml:space="preserve">
     <value>Impossible d’installer la mise à jour</value>
     <comment>Could not install the update</comment>
@@ -1326,6 +1330,10 @@
     <value>Détecté : {0}</value>
     <comment>Detected: %@</comment>
   </data>
+  <data name="Diagnostics" xml:space="preserve">
+    <value>Diagnostic</value>
+    <comment>Diagnostics</comment>
+  </data>
   <data name="Diarization" xml:space="preserve">
     <value>Diarisation</value>
     <comment>Diarization</comment>
@@ -1469,6 +1477,10 @@
   <data name="EchoDiarInstallsTheUpdateOnceTheRecordingTranscriptionsAndAI" xml:space="preserve">
     <value>EchoDiar installe la mise à jour une fois que l’enregistrement, les transcriptions et les réponses de l’IA sont terminés.</value>
     <comment>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</comment>
+  </data>
+  <data name="EchoDiarIsAvailable" xml:space="preserve">
+    <value>EchoDiar {0} est disponible.</value>
+    <comment>EchoDiar %@ is available.</comment>
   </data>
   <data name="EchoDiarIsCurrentlyTheNewestVersionAvailable" xml:space="preserve">
     <value>EchoDiar {0} est actuellement la version la plus récente.</value>
@@ -1638,6 +1650,10 @@
     <value>Entrées par page</value>
     <comment>Entries per page</comment>
   </data>
+  <data name="Environment" xml:space="preserve">
+    <value>Environnement</value>
+    <comment>Environment</comment>
+  </data>
   <data name="EveryLicenseAboveInOneTextFile" xml:space="preserve">
     <value>Toutes les licences ci-dessus dans un seul fichier texte.</value>
     <comment>Every license above in one text file.</comment>
@@ -1661,6 +1677,10 @@
   <data name="Export" xml:space="preserve">
     <value>Exporter</value>
     <comment>Export</comment>
+  </data>
+  <data name="ExportLogs" xml:space="preserve">
+    <value>Exporter les journaux…</value>
+    <comment>Export logs…</comment>
   </data>
   <data name="ExportVideo" xml:space="preserve">
     <value>Exporter la vidéo</value>
@@ -2409,6 +2429,10 @@
   <data name="LocalLanguageAndEmbeddingModels" xml:space="preserve">
     <value>Modèles de langage et d’embedding locaux</value>
     <comment>Local language and embedding models</comment>
+  </data>
+  <data name="LogsStayOnThisComputerTheyNeverIncludeYourRecordingsTranscri" xml:space="preserve">
+    <value>Les journaux restent sur cet ordinateur. Ils n’incluent jamais vos enregistrements, transcriptions, titres ni clés API. Vérifiez le zip avant de le joindre à un signalement public.</value>
+    <comment>Logs stay on this computer. They never include your recordings, transcripts, titles or API keys. Look at the zip before you attach it to a public issue.</comment>
   </data>
   <data name="LookingFor" xml:space="preserve">
     <value>Recherche de {0}...</value>
@@ -3718,6 +3742,10 @@
     <value>Récurrence</value>
     <comment>Repeat</comment>
   </data>
+  <data name="ReportAnIssueOnGitHub" xml:space="preserve">
+    <value>Signaler un problème sur GitHub</value>
+    <comment>Report an issue on GitHub</comment>
+  </data>
   <data name="RequiredYourResourceSHttpsResourceOpenaiAzureComOpenaiV1URL" xml:space="preserve">
     <value>Requis : l’URL https://&lt;resource&gt;.openai.azure.com/openai/v1 de votre ressource.</value>
     <comment>Required: your resource's https://&lt;resource&gt;.openai.azure.com/openai/v1 URL.</comment>
@@ -4009,6 +4037,10 @@
   <data name="ShowItInScreenshotsAndScreenRecordings" xml:space="preserve">
     <value>L’afficher dans les captures et les enregistrements d’écran</value>
     <comment>Show it in screenshots and screen recordings</comment>
+  </data>
+  <data name="ShowLogsFolder" xml:space="preserve">
+    <value>Afficher le dossier des journaux</value>
+    <comment>Show logs folder</comment>
   </data>
   <data name="ShowOnboardingAgain" xml:space="preserve">
     <value>Afficher à nouveau la prise en main</value>
@@ -5285,6 +5317,10 @@
   <data name="UpdateAvailable_2" xml:space="preserve">
     <value>Mise à jour disponible…</value>
     <comment>Update available…</comment>
+  </data>
+  <data name="UpdateChecksAreOffInThisBuild" xml:space="preserve">
+    <value>Les recherches de mises à jour sont désactivées dans cette version.</value>
+    <comment>Update checks are off in this build.</comment>
   </data>
   <data name="UpdateToEchoDiar" xml:space="preserve">
     <value>Mettre à jour vers EchoDiar {0}…</value>

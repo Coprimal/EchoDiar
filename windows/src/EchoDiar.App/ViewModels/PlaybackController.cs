@@ -2,6 +2,7 @@ using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EchoDiar.App.Services;
 using EchoDiar.App.Views;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
@@ -223,7 +224,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not start playback: {e}");
+            AppLog.Error("playback", $"could not start playback: {AppLog.Describe(e)}");
             Error = Loc.Format("Could not play the audio (%@).", e.Message);
             return;
         }
@@ -341,7 +342,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not open {path} for playback: {e}");
+            AppLog.Error("playback", $"could not open the {Path.GetExtension(path)} file for playback: {AppLog.Describe(e)}");
             Error = Loc.Format("Could not open the audio (%@).", e.Message);
         }
     }
@@ -356,7 +357,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         if (error is not null)
         {
             // The play head stays where the device failed.
-            Debug.WriteLine($"EchoDiar: playback stopped: {error}");
+            AppLog.Error("playback", $"playback stopped: {AppLog.Describe(error)}");
             Error = Loc.Format("Playback stopped (%@).", error.Message);
             PauseVideo();
             return;
@@ -382,7 +383,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: playback tick failed: {e}");
+            AppLog.Debug("playback", $"playback tick failed: {AppLog.Describe(e)}");
         }
     }
 
@@ -445,7 +446,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not attach the video: {e}");
+            AppLog.Error("playback", $"could not attach the video: {AppLog.Describe(e)}");
         }
     }
 
@@ -490,7 +491,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not detach the video player: {e}");
+            AppLog.Warning("playback", $"could not detach the video player: {AppLog.Describe(e)}");
         }
         _video = null;
         _videoEnded = null;
@@ -530,7 +531,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not play the video: {e}");
+            AppLog.Error("playback", $"could not play the video: {AppLog.Describe(e)}");
             return;
         }
         IsPlaying = true;
@@ -552,7 +553,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: the end of the video failed: {e}");
+            AppLog.Warning("playback", $"the end of the video failed: {AppLog.Describe(e)}");
         }
     }
 
@@ -566,7 +567,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not pause the video: {e}");
+            AppLog.Warning("playback", $"could not pause the video: {AppLog.Describe(e)}");
             return;
         }
         if (_player is not null)
@@ -590,7 +591,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not pause the video: {e}");
+            AppLog.Warning("playback", $"could not pause the video: {AppLog.Describe(e)}");
         }
         SetVideoPosition(time);
     }
@@ -611,7 +612,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not follow the audio: {e}");
+            AppLog.Warning("playback", $"could not follow the audio: {AppLog.Describe(e)}");
         }
     }
 
@@ -637,7 +638,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not restart the video: {e}");
+            AppLog.Warning("playback", $"could not restart the video: {AppLog.Describe(e)}");
         }
     }
 
@@ -653,7 +654,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not log the seek: {e}");
+            AppLog.Warning("playback", $"could not log the seek: {AppLog.Describe(e)}");
         }
     }
 
@@ -671,7 +672,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the video position: {e}");
+            AppLog.Debug("playback", $"could not read the video position: {AppLog.Describe(e)}");
             return null;
         }
     }
@@ -700,7 +701,7 @@ public sealed partial class PlaybackController : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not move the video: {e}");
+            AppLog.Warning("playback", $"could not move the video: {AppLog.Describe(e)}");
         }
     }
 

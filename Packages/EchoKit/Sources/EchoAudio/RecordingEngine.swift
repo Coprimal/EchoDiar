@@ -450,7 +450,7 @@ public final class RecordingEngine: @unchecked Sendable {
         if state == .recording, let writer {
             // A failed unmute stays muted, so the controls say so and offer Unmute again; the mic channel stays silent.
             if !swapMic(&session, writer: writer), !micMuted {
-                NSLog("EchoDiar: could not reopen the microphone, staying muted")
+                AppLog.warning("recording", "could not reopen the microphone, staying muted")
                 micMuted = true
             }
             save(session)
@@ -598,7 +598,8 @@ public final class RecordingEngine: @unchecked Sendable {
             if state == .recording, !micMuted, let writer {
                 // A failed reopen stays silent; the next mute or route change retries.
                 if !swapMic(&session, writer: writer), !systemMicMuted {
-                    NSLog("EchoDiar: could not reopen the microphone after the system unmute, staying silent")
+                    AppLog.warning(
+                        "recording", "could not reopen the microphone after the system unmute, staying silent")
                 }
                 save(session)
             }

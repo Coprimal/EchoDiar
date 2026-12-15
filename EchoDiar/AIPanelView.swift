@@ -1202,7 +1202,7 @@ struct AIPanelView: View {
             return Dictionary(versions.map { ($0.number, checklist.checked(version: $0.number, markdown: $0.text)) },
                               uniquingKeysWith: { $1 })
         } catch {
-            NSLog("EchoDiar: could not read the checklist of \(folder.lastPathComponent): \(error)")
+            AppLog.error("ai", "could not read the checklist of \(folder.lastPathComponent): \(AppLog.describe(error))")
             return [:]
         }
     }
@@ -1338,7 +1338,8 @@ struct AIPanelView: View {
                                       in: folder)
                 }.value
             } catch {
-                NSLog("EchoDiar: could not save the checklist of \(folder.lastPathComponent): \(error)")
+                AppLog.error("ai", "could not save the checklist of \(folder.lastPathComponent): "
+                    + "\(AppLog.describe(error))")
                 if var current = checks[version] {
                     if isChecked { current.remove(ordinal) } else { current.insert(ordinal) }
                     checks[version] = current

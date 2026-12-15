@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -1366,7 +1367,7 @@ public sealed partial class TranscriptView : UserControl
         }
         catch (Exception e)
         {
-            System.Diagnostics.Debug.WriteLine($"EchoDiar: could not copy the transcript: {e}");
+            AppLog.Warning("library", $"could not copy the transcript: {AppLog.Describe(e)}");
         }
     }
 

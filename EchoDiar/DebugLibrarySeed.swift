@@ -32,7 +32,7 @@ enum DebugLibrarySeed {
             do {
                 try write(entry, root: root, withVideo: index == 0)
             } catch {
-                NSLog("EchoDiar: could not seed \"\(entry.title)\": \(error)")
+                AppLog.debug("library", "could not seed entry \(index): \(AppLog.describe(error))")
             }
         }
     }

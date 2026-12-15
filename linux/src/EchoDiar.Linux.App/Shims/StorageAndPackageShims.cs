@@ -13,9 +13,9 @@
 //   the Updater calls, and the Updater only reaches them for a Store-signed or .appinstaller package, which
 //   SignatureKind None and GetAppInstallerInfo null rule out.
 
-using System.Diagnostics;
 using System.Text;
 using EchoDiar.App.Services;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Platform.Interop;
 using Tmds.DBus.Protocol;
 
@@ -95,9 +95,26 @@ namespace Microsoft.Windows.Storage.Pickers
                 PickerLocationId.VideosLibrary => Environment.SpecialFolder.MyVideos,
                 _ => (Environment.SpecialFolder?)null,
             };
-            if (folder is not { } special) return null;
-            var path = Environment.GetFolderPath(special);
-            return path.Length > 0 && Directory.Exists(path) ? path : null;
+            var path = folder is { } special ? Environment.GetFolderPath(special)
+                : location == PickerLocationId.Downloads ? Downloads() : null;
+            return path is { Length: > 0 } && Directory.Exists(path) ? path : null;
+        }
+
+        /// <summary><c>XDG_DOWNLOAD_DIR</c> of user-dirs.dirs: .NET has no SpecialFolder for it.</summary>
+        private static string? Downloads()
+        {
+            const string key = "XDG_DOWNLOAD_DIR=\"";
+            try
+            {
+                var file = global::System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "user-dirs.dirs");
+                return File.ReadLines(file).FirstOrDefault(line => line.StartsWith(key, StringComparison.Ordinal))?[key.Length..]
+                    .TrimEnd().TrimEnd('"').Replace("$HOME", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return null; // No user folders (another desktop): the dialog starts where it likes.
+            }
         }
     }
 
@@ -234,7 +251,7 @@ namespace Microsoft.Windows.Storage.Pickers
             }
             catch (Exception e)
             {
-                Log($"no {dialog}: {e.GetBaseException().Message}");
+                Log($"no {dialog}: {AppLog.Describe(e.GetBaseException())}");
                 return [];
             }
         }
@@ -286,7 +303,7 @@ namespace Microsoft.Windows.Storage.Pickers
 
         private static void Log(string message)
         {
-            Debug.WriteLine($"EchoDiar: file chooser: {message}");
+            AppLog.Warning("app", $"file chooser: {message}");
             StartupTrace.Write($"file chooser: {message}");
         }
     }

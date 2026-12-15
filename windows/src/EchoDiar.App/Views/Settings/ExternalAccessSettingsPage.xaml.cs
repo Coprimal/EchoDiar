@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
+using EchoDiar.Core.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
@@ -164,7 +165,7 @@ public sealed partial class ExternalAccessSettingsPage : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not copy the MCP config: {e.GetType().Name}");
+            AppLog.Warning("app", $"could not copy the MCP config: {e.GetType().Name}");
             return;
         }
         ShowCopied(true);

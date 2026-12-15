@@ -752,7 +752,7 @@ public static class ShellHelper
 
     /// <summary>Runs <c>gsettings</c> (an argument list, never a shell); its output, or null when it is missing, fails
     /// or takes longer than 5 s.</summary>
-    private static string? GSettings(params string[] args)
+    internal static string? GSettings(params string[] args)
     {
         var info = new ProcessStartInfo("gsettings")
         {

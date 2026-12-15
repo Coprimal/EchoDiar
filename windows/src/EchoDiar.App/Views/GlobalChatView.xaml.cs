@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using EchoDiar.App.ViewModels;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -651,7 +652,7 @@ public sealed partial class GlobalChatView : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not copy: {e.GetType().Name}");
+            AppLog.Warning("ai", $"could not copy: {e.GetType().Name}");
             return;
         }
         ShowToast(Loc.T("Copied"));
@@ -692,7 +693,7 @@ public sealed partial class GlobalChatView : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not open a link: {e.GetType().Name}");
+            AppLog.Warning("ai", $"could not open a link: {e.GetType().Name}");
         }
     }
 

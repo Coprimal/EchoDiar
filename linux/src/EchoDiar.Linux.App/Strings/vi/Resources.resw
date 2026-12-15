@@ -1014,6 +1014,10 @@
     <value>Không thể xuất cuộc hội thoại.</value>
     <comment>Could not export the conversation.</comment>
   </data>
+  <data name="CouldNotExportTheLogs" xml:space="preserve">
+    <value>Không thể xuất nhật ký.</value>
+    <comment>Could not export the logs.</comment>
+  </data>
   <data name="CouldNotInstallTheUpdate" xml:space="preserve">
     <value>Không thể cài đặt bản cập nhật</value>
     <comment>Could not install the update</comment>
@@ -1306,6 +1310,10 @@
     <value>Đã phát hiện: {0}</value>
     <comment>Detected: %@</comment>
   </data>
+  <data name="Diagnostics" xml:space="preserve">
+    <value>Chẩn đoán</value>
+    <comment>Diagnostics</comment>
+  </data>
   <data name="Diarization" xml:space="preserve">
     <value>Phân biệt người nói</value>
     <comment>Diarization</comment>
@@ -1453,6 +1461,10 @@
   <data name="EchoDiarInstallsTheUpdateOnceTheRecordingTranscriptionsAndAI" xml:space="preserve">
     <value>EchoDiar sẽ cài đặt bản cập nhật khi việc ghi âm, chép lời và câu trả lời AI đã hoàn tất.</value>
     <comment>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</comment>
+  </data>
+  <data name="EchoDiarIsAvailable" xml:space="preserve">
+    <value>Đã có EchoDiar {0}.</value>
+    <comment>EchoDiar %@ is available.</comment>
   </data>
   <data name="EchoDiarIsAvailableButEchoDiarCannotWriteToTheFolderOfItsApp" xml:space="preserve">
     <value>Đã có EchoDiar {0}, nhưng EchoDiar không ghi được vào thư mục chứa tệp AppImage của mình. Hãy tải về AppImage mới.</value>
@@ -1638,6 +1650,10 @@
     <value>Số mục mỗi trang</value>
     <comment>Entries per page</comment>
   </data>
+  <data name="Environment" xml:space="preserve">
+    <value>Môi trường</value>
+    <comment>Environment</comment>
+  </data>
   <data name="EveryLicenseAboveInOneTextFile" xml:space="preserve">
     <value>Mọi giấy phép ở trên trong một tệp văn bản.</value>
     <comment>Every license above in one text file.</comment>
@@ -1661,6 +1677,10 @@
   <data name="Export" xml:space="preserve">
     <value>Xuất</value>
     <comment>Export</comment>
+  </data>
+  <data name="ExportLogs" xml:space="preserve">
+    <value>Xuất nhật ký…</value>
+    <comment>Export logs…</comment>
   </data>
   <data name="ExportVideo" xml:space="preserve">
     <value>Xuất video</value>
@@ -2377,6 +2397,10 @@
   <data name="LogOutAndBackInToFinish" xml:space="preserve">
     <value>Hãy đăng xuất rồi đăng nhập lại để hoàn tất.</value>
     <comment>Log out and back in to finish.</comment>
+  </data>
+  <data name="LogsStayOnThisComputerTheyNeverIncludeYourRecordingsTranscri" xml:space="preserve">
+    <value>Nhật ký được giữ trên máy tính này. Nhật ký không bao giờ chứa bản ghi âm, bản chép lời, tiêu đề hay khoá API của bạn. Hãy xem lại tệp zip trước khi đính kèm vào một báo cáo sự cố công khai.</value>
+    <comment>Logs stay on this computer. They never include your recordings, transcripts, titles or API keys. Look at the zip before you attach it to a public issue.</comment>
   </data>
   <data name="LookingFor" xml:space="preserve">
     <value>Đang tìm {0}...</value>
@@ -3682,6 +3706,10 @@
     <value>Lặp lại</value>
     <comment>Repeat</comment>
   </data>
+  <data name="ReportAnIssueOnGitHub" xml:space="preserve">
+    <value>Báo cáo sự cố trên GitHub</value>
+    <comment>Report an issue on GitHub</comment>
+  </data>
   <data name="RequiredYourResourceSHttpsResourceOpenaiAzureComOpenaiV1URL" xml:space="preserve">
     <value>Bắt buộc: URL https://&lt;resource&gt;.openai.azure.com/openai/v1 của tài nguyên của bạn.</value>
     <comment>Required: your resource's https://&lt;resource&gt;.openai.azure.com/openai/v1 URL.</comment>
@@ -3973,6 +4001,10 @@
   <data name="ShowItInScreenshotsAndScreenRecordings" xml:space="preserve">
     <value>Hiện trong ảnh chụp màn hình và bản ghi màn hình</value>
     <comment>Show it in screenshots and screen recordings</comment>
+  </data>
+  <data name="ShowLogsFolder" xml:space="preserve">
+    <value>Hiển thị thư mục nhật ký</value>
+    <comment>Show logs folder</comment>
   </data>
   <data name="ShowOnboardingAgain" xml:space="preserve">
     <value>Xem lại phần giới thiệu ban đầu</value>
@@ -5205,6 +5237,10 @@
   <data name="UpdateAvailable_2" xml:space="preserve">
     <value>Có bản cập nhật…</value>
     <comment>Update available…</comment>
+  </data>
+  <data name="UpdateChecksAreOffInThisBuild" xml:space="preserve">
+    <value>Bản dựng này tắt kiểm tra cập nhật.</value>
+    <comment>Update checks are off in this build.</comment>
   </data>
   <data name="UpdateSignatureChecks" xml:space="preserve">
     <value>Kiểm tra chữ ký của bản cập nhật</value>

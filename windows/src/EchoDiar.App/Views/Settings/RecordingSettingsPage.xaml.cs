@@ -5,6 +5,7 @@ using CommunityToolkit.WinUI.Controls;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
 using EchoDiar.Platform.SystemServices;
@@ -346,7 +347,7 @@ public sealed partial class RecordingSettingsPage : UserControl
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not list the microphones: {e}");
+            AppLog.Warning("recording", $"could not list the microphones: {AppLog.Describe(e)}");
             return;
         }
         finally

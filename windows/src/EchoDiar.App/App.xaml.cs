@@ -4,6 +4,7 @@ using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
 using EchoDiar.App.Views;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -55,11 +56,53 @@ public partial class App : Application
         ApplyLanguageOverride();
         InitializeComponent();
         // Logged, not handled: the app still ends as it would.
-        UnhandledException += (_, e) => CrashLog.Write(Paths.Root, $"Application.UnhandledException: {e.Message}", e.Exception);
+        UnhandledException += (_, e) =>
+        {
+            CrashLog.Write(Paths.Root, $"Application.UnhandledException: {e.Message}", e.Exception);
+            LogCrash("Application.UnhandledException", e.Exception);
+        };
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
             CrashLog.Write(Paths.Root, "AppDomain.UnhandledException", e.ExceptionObject);
+            LogCrash("AppDomain.UnhandledException", e.ExceptionObject);
+        };
         TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
             CrashLog.Write(Paths.Root, "TaskScheduler.UnobservedTaskException", e.Exception);
+            LogCrash("TaskScheduler.UnobservedTaskException", e.Exception);
+        };
+    }
+
+    /// <summary>
+    /// An unhandled exception in <c>app.log</c> too, written before the app may end (nothing when logging is not
+    /// configured): <see cref="AppLog.Describe"/> and the stack frames of the exception, then of its inner ones; never
+    /// the raw object, whose text quotes paths and response bodies (<c>crash.log</c> keeps it, and is never exported).
+    /// </summary>
+    private static void LogCrash(string source, object? error)
+    {
+        try
+        {
+            if (error is not Exception exception)
+            {
+                AppLog.ErrorSync("app", $"{source}: {error?.GetType().Name ?? "no exception"}");
+            }
+            else
+            {
+                var current = exception;
+                for (var depth = 0; current is not null && depth < 8; depth++, current = current.InnerException)
+                {
+                    AppLog.ErrorSync("app", $"{(depth == 0 ? source : "caused by")}: {AppLog.Describe(current)}");
+                    var frames = (current.StackTrace ?? "").Split('\n',
+                        StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                    foreach (var frame in frames) AppLog.ErrorSync("app", $"  {frame}");
+                }
+            }
+            AppLog.Flush();
+        }
+        catch
+        {
+            // The crash itself is already in crash.log.
+        }
     }
 
     protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
@@ -89,12 +132,15 @@ public partial class App : Application
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not redirect the activation: {e}");
+                AppLog.Error("app", $"could not redirect the activation: {AppLog.Describe(e)}");
             }
             UnregisterNotifications();
             Exit();
             return;
         }
+        // Only the instance that runs writes or rotates Logs\ (not a second launch, handed off above, nor the DEBUG
+        // probes, which return earlier); the rest of the launch does not depend on it.
+        StartLogging();
 
         // Launch at login (Settings › General): only the tray icon, as macOS starts in the menu bar. A launch by a
         // notification click (ExtendedActivationKind.AppNotification, after the app quit) starts as a normal launch.
@@ -132,7 +178,7 @@ public partial class App : Application
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not remove the tray icon: {e}");
+                AppLog.Warning("app", $"could not remove the tray icon: {AppLog.Describe(e)}");
             }
             _tray = null;
             try
@@ -143,7 +189,7 @@ public partial class App : Application
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not close the pill: {e}");
+                AppLog.Warning("app", $"could not close the pill: {AppLog.Describe(e)}");
             }
             _pill = null;
             try
@@ -153,7 +199,7 @@ public partial class App : Application
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not close the onboarding: {e}");
+                AppLog.Warning("app", $"could not close the onboarding: {AppLog.Describe(e)}");
             }
             _onboarding = null;
             // A closed window fails every call: a redirected launch queued meanwhile finds none.
@@ -168,7 +214,7 @@ public partial class App : Application
         catch (Exception e)
         {
             // Without the icon the window is the only way back: its close quits, and it shows at login too.
-            Debug.WriteLine($"EchoDiar: could not add the tray icon: {e}");
+            AppLog.Warning("app", $"could not add the tray icon: {AppLog.Describe(e)}");
             StartupTrace.Write($"tray icon failed: {e.GetType().Name} {e.Message}");
         }
         // At launch (after the main window shows, once the settings are loaded) and from Settings › General.
@@ -196,9 +242,25 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: launch failed: {e}");
+            AppLog.Error("app", $"launch failed: {AppLog.Describe(e)}");
             StartupTrace.Write($"StartAsync failed: {e.GetType().Name} {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// <c>Logs\app.log</c> and the session marker (macOS <c>startLogging</c>). A marker left by the previous run (a crash, a
+    /// kill, a power cut) gives a warning; then the launch line, which the header follows once the settings are loaded
+    /// (<see cref="AppViewModel"/>'s <c>LoadAndRecoverAsync</c>).
+    /// </summary>
+    private static void StartLogging()
+    {
+        AppLog.Configure(Paths.Root);
+        if (AppLog.BeginSession() is { } previous)
+        {
+            var started = previous.StartedAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+            AppLog.Warning("app", $"the previous session ended unexpectedly (started {started})");
+        }
+        AppLog.Info("app", "launch");
     }
 
     /// <summary>
@@ -215,7 +277,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not register for notifications: {e}");
+            AppLog.Error("app", $"could not register for notifications: {AppLog.Describe(e)}");
             StartupTrace.Write($"notification registration failed: {e.GetType().Name} {e.Message}");
         }
     }
@@ -228,7 +290,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not unregister from notifications: {e}");
+            AppLog.Warning("app", $"could not unregister from notifications: {AppLog.Describe(e)}");
         }
     }
 
@@ -284,7 +346,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the activation URL: {e.GetType().Name}");
+            AppLog.Error("app", $"could not read the activation URL: {e.GetType().Name}");
         }
         StartupTrace.Write("protocol activation");
         var url = text is null ? null : AppUrl.Parse(text);
@@ -295,7 +357,7 @@ public partial class App : Application
             return;
         }
         if (url is not null) _model.HandleUrl(url);
-        else Debug.WriteLine($"EchoDiar: ignored URL {text}");
+        else AppLog.Info("app", "ignored a URL with no route");
     }
 
     /// <summary>A redirected launch, the tray icon and its menu: brings the window back (shown if hidden, restored if minimized).</summary>
@@ -330,7 +392,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not show the onboarding: {e}");
+            AppLog.Error("app", $"could not show the onboarding: {AppLog.Describe(e)}");
             StartupTrace.Write($"onboarding failed: {e.GetType().Name} {e.Message}");
         }
     }
@@ -380,7 +442,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not relaunch: {e}");
+            AppLog.Error("app", $"could not relaunch: {AppLog.Describe(e)}");
             StartupTrace.Write($"relaunch failed: {e.GetType().Name} {e.Message}");
         }
     }
@@ -403,7 +465,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the app language: {e}");
+            AppLog.Warning("app", $"could not read the app language: {AppLog.Describe(e)}");
             return;
         }
         LanguageAtLaunch = AppLanguages.Matching(tag);
@@ -415,7 +477,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read the region: {e}");
+            AppLog.Warning("app", $"could not read the region: {AppLog.Describe(e)}");
         }
         try
         {
@@ -435,7 +497,7 @@ public partial class App : Application
         }
         catch (CultureNotFoundException e)
         {
-            Debug.WriteLine($"EchoDiar: no culture for the app language: {e}");
+            AppLog.Warning("app", $"no culture for the app language: {AppLog.Describe(e)}");
         }
     }
 
@@ -456,7 +518,7 @@ public partial class App : Application
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not close the pill: {e}");
+            AppLog.Warning("app", $"could not close the pill: {AppLog.Describe(e)}");
         }
         _pill = null;
         Shutdown();
@@ -471,9 +533,13 @@ public partial class App : Application
         var stopped = _model?.Shutdown() ?? true;
         // After the model's shutdown, which queues the end prompt's removal (best effort: the toast also expires).
         UnregisterNotifications();
+        // A clean quit, also when the stop timed out (recovery finishes that session next time): no "ended unexpectedly"
+        // at the next launch. Fully qualified: EndSession here is the session-end handler.
+        EchoDiar.Core.Diagnostics.AppLog.EndSession();
         // A stop that did not end in time still holds the engine: disposing it would block on it.
-        if (!stopped) return;
-        _services?.Dispose();
+        if (stopped) _services?.Dispose();
+        // Last, so every line above is written, on both paths (macOS flushSync in willTerminate).
+        AppLog.Flush();
     }
 
 #if DEBUG
@@ -487,7 +553,7 @@ public partial class App : Application
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            System.Diagnostics.Debug.WriteLine($"Launch probe failed: {ex.Message}");
+            AppLog.Warning("app", $"launch probe failed: {AppLog.Describe(ex)}");
         }
     }
 #endif

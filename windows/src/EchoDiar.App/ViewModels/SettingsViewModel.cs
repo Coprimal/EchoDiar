@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.SystemServices;
 
@@ -71,7 +72,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not change launch at login: {e}");
+            AppLog.Error("app", $"could not change launch at login: {AppLog.Describe(e)}");
             error = e.Message;
         }
         await SyncLaunchAtLoginAsync(error);
@@ -92,7 +93,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not read launch at login: {e}");
+            AppLog.Warning("app", $"could not read launch at login: {AppLog.Describe(e)}");
             LaunchAtLoginNote = error ?? e.Message;
         }
         OnPropertyChanged(nameof(CanChangeLaunchAtLogin));

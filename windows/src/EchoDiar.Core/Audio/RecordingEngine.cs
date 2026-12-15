@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Settings;
 
@@ -444,7 +445,7 @@ public sealed class RecordingEngine : IDisposable
                 }
                 catch (Exception e)
                 {
-                    Debug.WriteLine($"EchoDiar: could not swap the mic: {e}");
+                    AppLog.Warning("recording", $"could not swap the mic: {AppLog.Describe(e)}");
                     Log?.Invoke($"engine: could not swap the mic, {e.GetType().Name} 0x{e.HResult:X8} {e.Message}");
                 }
                 if (!_micMuted && _mic?.Source is null)
@@ -728,7 +729,7 @@ public sealed class RecordingEngine : IDisposable
             catch (Exception e)
             {
                 // The recording goes on without following route changes.
-                Debug.WriteLine($"EchoDiar: could not sync the route monitor: {e}");
+                AppLog.Warning("recording", $"could not sync the route monitor: {AppLog.Describe(e)}");
                 Log?.Invoke($"engine: could not sync the route source, {e.GetType().Name} 0x{e.HResult:X8} {e.Message}");
             }
             // Also when the source could not start: the mic opens either way.
@@ -756,7 +757,7 @@ public sealed class RecordingEngine : IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not open the mic: {e}");
+            AppLog.Error("recording", $"could not open the mic: {AppLog.Describe(e)}");
             Log?.Invoke($"engine: could not open the mic, {e.GetType().Name} 0x{e.HResult:X8} {e.Message}");
         }
     }
@@ -812,7 +813,7 @@ public sealed class RecordingEngine : IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: route change {route} failed: {e}");
+            AppLog.Error("recording", $"route change {route} failed: {AppLog.Describe(e)}");
             Log?.Invoke($"engine: {route} failed, {e.GetType().Name} 0x{e.HResult:X8} {e.Message}");
         }
     }
@@ -832,7 +833,7 @@ public sealed class RecordingEngine : IDisposable
             }
             catch (Exception e)
             {
-                Debug.WriteLine($"EchoDiar: could not swap the mic: {e}");
+                AppLog.Warning("recording", $"could not swap the mic: {AppLog.Describe(e)}");
                 Log?.Invoke($"engine: could not swap the mic, {e.GetType().Name} 0x{e.HResult:X8} {e.Message}");
             }
             if (!_systemMicMuted && _mic?.Source is null)
@@ -880,7 +881,7 @@ public sealed class RecordingEngine : IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not rebuild the system audio source: {e}");
+            AppLog.Error("recording", $"could not rebuild the system audio source: {AppLog.Describe(e)}");
             return;
         }
         try
