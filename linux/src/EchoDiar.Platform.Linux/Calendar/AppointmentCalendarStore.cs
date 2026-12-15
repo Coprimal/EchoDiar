@@ -366,11 +366,12 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         return instances;
     }
 
-    /// <summary>The instances one generate call reports through <see cref="OnInstance"/>.</summary>
-    private static List<Eds.Instance> Expand(Action<nint> generate)
+    /// <summary>The instances one generate call reports through <see cref="OnInstance"/>, within its limits; a
+    /// truncation is logged.</summary>
+    private List<Eds.Instance> Expand(Action<nint> generate)
     {
-        var instances = new List<Eds.Instance>();
-        var handle = GCHandle.Alloc(instances);
+        var expansion = new Expansion();
+        var handle = GCHandle.Alloc(expansion);
         try
         {
             generate(GCHandle.ToIntPtr(handle));
@@ -379,7 +380,53 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         {
             handle.Free();
         }
-        return instances;
+        if (expansion.Skipped > 0)
+            Log($"skipped {expansion.Skipped} occurrences over the limits"
+                + (expansion.Stopped ? "; the expansion was stopped" : ""));
+        return expansion.Instances;
+    }
+
+    /// <summary>
+    /// What one expansion has copied out. Calendar text is untrusted: a rule such as FREQ=SECONDLY gives hundreds of
+    /// thousands of occurrences in the 7-day range, each with the event's text. So each event (uid) keeps at most
+    /// <see cref="MaxPerEvent"/> occurrences and <see cref="MaxTextPerEvent"/> characters of text, and its others are
+    /// skipped while the other events go on; past <see cref="MaxInstances"/> or <see cref="MaxText"/> in all, the
+    /// expansion stops.
+    /// </summary>
+    private sealed class Expansion
+    {
+        public const int MaxPerEvent = 500, MaxInstances = 5000;
+        public const long MaxTextPerEvent = 4L << 20, MaxText = 32L << 20;
+
+        public readonly List<Eds.Instance> Instances = [];
+        private readonly Dictionary<string, (int Count, long Text)> _perEvent = new(StringComparer.Ordinal);
+        private long _text;
+
+        public int Skipped { get; private set; }
+        public bool Stopped { get; private set; }
+
+        /// <summary>Keeps <paramref name="instance"/> when its event and the whole expansion are within the limits;
+        /// false when the expansion must stop.</summary>
+        public bool Add(Eds.Instance instance)
+        {
+            var key = instance.Uid ?? "";
+            _perEvent.TryGetValue(key, out var used);
+            if (used.Count >= MaxPerEvent || used.Text + instance.Text.Length > MaxTextPerEvent)
+            {
+                Skipped++;
+                return true;
+            }
+            if (Instances.Count >= MaxInstances || _text + instance.Text.Length > MaxText)
+            {
+                Skipped++;
+                Stopped = true;
+                return false;
+            }
+            _perEvent[key] = (used.Count + 1, used.Text + instance.Text.Length);
+            _text += instance.Text.Length;
+            Instances.Add(instance);
+            return true;
+        }
     }
 
     /// <summary>The DTSTART, DTEND and RECURRENCE-ID lines of a VEVENT (times only, never content), for logs.</summary>
@@ -777,26 +824,15 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         }
     }
 
-    /// <summary>
-    /// The most instances one expansion copies out. Calendar text is untrusted, and a rule such as FREQ=SECONDLY gives
-    /// hundreds of thousands in the 7-day range, each with its text: the expansion stops there instead.
-    /// </summary>
-    private const int MaxInstances = 2000;
-
-    /// <summary>ECalRecurInstanceCb: copies the instance out; TRUE to go on, FALSE once <see cref="MaxInstances"/> are
-    /// copied.</summary>
+    /// <summary>ECalRecurInstanceCb: copies the instance out (<see cref="Expansion.Add"/>); TRUE to go on, FALSE once
+    /// the expansion's limits are reached.</summary>
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnInstance(nint component, nint start, nint end, nint data, nint cancellable, nint error)
     {
         try
         {
-            var instances = (List<Eds.Instance>)GCHandle.FromIntPtr(data).Target!;
-            if (instances.Count >= MaxInstances)
-            {
-                System.Diagnostics.Debug.WriteLine($"EchoDiar: calendar: stopped at {MaxInstances} instances");
-                return 0;
-            }
-            instances.Add(Eds.ReadInstance(component, start, end, TimeZoneInfo.Local));
+            var expansion = (Expansion)GCHandle.FromIntPtr(data).Target!;
+            if (!expansion.Add(Eds.ReadInstance(component, start, end, TimeZoneInfo.Local))) return 0;
         }
         catch (Exception e)
         {
