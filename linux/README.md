@@ -283,7 +283,8 @@ Always pass `--out` with `--extra`, or the Linux texts land in the Windows folde
 
 ## Known limits
 
-- PDF export and Share are not available on Linux (hidden).
+- Share is not available on Linux (hidden): there is no system share sheet.
+- PDF export is drawn by `src/EchoDiar.Platform.Linux/System/PdfDocumentWriter.cs` (SkiaSharp and HarfBuzzSharp, as there is no WebView2): the text of the HTML export in the system's sans-serif font, with fallback fonts. Right-to-left paragraphs stay left-aligned.
 - There are no Linux screenshots. Don't relabel macOS or Windows ones as Linux.
 
 ## Troubleshooting

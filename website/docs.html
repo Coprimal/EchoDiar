@@ -132,7 +132,7 @@
               <li><strong>Check your download:</strong> each release has <code>SHA256SUMS-linux.txt</code>. Download it next to the AppImage or .deb and run <code>sha256sum -c SHA256SUMS-linux.txt --ignore-missing</code> in that folder: your file should say <strong>OK</strong>.</li>
               <li><strong>GNOME helper</strong> (optional): a GNOME Shell extension that lets EchoDiar read browser meeting titles, keep the floating indicator on the meeting window, highlight the window you pick to record, and show clicks in screen recordings. Install or enable it in <strong>Settings &gt; General &gt; GNOME helper</strong>, then log out and back in: GNOME loads a new extension only at log in. It works with GNOME Shell 50; on other versions or desktops the row says it is not supported.</li>
               <li><strong>Switching from the AppImage to the .deb:</strong> if EchoDiar's dock icon is blank or the app grid can't find it, log out and back in once. If you already deleted the AppImage, its app-grid entry can still hide the .deb's: run <code>echodiar</code> once in a terminal (it removes the old entry), then log out and back in.</li>
-              <li>PDF export and Share are not available on Linux.</li>
+              <li><strong>Share</strong> is not available on Linux. Export the conversation instead.</li>
 </ul>
             </section>
           </section>
@@ -207,7 +207,7 @@
               <li><strong>Settings &gt; Recording &gt; Screen</strong> has the frame rate, the quality, <strong>Show the cursor</strong>, <strong>Highlight clicks</strong>, <strong>Camera bubble</strong>, <strong>Blur background</strong> and <strong>Transcribe screen recordings</strong>. <strong>Settings &gt; Recording &gt; Microphone &gt; Tray icon while recording</strong> shows the icon only, the elapsed time or the file size (the default) as the notification area icon's tooltip and the first line of its menu, without a tint.</li>
               <li>The video is HEVC when your PC can record and play it, otherwise H.264. An HEVC video, such as one made on a Mac, needs <strong>HEVC Video Extensions</strong> from the Microsoft Store on a PC that can't play HEVC.</li>
               <li><strong>Watch:</strong> in the Transcript tab, the video plays beside the transcript, in sync with the sound: on the left of the transcript when the panes are stacked (the toolbar's <strong>Stack Panes</strong>), above it when they are side by side. <strong>Hide video</strong> and <strong>Show video</strong> in the transcript's bar hide and show it.</li>
-              <li><strong>Export video…</strong> (both, the microphone, the system audio, or no audio) and <strong>Delete video…</strong> are in the transcript's bar only: there is no <strong>Delete video</strong> in the conversation's menu and no <strong>Delete all video…</strong>. Library cards show the video badge and the size tint, and a running recording shows its live size and a "screen recorded" mark. <strong>Settings &gt; Storage</strong> shows the size of the videos.</li>
+              <li><strong>Export video…</strong> (both, the microphone, the system audio, or no audio) is in the transcript's bar. <strong>Delete video…</strong> is there too, and in the conversation's menu and the menu for several selected conversations; <strong>Settings &gt; Storage</strong> shows the size of the videos and has <strong>Delete all video…</strong>. Library cards show the video badge and the size tint, and a running recording shows its live size and a "screen recorded" mark.</li>
               <li>When the recorded window closes, less than 1 GB of disk space is left or the video can't be written, the video stops, the sound keeps recording and the recording says why. It also says when camera access is off or blur is not available.</li>
 </ul>
             </section>
@@ -329,7 +329,7 @@
  +------------------------------------------------+</pre>
 <ul class="list">
             <li>Extra cost while recording, on top of recording alone, measured on a Mac: about 190 MB more memory for EchoDiar and about 20 s more CPU time per 15 minutes, about 2 % more of one core (debug build, averaged over a 15-minute meeting, MacBook Pro, M4 Pro). In a macOS virtual machine, which has no Neural Engine, the transcript is ready 3.1 s after Stop instead of 282 s.</li>
-            <li>While a recording stays paused longer than <strong>Free unused models after</strong>, its model is freed; it loads again when you resume.</li>
+            <li>While a recording stays paused longer than <strong>Free unused models after</strong>, its model is freed; it loads again when you resume. A local chat model stays loaded that long between the questions of a conversation, unless another job needs it.</li>
             <li>Local AI (summaries, chat and semantic search on this computer) waits until Stop while a recording holds the speech model.</li>
             <li>Other cases take the slower path:</li>
 </ul>
@@ -418,7 +418,7 @@
             <li><strong>Local servers:</strong> LM Studio, Ollama, Jan, llama.cpp, vLLM, plus Foundry Local on Windows. <strong>Scan</strong> finds the ones running on this computer.</li>
             <li><strong>Cloud APIs:</strong> OpenAI, Anthropic, xAI, Gemini, Mistral, Azure OpenAI, OpenRouter, Groq, DeepSeek or a custom endpoint. Keys go in <strong>Settings &gt; AI Providers &gt; Cloud</strong>, stored in the Keychain on Mac, in Credential Manager on Windows. With providers that cache prompts, such as Anthropic, follow-up questions in a chat are answered faster and cost less.</li>
             <li><strong>Subscription CLIs:</strong> Claude Code, Codex, OpenCode or Gemini CLI, with your own login.</li>
-            <li><strong>Copy as prompt</strong> copies the transcript and your question, ready to paste into any chat app. On Windows, <kbd>Ctrl+Shift+C</kbd> does it from the Summary or Chat tab.</li>
+            <li><strong>Copy as prompt</strong>, in the Summary tab, copies the transcript as a summary prompt, ready to paste into any chat app: <kbd>Cmd+Shift+C</kbd> on Mac, <kbd>Ctrl+Shift+C</kbd> on Windows and Linux.</li>
             <li><strong>Summary templates:</strong> General, One-on-one, Standup, Interview, Sales call and Lecture. Pick one next to <strong>Summarize</strong>, or add your own (a name and instructions) in <strong>Settings &gt; AI Settings &gt; Summary</strong>. Each summary version records its template, and the version menu shows it ("Custom" if the template no longer exists).</li>
             <li>In new General summaries, action items are checkboxes. Ticking one is saved per summary version. The conversation's own chat sees the ticked items; Global Chat does not.</li>
             <li><strong>Notes:</strong> the next summary takes your notes into account, as context. The transcript stays the source of truth. Long notes are shortened to fit the model. Your notes go to the AI provider you chose, also a cloud provider.</li>

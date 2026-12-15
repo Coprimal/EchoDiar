@@ -9,12 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- EchoDiar for Linux (x86_64 and arm64), tested on Ubuntu 26.04 LTS with GNOME: the Windows app's features and the same library format, as an AppImage (x86_64, aarch64) that updates itself from a signed feed, or a .deb (amd64, arm64) that you update from the releases page. An optional GNOME helper extension, in Settings > General > GNOME helper, gives EchoDiar meeting window titles and clicks in screen recordings (log out and back in after enabling it). PDF export and Share are not available on Linux. (Linux)
+- EchoDiar for Linux (x86_64 and arm64), tested on Ubuntu 26.04 LTS with GNOME: the Windows app's features and the same library format, as an AppImage (x86_64, aarch64) that updates itself from a signed feed, or a .deb (amd64, arm64) that you update from the releases page. An optional GNOME helper extension, in Settings > General > GNOME helper, gives EchoDiar meeting window titles and clicks in screen recordings (log out and back in after enabling it). Share is not available on Linux. (Linux)
+- The interface in Traditional Chinese (繁體中文), in Settings > General > App language.
+- An Import Audio button in the toolbar, beside Record (macOS).
+- Delete video in a conversation's menu, for several selected conversations and in Settings > Storage, as on the Mac; before, it was only in the transcript's bar (Windows).
+- Import of AIFF audio files (Windows).
+- Custom endpoints: extra headers sent with every request, a warning when an API key would travel over plain http, and a hint when the base URL may lack "/v1" (macOS).
+- ⇧⌘C for Copy as prompt, in a conversation's Summary tab (macOS).
+- The first-run Microphone step shows the input level (macOS).
 
 ### Changed
 
 - Global Chat, while Library chat is off: the path to the setting is now text above a short "Open Settings" button, so it is no longer cut off in the sidebar (macOS and Windows).
 - The Import Audio button has a file icon instead of an arrow that looked like Back (Windows).
+- A local chat model stays loaded between the questions of a conversation, and follow-up questions no longer read the whole transcript again, so they are answered much sooner (Windows).
 
 ### Fixed
 
