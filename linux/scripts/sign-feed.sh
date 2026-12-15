@@ -2,13 +2,21 @@
 # Signs the Linux update feed on the release Mac: writes <feed.json>.sig with the production key.
 #
 #   sign-feed.sh <feed.json>
+#   sign-feed.sh --preflight    before a release: check the checkout, build FeedSigner and start it, without the key
 #
 # The private key goes from the login Keychain into the environment of the one FeedSigner process that signs: never
 # into argv, output, a file, a trace or another process. macOS may ask to allow the access.
 #
-# FeedSigner is built from this checkout on every run, into an owner-only folder on the internal disk that is deleted on
-# exit: never kept, and never on the SSD, which is mounted without ownership, so any account could swap the DLL there.
-# The build and FeedSigner get a fixed environment, so no variable of the caller (DOTNET_STARTUP_HOOKS, ...) reaches them.
+# FeedSigner is built from the committed files of HEAD on every run, exported into an owner-only folder on the internal
+# disk that is deleted on exit: never kept, and never on the SSD, which is mounted without ownership, so any account could swap the DLL there.
+# The build and FeedSigner get a fixed environment, so no variable of the caller (DOTNET_STARTUP_HOOKS, ...) reaches
+# them, and a home and a package folder of their own in there: no NuGet or MSBuild settings of the user, and no package
+# from the shared cache. Only the SDK in ~/.dotnet is shared. So every run downloads FeedSigner's one package from
+# nuget.org (it needs the network), and tools/FeedSigner/packages.lock.json refuses it when its content hash differs.
+#
+# Only committed code gets the key: the export holds nothing but HEAD's files, so an ignored file, or one changed during
+# the build, never takes part. A checkout with uncommitted or untracked files is refused all the same
+# (linux/update-feed.json and its .sig aside), because its scripts run too.
 #
 # The old .sig is deleted first, and the new one is kept only when UpdateFeed.ProductionPublicKey verifies it. So after
 # a failure there is no .sig, and one made for an earlier feed is never published beside a new one.
@@ -20,7 +28,8 @@ unset ECHODIAR_LINUX_UPDATE_KEY
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LINUX_DIR="$(dirname "$SCRIPT_DIR")"
-UPDATE_FEED="$LINUX_DIR/src/EchoDiar.Linux.Core/Update/UpdateFeed.cs"
+REPO_ROOT="$(dirname "$LINUX_DIR")"
+UPDATE_FEED="linux/src/EchoDiar.Linux.Core/Update/UpdateFeed.cs"
 DOTNET="$HOME/.dotnet/dotnet"
 KEYCHAIN_SERVICE=echodiar-linux-update-key
 KEYCHAIN_ACCOUNT=echodiar
@@ -30,11 +39,28 @@ fail() {
   exit 1
 }
 
-# In linux/, for its global.json. No build servers: one that already runs has its starter's environment.
+# Exports what FeedSigner's build reads of COMMIT to $WORK/src: the project, the files MSBuild, NuGet and the SDK look up
+# from it to the root (with the ones linux/Directory.*.props import), and the manifest linux/Directory.Build.props reads
+# the version from. Two empty files end MSBuild's searches that would otherwise go on above $WORK.
+export_source() {
+  local files=() file
+  while IFS= read -r file; do files+=("$file"); done < <(git -C "$REPO_ROOT" ls-tree -r --name-only "$COMMIT" |
+    grep -iE '^linux/tools/|^((linux|windows)/)?(Directory\.[^/]*|global\.json|nuget\.config)$|^windows/src/EchoDiar\.App/Package\.appxmanifest$')
+  [[ ${#files[@]} -gt 0 ]] || fail "no FeedSigner in $COMMIT"
+  mkdir "$WORK/src" # FeedSigner's files: linux/tools/ has its nuget.config and packages.lock.json
+  git -C "$REPO_ROOT" archive --format=tar "$COMMIT" -- "${files[@]}" | tar -xf - -C "$WORK/src" ||
+    fail "could not export FeedSigner's sources from $COMMIT"
+  [[ -e $WORK/src/Directory.Build.targets ]] || echo '<Project />' >"$WORK/src/Directory.Build.targets"
+  [[ -e $WORK/src/Directory.Build.rsp ]] || : >"$WORK/src/Directory.Build.rsp"
+}
+
+# In linux/, for its global.json. With that one NuGet config only, and locked: without a lock file NuGet would write one. No build servers: one that already runs has its starter's environment.
 build_signer() (
-  cd "$LINUX_DIR"
+  cd "$WORK/src/linux"
+  [[ -s tools/FeedSigner/packages.lock.json ]] || fail "no linux/tools/FeedSigner/packages.lock.json in $COMMIT"
   "${CLEAN_ENV[@]}" "$DOTNET" publish tools/FeedSigner -c Release -o "$WORK/out" --artifacts-path "$WORK/artifacts" \
-    --disable-build-servers -nologo -v:quiet || fail "FeedSigner did not build"
+    -p:RestoreLockedMode=true -p:RestoreConfigFile="$WORK/src/linux/tools/FeedSigner/nuget.config" \
+    --disable-build-servers -nologo -v:quiet || fail "FeedSigner did not build (it needs nuget.org, and the package in packages.lock.json)"
 )
 
 # A subshell, so that the key and the switched-off trace (it prints assignments) end with it.
@@ -65,27 +91,46 @@ exit(key.isValidSignature(Data(base64Encoded: text) ?? Data(), for: feed) ? 0 : 
 SWIFT
 }
 
-[[ $# -eq 1 && -n $1 && $1 != -* ]] || { echo "usage: sign-feed.sh <feed.json>" >&2; exit 2; }
+PREFLIGHT=""
+[[ $# -ne 1 || $1 != --preflight ]] || PREFLIGHT=1
+[[ $# -eq 1 && -n $1 && ($1 != -* || -n $PREFLIGHT) ]] ||
+  { echo "usage: sign-feed.sh <feed.json> | --preflight" >&2; exit 2; }
 FEED="$1"
 SIG="$FEED.sig"
 [[ $(uname -s) == Darwin ]] || fail "macOS only: the key is in the login Keychain"
 
-rm -f "$SIG"
-[[ -f $FEED && -r $FEED ]] || fail "can't read $FEED"
-PUBLIC_KEY="$(sed -n 's/.* ProductionPublicKey = "\([A-Za-z0-9+/]\{43\}=\)";$/\1/p' "$UPDATE_FEED")"
+if [[ -z $PREFLIGHT ]]; then
+  rm -f "$SIG"
+  [[ -f $FEED && -r $FEED ]] || fail "can't read $FEED"
+fi
+DIRTY="$(git -C "$REPO_ROOT" status --porcelain --untracked-files=normal -- \
+  ':!linux/update-feed.json' ':!linux/update-feed.json.sig')" || fail "git status failed in $REPO_ROOT"
+[[ -z $DIRTY ]] || fail "the checkout has uncommitted or untracked files (commit, stash or remove them):
+$DIRTY"
+COMMIT="$(git -C "$REPO_ROOT" rev-parse --verify 'HEAD^{commit}')" || fail "no HEAD commit in $REPO_ROOT"
+PUBLIC_KEY="$(git -C "$REPO_ROOT" show "$COMMIT:$UPDATE_FEED" |
+  sed -n 's/.* ProductionPublicKey = "\([A-Za-z0-9+/]\{43\}=\)";$/\1/p')" || fail "can't read $UPDATE_FEED of $COMMIT"
 [[ ${#PUBLIC_KEY} -eq 44 ]] || fail "no ProductionPublicKey in $UPDATE_FEED"
 
 # Not the caller's TMPDIR, which could be on another disk.
 WORK="$(mktemp -d "$(getconf DARWIN_USER_TEMP_DIR)sign-feed.XXXXXX")"
-VERIFIED=""
+VERIFIED="$PREFLIGHT" # a preflight has no .sig to delete
 trap 'rm -rf "$WORK"; [[ -n $VERIFIED ]] || rm -f "$SIG"' EXIT
 # A trapped signal waits for the running command, which could otherwise write into $WORK after it is deleted.
 trap 'exit 1' HUP INT TERM
-mkdir "$WORK/tmp"
-CLEAN_ENV=(/usr/bin/env -i "HOME=$HOME" "TMPDIR=$WORK/tmp" PATH=/usr/bin:/bin:/usr/sbin:/sbin
-  DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1)
+mkdir "$WORK/tmp" "$WORK/home"
+# A new home is a first run for the CLI: without the development certificate it would put into the Keychain.
+CLEAN_ENV=(/usr/bin/env -i "HOME=$WORK/home" "DOTNET_CLI_HOME=$WORK/home" "NUGET_PACKAGES=$WORK/packages"
+  "TMPDIR=$WORK/tmp" PATH=/usr/bin:/bin:/usr/sbin:/sbin MSBUILDDISABLENODEREUSE=1 DOTNET_NOLOGO=1
+  DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=false)
 
+export_source
 build_signer
+if [[ -n $PREFLIGHT ]]; then
+  "${CLEAN_ENV[@]}" "$DOTNET" "$WORK/out/FeedSigner.dll" --help >/dev/null 2>&1 || fail "FeedSigner does not start"
+  echo "preflight OK: FeedSigner builds and starts"
+  exit
+fi
 sign
 verify "$PUBLIC_KEY" || fail "the signature does not verify with ProductionPublicKey: not the production key, or the check could not run"
 VERIFIED=1

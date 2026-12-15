@@ -9,7 +9,7 @@
 # git status or release/windows/ listing changed.
 #
 # Usage:
-#   scripts/windows-leg.test.sh      # prints "7 passed", exit 0
+#   scripts/windows-leg.test.sh      # prints "8 passed", exit 0
 #
 set -euo pipefail
 
@@ -85,6 +85,7 @@ echo "vmpal $*" >>"$STUB_LOG"
 [ "$#" = 3 ] && [ "$1" = start ] && [ "$3" = --wait ] || exit 64
 # vm-stays-stopped: the VM boots but ready still says stopped.
 [ -e "$STUB_STATE/vm-stays-stopped" ] || rm -f "$STUB_STATE/vm-stopped"
+sleep "${STUB_BOOT_SLEEP:-0}"
 EOF
 
 cat >"$STUBS/gh" <<'EOF'
@@ -251,6 +252,26 @@ case_vm_started_not_ready() {
   ! grep -qE '^(vm-release\.sh (build|sign)|gh )' "$STUB_LOG" || fail "build, sign or gh called"
 }
 
+# A signal while the VM boots: .leg already says that start started it (ship.sh's EXIT handler stops it), no build runs.
+case_interrupted_boot() {
+  local pid rc=0 _
+  reset_case
+  touch "$STUB_STATE/vm-stopped"
+  STUB_BOOT_SLEEP=2 "$LEG_SH" start "$TAG" "$SHA" >/dev/null 2>&1 &
+  pid=$!
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    ! called "vmpal start LegTestVM --wait" || break
+    sleep 0.1
+  done
+  kill -TERM "$pid"
+  wait "$pid" || rc=$?
+  [ "$rc" = 143 ] || fail "the interrupted start exited $rc"
+  [ "$(leg_get started_vm)" = 1 ] || fail "started_vm is not 1"
+  [ "$(leg_get builder)" = fallback ] || fail "builder is $(leg_get builder), not fallback"
+  [ "$(leg_get reason)" = "interrupted while the VM started" ] || fail "reason: $(leg_get reason)"
+  ! called "vm-release.sh build $TAG --sha $SHA" || fail "a build was started"
+}
+
 case_remote() {
   reset_case
   run_start --remote
@@ -280,7 +301,7 @@ case_rerun_stale_status() {
 passed=0
 failed=0
 for c in case_local_ok case_sign_fails_no_asset case_sign_fails_one_asset case_sign_fails_gh_error \
-    case_vm_started_not_ready case_remote case_rerun_stale_status; do
+    case_vm_started_not_ready case_interrupted_boot case_remote case_rerun_stale_status; do
   if ( "$c" ); then
     echo "ok   ${c#case_}"
     passed=$((passed + 1))

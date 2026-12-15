@@ -8,7 +8,7 @@
 # echodiar-* zips and folders there are deleted first. --launch runs it in the user session as the
 # transient unit echodiar-test (systemd-run --user, KillMode=process so an in-app relaunch outlives the
 # unit, as it does in GNOME's app scope) and prints its journal. A .deb is only copied:
-# installing it needs root, which later phases do.
+# installing it needs root (by hand in the VM: sudo apt install ./<file>.deb).
 #
 # The VM id comes from the registry linux-vms.conf, line test= (ECHODIAR_LINUX_VMS_CONF overrides its
 # path). The script takes the Linux lock (vmlock.sh acquire + switch, which stops a build VM this

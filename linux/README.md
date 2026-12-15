@@ -93,6 +93,9 @@ linux/
   scripts/bundle-vlc.py         in a build VM: the libVLC bundle next to the published app
   scripts/vm-deploy.sh          from the Mac: copies a build into the Linux test VM, optionally launches it
   scripts/sign-feed.sh          on the release Mac: signs the update feed with the Keychain key
+  scripts/release.sh            on the release Mac: checks the packages, attaches them, commits the feed
+                                (release.test.sh tests it with stubs)
+                                (the repo's scripts/linux-leg.sh runs a release's build and this)
 ```
 
 ## Prerequisites
@@ -134,18 +137,19 @@ Exit codes:
 
 ## Building in the Linux build VMs
 
-[scripts/buildvm.sh](scripts/buildvm.sh) runs from the Mac. Every mode checks its arguments, the SSD and the registry, takes the lock, switches to that build VM, checks it is not busy (controller free, no mask, command execution available), and syncs the sources (`setup` after its installs, every other mode first).
+[scripts/buildvm.sh](scripts/buildvm.sh) runs from the Mac. Every mode checks its arguments, the SSD and the registry, takes the lock, switches to that build VM, checks it is not busy (controller free, no mask, command execution available), and syncs the sources first, except `setup` and `<arm64|amd64> clean`, which empties the VM's `/build/EchoDiar/artifacts` and `publish` (the caches and the SDK stay) and prints the size before and after.
 
 ```sh
 ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> setup
 ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> sync
 ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> gate
 ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> publish [--debug]
-ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64|all> package [--debug] [--version <x.y.z>]
+ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64|all> package [--debug] [--version <x.y.z>] [--ref <sha|tag>]
 ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh amd64 smoke [<dir|.AppImage>]
+ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> clean
 ```
 
-- `setup`: installs the missing apt packages (machine-wide, as root) and the .NET SDK 10.0.402 into `/build/EchoDiar/dotnet` (as the build account), then syncs. Idempotent: a second run reports both as already installed. It does not create the build account; without it, it stops with `not ready`.
+- `setup`: installs the missing apt packages (machine-wide, as root) and the .NET SDK 10.0.402 into `/build/EchoDiar/dotnet` (as the build account). Idempotent: a second run reports both as already installed. It does not create the build account; without it, it stops with `not ready`.
 - `sync`: copies this checkout into `/build/EchoDiar/src` (below).
 - `gate`: `dotnet build EchoDiar.Linux.slnx -warnaserror`, then `dotnet test` of each project under `linux/tests` and of `windows/tests/EchoDiar.Tests` with `Category!=Native&Category!=NativeLLM` (minus `KNOWN_LINUX_FAILURES`, empty today). Prints `UNO0001 <n>` as a trend number and ends with `LINUX GATE OK <arch>`. amd64 runs the tests with `-- xUnit.MaxParallelThreads=1`. Log: `$OUT/logs/gate-<arch>.log`.
 - `publish [--debug]`: a self-contained `dotnet publish` of the app (Release, or Debug with `--debug`) for `linux-arm64` or `linux-x64`, each in its own VM, copied back to `$OUT/publish/<rid>`. Next to the `EchoDiar` binary it puts the codecs, so the folder needs no ffmpeg or libVLC from the system:
@@ -153,12 +157,12 @@ ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh amd64 smoke [<dir|.AppImage>
   - `vlc/`: libVLC 3.0.16 from the VM's Ubuntu 22.04 packages, made by `scripts/bundle-vlc.py`: `vlc/lib` holds only `libvlc*` and the `libvlc.so` symlink Uno probes, `vlc/lib/vlc/plugins` the plugins EchoDiar plays with, `vlc/deps` their library closure, found through `$ORIGIN` RUNPATHs only. At start the app restarts itself once with `vlc/lib` first on `LD_LIBRARY_PATH` (Program.cs). Uno's Windows libVLC (`libvlc/`) is never in the folder.
 
   Prints the folder's path.
-- `package [--debug] [--version <x.y.z>]`: publishes with the version of `project.yml`, then makes and checks the AppImage and the .deb in `$OUT/release/v<x.y.z>/` (`all`: arm64, then amd64). `all` deletes both arches' old files first and writes `SHA256SUMS-linux.txt` over the four files once both succeed; a single arch keeps the other arch's files and deletes the checksums. With either option it is a test build, in `$OUT/release/test-<x.y.z>/`.
+- `package [--debug] [--version <x.y.z>] [--ref <sha|tag>]`: publishes with the version of `project.yml`, then makes and checks the AppImage and the .deb in `$OUT/release/v<x.y.z>/` (`all`: arm64, then amd64). `all` deletes both arches' old files first and writes `SHA256SUMS-linux.txt` over the four files once both succeed; a single arch keeps the other arch's files and deletes the checksums. With `--debug` or `--version` it is a test build, in `$OUT/release/test-<x.y.z>/`. `--ref` (only for `ship-*` sessions) takes the version and the sources from that commit instead of `HEAD`.
 - `smoke [<dir|.AppImage>]` (amd64 only): runs the app with `--smoke` under `dbus-run-session -- xvfb-run` (the Agent OS image has no systemd or session bus) and expects `smoke: main window shown`, then ends with `LINUX SMOKE OK amd64`. Without an argument it runs the VM's `/build/EchoDiar/publish/linux-x64` (publish amd64 first); a Mac folder or AppImage is copied in first (an AppImage runs with `APPIMAGE_EXTRACT_AND_RUN=1`, as there is no FUSE). Log: `$OUT/logs/smoke-amd64.log`.
 
 `OUT` is `/Volumes/Thi2TB/vmpal-build/EchoDiar` on the Mac (`incoming/`, `logs/`, `publish/`, `release/`). Exit codes: `2` usage, `1` not ready, `75` lock held, `76` a Linux VM runs without a lock, `124` a VM command timed out. `ECHODIAR_GATE_TIMEOUT` sets the timeout of every VM command in seconds (default 1800).
 
-**Copy-in, never a clone.** `sync` tars the script's own checkout on the Mac: the tracked and untracked-unignored files that exist, without `bin/`, `obj/`, `node_modules/` or dotenv files (`COPYFILE_DISABLE=1`, no xattrs). A `ship-*` session tars committed `HEAD` only (`git archive`). The tar goes in with `vmpal cp` to `/build/EchoDiar/incoming/` and is mirrored into `/build/EchoDiar/src` (`rsync -a --delete`). The build VMs have no shared folders.
+**Copy-in, never a clone.** `sync` tars the script's own checkout on the Mac: the tracked and untracked-unignored files that exist, without `bin/`, `obj/`, `node_modules/` or dotenv files (`COPYFILE_DISABLE=1`, no xattrs). A `ship-*` session tars one commit only (`git archive`): `HEAD`, or `package --ref`. The tar goes in with `vmpal cp` to `/build/EchoDiar/incoming/` and is mirrored into `/build/EchoDiar/src` (`rsync -a --delete`). The build VMs have no shared folders.
 
 **Non-root builds.** `vmpal exec` runs as root in the build VMs. Root does only apt and directory setup: the apt install, `mkdir`, unpacking the copy-in, and `chown -R` of `/build/EchoDiar` (after every copy-in). Every `dotnet build`, `test` and `publish` and every smoke run is run by the build account (`builder`, override with `BUILD_USER`) through `setpriv --reuid --regid --init-groups`, and refuses to run as root: root would change permission-dependent tests.
 
@@ -218,6 +222,28 @@ Portal tests (GlobalShortcuts, ScreenCast) launch the app from the GNOME launche
 - `echodiar_<version>_<amd64|arm64>.deb`: the app in `/usr/lib/echodiar/`, without ffmpeg or the libVLC bundle (they come from `Depends` in [packaging/deb/control.in](packaging/deb/control.in)); the wrapper [packaging/deb/echodiar](packaging/deb/echodiar) as `/usr/bin/echodiar`, the link `/usr/bin/echodiar-mcp`, and the extension in `/usr/share/gnome-shell/extensions/`. Every file is owned by root.
 - Both carry the .desktop file and the AppStream metainfo of [packaging/](packaging) (checked with `desktop-file-validate` and `appstreamcli validate`) and the 256 and 512 px icons.
 
+## Releasing
+
+[scripts/linux-leg.sh](../scripts/linux-leg.sh) is the Linux part of a release (`scripts/ship.sh`). Its header lists every option and exit code; `scripts/linux-leg.test.sh` tests it with stubs.
+
+```sh
+scripts/linux-leg.sh preflight [<tag>]                  # read-only: SSD, VMs, lock, Keychain item, FeedSigner builds
+scripts/linux-leg.sh start <tag> <sha>                  # take the lock, build the packages of <sha> in the background
+scripts/linux-leg.sh finish <tag> <sha> [--no-attach]   # wait for them, attach them, release the lock
+scripts/linux-leg.sh abort <tag>                        # end the build, release the lock
+```
+
+The build log is `$OUT/logs/<tag>.build.log`, the state `release/linux/<tag>.leg` (gitignored). `finish` attaches only packages built from the tag's commit.
+
+[scripts/release.sh](scripts/release.sh) does the attaching, and can be re-run on its own:
+
+```sh
+linux/scripts/release.sh --check vX.Y.Z [--dir <dir>]   # read-only check of the five files
+linux/scripts/release.sh --attach vX.Y.Z --yes          # upload what the release lacks, sign and push the feed
+```
+
+`--attach` needs `main`, equal to `origin/main`, without uncommitted or untracked files. It never replaces an asset, and it can't tell which commit the files were built from: `linux-leg.sh` checks that. It refuses a version whose feed was on `main` and is not any more (a pulled update, or one a newer release replaced); `--republish` overrides that. Right before signing, it checks that the feed's hashes and sizes are those of the assets on the release. `linux/scripts/release.test.sh` tests it with stubs.
+
 ## Update feed and key
 
 - The feed is `https://echodiar.coprimal.dev/linux/update-feed.json`, with `update-feed.json.sig` beside it: the base64 Ed25519 signature of the feed's exact bytes. A release writes and signs it (see docs/RELEASING.md).
@@ -227,9 +253,15 @@ Portal tests (GlobalShortcuts, ScreenCast) launch the app from the GNOME launche
 
   ```sh
   linux/scripts/sign-feed.sh <feed.json>   # writes <feed.json>.sig
+  linux/scripts/sign-feed.sh --preflight   # the same checks and build, without the key
   ```
 
-  It builds `tools/FeedSigner` from the checkout into a temporary owner-only folder on the internal disk, passes the key to it through its environment only, and keeps the `.sig` only when it verifies with `ProductionPublicKey`. macOS may ask to allow the Keychain access. Exit codes: `1` not signed (the reason is on stderr; no `.sig` is left), `2` usage.
+  It refuses a checkout with uncommitted or untracked files (the feed and its `.sig` aside), and builds `tools/FeedSigner` from an export of `HEAD`'s committed files, so an ignored file never takes part. The export and the build go into a temporary owner-only folder on the internal disk, with a home, a NuGet cache and a NuGet config (`tools/FeedSigner/nuget.config`, nuget.org only) of their own: your NuGet and MSBuild settings and your package cache are not used, only the SDK in `~/.dotnet`. So every run downloads FeedSigner's one package, BouncyCastle.Cryptography, from nuget.org (it needs the network), and the build fails when its content hash is not the one in `tools/FeedSigner/packages.lock.json`. The key reaches FeedSigner through its environment only, and the `.sig` is kept only when it verifies with `ProductionPublicKey`. macOS may ask to allow the Keychain access. Exit codes: `1` not signed (the reason is on stderr; no `.sig` is left), `2` usage.
+- After a version change of BouncyCastle.Cryptography in `Directory.Packages.props`, FeedSigner's restore fails (`NU1004`), also in the solution build. Write its lock file again and review it:
+
+  ```sh
+  cd linux && ~/.dotnet/dotnet restore tools/FeedSigner -p:RestoreLockedMode=false -p:RestoreForceEvaluate=true
+  ```
 
 ## Localization
 
@@ -263,7 +295,7 @@ Always pass `--out` with `--extra`, or the Linux texts land in the Windows folde
 - Exit `124`: a VM command timed out. Raise `ECHODIAR_GATE_TIMEOUT` (seconds, default 1800).
 - `not ready: ... is busy`: another controller, a mask, or no command execution in that build VM. Wait.
 - `gate: the Linux strings check failed`: regenerate the Linux strings ([Localization](#localization)).
-- After any failure, run `vmlock.sh release`: the scripts never release the lock themselves.
+- After any failure, run `vmlock.sh release`: only `linux-leg.sh` releases the lock itself.
 
 **Install and run**
 

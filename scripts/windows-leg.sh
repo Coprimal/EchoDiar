@@ -13,7 +13,8 @@
 #         ready's reason. Ready gives builder=local: the old <tag>.leg.status and <tag>.local-build.log go, then
 #         vm-release.sh build <tag> --sha <sha> runs detached in its own process group (stdin /dev/null,
 #         output to <tag>.local-build.log); when it ends, its exit code goes to <tag>.leg.status. start never
-#         waits for the build, so capturing its output cannot hang.
+#         waits for the build, so capturing its output cannot hang. Interrupted (Ctrl-C) while the VM boots, it
+#         leaves builder=fallback, reason=interrupted while the VM started, started_vm=1: the VM is to be stopped.
 # finish  .leg missing: exit 1. builder=remote|fallback: prints the builder line, exits 0 (release.sh --attach
 #         builds on CI). builder=local: waits for <tag>.leg.status (a poll every ECHODIAR_LEG_POLL s, at most
 #         ECHODIAR_LEG_TIMEOUT s, then SIGTERM to the build's process group while its pid is still that build),
@@ -165,8 +166,12 @@ cmd_start() {
     ready=true
   elif [ "$READY_MSG" = stopped ]; then
     echo "==> Windows: starting $VM"
-    # Set once tried: a start that fails after the VM booted still leaves it for finish's clean --stop-vm.
+    # Set once tried: a start that fails after the VM booted still leaves it for finish's clean --stop-vm. Written
+    # before the boot, so that ship.sh's EXIT handler also finds it after a Ctrl-C (keep the reason equal to its).
     STARTED_VM=1
+    REASON="interrupted while the VM started"
+    write_leg
+    REASON=""
     vmpal_cli start "$VM" --wait || echo "warning: vmpal start $VM --wait failed" >&2
     if check_ready; then ready=true; fi
   fi
@@ -185,6 +190,9 @@ cmd_start() {
   # A re-run after a failed earlier ship.sh: its status and log must not count for this build.
   mkdir -p "$DIR"
   rm -f "$STATUS" "$STATUS.tmp" "$LOG"
+  # A signal between the launch and .leg must not leave a build nobody finds: caught, so the build does not inherit it
+  # as ignored. ship.sh then ends the build.
+  trap : HUP INT TERM
   # Own process group (setpgrp, then exec keeps the pid): ship.sh's trap and the timeout end the whole build.
   ECHODIAR_LEG_ROOT="$ROOT" ECHODIAR_VM_RELEASE="$VM_RELEASE" \
     perl -e 'setpgrp(0, 0); exec { $ARGV[0] } @ARGV or die "exec: $!\n"' "$SELF" _build "$TAG" "$SHA" \
@@ -193,6 +201,7 @@ cmd_start() {
   PGID=$PID
   BUILDER=local
   write_leg
+  trap - HUP INT TERM
   echo "==> Windows: building $TAG in $VM in the background (pid $PID, log $LOG)"
 }
 

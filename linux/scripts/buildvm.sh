@@ -1,19 +1,25 @@
 #!/usr/bin/env bash
 # Builds EchoDiar for Linux in the shared Linux build VMs (VMPal Agent OS, ubuntu:22.04).
 #
-#   buildvm.sh <arm64|amd64> setup             apt packages + .NET SDK (idempotent), then sync
+#   buildvm.sh <arm64|amd64> setup             apt packages + .NET SDK (idempotent); no sync
 #   buildvm.sh <arm64|amd64> sync              copy this checkout into /build/EchoDiar/src
 #   buildvm.sh <arm64|amd64> gate              check the generated strings, sync, build linux/EchoDiar.Linux.slnx, run
 #                                               the tests
 #   buildvm.sh <arm64|amd64> publish [--debug] sync, self-contained publish with the pinned ffmpeg and the libVLC
 #                                               bundle next to the app, copy back to $OUT/publish/<rid>
-#   buildvm.sh <arm64|amd64|all> package [--debug] [--version <x.y.z>]
+#   buildvm.sh <arm64|amd64|all> package [--debug] [--version <x.y.z>] [--ref <sha|tag>]
 #                                               publish, then make the AppImage and the .deb of project.yml's version in
-#                                               $OUT/release/v<x.y.z>; with either option (test builds) in
-#                                               $OUT/release/test-<x.y.z>. all: deletes both arches' old files, then
-#                                               arm64, then amd64, then SHA256SUMS-linux.txt over the four files. One
-#                                               arch: the other arch's files stay, SHA256SUMS-linux.txt is deleted
+#                                               $OUT/release/v<x.y.z>; with --debug or --version (test
+#                                               builds) in $OUT/release/test-<x.y.z>. all: deletes both arches' old
+#                                               files, then arm64, then amd64, then SHA256SUMS-linux.txt over the four files. One
+#                                               arch: the other arch's files stay, SHA256SUMS-linux.txt is deleted.
+#                                               --ref (ship-* sessions only): the version and the sources of that commit,
+#                                               not of HEAD
 #   buildvm.sh amd64 smoke [<dir|.AppImage>]   run the app with --smoke under xvfb (amd64 only)
+#   buildvm.sh <arm64|amd64> clean             empty the VM's build output (artifacts/, publish/), keep its caches and
+#                                               SDK; prints the size before and after. No sync
+#
+# A ship-* session builds committed files only: HEAD, or --ref.
 #
 # VM ids come from the registry linux-vms.conf (ECHODIAR_LINUX_VMS_CONF overrides its path). The
 # script takes the Linux lock (vmlock.sh acquire + switch) and never releases it. ECHODIAR_SESSION is
@@ -57,8 +63,8 @@ DOTNET_CLI_HOME=$ROOT/home XDG_CACHE_HOME=$ROOT/cache PATH=$ROOT/dotnet:/usr/loc
 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1"
 
 usage() {
-  echo "usage: ECHODIAR_SESSION=<session> buildvm.sh <arm64|amd64> <setup|sync|gate|publish [--debug]|smoke [<dir|.AppImage>]>" >&2
-  echo "       ECHODIAR_SESSION=<session> buildvm.sh <arm64|amd64|all> package [--debug] [--version <x.y.z>]" >&2
+  echo "usage: ECHODIAR_SESSION=<session> buildvm.sh <arm64|amd64> <setup|sync|gate|publish [--debug]|smoke [<dir|.AppImage>]|clean>" >&2
+  echo "       ECHODIAR_SESSION=<session> buildvm.sh <arm64|amd64|all> package [--debug] [--version <x.y.z>] [--ref <sha|tag>]" >&2
   exit 2
 }
 
@@ -118,28 +124,37 @@ case "$ARCH" in
     ;;
   all)
     [[ $MODE == package ]] || usage
-    PACKAGE_ARGS=("$@")
     ;;
   *) usage ;;
 esac
 CONFIG=Release
 SMOKE_ARG=""
 VERSION=""
+REF=""
 RELEASE_PREFIX=v
+PACKAGE_ARGS=() # of "all", for each arch
 case "$MODE" in
-  setup | sync | gate) [[ $# -eq 0 ]] || usage ;;
+  setup | sync | gate | clean) [[ $# -eq 0 ]] || usage ;;
   publish)
     [[ $# -eq 0 || ($# -eq 1 && $1 == --debug) ]] || usage
     [[ $# -eq 1 ]] && CONFIG=Debug
     ;;
   package)
     while [[ $# -gt 0 ]]; do
-      RELEASE_PREFIX=test-
       case "$1" in
-        --debug) CONFIG=Debug ;;
+        --debug)
+          CONFIG=Debug RELEASE_PREFIX=test-
+          PACKAGE_ARGS+=(--debug)
+          ;;
         --version)
           [[ $# -ge 2 && -n $2 ]] || usage
-          VERSION="$2"
+          VERSION="$2" RELEASE_PREFIX=test-
+          PACKAGE_ARGS+=(--version "$2")
+          shift
+          ;;
+        --ref)
+          [[ $# -ge 2 && -n $2 && $2 != -* ]] || usage
+          REF="$2"
           shift
           ;;
         *) usage ;;
@@ -162,6 +177,17 @@ SESSION="${ECHODIAR_SESSION:-}"
 [[ -n $SESSION ]] || { echo "ECHODIAR_SESSION is required" >&2; exit 2; }
 
 TOP="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
+if [[ $SESSION == ship-* ]]; then
+  # A release builds one commit: resolved here once, and handed to both arches by "all".
+  COMMIT="$(git -C "$TOP" rev-parse --verify --quiet "${REF:-HEAD}^{commit}")" ||
+    { echo "${REF:-HEAD} is not a commit in $TOP" >&2; exit 2; }
+  [[ -z $REF ]] || git -C "$TOP" cat-file -e "$COMMIT:linux/scripts/buildvm.sh" 2>/dev/null ||
+    { echo "--ref $REF has no Linux app (no linux/scripts/buildvm.sh)" >&2; exit 2; }
+  PACKAGE_ARGS+=(--ref "$COMMIT")
+elif [[ -n $REF ]]; then
+  echo "--ref is only for ship-* sessions (ECHODIAR_SESSION is $SESSION)" >&2
+  exit 2
+fi
 if [[ $MODE == publish && ! -f $TOP/$APP_PROJECT ]]; then
   echo "publish: $APP_PROJECT not found in $TOP (the Linux head comes with task 2.3)" >&2
   exit 1
@@ -169,7 +195,7 @@ fi
 if [[ $MODE == package ]]; then
   if [[ -z $VERSION ]]; then
     # The version macOS, Windows and Linux share, from the sources do_sync copies.
-    if [[ $SESSION == ship-* ]]; then PROJECT="$(git -C "$TOP" show HEAD:project.yml)"; else PROJECT="$(<"$TOP/project.yml")"; fi
+    if [[ $SESSION == ship-* ]]; then PROJECT="$(git -C "$TOP" show "$COMMIT:project.yml")"; else PROJECT="$(<"$TOP/project.yml")"; fi
     VERSION="$(sed -n 's/^ *MARKETING_VERSION: *//p' <<<"$PROJECT" | head -n 1 | tr -d '"')"
   fi
   [[ $VERSION =~ ^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]] || { echo "package: \"$VERSION\" is not a version x.y.z" >&2; exit 2; }
@@ -228,8 +254,7 @@ do_sync() {
   local tar="$OUT/incoming/src-$ARCH.tar" list
   list="$(mktemp)"
   if [[ $SESSION == ship-* ]]; then
-    # A release builds committed HEAD only.
-    git -C "$TOP" archive --format=tar -o "$tar" HEAD
+    git -C "$TOP" archive --format=tar -o "$tar" "$COMMIT"
   else
     # Tracked and untracked-unignored files that exist, without build output or dotenv files.
     git -C "$TOP" ls-files -z -co --exclude-standard | while IFS= read -r -d '' p; do
@@ -274,7 +299,6 @@ else
   bash $ROOT/cache/dotnet-install.sh --version $DOTNET_SDK --install-dir $ROOT/dotnet --no-path
 fi
 dotnet --version"
-  do_sync
 }
 
 do_gate() {
@@ -504,6 +528,14 @@ dbus-run-session -- xvfb-run -a timeout --kill-after=5 90 $(printf '%q' "$app") 
   echo "LINUX SMOKE OK $ARCH"
 }
 
+do_clean() {
+  vm_root "echo \"before: \$(du -sh $ROOT)\"
+for d in $ROOT/artifacts $ROOT/publish; do
+  [ ! -d \$d ] || find \$d -mindepth 1 -delete
+done
+echo \"after: \$(du -sh $ROOT)\""
+}
+
 case "$MODE" in
   setup) do_setup ;;
   sync) do_sync ;;
@@ -511,4 +543,5 @@ case "$MODE" in
   publish) do_publish ;;
   package) do_package ;;
   smoke) do_smoke ;;
+  clean) do_clean ;;
 esac

@@ -3,7 +3,9 @@
 # clean-local.sh - After a release, delete this Mac's orphan EchoDiar builds.
 #
 # Refuses unless vX.Y.Z is the latest v* tag and fully shipped: the GitHub Release is published
-# (not a draft) with the four Windows assets, and the appcast on origin/main has the vX.Y.Z item.
+# (not a draft) with the four Windows assets and the five Linux ones, and the appcast on origin/main has
+# the vX.Y.Z item. The Linux assets don't count when the tag has no Linux app (no scripts/linux-leg.sh in
+# it) or was shipped with --no-linux (release/linux/vX.Y.Z.no-linux).
 # Until then a rerun (Resume in the /cf-ship guide) may still need the files. Then it deletes:
 #   - release/windows/v*/ folders other than release/windows/vX.Y.Z/ (older releases' Windows
 #     downloads; Resume only ever looks at the latest tag)
@@ -18,6 +20,14 @@
 # succeeded (vX.Y.Z's stay). When the VM part is skipped (says why) or a tag's clean fails, that tag's
 # files stay, so the next run retries it.
 # ECHODIAR_SKIP_VM_CLEAN=<reason> skips the VM part (e.g. another session holds the Windows VM).
+# Linux: takes the Linux lock (session clean-vX.Y.Z) and releases it at the end, also on a failure. Under it:
+#   - deletes the older tags' release/linux/vA.B.C.leg*, build logs ($OUT/logs/vA.B.C.build.log) and packages
+#     ($OUT/release/vA.B.C/), and the published apps ($OUT/publish/linux-*/; $OUT: buildvm.sh's folder on the SSD)
+#   - empties the build output in both Linux build VMs (buildvm.sh <arch> clean; its caches stay)
+# It keeps vX.Y.Z's files, every *.no-linux marker and the test builds ($OUT/release/test-*). When another
+# session holds the lock it may use these files, so the whole Linux part is skipped (says so).
+# ECHODIAR_SKIP_LINUX_VM_CLEAN=1 skips the Linux build VMs only. ECHODIAR_LINUX_LEG_OUT overrides $OUT (for
+# tests, as in linux-leg.sh).
 #
 # Usage:
 #   scripts/clean-local.sh X.Y.Z
@@ -27,10 +37,14 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 GH_REPO="Coprimal/EchoDiar"
+OUT="${ECHODIAR_LINUX_LEG_OUT:-/Volumes/Thi2TB/vmpal-build/EchoDiar}" # keep equal to buildvm.sh
 
 VERSION="${1:-}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "usage: scripts/clean-local.sh X.Y.Z" >&2; exit 1; }
 TAG="v$VERSION"
+# Files below $OUT are deleted: an absolute folder on a mounted disk, or anywhere for the override.
+[[ "$OUT" == /?* && "/$OUT/" != */../* && ( "$OUT" == /Volumes/?*/?* || -n "${ECHODIAR_LINUX_LEG_OUT:-}" ) ]] \
+  || { echo "error: refusing to clean the Linux build folder '$OUT'" >&2; exit 1; }
 
 [[ "$(gh release view "$TAG" --repo "$GH_REPO" --json isDraft --jq .isDraft 2>/dev/null)" == false ]] \
   || { echo "error: $TAG is not published on GitHub yet: its builds may still be needed" >&2; exit 1; }
@@ -43,6 +57,12 @@ ASSETS="$(gh release view "$TAG" --repo "$GH_REPO" --json assets --jq '.assets[]
 [[ "$(grep -cxF -e "EchoDiar_$VERSION.0.msixbundle" -e EchoDiar.appinstaller -e EchoDiar.cer \
   -e SHA256SUMS-windows.txt <<<"$ASSETS" || true)" == 4 ]] \
   || { echo "error: $TAG lacks Windows assets: finish Windows first (its download may still be needed)" >&2; exit 1; }
+if git cat-file -e "$TAG:scripts/linux-leg.sh" 2>/dev/null && [[ ! -f "release/linux/$TAG.no-linux" ]]; then
+  [[ "$(grep -cxF -e "EchoDiar-$VERSION-x86_64.AppImage" -e "EchoDiar-$VERSION-aarch64.AppImage" \
+    -e "echodiar_${VERSION}_amd64.deb" -e "echodiar_${VERSION}_arm64.deb" -e SHA256SUMS-linux.txt \
+    <<<"$ASSETS" || true)" == 5 ]] \
+    || { echo "error: $TAG lacks Linux assets: finish Linux first (linux/scripts/release.sh --attach $TAG --yes)" >&2; exit 1; }
+fi
 
 before="$(du -sk release 2>/dev/null | cut -f1)"
 shopt -s nullglob
@@ -95,5 +115,37 @@ if [ -n "$skipped" ]; then
     echo "VM cleanup skipped: $skipped (kept the release/windows/ files of ${older[*]} for the next run)"
   else
     echo "VM cleanup skipped: $skipped"
+  fi
+fi
+
+# Linux. The lock comes first: another session may be building into $OUT, or testing a build from it.
+export ECHODIAR_SESSION="clean-$TAG"
+if [ ! -d "$OUT" ]; then
+  echo "Linux build VMs: not cleaned (no $OUT: is the SSD mounted?)"
+elif ! lock="$(linux/scripts/vmlock.sh acquire "clean-local $TAG" 2>&1)"; then
+  echo "Linux build VMs: not cleaned (${lock/#linux lock held: /lock held by })"
+  echo "  kept for the next run: the older tags' files in release/linux/ and $OUT, and $OUT/publish/linux-*"
+else
+  trap 'linux/scripts/vmlock.sh release || echo "warning: vmlock.sh release failed (see above)" >&2' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' HUP TERM
+  shopt -s nullglob
+  for f in release/linux/v*.leg* "$OUT"/logs/v*.build.log "$OUT"/release/v* "$OUT"/publish/linux-*; do
+    if [[ "$f" != "$OUT"/publish/* ]]; then
+      t="${f##*/}"
+      t="${t%%.leg*}"
+      n="$(tag_num "${t%.build.log}")" || continue
+      (( n < release_num )) || continue
+    fi
+    echo "delete $f ($(du -sh "$f" | cut -f1))"
+    rm -rf "${f:?}"
+  done
+  shopt -u nullglob
+  if [ -n "${ECHODIAR_SKIP_LINUX_VM_CLEAN:-}" ]; then
+    echo "Linux build VMs: not cleaned (ECHODIAR_SKIP_LINUX_VM_CLEAN is set)"
+  else
+    for arch in arm64 amd64; do
+      linux/scripts/buildvm.sh "$arch" clean || echo "warning: Linux build VM ($arch) not cleaned" >&2
+    done
   fi
 fi

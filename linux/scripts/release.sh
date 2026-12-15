@@ -1,0 +1,445 @@
+#!/usr/bin/env bash
+# Checks and publishes the Linux packages of a release (docs/RELEASING.md §4), on the release Mac.
+#
+#   release.sh --check <vX.Y.Z> [--dir <dir>]   read-only, offline check of the five files in <dir> (default
+#                                               $OUT/release/<vX.Y.Z>; a relative <dir> is the caller's)
+#   release.sh --attach <vX.Y.Z> [--yes] [--republish]
+#                                               the Linux step of scripts/ship.sh, once the release is published:
+#                                               check the files, upload those the release lacks, then render, sign
+#                                               and commit the update feed on main and push it
+#
+# The five files are those of "buildvm.sh all package": EchoDiar-X.Y.Z-{x86_64,aarch64}.AppImage,
+# echodiar_X.Y.Z_{amd64,arm64}.deb and SHA256SUMS-linux.txt. The check wants exactly them, the four hashes in
+# SHA256SUMS-linux.txt, each AppImage's ELF machine, and each .deb's Architecture and Version. It reads the files as
+# data and never runs them. It can't tell which commit they were built from: that is the caller's job.
+#
+# --attach never replaces an asset: one that differs stops it before anything is uploaded. The feed is committed only
+# with the assets on the release and signed by sign-feed.sh, never over a newer one, and the two feed files go back to
+# their committed state when signing fails. Before it is signed, its hashes and sizes must be those of the assets on
+# the release. Idempotent: re-run it to finish, also after a failed push.
+#
+# --attach refuses, before it uploads anything, a version whose feed was on main before and is not any more: it was
+# pulled (docs/RELEASING.md §4.2), or a newer release replaced it. --republish attaches it all the same.
+#
+# ECHODIAR_LINUX_LEG_OUT overrides $OUT (for the test, as in scripts/linux-leg.sh).
+#
+# Exit codes: 1 a check or a step failed (the reason is on stderr), 2 usage.
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+GH_REPO="Coprimal/EchoDiar"
+OUT="${ECHODIAR_LINUX_LEG_OUT:-/Volumes/Thi2TB/vmpal-build/EchoDiar}" # keep equal to buildvm.sh
+FEED="linux/update-feed.json"
+SIG="$FEED.sig"
+FEED_URI="https://echodiar.coprimal.dev/$FEED"
+SUMS="SHA256SUMS-linux.txt"
+PYTHON=/usr/bin/python3
+TAR=/usr/bin/tar # bsdtar: reads a .deb (ar) and its .tar.zst
+
+USAGE="usage: linux/scripts/release.sh --check vX.Y.Z [--dir DIR]
+       linux/scripts/release.sh --attach vX.Y.Z [--yes] [--republish]
+  --check   read-only check of the five Linux files of vX.Y.Z in DIR (default $OUT/release/vX.Y.Z)
+  --attach  check them, upload what the published release vX.Y.Z lacks, then sign, commit and push $FEED on main
+  --yes     answer the prompt of --attach
+  --republish  attach a version whose feed was pulled from main (or replaced by a newer one)
+exit codes: 1 a check or a step failed, 2 usage"
+
+usage() { echo "$USAGE" >&2; exit 2; }
+die() { echo "error: $*" >&2; exit 1; }
+
+# Asks before a step with side effects; --yes answers yes.
+confirm() {
+  [[ "$YES" == true ]] && return 0
+  local reply=""
+  read -r -p "$1 [y/N] " reply || true
+  [[ "$reply" =~ ^[Yy]$ ]]
+}
+
+# --- arguments -------------------------------------------------------------------------------------
+
+MODE=""
+TAG=""
+DIR=""
+YES=false
+REPUBLISH=false
+while (( $# > 0 )); do
+  case "$1" in
+    --check|--attach) [[ -z "$MODE" && $# -gt 1 ]] || usage; MODE="${1#--}"; TAG="$2"; shift ;;
+    --dir) [[ $# -gt 1 && -n "$2" ]] || usage; DIR="$2"; shift ;;
+    --yes|-y) YES=true ;;
+    --republish) REPUBLISH=true ;;
+    -h|--help) echo "$USAGE"; exit 0 ;;
+    *) usage ;;
+  esac
+  shift
+done
+[[ -n "$MODE" ]] || usage
+[[ -z "$DIR" || "$MODE" == check ]] || usage # --attach takes the files of buildvm.sh only
+[[ "$REPUBLISH" == false || "$MODE" == attach ]] || usage
+[[ "$TAG" =~ ^v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]] || { echo "error: '$TAG' is not a release tag vX.Y.Z" >&2; exit 2; }
+VERSION="${TAG#v}"
+DIR="${DIR:-$OUT/release/$TAG}"
+[[ "$DIR" == /* ]] || DIR="$PWD/$DIR"
+X64_APPIMAGE="EchoDiar-$VERSION-x86_64.AppImage"
+ARM64_APPIMAGE="EchoDiar-$VERSION-aarch64.AppImage"
+FILES=("$X64_APPIMAGE" "$ARM64_APPIMAGE" "echodiar_${VERSION}_amd64.deb" "echodiar_${VERSION}_arm64.deb" "$SUMS")
+
+cd "$REPO_ROOT"
+
+# --- the check of the files ------------------------------------------------------------------------
+
+# Arguments: the folder, the two AppImages (x86_64, aarch64), the two .debs, the checksum file. Prints every problem.
+read -r -d '' CHECK_PY <<'PY' || true
+import hashlib
+import os
+import re
+import struct
+import sys
+
+out, x64, arm64, *debs, sums_name = sys.argv[1:]
+packages = [x64, arm64, *debs]
+problems = []
+
+present = set(os.listdir(out)) - {".DS_Store"}
+expected = {*packages, sums_name}
+problems += [f"{name} is missing" for name in sorted(expected - present)]
+problems += [f"{name} is not a release file" for name in sorted(present - expected)]
+for name in sorted(expected & present):
+    path = os.path.join(out, name)
+    if os.path.islink(path) or not os.path.isfile(path):
+        problems.append(f"{name} is not a regular file")
+if problems:
+    sys.exit("\n".join(f"error: {problem}" for problem in problems))
+
+sums = {}
+with open(os.path.join(out, sums_name), encoding="utf-8", errors="replace") as file:
+    for line in file.read().splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line)
+        if not match or match[2] in sums or match[2] not in packages:
+            problems.append(f"{sums_name}: unexpected line {line!r}")
+        else:
+            sums[match[2]] = match[1]
+for name in packages:
+    digest = hashlib.sha256()
+    with open(os.path.join(out, name), "rb") as file:
+        for chunk in iter(lambda: file.read(1 << 20), b""):
+            digest.update(chunk)
+    if name not in sums:
+        problems.append(f"{sums_name} has no line for {name}")
+    elif sums[name] != digest.hexdigest():
+        problems.append(f"{name}: its sha256 is {digest.hexdigest()}, {sums_name} says {sums[name]}")
+
+machines = {62: "x86_64", 183: "aarch64"}
+for name, machine in ((x64, "x86_64"), (arm64, "aarch64")):
+    with open(os.path.join(out, name), "rb") as file:
+        header = file.read(20)
+    # 64-bit little-endian ELF, then the AppImage type 2 mark.
+    if len(header) < 20 or header[:6] != b"\x7fELF\x02\x01" or header[8:11] != b"AI\x02":
+        problems.append(f"{name} is not a 64-bit AppImage")
+        continue
+    number = struct.unpack_from("<H", header, 18)[0]
+    if machines.get(number) != machine:
+        problems.append(f"{name} is built for {machines.get(number, f'ELF machine {number}')}, not {machine}")
+
+if problems:
+    sys.exit("\n".join(f"error: {problem}" for problem in problems))
+PY
+
+# check_files <dir>: prints every problem; fails unless <dir> holds exactly the five right files.
+check_files() {
+  local rc=0 deb arch control found
+  [[ -d "$1" ]] || { echo "error: $1 is not a folder" >&2; return 1; }
+  "$PYTHON" -I -c "$CHECK_PY" "$1" "${FILES[@]}" || return 1
+  for arch in amd64 arm64; do
+    deb="echodiar_${VERSION}_$arch.deb"
+    control="$("$TAR" -xOf "$1/$deb" 'control.tar*' | "$TAR" -xOf - ./control)" \
+      || { echo "error: $deb: cannot read its control file" >&2; rc=1; continue; }
+    found="$(sed -n 's/^Architecture: *//p' <<<"$control")"
+    [[ "$found" == "$arch" ]] || { echo "error: $deb is built for '$found', not $arch" >&2; rc=1; }
+    found="$(sed -n 's/^Version: *//p' <<<"$control")"
+    [[ "$found" == "$VERSION" ]] || { echo "error: $deb has the version '$found', not $VERSION" >&2; rc=1; }
+  done
+  return "$rc"
+}
+
+# --- --attach: the published release and the feed --------------------------------------------------
+
+# The release's assets (stdin: gh release view --json assets) against name=sha256 arguments: prints the names it
+# lacks; fails when one it has differs (its digest is "sha256:<hex>"). As in windows/scripts/release.sh.
+read -r -d '' ASSETS_PY <<'PY' || true
+import json
+import sys
+
+assets = {a.get("name"): a for a in json.load(sys.stdin).get("assets") or []}
+missing, bad = [], []
+for arg in sys.argv[1:]:
+    name, digest = arg.split("=", 1)
+    if name not in assets:
+        missing.append(name)
+    elif (assets[name].get("digest") or "").replace("sha256:", "", 1) != digest:
+        bad.append(name)
+if bad:
+    sys.exit(f"error: assets of the release differ from the local files (or have no digest): {', '.join(bad)}")
+print("\n".join(missing))
+PY
+
+# Writes the feed (schema v1, UpdateFeed.cs) to stdout. Arguments: the folder, the version, build, pub_date, the
+# repository, the two AppImages. The same release and files always give the same bytes.
+read -r -d '' RENDER_PY <<'PY' || true
+import hashlib
+import json
+import os
+import re
+import sys
+
+out, version, build, pub_date, repo, x64, arm64 = sys.argv[1:]
+if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", pub_date):
+    sys.exit(f"error: the release's publishedAt {pub_date!r} is not a UTC time")
+
+def asset(name):
+    path = os.path.join(out, name)
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        for chunk in iter(lambda: file.read(1 << 20), b""):
+            digest.update(chunk)
+    return {"url": f"https://github.com/{repo}/releases/download/v{version}/{name}",
+            "sha256": digest.hexdigest(), "size": os.path.getsize(path)}
+
+feed = {"version": version, "build": int(build), "pub_date": pub_date,
+        "notes_url": f"https://github.com/{repo}/releases/tag/v{version}",
+        "assets": {"x86_64": asset(x64), "aarch64": asset(arm64)}}
+sys.stdout.buffer.write((json.dumps(feed, indent=2) + "\n").encode("utf-8"))
+PY
+
+# The rendered feed (argv[1]) against the release's assets (stdin: gh release view --json assets) and the local files
+# (name=sha256 arguments): fails unless the release has every file with that hash, and the feed has the hashes and sizes
+# of its assets.
+read -r -d '' SIGNABLE_PY <<'PY' || true
+import json
+import sys
+
+assets = {a.get("name"): a for a in json.load(sys.stdin).get("assets") or []}
+local = dict(arg.split("=", 1) for arg in sys.argv[2:])
+bad = [name for name, digest in local.items() if assets.get(name, {}).get("digest") != f"sha256:{digest}"]
+with open(sys.argv[1], encoding="utf-8") as file:
+    feed = json.load(file)
+for entry in feed["assets"].values():
+    name = entry["url"].rsplit("/", 1)[1]
+    if entry["sha256"] != local.get(name) or entry["size"] != assets.get(name, {}).get("size"):
+        bad.append(f"{name} (as in the feed)")
+if bad:
+    sys.exit(f"error: the release's assets are not the checked files (or have no digest yet): {', '.join(bad)}")
+PY
+
+# The committed feed (stdin; empty when there is none) against the version argv[1]: prints "none", or "older", "same"
+# or "newer" and the feed's version. Fails when it cannot be read.
+read -r -d '' FEED_PY <<'PY' || true
+import json
+import re
+import sys
+
+data = sys.stdin.buffer.read()
+if not data.strip():
+    print("none -")
+    sys.exit(0)
+try:
+    current = json.loads(data)["version"]
+    if not re.fullmatch(r"\d+\.\d+\.\d+", current):
+        raise ValueError(f"version {current!r}")
+except (ValueError, KeyError, TypeError) as error:
+    sys.exit(f"error: the committed feed cannot be read: {error}")
+mine, theirs = ([int(part) for part in version.split(".")] for version in (sys.argv[1], current))
+print("older" if theirs < mine else "same" if theirs == mine else "newer", current)
+PY
+
+check_origin() {
+  local url
+  url="$(git remote get-url origin 2>/dev/null || true)"
+  [[ "$url" =~ ^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)Coprimal/EchoDiar(\.git)?/?$ ]] \
+    || die "origin is '${url:-unset}', expected github.com/$GH_REPO."
+}
+
+# Fetches main; fails unless HEAD is origin/main, or origin/main plus this release's feed commit (an earlier push failed).
+check_main() {
+  local head main
+  git fetch -q origin main || die "git fetch origin main failed"
+  head="$(git rev-parse HEAD)"
+  main="$(git rev-parse origin/main)"
+  [[ "$head" != "$main" ]] || return 0
+  if [[ "$(git log -1 --format='%P %s' HEAD)" == "$main $COMMIT_SUBJECT" \
+    && "$(git diff --name-only "$main" "$head")" == "$FEED"$'\n'"$SIG" ]]; then
+    return 0
+  fi
+  die "HEAD ${head:0:7} is not origin/main ${main:0:7}: pull (git pull --rebase origin main) or push first, then re-run $RERUN"
+}
+
+# Sets SHA to the commit of the tag TAG on origin (the peeled line of an annotated tag, else the tag's own line).
+resolve_tag_sha() {
+  local refs
+  refs="$(git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}")" || die "git ls-remote origin failed"
+  [[ -n "$refs" ]] || die "tag $TAG is not on origin."
+  SHA="$(awk -v ref="refs/tags/$TAG^{}" '$2 == ref { print $1 }' <<<"$refs")"
+  [[ -n "$SHA" ]] || SHA="$(awk -v ref="refs/tags/$TAG" '$2 == ref { print $1 }' <<<"$refs")"
+}
+
+# Compares main's feed with VERSION: sets FEED_STATE (none, older, same or newer) and FEED_VERSION. Without --republish,
+# fails when main had this release's feed and has it no more: attaching it again would offer a pulled update again.
+# HEAD, not origin/main: an unpushed feed commit of this release is no pull.
+check_feed() {
+  local state subjects
+  state="$({ git show "HEAD:$FEED" 2>/dev/null || true; } | "$PYTHON" -I -c "$FEED_PY" "$VERSION")" \
+    || die "cannot read the version of main's $FEED (see above): fix it, then re-run $RERUN"
+  read -r FEED_STATE FEED_VERSION <<<"$state"
+  [[ "$FEED_STATE" != same && "$REPUBLISH" == false ]] || return 0
+  subjects="$(git log --full-history --format=%s origin/main -- "$FEED")" || die "git log of $FEED failed"
+  if grep -qxF -- "$COMMIT_SUBJECT" <<<"$subjects"; then
+    die "the Linux update $TAG was published before, and main's $FEED is not $VERSION any more ($FEED_STATE: $FEED_VERSION):
+       it was pulled (docs/RELEASING.md §4.2), or a newer release replaced it. It was not signed again.
+       Ship a fixed, higher version; to publish $TAG again on purpose, add --republish"
+  fi
+}
+
+# Fails with "<what> (see above)..." unless the rendered feed and the local files (name=sha256 arguments) are what the
+# release has now.
+check_release() {
+  local what="$1" assets
+  shift
+  assets="$(gh release view "$TAG" --repo "$GH_REPO" --json assets)" || die "gh release view $TAG failed; re-run $RERUN"
+  "$PYTHON" -I -c "$SIGNABLE_PY" "$RENDERED" "$@" <<<"$assets" \
+    || die "$what (see above): check the assets of the release, then re-run $RERUN"
+}
+
+# Puts the two feed files back to HEAD's state (deletes them when HEAD has none).
+restore_feed() {
+  local file
+  for file in "$FEED" "$SIG"; do
+    if git cat-file -e "HEAD:$file" 2>/dev/null; then
+      git checkout -q HEAD -- "$file"
+    else
+      git rm -q --cached --ignore-unmatch -- "$file"
+      rm -f "$file"
+    fi
+  done
+}
+
+RENDERED=""
+RESTORE=false
+cleanup() {
+  [[ -z "$RENDERED" ]] || rm -f "$RENDERED"
+  [[ "$RESTORE" == false ]] || restore_feed || echo "warning: $FEED and $SIG are not as committed: git status" >&2
+}
+
+attach() {
+  local dirty state published project build name assets missing hashes=() upload=()
+  RERUN="linux/scripts/release.sh --attach $TAG --yes"
+  [[ "$REPUBLISH" == false ]] || RERUN="$RERUN --republish"
+  COMMIT_SUBJECT="chore(release): linux feed $TAG"
+  for name in gh git shasum; do
+    command -v "$name" >/dev/null 2>&1 || die "$name not found"
+  done
+
+  # Guards. Nothing but fetches happens before the prompt.
+  [[ "$(git rev-parse --abbrev-ref HEAD)" == main ]] \
+    || die "--attach runs on 'main' (you are on '$(git rev-parse --abbrev-ref HEAD)'): it commits the feed there."
+  # The same check as sign-feed.sh: refuse before the upload.
+  dirty="$(git status --porcelain --untracked-files=normal -- ":!$FEED" ":!$SIG")" || die "git status failed"
+  if [[ -n "$dirty" ]]; then
+    echo "error: the checkout has uncommitted or untracked files (sign-feed.sh refuses them; commit, stash or remove them):" >&2
+    printf '%s\n' "$dirty" | sed 's/^/  /' >&2
+    exit 1
+  fi
+  gh auth status >/dev/null 2>&1 || die "gh is not authenticated - run 'gh auth login'."
+  check_origin
+  check_main
+  check_feed
+  resolve_tag_sha
+  state="$(gh release view "$TAG" --repo "$GH_REPO" --json isDraft,publishedAt -q '"\(.isDraft) \(.publishedAt)"' 2>/dev/null || true)"
+  published="${state#false }"
+  [[ "$state" == "false "* ]] \
+    || die "the GitHub release $TAG does not exist or is not published yet (publish-release.sh creates it)."
+  git cat-file -e "$SHA^{commit}" 2>/dev/null || git fetch -q origin "refs/tags/$TAG" \
+    || die "cannot fetch the commit of $TAG"
+  git merge-base --is-ancestor "$SHA" origin/main || die "the commit $SHA of $TAG is not on origin/main."
+  git cat-file -e "$SHA:linux/scripts/buildvm.sh" 2>/dev/null || die "$TAG has no Linux app: nothing to attach."
+  project="$(git show "$SHA:project.yml")" || die "cannot read project.yml of $TAG"
+  [[ "$(sed -n 's/^ *MARKETING_VERSION: *//p' <<<"$project" | tr -d '"')" == "$VERSION" ]] \
+    || die "project.yml of $TAG does not have the version $VERSION."
+  build="$(sed -n 's/^ *CURRENT_PROJECT_VERSION: *//p' <<<"$project" | tr -d '"')"
+  [[ "$build" =~ ^[1-9][0-9]{0,8}$ ]] || die "project.yml of $TAG has the build '$build', not a positive number."
+
+  echo "==> Checking the Linux files in $DIR"
+  check_files "$DIR" || die "the files in $DIR are not the release files of $TAG (see above): nothing was uploaded"
+
+  echo "About to attach the Linux app to the release $TAG:"
+  echo "  commit  : $SHA (on main)"
+  echo "  version : $VERSION (build $build)"
+  echo "  files   : $DIR"
+  echo "  then    : upload the missing assets, sign $FEED, commit it on main and push"
+  echo
+  confirm "Attach?" || { echo "aborted."; exit 1; }
+
+  # Upload what the release lacks; what it has must be these bytes (never --clobber).
+  for name in "${FILES[@]}"; do
+    hashes+=("$name=$(shasum -a 256 "$DIR/$name" | cut -d' ' -f1)")
+  done
+  assets="$(gh release view "$TAG" --repo "$GH_REPO" --json assets)" || die "gh release view $TAG failed"
+  missing="$("$PYTHON" -I -c "$ASSETS_PY" "${hashes[@]}" <<<"$assets")" || die "nothing was uploaded (see above)"
+  while IFS= read -r name; do
+    [[ -z "$name" ]] || upload+=("$DIR/$name")
+  done <<<"$missing"
+  if (( ${#upload[@]} > 0 )); then
+    echo "==> Uploading to $TAG: ${missing//$'\n'/, }"
+    gh release upload "$TAG" "${upload[@]}" --repo "$GH_REPO" || die "gh release upload failed; re-run $RERUN"
+  else
+    echo "==> The release $TAG already has the five Linux assets"
+  fi
+
+  # The feed on main (pages.yml serves it at $FEED_URI).
+  check_main
+  check_feed
+  trap cleanup EXIT
+  # A signal ends the script through the EXIT trap, once the running command is done.
+  trap 'exit 1' HUP INT TERM
+  RENDERED="$(mktemp "${TMPDIR:-/tmp}/update-feed.XXXXXX")"
+  "$PYTHON" -I -c "$RENDER_PY" "$DIR" "$VERSION" "$build" "$published" "$GH_REPO" "$X64_APPIMAGE" "$ARM64_APPIMAGE" \
+    >"$RENDERED" || die "cannot render $FEED (see above); the assets are attached: fix it, then re-run $RERUN"
+  # Never roll the feed back: attaching an older tag after a newer one leaves main's feed as it is.
+  if [[ "$FEED_STATE" == newer ]]; then
+    echo "==> main's $FEED already has $FEED_VERSION (newer than $VERSION): not committing the feed"
+  elif [[ "$FEED_STATE" == same ]] && git show "HEAD:$FEED" | cmp -s - "$RENDERED" && git cat-file -e "HEAD:$SIG" 2>/dev/null; then
+    echo "==> main's $FEED already has $VERSION: not committing the feed"
+    # This release's feed commit of an earlier run, whose push failed: the release may have changed since.
+    [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] \
+      || check_release "the feed commit of $TAG is not pushed" "${hashes[@]}"
+  else
+    # The last look before the key: the signed hashes must be those of the bytes on GitHub.
+    check_release "$FEED is not signed" "${hashes[@]}"
+    echo "==> Signing $FEED ($VERSION)"
+    RESTORE=true
+    cat "$RENDERED" >"$FEED"
+    linux/scripts/sign-feed.sh "$FEED" && [[ -s "$SIG" ]] \
+      || die "$FEED is not signed, so it was not committed; the assets are attached: fix the cause, then re-run $RERUN"
+    echo "==> Committing $FEED and its signature on main"
+    git add -- "$FEED" "$SIG"
+    git commit -q -m "$COMMIT_SUBJECT" -- "$FEED" "$SIG" || die "git commit failed; re-run $RERUN"
+    RESTORE=false
+  fi
+  if [[ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+    git push origin main || die "git push origin main failed; the feed commit is on your local main: re-run $RERUN
+       (when main moved on GitHub: git pull --rebase origin main first)"
+  fi
+
+  echo
+  echo "Done. Linux is attached to $TAG -> https://github.com/$GH_REPO/releases/tag/$TAG"
+  echo "  feed  : $FEED_URI"
+  echo "  next  : curl -fsS $FEED_URI   (Pages deploys the feed within minutes)"
+}
+
+case "$MODE" in
+  check)
+    echo "==> Checking the Linux files of $TAG in $DIR (read-only)"
+    check_files "$DIR" || die "the files in $DIR are not the release files of $TAG (see above)"
+    echo "OK: $TAG checked in $DIR"
+    ;;
+  attach) attach ;;
+esac
