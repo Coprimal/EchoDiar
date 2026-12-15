@@ -415,6 +415,8 @@ namespace EchoDiar.App
                 if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(icon)) return;
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllBytes(path, icon);
+                // GNOME reads the theme again only when the theme's own folder changed, which a file deeper down does not.
+                Directory.SetLastWriteTimeUtc(Path.Combine(UserDataHome(), "icons", "hicolor"), DateTime.UtcNow);
                 Log($"wrote {path}");
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

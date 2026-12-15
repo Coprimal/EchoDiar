@@ -4759,6 +4759,36 @@
         }
       }
     },
+    "The recording ended before its screen video started: it has only the sound." : {
+      "comment" : "Windows only: ViewModels/AppViewModel.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La grabación ha terminado antes de que empezara el vídeo de la pantalla: solo tiene el sonido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement s’est terminé avant le début de la vidéo de l’écran : il ne contient que le son."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản ghi đã kết thúc trước khi video màn hình bắt đầu: bản ghi chỉ có âm thanh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录音在屏幕视频开始之前就结束了：只有声音。"
+          }
+        }
+      }
+    },
     "The recordings and their files are moved to the Recycle Bin." : {
       "comment" : "Windows only: Views/TitleBarToolbar.xaml.cs.",
       "extractionState" : "manual",

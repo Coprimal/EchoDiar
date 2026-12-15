@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using EchoDiar.Core;
 using EchoDiar.Core.Settings;
+using EchoDiar.Linux.Core.Secrets;
 
 // Not EchoDiar.Platform.System: that namespace would hide System for every System.-qualified name under EchoDiar.Platform.
 namespace EchoDiar.Platform.SystemServices;
@@ -19,7 +21,9 @@ namespace EchoDiar.Platform.SystemServices;
 /// the Windows limit the App checks against.
 /// </para>
 /// <para>
-/// Every call blocks, a locked keyring until the user answers its unlock prompt: call it off the UI thread. Errors are
+/// Every call blocks, a locked keyring until the user answers its unlock prompt: call it off the UI thread. libsecret
+/// itself only asks when it saves: a lookup or a delete in a locked keyring (after an automatic sign-in) finds nothing, so
+/// <see cref="LockedKeyring"/> unlocks it first when the provider has a saved key. Errors are
 /// <see cref="IOException"/> (libsecret missing, no Secret Service, a refused prompt) or <see cref="ArgumentException"/>;
 /// none carries key text. The native copies of a key are zeroed after use; the returned string itself cannot be.
 /// </para>
@@ -39,6 +43,10 @@ public sealed class CredentialStore : ISecretStore
     /// <summary>CRED_MAX_GENERIC_TARGET_NAME_LENGTH.</summary>
     private const int MaxTargetNameLength = 32767;
 
+    /// <summary>One for the app: the unlock is asked for at most once per run.</summary>
+    private static readonly LockedKeyring Keyring = new(LibSecret.IsDefaultLocked, LibSecret.UnlockDefault,
+        Path.Combine(AppPaths.DefaultRoot, "keyring.json"));
+
     /// <summary>The item's name; throws <see cref="ArgumentException"/> for an unsafe id.</summary>
     public static string TargetName(string providerId)
     {
@@ -56,7 +64,8 @@ public sealed class CredentialStore : ISecretStore
     public string? ApiKey(string providerId)
     {
         var target = TargetName(providerId);
-        return LibSecret.Lookup(Attribute(providerId), target);
+        var attribute = Attribute(providerId);
+        return Keyring.Read(attribute, () => LibSecret.Lookup(attribute, target));
     }
 
     public void SetApiKey(string providerId, string key)
@@ -71,13 +80,15 @@ public sealed class CredentialStore : ISecretStore
         var size = Encoding.UTF8.GetByteCount(key);
         if (size > MaxKeyBytes)
             throw new ArgumentException($"The API key is longer than {MaxKeyBytes} bytes.", nameof(key));
-        LibSecret.Store(Attribute(providerId), target, key, size);
+        var attribute = Attribute(providerId);
+        Keyring.Write(attribute, () => LibSecret.Store(attribute, target, key, size));
     }
 
     public void DeleteApiKey(string providerId)
     {
         var target = TargetName(providerId);
-        LibSecret.Clear(Attribute(providerId), target);
+        var attribute = Attribute(providerId);
+        Keyring.Delete(attribute, () => LibSecret.Clear(attribute, target));
     }
 
     // Ids are ASCII (TargetName checked), so the invariant lower case is exact.
@@ -88,6 +99,7 @@ public sealed class CredentialStore : ISecretStore
     {
         private const string Secret = "libsecret-1.so.0";
         private const string GLib = "libglib-2.0.so.0";
+        private const string GObject = "libgobject-2.0.so.0";
 
         // struct SecretSchema on LP64: name (0), flags (8), attributes[32] of { name, type } (16, 16 bytes each), then
         // reserved fields up to 592 bytes. Zeroed: flags SECRET_SCHEMA_NONE, attribute type STRING, list end.
@@ -147,6 +159,46 @@ public sealed class CredentialStore : ISecretStore
                 var removed = secret_password_clearv_sync(schema, attrs, IntPtr.Zero, out var error);
                 return (removed ? new IntPtr(1) : IntPtr.Zero, error);
             });
+
+        /// <summary>The default collection exists and is locked; false when it can't be read.</summary>
+        public static bool IsDefaultLocked() => WithDefault((_, collection) => secret_collection_get_locked(collection) != 0);
+
+        /// <summary>Shows the keyring's unlock prompt and waits for the answer; false when it was refused or failed.</summary>
+        public static bool UnlockDefault() => WithDefault((service, collection) =>
+        {
+            var objects = g_list_append(IntPtr.Zero, collection);
+            try
+            {
+                var unlocked = secret_service_unlock_sync(service, objects, IntPtr.Zero, IntPtr.Zero, out var error);
+                if (error != IntPtr.Zero) g_error_free(error);
+                return unlocked > 0;
+            }
+            finally
+            {
+                g_list_free(objects);
+            }
+        });
+
+        /// <summary>Runs <paramref name="use"/> on the Secret Service and its default collection; false without one.</summary>
+        private static bool WithDefault(Func<IntPtr, IntPtr, bool> use)
+        {
+            // Unlike the password calls, secret_collection_for_alias_sync takes no NULL service.
+            var service = secret_service_get_sync(0, IntPtr.Zero, out var error);
+            if (error != IntPtr.Zero) g_error_free(error);
+            if (service == IntPtr.Zero) return false;
+            var collection = IntPtr.Zero;
+            try
+            {
+                collection = secret_collection_for_alias_sync(service, "default", 0, IntPtr.Zero, out error);
+                if (error != IntPtr.Zero) g_error_free(error);
+                return collection != IntPtr.Zero && use(service, collection);
+            }
+            finally
+            {
+                if (collection != IntPtr.Zero) g_object_unref(collection);
+                g_object_unref(service);
+            }
+        }
 
         /// <summary>Runs <paramref name="call"/> with the schema and a { target: attribute } table; a GError throws
         /// <see cref="IOException"/> with its message, after the native table and strings are freed.</summary>
@@ -212,6 +264,29 @@ public sealed class CredentialStore : ISecretStore
 
         [DllImport(Secret, ExactSpelling = true)]
         private static extern void secret_password_free(IntPtr password);
+
+        [DllImport(Secret, ExactSpelling = true)]
+        private static extern IntPtr secret_service_get_sync(int flags, IntPtr cancellable, out IntPtr error);
+
+        [DllImport(Secret, ExactSpelling = true)]
+        private static extern IntPtr secret_collection_for_alias_sync(
+            IntPtr service, [MarshalAs(UnmanagedType.LPUTF8Str)] string alias, int flags, IntPtr cancellable, out IntPtr error);
+
+        [DllImport(Secret, ExactSpelling = true)]
+        private static extern int secret_collection_get_locked(IntPtr collection);
+
+        [DllImport(Secret, ExactSpelling = true)]
+        private static extern int secret_service_unlock_sync(
+            IntPtr service, IntPtr objects, IntPtr cancellable, IntPtr unlocked, out IntPtr error);
+
+        [DllImport(GObject, ExactSpelling = true)]
+        private static extern void g_object_unref(IntPtr instance);
+
+        [DllImport(GLib, ExactSpelling = true)]
+        private static extern IntPtr g_list_append(IntPtr list, IntPtr data);
+
+        [DllImport(GLib, ExactSpelling = true)]
+        private static extern void g_list_free(IntPtr list);
 
         [DllImport(GLib, ExactSpelling = true)]
         private static extern IntPtr g_hash_table_new(IntPtr hashFunc, IntPtr keyEqualFunc);

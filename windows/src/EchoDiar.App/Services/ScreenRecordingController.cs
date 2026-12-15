@@ -132,6 +132,9 @@ internal sealed class ScreenRecordingController
     /// <summary><see cref="State"/>, <see cref="IsOn"/>, <see cref="CanStartDuringRecording"/> or <see cref="Notice"/> may have changed. UI thread.</summary>
     public event Action? Changed;
 
+    /// <summary>The recording ended while its video was still starting, and the start then failed: it has no video. UI thread.</summary>
+    public event Action? StartMissed;
+
     public ScreenState State { get; private set; }
 
     /// <summary>Shown on the recording when its video ended early or the screen could not be turned on; null = nothing to say.</summary>
@@ -152,9 +155,10 @@ internal sealed class ScreenRecordingController
     /// <summary>
     /// Shows the source picker and completes on the caller's (UI) thread with the picked source; null on Esc or any
     /// cancel, while another picker is open, or once <see cref="CancelPicker"/> closed it. <paramref name="duringRecording"/>:
-    /// for the running recording (its caption says so), else for a new one.
+    /// for the running recording (its caption says so), else for a new one. <paramref name="showsCursor"/>: the setting the
+    /// recording will use (only Linux needs it this early: GNOME's share starts with the pick).
     /// </summary>
-    public async Task<ScreenSource?> PickAsync(bool duringRecording)
+    public async Task<ScreenSource?> PickAsync(bool duringRecording, bool showsCursor)
     {
         if (_picking is not null) return null;
         var picking = new CancellationTokenSource();
@@ -166,7 +170,11 @@ internal sealed class ScreenRecordingController
         try
         {
             // Completes on the picker's own thread; the await resumes on this one.
+#if HAS_UNO
+            return await SourcePicker.PickAsync(SourcePickerMode.Display, texts, picking.Token, Log, showsCursor);
+#else
             return await SourcePicker.PickAsync(SourcePickerMode.Display, texts, picking.Token, Log);
+#endif
         }
         finally
         {
@@ -372,9 +380,14 @@ internal sealed class ScreenRecordingController
         }
         catch (Exception e)
         {
-            // A Finish during the start took the recorder: nothing to say. Low disk at the start is a failed start, as on macOS.
-            if (!ReferenceEquals(_recorder, recorder)) return;
+            // Low disk at the start is a failed start, as on macOS.
             AppLog.Error("screen", $"could not start the screen recording: {AppLog.Describe(e)}");
+            if (!ReferenceEquals(_recorder, recorder))
+            {
+                // A Finish during the start took the recorder.
+                if (!_shutDown) StartMissed?.Invoke();
+                return;
+            }
             End(EndReason.StartFailed);
             return;
         }

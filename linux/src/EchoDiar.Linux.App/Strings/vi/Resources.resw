@@ -2830,6 +2830,10 @@
     <value>Không có cuộc trò chuyện nào khớp</value>
     <comment>No matching chats</comment>
   </data>
+  <data name="NoMicrophoneCouldBeOpenedConnectOneToRecordYourVoice" xml:space="preserve">
+    <value>Không mở được micrô nào. Hãy kết nối một micrô để ghi giọng nói của bạn.</value>
+    <comment>No microphone could be opened. Connect one to record your voice.</comment>
+  </data>
   <data name="NoModelChooseOneInSettings" xml:space="preserve">
     <value>Không có mô hình: hãy chọn một mô hình trong Cài đặt</value>
     <comment>No model: choose one in Settings</comment>
@@ -4681,6 +4685,10 @@
   <data name="TheRecordingCouldNotStart" xml:space="preserve">
     <value>Không thể bắt đầu ghi âm.</value>
     <comment>The recording could not start.</comment>
+  </data>
+  <data name="TheRecordingEndedBeforeItsScreenVideoStartedItHasOnlyTheSoun" xml:space="preserve">
+    <value>Bản ghi đã kết thúc trước khi video màn hình bắt đầu: bản ghi chỉ có âm thanh.</value>
+    <comment>The recording ended before its screen video started: it has only the sound.</comment>
   </data>
   <data name="TheRecordingFailed" xml:space="preserve">
     <value>Ghi âm không thành công.</value>

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using EchoDiar.Core;
 using EchoDiar.Core.Screen;
+using EchoDiar.Linux.Core.Media;
 using EchoDiar.Platform.Interop;
 using EchoDiar.Platform.Windowing;
 using Microsoft.Win32.SafeHandles;
@@ -98,8 +99,8 @@ public static class GraphicsCapture
 /// <summary>
 /// One ScreenCast capture (spike 1.5): a portal session for a monitor or a window (<c>persist_mode</c> 2, with the
 /// restore token saved by <see cref="ScreenCastTokens"/>), its PipeWire remote and an in-process
-/// <c>pipewiresrc ! video/x-raw,max-framerate=… ! videoconvertscale ! video/x-raw,format=BGRx ! appsink</c>, read by a
-/// thread that keeps the latest frame. Which monitor or window is captured is the portal's choice: the restored one, or
+/// <c>pipewiresrc ! video/x-raw,max-framerate=… ! videoconvertscale ! video/x-raw,format=BGRx ! appsink</c> (BGRA for a
+/// window, whose shadow is cut off: <see cref="WindowShadow"/>), read by a thread that keeps the latest frame. Which monitor or window is captured is the portal's choice: the restored one, or
 /// the user's in GNOME's dialog when there is no valid token.
 /// </summary>
 /// <remarks>
@@ -122,7 +123,21 @@ internal sealed class ScreenCastStream
     /// <summary>How long the open waits for the pipeline to negotiate the frame size before using the portal's.</summary>
     private static readonly TimeSpan NegotiationWait = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// How long a window's open waits for its first frame, which gives the window's size: a still window may be drawn late.
+    /// </summary>
+    private static readonly TimeSpan FirstFrameWait = TimeSpan.FromSeconds(10);
+
     private static readonly TimeSpan CallWait = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long a share picked without "Remember this selection" waits for its recording (<see cref="ChooseAsync"/>).</summary>
+    private static readonly TimeSpan ChosenWait = TimeSpan.FromMinutes(1);
+
+    /// <summary>A started portal session: its stream's PipeWire node, <c>size</c> and <c>position</c>.</summary>
+    private sealed record Share(string Session, uint Node, ScreenGeometry.Size? Size, (int X, int Y)? Position);
+
+    private static readonly Lock ChosenGate = new();
+    private static (ScreenCastTokens.Kind Kind, Share Share, Timer Expiry)? s_chosen; // under ChosenGate
 
     private readonly FrameReader _arrived;
     private readonly Action<string?> _ended;
@@ -134,6 +149,8 @@ internal sealed class ScreenCastStream
     private int _height;
     private int _stride;
     private long _sequence;
+    private bool _cutsShadow;
+    private (int Width, int Height, WindowShadow.Margins Margins)? _shadow; // of the window's current size
 
     private string? _session;
     private IDisposable? _closedWatch;
@@ -189,10 +206,44 @@ internal sealed class ScreenCastStream
         var connection = await DBus.SessionAsync().ConfigureAwait(false);
         var tokenKind = kind == ScreenSourceKind.Window ? ScreenCastTokens.Kind.Window : ScreenCastTokens.Kind.Monitor;
 
-        var session = await CreateSessionAsync(connection, cancellationToken).ConfigureAwait(false);
+        var chosen = TakeChosen(tokenKind);
+        var session = chosen?.Session ?? await CreateSessionAsync(connection, cancellationToken).ConfigureAwait(false);
         _session = session;
         _closedWatch = await Portal.WatchSessionClosedAsync(connection, session, () => RaiseEnded(null)).ConfigureAwait(false);
+        var share = chosen
+            ?? await StartShareAsync(connection, session, kind, tokenKind, showsCursor, cancellationToken).ConfigureAwait(false);
+        Position = share.Position;
 
+        _remote = await connection.CallMethodAsync(DBus.Build(connection, (ref MessageWriter writer) =>
+            {
+                writer.WriteMethodCallHeader(Portal.Service, Portal.ObjectPath, ScreenCastInterface, "OpenPipeWireRemote",
+                    "oa{sv}", MessageFlags.None);
+                writer.WriteObjectPath(session);
+                writer.WriteDictionary(new Dictionary<string, VariantValue>());
+            }), (Message m, object? _) => m.GetBodyReader().ReadHandle<SafeFileHandle>())
+            .WaitAsync(CallWait, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The ScreenCast portal gave no PipeWire remote.");
+
+        _cutsShadow = kind == ScreenSourceKind.Window;
+        OpenPipeline(share.Node, fps);
+        Size = await NegotiatedSizeAsync(cancellationToken).ConfigureAwait(false) ?? share.Size
+            ?? throw new InvalidOperationException("The ScreenCast stream has no size.");
+        // Mutter's window stream is as large as the window's monitor, the window being its crop (Store): the video is made
+        // for the window's size, read from the first frame.
+        if (kind == ScreenSourceKind.Window && await FirstFrameSizeAsync(cancellationToken).ConfigureAwait(false) is { } window)
+            Size = window;
+        if (Volatile.Read(ref _endRaised) != 0) throw new InvalidOperationException("The screen share ended while it started.");
+        _thread = new Thread(Pump) { IsBackground = true, Name = "EchoDiar screen capture" };
+        _thread.Start();
+    }
+
+    /// <summary>
+    /// Starts the capture of <paramref name="kind"/> in <paramref name="session"/> with the saved restore token: GNOME's
+    /// dialog shows unless that still names a source.
+    /// </summary>
+    private static async Task<Share> StartShareAsync(DBusConnection connection, string session, ScreenSourceKind kind,
+        ScreenCastTokens.Kind tokenKind, bool showsCursor, CancellationToken cancellationToken)
+    {
         var restore = ScreenCastTokens.Load(tokenKind);
         var (code, _) = await Portal.RequestAsync(connection, (ref MessageWriter writer, string token) =>
         {
@@ -212,7 +263,6 @@ internal sealed class ScreenCastStream
         }, cancellationToken).ConfigureAwait(false);
         if (code != Portal.ResponseSuccess) throw new InvalidOperationException($"The ScreenCast portal refused the sources ({code}).");
 
-        // Start shows GNOME's "Share Screen" dialog unless the restore token still names a source.
         Dictionary<string, VariantValue> results;
         (code, results) = await Portal.RequestAsync(connection, (ref MessageWriter writer, string token) =>
         {
@@ -227,29 +277,8 @@ internal sealed class ScreenCastStream
             code == Portal.ResponseSuccess && results.TryGetValue("restore_token", out var newToken) ? Text(newToken) : null);
         if (code == Portal.ResponseCancelled) throw new InvalidOperationException("The screen share was cancelled.");
         if (code != Portal.ResponseSuccess) throw new InvalidOperationException($"The ScreenCast portal did not start ({code}).");
-        var (node, portalSize, position) = FirstStream(results);
-        Position = position;
-
-        _remote = await connection.CallMethodAsync(DBus.Build(connection, (ref MessageWriter writer) =>
-            {
-                writer.WriteMethodCallHeader(Portal.Service, Portal.ObjectPath, ScreenCastInterface, "OpenPipeWireRemote",
-                    "oa{sv}", MessageFlags.None);
-                writer.WriteObjectPath(session);
-                writer.WriteDictionary(new Dictionary<string, VariantValue>());
-            }), (Message m, object? _) => m.GetBodyReader().ReadHandle<SafeFileHandle>())
-            .WaitAsync(CallWait, cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidOperationException("The ScreenCast portal gave no PipeWire remote.");
-
-        OpenPipeline(node, fps);
-        Size = await NegotiatedSizeAsync(cancellationToken).ConfigureAwait(false) ?? portalSize
-            ?? throw new InvalidOperationException("The ScreenCast stream has no size.");
-        // Mutter's window stream is as large as the window's monitor, the window being its crop (Store): the video is made
-        // for the window's size, read from the first frame.
-        if (kind == ScreenSourceKind.Window && await FirstFrameSizeAsync(cancellationToken).ConfigureAwait(false) is { } window)
-            Size = window;
-        if (Volatile.Read(ref _endRaised) != 0) throw new InvalidOperationException("The screen share ended while it started.");
-        _thread = new Thread(Pump) { IsBackground = true, Name = "EchoDiar screen capture" };
-        _thread.Start();
+        var (node, size, position) = FirstStream(results);
+        return new Share(session, node, size, position);
     }
 
     /// <summary>
@@ -321,19 +350,22 @@ internal sealed class ScreenCastStream
     /// The source picker's choice (spike 1.5's restore token): a portal session of <paramref name="kind"/> (a monitor for
     /// <see cref="ScreenSourceKind.Display"/> and <see cref="ScreenSourceKind.Area"/>) started without a restore token, so
     /// GNOME's dialog always shows; the token its <c>Start</c> returns is kept, so the next <see cref="OpenAsync"/> of that
-    /// kind restores the same source without a second dialog (none returned, the user unticked "Remember this
-    /// selection": the token is forgotten and that open asks again). The session is closed before it returns; no stream
-    /// is opened. Returns the stream's <c>position</c> (a monitor's, in the compositor's logical coordinates) or null
+    /// kind restores the same source without a second dialog, and the session is closed before it returns. Without a token
+    /// (the user unticked "Remember this selection") the session itself stays open for that open, which would otherwise ask
+    /// again while the recording already runs: for a minute, or until <see cref="DropChosen"/>. The pointer is in the
+    /// picture when <paramref name="showsCursor"/>. No stream is opened. Returns the stream's <c>position</c> (a monitor's, in the compositor's logical coordinates) or null
     /// when not given. Throws <see cref="OperationCanceledException"/> when the user cancels the dialog or
     /// <paramref name="cancellationToken"/> fires (the dialog is closed; the token is kept), and other exceptions when the
     /// portal fails (the token of that kind is forgotten: the next open must not restore an older pick without asking).
     /// </summary>
-    public static async Task<(int X, int Y)?> ChooseAsync(ScreenSourceKind kind, CancellationToken cancellationToken)
+    public static async Task<(int X, int Y)?> ChooseAsync(
+        ScreenSourceKind kind, bool showsCursor, CancellationToken cancellationToken)
     {
+        DropChosen();
         var tokenKind = kind == ScreenSourceKind.Window ? ScreenCastTokens.Kind.Window : ScreenCastTokens.Kind.Monitor;
         try
         {
-            return await ChooseOnceAsync(kind, tokenKind, cancellationToken).ConfigureAwait(false);
+            return await ChooseOnceAsync(kind, tokenKind, showsCursor, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -343,11 +375,12 @@ internal sealed class ScreenCastStream
     }
 
     private static async Task<(int X, int Y)?> ChooseOnceAsync(
-        ScreenSourceKind kind, ScreenCastTokens.Kind tokenKind, CancellationToken cancellationToken)
+        ScreenSourceKind kind, ScreenCastTokens.Kind tokenKind, bool showsCursor, CancellationToken cancellationToken)
     {
         await Portal.WaitForRegistrationAsync(cancellationToken).ConfigureAwait(false);
         var connection = await DBus.SessionAsync().ConfigureAwait(false);
         var session = await CreateSessionAsync(connection, cancellationToken).ConfigureAwait(false);
+        var kept = false;
         try
         {
             var (code, _) = await Portal.RequestAsync(connection, (ref MessageWriter writer, string token) =>
@@ -360,6 +393,7 @@ internal sealed class ScreenCastStream
                     ["handle_token"] = VariantValue.String(token),
                     ["types"] = VariantValue.UInt32(kind == ScreenSourceKind.Window ? SourceWindow : SourceMonitor),
                     ["multiple"] = VariantValue.Bool(false),
+                    ["cursor_mode"] = VariantValue.UInt32(showsCursor ? CursorEmbedded : CursorHidden),
                     ["persist_mode"] = VariantValue.UInt32(PersistUntilRevoked),
                 });
             }, cancellationToken).ConfigureAwait(false);
@@ -376,13 +410,62 @@ internal sealed class ScreenCastStream
             }, cancellationToken).ConfigureAwait(false);
             if (code == Portal.ResponseCancelled) throw new OperationCanceledException("The screen share was cancelled.");
             if (code != Portal.ResponseSuccess) throw new InvalidOperationException($"The ScreenCast portal did not start ({code}).");
-            ScreenCastTokens.Save(tokenKind, results.TryGetValue("restore_token", out var newToken) ? Text(newToken) : null);
-            return FirstStream(results).Position;
+            var restore = results.TryGetValue("restore_token", out var newToken) && Text(newToken) is { Length: > 0 } text ? text : null;
+            ScreenCastTokens.Save(tokenKind, restore);
+            var (node, size, position) = FirstStream(results);
+            if (restore is null)
+            {
+                kept = true;
+                var share = new Share(session, node, size, position);
+                lock (ChosenGate) s_chosen = (tokenKind, share, new Timer(_ => DropChosen(share), null, ChosenWait, Timeout.InfiniteTimeSpan));
+            }
+            return position;
         }
         finally
         {
-            await Portal.CloseSessionAsync(session).ConfigureAwait(false);
+            if (!kept) await Portal.CloseSessionAsync(session).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>The share kept by <see cref="ChooseAsync"/>, when it is of <paramref name="kind"/>; the caller closes its session.</summary>
+    private static Share? TakeChosen(ScreenCastTokens.Kind kind)
+    {
+        lock (ChosenGate)
+        {
+            if (s_chosen is not { } chosen || chosen.Kind != kind) return null;
+            chosen.Expiry.Dispose();
+            s_chosen = null;
+            return chosen.Share;
+        }
+    }
+
+    /// <summary>
+    /// Closes the share kept by <see cref="ChooseAsync"/>: the pick led to no recording. Never throws.
+    /// </summary>
+    public static void DropChosen() => DropChosen(null);
+
+    /// <summary>The same, only for <paramref name="share"/> when given (its time is up).</summary>
+    private static void DropChosen(Share? share)
+    {
+        string session;
+        lock (ChosenGate)
+        {
+            if (s_chosen is not { } chosen || share is not null && !ReferenceEquals(chosen.Share, share)) return;
+            chosen.Expiry.Dispose();
+            s_chosen = null;
+            session = chosen.Share.Session;
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Portal.CloseSessionAsync(session).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine($"EchoDiar: screen capture: could not close the picked share: {e.Message}");
+            }
+        });
     }
 
     private static async Task<string> CreateSessionAsync(DBusConnection connection, CancellationToken cancellationToken)
@@ -417,7 +500,7 @@ internal sealed class ScreenCastStream
         {
             _pipeline = GStreamer.ParseLaunch(
                 $"pipewiresrc fd={fd} path={node} ! video/x-raw,max-framerate={fps * 3}/2 ! videoconvertscale "
-                + "! video/x-raw,format=BGRx ! appsink name=frames max-buffers=2 drop=true sync=false");
+                + $"! video/x-raw,format={(_cutsShadow ? "BGRA" : "BGRx")} ! appsink name=frames max-buffers=2 drop=true sync=false");
         }
         catch
         {
@@ -456,13 +539,13 @@ internal sealed class ScreenCastStream
 
     /// <summary>
     /// The size of the first frame (its crop: the window), pulled and stored before the capture thread runs; null when
-    /// none came within <see cref="NegotiationWait"/> (a restored session may send none until the pointer moves). Throws
+    /// none came within <see cref="FirstFrameWait"/> (a restored session may send none until the pointer moves). Throws
     /// on a pipeline error or end, as <see cref="NegotiatedSizeAsync"/>.
     /// </summary>
     private async Task<ScreenGeometry.Size?> FirstFrameSizeAsync(CancellationToken cancellationToken)
     {
         var waited = Stopwatch.StartNew();
-        while (waited.Elapsed < NegotiationWait)
+        while (waited.Elapsed < FirstFrameWait)
         {
             if (GStreamer.PopEnd(_bus, out var isError) is { } end)
             {
@@ -525,8 +608,8 @@ internal sealed class ScreenCastStream
     }
 
     /// <summary>
-    /// Copies the sample's frame as the latest one and reports it: only its crop when the buffer has one (a window stream),
-    /// in rows of the crop's width.
+    /// Copies the sample's frame as the latest one and reports it: only its crop when the buffer has one (a window stream,
+    /// less the window's shadow), in rows of the crop's width.
     /// </summary>
     private unsafe void Store(nint sample)
     {
@@ -539,6 +622,7 @@ internal sealed class ScreenCastStream
             if (bytes < (long)size.Width * 4 * size.Height) return;
             var stride = (int)(bytes / size.Height); // BGRx rows: width * 4, padded by the converter when it pads
             var crop = GStreamer.Crop(buffer, size.Width, size.Height);
+            if (_cutsShadow) crop = WithoutShadow((byte*)map.Data, stride, crop ?? (0, 0, size.Width, size.Height));
             if (crop is { X: 0, Y: 0 } whole && whole.Width == size.Width && whole.Height == size.Height) crop = null;
             var (width, height) = crop is { } c ? (c.Width, c.Height) : (size.Width, size.Height);
             var rowStride = crop is null ? stride : width * 4;
@@ -567,6 +651,24 @@ internal sealed class ScreenCastStream
         {
             GStreamer.gst_buffer_unmap(buffer, ref map);
         }
+    }
+
+    /// <summary>
+    /// The window's <paramref name="area"/> of a frame without the shadow around it, measured once per window size (a
+    /// maximized window has none). On the thread that stores frames.
+    /// </summary>
+    private unsafe (int X, int Y, int Width, int Height) WithoutShadow(
+        byte* frame, int stride, (int X, int Y, int Width, int Height) area)
+    {
+        if (_shadow is not { } shadow || shadow.Width != area.Width || shadow.Height != area.Height)
+        {
+            var pixels = new ReadOnlySpan<byte>(frame + (long)area.Y * stride + area.X * 4, (area.Height - 1) * stride + area.Width * 4);
+            if (WindowShadow.Find(pixels, area.Width, area.Height, stride) is not { } margins) return area;
+            shadow = (area.Width, area.Height, margins);
+            _shadow = shadow;
+        }
+        var (left, top, right, bottom) = shadow.Margins;
+        return (area.X + left, area.Y + top, area.Width - left - right, area.Height - top - bottom);
     }
 
     private void RaiseEnded(string? error)

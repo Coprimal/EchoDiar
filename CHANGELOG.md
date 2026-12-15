@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The "Download a transcription model" panel no longer stays above the conversations when a cloud engine is the default (Windows).
+- The first-run Microphone step says when no microphone could be opened, instead of only "Microphone access is on." (macOS and Windows).
 
 ## [1.9.0] - 2026-12-14
 

@@ -158,6 +158,12 @@ public sealed partial class AppViewModel : ObservableObject
             OnPropertyChanged(nameof(CanStartDuringRecording));
             OnPropertyChanged(nameof(Notice));
         };
+        _screen.StartMissed += () =>
+        {
+            // Not over a next recording, whose own start cleared the message.
+            if (!_closing && !IsRecording && !IsStarting)
+                RecordingError = Loc.T("The recording ended before its screen video started: it has only the sound.");
+        };
     }
 
     // State
@@ -350,8 +356,12 @@ public sealed partial class AppViewModel : ObservableObject
         }
     }
 
-    /// <summary>At least one speech recognition model is installed, or the default engine is a configured cloud one.</summary>
-    public bool HasTranscriptionModel => ModelCatalog.Asr.Any(e => InstalledModelIds.Contains(e.Id)) || DefaultASRIsCloud;
+    /// <summary>
+    /// At least one speech recognition model is installed, or the default engine is a configured cloud one (or a cloud one
+    /// whose key is not read yet).
+    /// </summary>
+    public bool HasTranscriptionModel => ModelCatalog.Asr.Any(e => InstalledModelIds.Contains(e.Id)) || DefaultASRIsCloud
+        || CloudTranscription.ProviderId(Settings.DefaultASRModelID) is not null && !ProvidersModel.KeysRead;
 
     /// <summary>
     /// "Tell speakers apart" is on but no diarization model is installed, the default diarizer is no configured cloud one
@@ -1069,7 +1079,7 @@ public sealed partial class AppViewModel : ObservableObject
     /// </summary>
     private async Task PickScreenAsync(bool duringRecording)
     {
-        if (await _screen.PickAsync(duringRecording) is not { } source || _closing) return;
+        if (await _screen.PickAsync(duringRecording, Settings.ScreenShowsCursor) is not { } source || _closing) return;
         if (!duringRecording)
         {
             if (IsRecording || IsStarting) return;

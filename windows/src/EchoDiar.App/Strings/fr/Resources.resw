@@ -2866,6 +2866,10 @@
     <value>Aucune discussion correspondante</value>
     <comment>No matching chats</comment>
   </data>
+  <data name="NoMicrophoneCouldBeOpenedConnectOneToRecordYourVoice" xml:space="preserve">
+    <value>Aucun microphone n’a pu être ouvert. Connectez-en un pour enregistrer votre voix.</value>
+    <comment>No microphone could be opened. Connect one to record your voice.</comment>
+  </data>
   <data name="NoModelChooseOneInSettings" xml:space="preserve">
     <value>Aucun modèle : choisissez-en un dans Réglages</value>
     <comment>No model: choose one in Settings</comment>
@@ -4745,6 +4749,10 @@
   <data name="TheRecordingCouldNotStart" xml:space="preserve">
     <value>L’enregistrement n’a pas pu démarrer.</value>
     <comment>The recording could not start.</comment>
+  </data>
+  <data name="TheRecordingEndedBeforeItsScreenVideoStartedItHasOnlyTheSoun" xml:space="preserve">
+    <value>L’enregistrement s’est terminé avant le début de la vidéo de l’écran : il ne contient que le son.</value>
+    <comment>The recording ended before its screen video started: it has only the sound.</comment>
   </data>
   <data name="TheRecordingFailed" xml:space="preserve">
     <value>L’enregistrement a échoué.</value>

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Linux.Core.Hotkeys;
+using EchoDiar.Platform.Screen;
 using EchoDiar.Platform.Windowing;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
@@ -80,7 +81,8 @@ namespace EchoDiar.App.Views
     /// as <see cref="LanguageOptions.Fill"/> does), as rows of a plain list, sized from their count (a
     /// <see cref="MenuFlyoutPresenter"/> outside a flyout measured to one item, QA 18.2). Closes on a pick, on Escape and
     /// when it loses the focus (it asks for it as a pager, which GNOME's focus-stealing prevention lets through), on a
-    /// press on the pill, when the pill is hidden, and a moment after the pointer left it (not while it is over the pill).
+    /// press on the pill, when the pill is hidden, on a click anywhere else (seen only with the GNOME helper: a Wayland
+    /// client gets no clicks of other windows), and a moment after the pointer left it (not while it is over the pill).
     /// X pixels throughout (the AppWindow's units on X11).
     /// </summary>
     internal sealed class PillLanguageWindow : Window
@@ -94,17 +96,19 @@ namespace EchoDiar.App.Views
 
         /// <summary>How long the list waits for the pointer to come to it after it opens, and after it left it.</summary>
         private static readonly TimeSpan FirstVisitWait = TimeSpan.FromSeconds(4);
-        private static readonly TimeSpan LeaveWait = TimeSpan.FromSeconds(1.5);
+        private static readonly TimeSpan LeaveWait = TimeSpan.FromSeconds(0.7);
 
         private readonly Func<bool> _pointerOverPill;
         private readonly Func<bool> _pillShown;
         private readonly ScrollViewer _scroller = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _leaveTimer;
+        private readonly ClickWatcher _clicks = new();
         private readonly int _rows;
         private readonly int _separators;
         private readonly double _selectedOffsetDips;
         private Button? _selectedRow;
         private RectInt32 _pill;
+        private RectInt32 _frame;
         private nint _xid;
         private bool _closed;
 
@@ -166,7 +170,9 @@ namespace EchoDiar.App.Views
             {
                 _closed = true;
                 _leaveTimer.Stop();
+                _clicks.Dispose();
             };
+            _clicks.Clicked += OnClickedAnywhere;
         }
 
         /// <summary>The list had the keyboard focus at some point (so the focus goes back when it closes).</summary>
@@ -196,7 +202,9 @@ namespace EchoDiar.App.Views
             var frame = Frame(_pill, work, Px(WidthDips, scale), Px(height, scale), Px(GapDips, scale));
             AppWindow.Move(new PointInt32(frame.X, frame.Y));
             AppWindow.Resize(new SizeInt32(frame.Width, frame.Height));
+            _frame = frame;
             Activate();
+            _clicks.Start();
             RestartLeaveTimer(FirstVisitWait);
             AskForFocus();
             // Asked again once the window manager has mapped it: an activation before the map is dropped.
@@ -241,6 +249,15 @@ namespace EchoDiar.App.Views
                 ClosedByFocusLoss = true;
                 CloseOnce();
             }
+        }
+
+        /// <summary>On the helper's thread: a press outside the list and the pill (whose own presses it handles) closes the list.</summary>
+        private void OnClickedAnywhere(int x, int y, ClickButton button, long time)
+        {
+            if (Holds(_frame) || Holds(_pill)) return;
+            DispatcherQueue.TryEnqueue(CloseOnce);
+
+            bool Holds(RectInt32 rect) => x >= rect.X && x < rect.X + rect.Width && y >= rect.Y && y < rect.Y + rect.Height;
         }
 
         private void OnKeyDown(object sender, KeyRoutedEventArgs e)

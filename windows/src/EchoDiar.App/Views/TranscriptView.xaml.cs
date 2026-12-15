@@ -148,6 +148,10 @@ public sealed partial class TranscriptView : UserControl
         ControlRow.SizeChanged += (_, _) => FitControlRow();
         FollowUserScrolling();
         SegmentText.PreviewKeyDown += OnTextPreviewKeyDown;
+#if HAS_UNO
+        // Linux: Uno leaves the last paragraph's margin out of the text's height, which cut the play head's fill under it.
+        SegmentText.Margin = SegmentMargin;
+#endif
         // Also when the text already handled it: RichTextBlock's own menu (Copy, Select All, removed in the XAML) may
         // take the request before handlers added with +=.
         SegmentText.AddHandler(ContextRequestedEvent,
@@ -533,7 +537,7 @@ public sealed partial class TranscriptView : UserControl
     {
         var paragraph = _highlighted is { } index && index < _blocks.Count ? _blocks[index].Paragraph : null;
         var top = paragraph?.ContentStart.GetCharacterRect(LogicalDirection.Forward) ?? Rect.Empty;
-        var bottom = paragraph?.ContentEnd.GetCharacterRect(LogicalDirection.Backward) ?? Rect.Empty;
+        var bottom = paragraph is null ? Rect.Empty : EndRect(_highlighted!.Value);
         if (top.IsEmpty || bottom.IsEmpty)
         {
             ActiveFill.Visibility = Visibility.Collapsed;
@@ -545,6 +549,27 @@ public sealed partial class TranscriptView : UserControl
         ActiveFill.Width = SegmentText.ActualWidth + 2 * FillPadding.Width;
         ActiveFill.Height = Math.Max(0, bottom.Bottom - top.Top) + 2 * FillPadding.Height;
         ActiveFill.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>The rect of the last character of paragraph <paramref name="index"/>.</summary>
+    private Rect EndRect(int index)
+    {
+#if HAS_UNO
+        // Linux: Uno's rect at a paragraph's end is the next paragraph's first line (or the text's start after the last
+        // one). The paragraph ends a margin above the next one, the last one where the text does.
+        var start = _blocks[index].Paragraph.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+        if (start.IsEmpty) return start;
+        var end = SegmentText.ActualHeight;
+        if (index + 1 < _blocks.Count)
+        {
+            var next = _blocks[index + 1].Paragraph.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+            if (next.IsEmpty) return next;
+            end = next.Top - SegmentMargin.Bottom;
+        }
+        return new Rect(0, start.Top, 0, Math.Max(start.Height, end - start.Top));
+#else
+        return _blocks[index].Paragraph.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+#endif
     }
 
     /// <summary>The speaker icon in the speaker's color, after the name of <see cref="_speakingIndex"/>; hidden without one.</summary>
@@ -570,7 +595,7 @@ public sealed partial class TranscriptView : UserControl
         SegmentScroller.UpdateLayout();
         var paragraph = _blocks[index].Paragraph;
         var top = paragraph.ContentStart.GetCharacterRect(LogicalDirection.Forward);
-        var bottom = paragraph.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+        var bottom = EndRect(index);
         if (top.IsEmpty || bottom.IsEmpty) return null;
         var transform = SegmentText.TransformToVisual(SegmentScroller);
         return (transform.TransformPoint(new Point(0, top.Top)).Y, transform.TransformPoint(new Point(0, bottom.Bottom)).Y);

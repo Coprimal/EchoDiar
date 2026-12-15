@@ -2934,6 +2934,10 @@
     <value>No matching chats</value>
     <comment>No matching chats</comment>
   </data>
+  <data name="NoMicrophoneCouldBeOpenedConnectOneToRecordYourVoice" xml:space="preserve">
+    <value>No microphone could be opened. Connect one to record your voice.</value>
+    <comment>No microphone could be opened. Connect one to record your voice.</comment>
+  </data>
   <data name="NoModelChooseOneInSettings" xml:space="preserve">
     <value>No model: choose one in Settings</value>
     <comment>No model: choose one in Settings</comment>
@@ -4829,6 +4833,10 @@
   <data name="TheRecordingCouldNotStart" xml:space="preserve">
     <value>The recording could not start.</value>
     <comment>The recording could not start.</comment>
+  </data>
+  <data name="TheRecordingEndedBeforeItsScreenVideoStartedItHasOnlyTheSoun" xml:space="preserve">
+    <value>The recording ended before its screen video started: it has only the sound.</value>
+    <comment>The recording ended before its screen video started: it has only the sound.</comment>
   </data>
   <data name="TheRecordingFailed" xml:space="preserve">
     <value>The recording failed.</value>

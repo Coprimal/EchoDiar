@@ -319,7 +319,7 @@
                     </StackPanel>
 
                     <!-- The question (Enter sends, Shift+Enter starts a new line) and Send, or Stop while answering. -->
-                    <Grid ColumnSpacing="8">
+                    <Grid x:Name="QuestionRow" ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />

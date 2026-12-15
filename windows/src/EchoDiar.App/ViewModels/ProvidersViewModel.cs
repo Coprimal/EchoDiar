@@ -235,6 +235,9 @@ public sealed partial class ProvidersViewModel : ObservableObject
 
     // Keys
 
+    /// <summary>The keys were read once (at launch this can wait for the user to unlock the keyring on Linux).</summary>
+    public bool KeysRead { get; private set; }
+
     /// <summary>Whether <paramref name="id"/> has a saved key, as last read (false until read).</summary>
     public bool HasApiKey(string id) => _keys.TryGetValue(id, out var saved) && saved;
 
@@ -263,6 +266,7 @@ public sealed partial class ProvidersViewModel : ObservableObject
         });
         if (generation != _keysGeneration || _app.IsClosing) return;
         _keys = keys;
+        KeysRead = true;
         RaiseChanged();
     }
 

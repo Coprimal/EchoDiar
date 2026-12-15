@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using EchoDiar.Linux.Core.Windowing;
 using EchoDiar.Platform.Windowing;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
@@ -38,9 +40,22 @@ namespace EchoDiar.App
 
         public AppWindowPresenter Presenter => Inner.Presenter;
 
-        public PointInt32 Position => Inner.Position;
+        /// <summary>
+        /// The frame asked for last, until the window manager has applied it: two placements in a row (a pause changes the
+        /// pill's content twice) must not start from a frame that is half applied.
+        /// </summary>
+        private readonly RequestedFrame _requested = new(TimeSpan.FromSeconds(1), () => Stopwatch.GetElapsedTime(0));
 
-        public SizeInt32 Size => Inner.Size;
+        public PointInt32 Position => new(Current.X, Current.Y);
+
+        public SizeInt32 Size => new(Current.Width, Current.Height);
+
+        private WindowFrame Current => _requested.Current(Reported);
+
+        /// <summary>The X server's answer: Uno's own can stay behind.</summary>
+        private WindowFrame Reported => X11Displays.WindowFrame(Xid) is { } frame
+            ? new WindowFrame(frame.X, frame.Y, frame.Width, frame.Height)
+            : new WindowFrame(Inner.Position.X, Inner.Position.Y, Inner.Size.Width, Inner.Size.Height);
 
         public event TypedEventHandler<AppWindow, AppWindowChangedEventArgs> Changed
         {
@@ -89,14 +104,17 @@ namespace EchoDiar.App
             if (_shownOnce) PillVisibility.SetWanted(Xid, false);
         }
 
+        /// <summary>The pill's drag: it moves the window from where it is, by how far the pointer is from its press point.</summary>
         public void Move(PointInt32 position)
         {
+            _requested.Drop();
             Inner.Move(position);
             PillVisibility.Moved(Xid);
         }
 
         public void MoveAndResize(RectInt32 rect)
         {
+            _requested.Request(new WindowFrame(rect.X, rect.Y, rect.Width, rect.Height));
             Inner.Move(new PointInt32(rect.X, rect.Y));
             Inner.Resize(new SizeInt32(rect.Width, rect.Height));
             PillVisibility.Moved(Xid);

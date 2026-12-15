@@ -63,6 +63,9 @@ public sealed partial class OnboardingWindow : Window
     /// <summary>The meter's mic should run (UI thread); the capture itself is opened and closed on <see cref="_micWork"/>.</summary>
     private bool _micWanted;
 
+    /// <summary>Access is on, but no mic could be opened (UI thread): the step says so instead of "on".</summary>
+    private bool _micMissing;
+
     /// <summary>The meter's mic opens and closes in order, off the UI thread: a close queued during a slow open waits for it.</summary>
     private Task _micWork = Task.CompletedTask;
 
@@ -211,11 +214,21 @@ public sealed partial class OnboardingWindow : Window
     {
         if (_closing) return;
         _micStatus = MicrophoneAccess();
-        var on = _micStatus == AppCapabilityAccessStatus.Allowed;
+        // One connected meanwhile opens now (nothing happens when it is open already).
+        if (_micMissing && _micWanted) OpenMic();
+        ShowMicrophone();
+        SyncMicMeter();
+    }
+
+    private void ShowMicrophone()
+    {
+        var missing = _micMissing && _micStatus == AppCapabilityAccessStatus.Allowed;
+        var on = _micStatus == AppCapabilityAccessStatus.Allowed && !missing;
         var off = _micStatus is AppCapabilityAccessStatus.DeniedByUser or AppCapabilityAccessStatus.DeniedBySystem
             or AppCapabilityAccessStatus.NotDeclaredByApp;
         MicStatusText.Text = Loc.T(_micStatus switch
         {
+            AppCapabilityAccessStatus.Allowed when missing => "No microphone could be opened. Connect one to record your voice.",
             AppCapabilityAccessStatus.Allowed => "Microphone access is on.",
             AppCapabilityAccessStatus.DeniedByUser => "Microphone access is off.",
             AppCapabilityAccessStatus.DeniedBySystem or AppCapabilityAccessStatus.NotDeclaredByApp => "Microphone access is blocked on this PC.",
@@ -227,8 +240,7 @@ public sealed partial class OnboardingWindow : Window
         MicTrack.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         MicDeniedText.Visibility = off ? Visibility.Visible : Visibility.Collapsed;
         OpenMicSettingsButton.Visibility = off ? Visibility.Visible : Visibility.Collapsed;
-        AllowMicButton.Visibility = !on && !off ? Visibility.Visible : Visibility.Collapsed;
-        SyncMicMeter();
+        AllowMicButton.Visibility = !on && !off && !missing ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private AppCapabilityAccessStatus MicrophoneAccess()
@@ -279,10 +291,8 @@ public sealed partial class OnboardingWindow : Window
         _micWanted = wanted;
         if (wanted)
         {
-            // The mic a recording would use.
-            var endpointId = _model.Settings.MicDeviceUID;
             _micPeak = 0;
-            _micWork = _micWork.ContinueWith(_ => StartMic(endpointId), TaskScheduler.Default);
+            OpenMic();
             _micTimer.Start();
         }
         else
@@ -291,6 +301,23 @@ public sealed partial class OnboardingWindow : Window
             _micTimer.Stop();
             if (!_closing) MicFill.Width = 0;
         }
+    }
+
+    /// <summary>Opens the mic a recording would use for the meter; when none opens, the step says so.</summary>
+    private void OpenMic()
+    {
+        var endpointId = _model.Settings.MicDeviceUID;
+        _micWork = _micWork.ContinueWith(_ =>
+        {
+            StartMic(endpointId);
+            var missing = _micCapture is null;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_closing || !_micWanted || _micMissing == missing) return;
+                _micMissing = missing;
+                ShowMicrophone();
+            });
+        }, TaskScheduler.Default);
     }
 
     /// <summary>Opens the picked mic, else the default one (the picked one may be gone). On <see cref="_micWork"/>.</summary>

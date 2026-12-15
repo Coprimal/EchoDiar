@@ -45,7 +45,7 @@ public sealed class CalendarStoreException(CalendarStoreError kind, string messa
 /// (cleaned, capped) and never logged; only times, ids and EDS errors are.
 /// </para>
 /// </summary>
-public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICalendarStore
+public sealed class AppointmentCalendarStore(Action<string>? log = null, Action<string>? info = null) : ICalendarStore
 {
     /// <summary>EchoDiar's own calendar source: a fixed uid, so it is found again without matching a title (EDS's
     /// calendars are anyone's, unlike Windows' app-only store).</summary>
@@ -612,7 +612,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         {
             Eds.g_object_unref(source);
         }
-        Log($"created EchoDiar's calendar {OwnUid}");
+        Log($"created EchoDiar's calendar {OwnUid}", info);
 
         // The registry lists a committed source a moment later (spike 1.8 polled for it).
         for (var i = 0; i < 50; i++)
@@ -809,7 +809,7 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
             Log(Eds.Take(error, "e_cal_client_add_timezone_sync").Message);
             return;
         }
-        Log($"added zone {zone.Id} as {Eds.Borrowed(Eds.i_cal_timezone_get_tzid(builtin))}");
+        Log($"added zone {zone.Id} as {Eds.Borrowed(Eds.i_cal_timezone_get_tzid(builtin))}", info);
     }
 
     // The EDS thread
@@ -961,11 +961,12 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
     private static CalendarStoreException NotOwn() =>
         new(CalendarStoreError.NotOwnEvent, "Only events in EchoDiar's calendar can be changed.");
 
-    private void Log(string message)
+    /// <summary>To <paramref name="to"/>, else the log of failures.</summary>
+    private void Log(string message, Action<string>? to = null)
     {
         try
         {
-            log?.Invoke($"EchoDiar calendar: {message}");
+            (to ?? log)?.Invoke($"EchoDiar calendar: {message}");
         }
         catch (Exception)
         {

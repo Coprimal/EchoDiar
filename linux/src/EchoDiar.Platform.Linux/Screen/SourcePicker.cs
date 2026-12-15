@@ -56,7 +56,8 @@ public sealed record SourcePickerTexts(
 /// highlighted with its title (untrusted text, only shown); EchoDiar's own windows and windows under 40 × 40 DIPs are not.
 /// Without the helper, nothing is. A left click outside the bar goes on. Choosing Portion goes on at once.</item>
 /// <item>GNOME's dialog (<see cref="ScreenCastStream.ChooseAsync"/>) picks the monitor or the window; its choice is kept
-/// as the restore token, so the recorder's own portal session opens the same source without a second dialog.</item>
+/// as the restore token (or, without "Remember this selection", as the open session), so the recorder opens the same
+/// source without a second dialog.</item>
 /// <item>Portion only: one overlay on the monitor GNOME's dialog picked; a drag draws a rectangle with its size in
 /// pixels; releasing it, or Enter during the drag, picks it (under 64 × 64 DIPs the selection goes on).</item>
 /// </list>
@@ -83,7 +84,8 @@ public static class SourcePicker
     /// xdg-desktop-portal), the overlay's choice is returned as it is, so the recorder's start reports the failure. A
     /// <see cref="ScreenSourceKind.Display"/> or <see cref="ScreenSourceKind.Area"/> handle is the monitor GNOME's dialog
     /// picked (a <see cref="CaptureMonitor.Handle"/>); an Area region is in that monitor's X pixels, clipped to it with
-    /// even sides (<see cref="ScreenGeometry.AreaPixels"/>).
+    /// even sides (<see cref="ScreenGeometry.AreaPixels"/>). <paramref name="showsCursor"/>: the recording's setting, which a
+    /// session kept for it needs from the start.
     /// <para>
     /// Debug builds only, for the VM checks: <c>ECHODIAR_SCREEN_PROBE=display</c> picks the primary monitor and
     /// <c>ECHODIAR_SCREEN_PROBE=window</c> a window (handle 0), with no overlay and no dialog here; the recorder's portal
@@ -91,17 +93,18 @@ public static class SourcePicker
     /// </para>
     /// </summary>
     public static Task<ScreenSource?> PickAsync(
-        SourcePickerMode mode, SourcePickerTexts texts, CancellationToken cancellationToken = default, Action<string>? log = null)
+        SourcePickerMode mode, SourcePickerTexts texts, CancellationToken cancellationToken = default, Action<string>? log = null,
+        bool showsCursor = true)
     {
         ArgumentNullException.ThrowIfNull(texts);
 #if DEBUG
         if (ProbeSource(log) is { } probe) return Task.FromResult<ScreenSource?>(probe);
 #endif
-        return RunAsync(mode, texts, cancellationToken, log);
+        return RunAsync(mode, texts, cancellationToken, log, showsCursor);
     }
 
     private static async Task<ScreenSource?> RunAsync(
-        SourcePickerMode mode, SourcePickerTexts texts, CancellationToken token, Action<string>? log)
+        SourcePickerMode mode, SourcePickerTexts texts, CancellationToken token, Action<string>? log, bool showsCursor)
     {
         if (token.IsCancellationRequested) return null;
         DispatcherQueue? dispatcher = null;
@@ -123,6 +126,7 @@ public static class SourcePicker
             log?.Invoke("source picker: another picker is open");
             return null;
         }
+        var picked = false;
         try
         {
             var choice = mode == SourcePickerMode.Portion
@@ -139,7 +143,7 @@ public static class SourcePicker
             var monitor = chosen.Monitor;
             try
             {
-                var position = await ScreenCastStream.ChooseAsync(kind, token).ConfigureAwait(false);
+                var position = await ScreenCastStream.ChooseAsync(kind, showsCursor, token).ConfigureAwait(false);
                 if (kind != ScreenSourceKind.Window) monitor = MonitorAt(position) ?? monitor;
                 log?.Invoke($"source picker: GNOME's dialog picked a {kind} source"
                     + (kind == ScreenSourceKind.Window ? "" : $" on monitor {monitor} (position {Text(position)})"));
@@ -160,13 +164,16 @@ public static class SourcePicker
             switch (kind)
             {
                 case ScreenSourceKind.Window:
+                    picked = true;
                     return ScreenSource.Window(0);
                 case ScreenSourceKind.Display:
-                    return monitor == 0 ? null : ScreenSource.Display(monitor);
+                    picked = monitor != 0;
+                    return picked ? ScreenSource.Display(monitor) : null;
                 default:
                     var area = await OnUi(dispatcher, () => Overlays.DragAsync(monitor, texts, token, log)).ConfigureAwait(false);
                     if (area is not { } region) return null;
                     log?.Invoke($"source picker: area {region.X},{region.Y} {region.Width}x{region.Height} on monitor {monitor}");
+                    picked = true;
                     return ScreenSource.Area(monitor, region);
             }
         }
@@ -177,6 +184,7 @@ public static class SourcePicker
         }
         finally
         {
+            if (!picked) ScreenCastStream.DropChosen();
             Volatile.Write(ref s_running, 0);
         }
     }

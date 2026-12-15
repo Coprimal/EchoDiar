@@ -77,8 +77,10 @@ public sealed partial class GlobalChatView : UserControl
         HistorySearchBox.AddHandler(KeyDownEvent, new KeyEventHandler(OnHistorySearchKeyDown), handledEventsToo: true);
         QuestionBox.PreviewKeyDown += OnQuestionKeyDown;
         QuestionBox.TextChanged += (_, _) => UpdateActions();
-        MenusRow.SizeChanged += (_, _) => FitModelButton();
-        LanguageButton.SizeChanged += (_, _) => FitModelButton();
+        // As wide as the menus' row may be. That row itself is as wide as its buttons on Linux, even past its space.
+        QuestionRow.SizeChanged += (_, _) => FitModelButton();
+        foreach (var button in new FrameworkElement[] { LanguageButton, FreshChatButton, HistoryButton })
+            button.SizeChanged += (_, _) => FitModelButton();
         Loaded += (_, _) => Attach();
         Unloaded += (_, _) => Detach();
     }
@@ -603,7 +605,7 @@ public sealed partial class GlobalChatView : UserControl
     private void FitModelButton()
     {
         var others = LanguageButton.ActualWidth + FreshChatButton.ActualWidth + HistoryButton.ActualWidth + 3 * MenusRow.Spacing;
-        var width = Math.Clamp(MenusRow.ActualWidth - others, 48, 180);
+        var width = Math.Clamp(QuestionRow.ActualWidth - others, 48, 180);
         if (ModelButton.MaxWidth != width) ModelButton.MaxWidth = width;
     }
 

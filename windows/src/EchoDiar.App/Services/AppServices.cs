@@ -81,6 +81,10 @@ internal sealed class AppServices : IDisposable
             StartupTrace.Write(message);
             AppLog.Warning("calendar", message);
         });
+#elif HAS_UNO
+        // Linux: the store also says what it added to the calendar server, which is no warning.
+        Calendar = new AppointmentCalendarStore(
+            message => AppLog.Warning("calendar", message), message => AppLog.Info("calendar", message));
 #else
         Calendar = new AppointmentCalendarStore(message => AppLog.Warning("calendar", message));
 #endif

@@ -273,6 +273,8 @@ private struct ConsentStep: View {
 
 private struct MicrophoneStep: View {
     @State private var status = AVCaptureDevice.authorizationStatus(for: .audio)
+    /// Access is on, but the Mac has no microphone.
+    @State private var missing = AVCaptureDevice.default(for: .audio) == nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -300,11 +302,13 @@ private struct MicrophoneStep: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             status = AVCaptureDevice.authorizationStatus(for: .audio)
+            missing = AVCaptureDevice.default(for: .audio) == nil
         }
     }
 
     private var statusText: LocalizedStringResource {
         switch status {
+        case .authorized where missing: "No microphone could be opened. Connect one to record your voice."
         case .authorized: "Microphone access is on."
         case .denied: "Microphone access is off."
         case .restricted: "Microphone access is blocked on this Mac."
@@ -314,7 +318,7 @@ private struct MicrophoneStep: View {
 
     private var statusIcon: String {
         switch status {
-        case .authorized: "checkmark.circle.fill"
+        case .authorized where !missing: "checkmark.circle.fill"
         case .denied, .restricted: "xmark.circle.fill"
         default: "questionmark.circle"
         }
@@ -322,7 +326,7 @@ private struct MicrophoneStep: View {
 
     private var statusColor: Color {
         switch status {
-        case .authorized: .green
+        case .authorized where !missing: .green
         case .denied, .restricted: .red
         default: .secondary
         }
