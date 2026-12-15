@@ -1,7 +1,7 @@
 namespace EchoDiar.Core;
 
 /// <summary>Swift <c>AppLanguage</c>: the app's interface language; <see cref="System"/> follows Windows.</summary>
-public enum AppLanguage { System, En, Vi, Fr, Es, ZhHans }
+public enum AppLanguage { System, En, Vi, Fr, Es, ZhHans, ZhHant }
 
 /// <summary>
 /// Swift <c>AppLanguage</c>'s mapping, without WinRT: the App writes <see cref="OverrideTag"/> to
@@ -11,11 +11,14 @@ public static class AppLanguages
 {
     /// <summary>The picker's order, as on macOS.</summary>
     public static IReadOnlyList<AppLanguage> All { get; } =
-        [AppLanguage.System, AppLanguage.En, AppLanguage.Vi, AppLanguage.Fr, AppLanguage.Es, AppLanguage.ZhHans];
+        [
+            AppLanguage.System, AppLanguage.En, AppLanguage.Vi, AppLanguage.Fr, AppLanguage.Es, AppLanguage.ZhHans,
+            AppLanguage.ZhHant,
+        ];
 
     /// <summary>
     /// The language of <paramref name="tag"/> by prefix, ignoring case ("zh-Hans-CN" is ZhHans, "fr-FR" is Fr); none
-    /// or another one ("de-DE", "zh-Hant-TW") is System.
+    /// or another one ("de-DE", "zh") is System.
     /// </summary>
     public static AppLanguage Matching(string? tag)
     {
@@ -61,6 +64,7 @@ public static class AppLanguages
         AppLanguage.Fr => "Français",
         AppLanguage.Es => "Español",
         AppLanguage.ZhHans => "简体中文",
+        AppLanguage.ZhHant => "繁體中文",
         _ => systemName,
     };
 
@@ -72,7 +76,7 @@ public static class AppLanguages
     public static bool IsPluralOne(this AppLanguage language, long count) => language switch
     {
         AppLanguage.Fr => count is 0 or 1,
-        AppLanguage.Vi or AppLanguage.ZhHans => false,
+        AppLanguage.Vi or AppLanguage.ZhHans or AppLanguage.ZhHant => false,
         _ => count == 1,
     };
 
@@ -84,6 +88,7 @@ public static class AppLanguages
         AppLanguage.Fr => "fr",
         AppLanguage.Es => "es",
         AppLanguage.ZhHans => "zh-Hans",
+        AppLanguage.ZhHant => "zh-Hant",
         _ => "",
     };
 }

@@ -49,8 +49,8 @@
     <Page Include="$(AppSrc)**/*.xaml" Exclude="$(AppSrc)App.xaml;$(AppSrc)bin/**;$(AppSrc)obj/**"
       Link="%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- This folder's Strings (the Windows strings with Linux.xcstrings laid over them, linux/README.md), not the Windows
-         app's. Uno's ResourceLoader (x:Uid, Loc.T) reads them as PRIResource, which Uno.Sdk's default items add; the
-         ResourceManager shim (Loc plurals) reads the same files loose, from Strings/<language>/Resources.resw next to
+         app's. Uno's ResourceLoader (x:Uid, which no view uses) reads them as PRIResource, which Uno.Sdk's default items add;
+         the ResourceManager shim (Loc) reads the same files loose, from Strings/<language>/Resources.resw next to
          the binary. -->
     <None Update="Strings/**/*.resw" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- ms-appx:///Assets/... and the Acknowledgements page's license text (this folder's: what the Linux build ships). -->

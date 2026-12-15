@@ -3,8 +3,8 @@
 
 Reads EchoDiar/Localizable.xcstrings (the macOS catalog, never edited for Windows) and
 windows/src/EchoDiar.App/Strings/Windows.xcstrings (Windows-only texts, same xcstrings format; a key in both
-catalogs is an error), and writes windows/src/EchoDiar.App/Strings/<folder>/Resources.resw for en-US, vi, fr, es
-and zh-Hans, and windows/src/EchoDiar.App/Strings/LocKeys.g.cs. --extra lays a third catalog over the two (the Linux
+catalogs is an error), and writes windows/src/EchoDiar.App/Strings/<folder>/Resources.resw for en-US, vi, fr, es,
+zh-Hans and zh-Hant, and windows/src/EchoDiar.App/Strings/LocKeys.g.cs. --extra lays a third catalog over the two (the Linux
 app's), and --out writes to another folder.
 
 - Key: a slug of the source text (the xcstrings key): the ASCII alphanumeric runs, each
@@ -20,7 +20,7 @@ app's), and --out writes to another folder.
   variations, gets its "other" form under the key and its "one" form under "<key>__One" (slugs
   never contain "__"). Other plural categories ("many"...) are not written.
 - Value: en-US has every key: the English text (the en localization when present, else the
-  key). vi, fr, es and zh-Hans have only the forms translated in that language (state
+  key). vi, fr, es, zh-Hans and zh-Hant have only the forms translated in that language (state
   "translated" or "needs_review"); MRT falls back to en-US for the others. Each substitution
   is replaced by the same plural form of that substitution ("other" when it has no "one"),
   its %arg as the substitution's argument (%2$lld), and printf placeholders become .NET
@@ -66,7 +66,7 @@ WINDOWS_SOURCE = STRINGS / "Windows.xcstrings"
 LINUX_APP = ROOT / "linux" / "src" / "EchoDiar.Linux.App"
 LINUX_SOURCE = LINUX_APP / "Strings" / "Linux.xcstrings"
 # xcstrings language -> resw folder (an MRT language qualifier). en is the source language: every key.
-LANGUAGES = [("en", "en-US"), ("vi", "vi"), ("fr", "fr"), ("es", "es"), ("zh-Hans", "zh-Hans")]
+LANGUAGES = [("en", "en-US"), ("vi", "vi"), ("fr", "fr"), ("es", "es"), ("zh-Hans", "zh-Hans"), ("zh-Hant", "zh-Hant")]
 USABLE = {"translated", "needs_review"}
 ONE = "__One"
 

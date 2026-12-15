@@ -34,6 +34,12 @@
             "state" : "translated",
             "value" : "未保存 %@：请将密钥填入“API 密钥”栏，它会保存在密钥环中。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未儲存 %@：請將金鑰填入「API 金鑰」欄，它會儲存在鑰匙圈中。"
+          }
         }
       }
     },
@@ -118,6 +124,12 @@
             "state" : "translated",
             "value" : "%lld 个没有音频或视频的对话将变为空：它们会被整个移到回收站。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個沒有音訊或影片的對話將變為空：它們會被整個移到資源回收筒。"
+          }
         }
       }
     },
@@ -147,6 +159,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一个 GNOME 扩展，让 EchoDiar 能够读取浏览器中的会议标题、将指示器附着在会议窗口上、突出显示你选择录制的窗口，并在屏幕录制中显示点按。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一個 GNOME 擴充功能，讓 EchoDiar 能夠讀取瀏覽器中的會議標題、將指示器附著在會議視窗上、醒目顯示你選擇錄製的視窗，並在螢幕錄製中顯示點按。"
           }
         }
       }
@@ -226,6 +244,12 @@
             "state" : "translated",
             "value" : "%lld 个对话的所有文件将在下次运行时（启动时或一天内）移到回收站："
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個對話的所有檔案將在下次執行時（啟動時或一天內）移到資源回收筒："
+          }
         }
       }
     },
@@ -303,6 +327,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 个对话的所有文件将立即移到回收站，之后每天处理更旧的对话："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個對話的所有檔案將立即移到資源回收筒，之後每天處理更舊的對話："
           }
         }
       }
@@ -382,6 +412,12 @@
             "state" : "translated",
             "value" : "超过 %lld 天的已转写对话的所有文件将每天移到回收站一次。目前没有匹配项。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超過 %lld 天的已轉錄對話的所有檔案將每天移到資源回收筒一次。目前沒有符合的項目。"
+          }
         }
       }
     },
@@ -411,6 +447,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音频和视频编解码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊和影片編解碼"
           }
         }
       }
@@ -442,6 +484,12 @@
             "state" : "translated",
             "value" : "音频和视频播放"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊和影片播放"
+          }
         }
       }
     },
@@ -472,6 +520,12 @@
             "state" : "translated",
             "value" : "音频重采样"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊重新取樣"
+          }
         }
       }
     },
@@ -501,6 +555,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从其源代码为 Uno Platform 构建。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從其原始碼為 Uno Platform 建置。"
           }
         }
       }
@@ -538,6 +598,12 @@
             "state" : "translated",
             "value" : "EchoDiar 无法读取你的日历。请在“GNOME 设置 › 在线账号”中检查你的账号。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar 無法讀取你的行事曆。請在「GNOME 設定 › 線上帳號」中檢查你的帳號。"
+          }
         }
       }
     },
@@ -574,6 +640,12 @@
             "state" : "translated",
             "value" : "摄像头访问已关闭。请在“GNOME 设置 › 隐私与安全 › 摄像头”中允许。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攝影機取用權限已關閉。請在「GNOME 設定 › 隱私權與安全性 › 攝影機」中允許。"
+          }
         }
       }
     },
@@ -603,6 +675,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在检查…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查…"
           }
         }
       }
@@ -634,6 +712,12 @@
             "state" : "translated",
             "value" : "无法启用 GNOME 辅助扩展。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法啟用 GNOME 輔助擴充功能。"
+          }
         }
       }
     },
@@ -663,6 +747,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "桌面集成（D-Bus）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌面整合（D-Bus）"
           }
         }
       }
@@ -694,6 +784,12 @@
             "state" : "translated",
             "value" : "正在下载更新… %lld%%"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下載更新… %lld%%"
+          }
         }
       }
     },
@@ -723,6 +819,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EchoDiar %@ 已可用，但 EchoDiar 无法写入其 AppImage 所在的文件夹。请下载新的 AppImage。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ 已可用，但 EchoDiar 無法寫入其 AppImage 所在的資料夾。請下載新的 AppImage。"
           }
         }
       }
@@ -754,6 +856,12 @@
             "state" : "translated",
             "value" : "EchoDiar %@ 已可用。请下载新的 .deb 软件包并安装。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ 已可用。請下載新的 .deb 套件並安裝。"
+          }
         }
       }
     },
@@ -783,6 +891,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EchoDiar 的 AppImage 文件已被移动或删除。请从其当前位置重新打开 EchoDiar。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar 的 AppImage 檔案已被移動或刪除。請從其目前位置重新打開 EchoDiar。"
           }
         }
       }
@@ -814,6 +928,12 @@
             "state" : "translated",
             "value" : "启用"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "啟用"
+          }
         }
       }
     },
@@ -843,6 +963,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GNOME 辅助扩展"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GNOME 輔助擴充功能"
           }
         }
       }
@@ -874,6 +1000,12 @@
             "state" : "translated",
             "value" : "GNOME 的用户扩展已停用。此按钮会启用它们，包括你安装的其他扩展。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GNOME 的使用者擴充功能已停用。此按鈕會啟用它們，包括你安裝的其他擴充功能。"
+          }
         }
       }
     },
@@ -904,6 +1036,12 @@
             "state" : "translated",
             "value" : "安装"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝"
+          }
         }
       }
     },
@@ -933,6 +1071,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请登出并重新登录以完成。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請登出並重新登入以完成。"
           }
         }
       }
@@ -970,6 +1114,12 @@
             "state" : "translated",
             "value" : "移到回收站"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到資源回收筒"
+          }
         }
       }
     },
@@ -1005,6 +1155,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "转写成功后将音频移到回收站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉錄成功後將音訊移到資源回收筒。"
           }
         }
       }
@@ -1042,6 +1198,12 @@
             "state" : "translated",
             "value" : "未找到：请提供可执行文件的完整路径。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到：請提供可執行檔案的完整路徑。"
+          }
         }
       }
     },
@@ -1077,6 +1239,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EchoDiar 无法显示通知。请检查“GNOME 设置 › 通知”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar 無法顯示通知。請檢查「GNOME 設定 › 通知」。"
           }
         }
       }
@@ -1114,6 +1282,12 @@
             "state" : "translated",
             "value" : "每天一次，将超过以下时长的已转写对话移到回收站。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天一次，將超過以下時間的已轉錄對話移到資源回收筒。"
+          }
         }
       }
     },
@@ -1149,6 +1323,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开声音设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開聲音設定"
           }
         }
       }
@@ -1186,6 +1366,12 @@
             "state" : "translated",
             "value" : "打开“在线账号”"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開「線上帳號」"
+          }
         }
       }
     },
@@ -1221,6 +1407,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在“文件”中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「檔案」中打開"
           }
         }
       }
@@ -1258,6 +1450,12 @@
             "state" : "translated",
             "value" : "在“文件”中显示"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「檔案」中顯示"
+          }
         }
       }
     },
@@ -1287,6 +1485,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其部分插件采用 GPL-2.0-or-later 许可。.deb 使用系统的 libVLC。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其部分外掛採用 GPL-2.0-or-later 授權。.deb 使用系統的 libVLC。"
           }
         }
       }
@@ -1324,6 +1528,12 @@
             "state" : "translated",
             "value" : "API 密钥超过 %lld 字节，这是 EchoDiar 可保存的上限。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 金鑰超過 %lld 位元組，這是 EchoDiar 可儲存的上限。"
+          }
         }
       }
     },
@@ -1353,6 +1563,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AppImage 包含一个 GPL 版本，作为独立程序运行。.deb 使用系统的 FFmpeg。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppImage 包含一個 GPL 版本，作為獨立程式執行。.deb 使用系統的 FFmpeg。"
           }
         }
       }
@@ -1438,6 +1654,12 @@
             "state" : "translated",
             "value" : "%lld 个对话的音频和视频将在下次运行时（启动时或一天内）移到回收站："
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個對話的音訊和影片將在下次執行時（啟動時或一天內）移到資源回收筒："
+          }
         }
       }
     },
@@ -1521,6 +1743,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 个对话的音频和视频将立即移到回收站，之后每天处理更旧的对话："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個對話的音訊和影片將立即移到資源回收筒，之後每天處理更舊的對話："
           }
         }
       }
@@ -1606,6 +1834,12 @@
             "state" : "translated",
             "value" : "超过 %lld 天的已转写对话的音频和视频将每天移到回收站一次。目前没有匹配项。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超過 %lld 天的已轉錄對話的音訊和影片將每天移到資源回收筒一次。目前沒有符合的項目。"
+          }
         }
       }
     },
@@ -1641,6 +1875,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音频文件会移到回收站。转写文本、摘要和聊天会保留。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊檔案會移到資源回收筒。逐字稿、摘要和聊天會保留。"
           }
         }
       }
@@ -1678,6 +1918,12 @@
             "state" : "translated",
             "value" : "音频文件会移到回收站。转写文本、摘要和聊天会保留；将无法再播放和重新转写。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊檔案會移到資源回收筒。逐字稿、摘要和聊天會保留；將無法再播放和重新轉錄。"
+          }
         }
       }
     },
@@ -1713,6 +1959,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音频会移到回收站。转写文本、摘要和聊天会保留；将无法再播放和重新转写。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音訊會移到資源回收筒。逐字稿、摘要和聊天會保留；將無法再播放和重新轉錄。"
           }
         }
       }
@@ -1750,6 +2002,12 @@
             "state" : "translated",
             "value" : "该录音及其文件会移到回收站。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該錄音及其檔案會移到資源回收筒。"
+          }
         }
       }
     },
@@ -1785,6 +2043,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这些录音及其文件会移到回收站。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些錄音及其檔案會移到資源回收筒。"
           }
         }
       }
@@ -1822,6 +2086,12 @@
             "state" : "translated",
             "value" : "屏幕录制会移到回收站。对话中的其他内容都会保留。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "螢幕錄製會移到資源回收筒。對話中的其他內容都會保留。"
+          }
         }
       }
     },
@@ -1857,6 +2127,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕录制会移到回收站。这些对话中的其他内容都会保留。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "螢幕錄製會移到資源回收筒。這些對話中的其他內容都會保留。"
           }
         }
       }
@@ -1894,6 +2170,12 @@
             "state" : "translated",
             "value" : "转写模型、说话人模型和 AI 模型会从这台电脑上移除（不会移到回收站）。可在“设置 › AI 提供商 › 本地 AI”中重新下载。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉錄模型、說話者模型和 AI 模型會從這台電腦上移除（不會移到資源回收筒）。可在「設定 › AI 供應商 › 本機 AI」中重新下載。"
+          }
         }
       }
     },
@@ -1924,6 +2206,12 @@
             "state" : "translated",
             "value" : "无法验证更新信息。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法驗證更新資訊。"
+          }
         }
       }
     },
@@ -1953,6 +2241,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新已就绪：点击工具栏中的“更新”即可重新启动 EchoDiar。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新已就緒：點按工具列中的「更新」即可重新啟動 EchoDiar。"
           }
         }
       }
@@ -1989,6 +2283,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "视频文件会移到回收站。音频、转写文本、摘要和聊天会保留。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片檔案會移到資源回收筒。音訊、逐字稿、摘要和聊天會保留。"
           }
         }
       }
@@ -2074,6 +2374,12 @@
             "state" : "translated",
             "value" : "%lld 个对话的视频将在下次运行时（启动时或一天内）移到回收站："
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個對話的影片將在下次執行時（啟動時或一天內）移到資源回收筒："
+          }
         }
       }
     },
@@ -2157,6 +2463,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 个对话的视频将立即移到回收站，之后每天处理更旧的对话："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個對話的影片將立即移到資源回收筒，之後每天處理更舊的對話："
           }
         }
       }
@@ -2242,6 +2554,12 @@
             "state" : "translated",
             "value" : "超过 %lld 天的已转写对话的视频将每天移到回收站一次。目前没有匹配项。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超過 %lld 天的已轉錄對話的影片將每天移到資源回收筒一次。目前沒有符合的項目。"
+          }
         }
       }
     },
@@ -2277,6 +2595,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它们会移到回收站。音频会保留，因此可以重新转写这些对话。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它們會移到資源回收筒。音訊會保留，因此可以重新轉錄這些對話。"
           }
         }
       }
@@ -2314,6 +2638,12 @@
             "state" : "translated",
             "value" : "它们仍会移到回收站。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它們仍會移到資源回收筒。"
+          }
         }
       }
     },
@@ -2349,6 +2679,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此副本既不是 AppImage，也不是通过 .deb 安装的，因此不会检查更新。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此副本既不是 AppImage，也不是透過 .deb 安裝的，因此不會檢查更新。"
           }
         }
       }
@@ -2386,6 +2722,12 @@
             "state" : "translated",
             "value" : "此副本既不是 AppImage，也不是通过 .deb 安装的。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此副本既不是 AppImage，也不是透過 .deb 安裝的。"
+          }
         }
       }
     },
@@ -2415,6 +2757,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支持此桌面环境或 GNOME 版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援此桌面環境或 GNOME 版本。"
           }
         }
       }
@@ -2452,6 +2800,12 @@
             "state" : "translated",
             "value" : "立即转写，即使节电模式已开启"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即轉錄，即使省電模式已開啟"
+          }
         }
       }
     },
@@ -2487,6 +2841,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "节电模式关闭后即开始转写。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "省電模式關閉後即開始轉錄。"
           }
         }
       }
@@ -2524,6 +2884,12 @@
             "state" : "translated",
             "value" : "请在“GNOME 设置 › 声音”中检查输入设备。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在「GNOME 設定 › 音效」中檢查輸入裝置。"
+          }
         }
       }
     },
@@ -2560,6 +2926,12 @@
             "state" : "translated",
             "value" : "已被系统关闭。请在“GNOME 设置 > 应用”中检查 EchoDiar。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已被系統關閉。請在「GNOME 設定 > 應用程式」中檢查 EchoDiar。"
+          }
         }
       }
     },
@@ -2589,6 +2961,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新签名校验"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新簽章驗證"
           }
         }
       }
@@ -2626,6 +3004,12 @@
             "state" : "translated",
             "value" : "更新需要通过 AppImage 或 .deb 安装"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新需要透過 AppImage 或 .deb 安裝"
+          }
         }
       }
     },
@@ -2656,6 +3040,12 @@
             "state" : "translated",
             "value" : "由 LibVLCSharp 使用"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由 LibVLCSharp 使用"
+          }
         }
       }
     },
@@ -2682,6 +3072,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由 Uno Platform 使用"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "由 Uno Platform 使用"
@@ -2722,6 +3118,12 @@
             "state" : "translated",
             "value" : "节电模式开启时等待"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "省電模式開啟時等待"
+          }
         }
       }
     },
@@ -2757,6 +3159,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待：节电模式已开启"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待：省電模式已開啟"
           }
         }
       }
@@ -2794,6 +3202,12 @@
             "state" : "translated",
             "value" : "如何校验下载的 EchoDiar"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如何驗證下載的 EchoDiar"
+          }
         }
       }
     },
@@ -2823,6 +3237,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linux 上的 WinUI 和应用平台"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linux 上的 WinUI 和 App 平台"
           }
         }
       }
@@ -2860,6 +3280,12 @@
             "state" : "translated",
             "value" : "GNOME 仍可能自行同步你的在线日历。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GNOME 仍可能自行同步你的線上行事曆。"
+          }
         }
       }
     },
@@ -2895,6 +3321,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EchoDiar 是开源软件；每个版本都会列出其 SHA-256 校验和。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar 是開放原始碼軟體；每個版本都會列出其 SHA-256 總和檢查碼。"
           }
         }
       }

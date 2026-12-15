@@ -18,7 +18,7 @@ public sealed class AppLanguageTests
     [InlineData(null, AppLanguage.System)]
     [InlineData("", AppLanguage.System)]
     [InlineData("de-DE", AppLanguage.System)]
-    [InlineData("zh-Hant-TW", AppLanguage.System)]
+    [InlineData("zh-Hant-TW", AppLanguage.ZhHant)]
     [InlineData("zh", AppLanguage.System)]
     [InlineData("eng", AppLanguage.System)]
     public void MatchingByPrefix(string? tag, AppLanguage expected) =>
@@ -33,7 +33,7 @@ public sealed class AppLanguageTests
         {
             Assert.Equal(language, AppLanguages.Matching(language.OverrideTag()));
         }
-        Assert.Equal(["", "en-US", "vi", "fr", "es", "zh-Hans"], AppLanguages.All.Select(l => l.OverrideTag()));
+        Assert.Equal(["", "en-US", "vi", "fr", "es", "zh-Hans", "zh-Hant"], AppLanguages.All.Select(l => l.OverrideTag()));
     }
 
     // Swift AppLanguage.locale(for:region:): the chosen language keeps the user's region, "US" when there is none.
@@ -45,7 +45,7 @@ public sealed class AppLanguageTests
     public void CultureTagKeepsTheRegion(AppLanguage language, string? region, string expected) =>
         Assert.Equal(expected, language.CultureTag(region));
 
-    // Loc.Plural's "one" form: CLDR integer rules of the five resw languages.
+    // Loc.Plural's "one" form: CLDR integer rules of the six resw languages.
     [Theory]
     [InlineData("en-US", 1, true)]
     [InlineData("en-US", 0, false)]
@@ -56,6 +56,7 @@ public sealed class AppLanguageTests
     [InlineData("fr", 2, false)]
     [InlineData("vi", 1, false)]
     [InlineData("zh-Hans", 1, false)]
+    [InlineData("zh-Hant", 1, false)]
     public void PluralOneFollowsTheLanguageRule(string tag, long count, bool expected) =>
         Assert.Equal(expected, AppLanguages.Matching(tag).IsPluralOne(count));
 }

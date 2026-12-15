@@ -1,10 +1,9 @@
 using System.Collections.Concurrent;
 using System.Xml.Linq;
 
-// MRT Core resources for the Linux head (Loc.cs). Loc.T and Loc.Key use Uno's own ResourceLoader, which reads the .resw
-// files linked as PRIResource (compiled into the binary as .upri). Uno's ResourceManager, ResourceMap, ResourceCandidate
-// and KnownResourceQualifierName are all NotImplemented, so Loc.Plural would find no resource and fall back to the
-// English source text. These shadows (CS0436, suppressed in the csproj) read the same .resw files, copied loose to
+// MRT Core resources for the Linux head (Loc.cs), which reads every text through them. Uno's ResourceManager,
+// ResourceMap, ResourceCandidate and KnownResourceQualifierName are all NotImplemented, and its ResourceLoader tells no
+// Chinese script from the other. These shadows (CS0436, suppressed in the csproj) read the .resw files copied loose to
 // Strings/<language>/<file>.resw next to the app binary, and report the language each value came from, as Loc.Plural
 // needs to pick the "one" form only in that same language.
 
@@ -31,7 +30,7 @@ namespace Microsoft.Windows.ApplicationModel.Resources
 
         /// <summary>
         /// The value of <paramref name="resource"/> in the first language that has it, in the order Uno's ResourceLoader
-        /// (Loc.T) searches, so Loc.T and Loc.Plural always agree on the language; null when no language has it, the
+        /// searches; null when no language has it, the
         /// files are missing, or the file name is not a plain name.
         /// </summary>
         public ResourceCandidate? TryGetValue(string resource)
@@ -103,8 +102,8 @@ namespace Microsoft.Windows.ApplicationModel.Resources
 
         /// <summary>
         /// The folder for a language tag, ignoring case: the same tag, else a folder the tag starts with ("fr-FR" is fr,
-        /// "zh-Hans-CN" is zh-Hans), else a folder of the same language ("en" and "en-GB" are en-US, "zh-CN" is zh-Hans),
-        /// as Uno's fallback picks among these five.
+        /// "zh-Hans-CN" is zh-Hans), else the script of a Chinese region ("zh-TW", "zh-HK" and "zh-MO" are zh-Hant, other
+        /// "zh" tags zh-Hans), else a folder of the same language ("en" and "en-GB" are en-US).
         /// </summary>
         private static string? Match(string tag, string[] folders)
         {
@@ -117,6 +116,11 @@ namespace Microsoft.Windows.ApplicationModel.Resources
                 }
             }
             var language = Base(tag);
+            if (language.Equals("zh", StringComparison.OrdinalIgnoreCase))
+            {
+                language = tag[(tag.LastIndexOf('-') + 1)..].ToUpperInvariant() is "TW" or "HK" or "MO" ? "zh-Hant" : "zh-Hans";
+                return folders.FirstOrDefault(f => f.Equals(language, StringComparison.OrdinalIgnoreCase));
+            }
             foreach (var folder in folders)
             {
                 if (folder.StartsWith(language + "-", StringComparison.OrdinalIgnoreCase)) return folder;

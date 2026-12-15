@@ -335,7 +335,9 @@ private struct ExtraHeadersField: View {
                     .scrollContentBackground(.hidden)
                     .padding(6)
                     .frame(height: 64)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.inputSurface))
+                    // As the rounded text fields of the rows above; the input surface would not show on this card.
+                    .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+                    .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(.quaternary))
                     .focused($focused)
                     .onChange(of: text) { typed() }
                     .onChange(of: focused) { _, focused in if focused { refused = [] } else { leave() } }

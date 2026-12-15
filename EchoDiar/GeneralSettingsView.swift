@@ -137,7 +137,7 @@ struct GeneralSettingsView: View {
 /// The app's interface language: `AppleLanguages` (and `AppleLocale`, so dates and numbers follow) in the app's own
 /// defaults domain, read by the system at launch only. "System" removes both keys.
 enum AppLanguage: String, CaseIterable, Identifiable {
-    case system, en, vi, fr, es, zhHans = "zh-Hans"
+    case system, en, vi, fr, es, zhHans = "zh-Hans", zhHant = "zh-Hant"
 
     var id: Self { self }
 
@@ -150,6 +150,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case .fr: "Français"
         case .es: "Español"
         case .zhHans: "简体中文"
+        case .zhHant: "繁體中文"
         }
     }
 
