@@ -158,6 +158,50 @@ public sealed class AIServiceTests : IDisposable
         public ValueTask<int> ContextWindowAsync(string model, CancellationToken cancellationToken = default) => new(128_000);
     }
 
+    /// <summary>An in-app chat model kept warm between questions; counts its loads.</summary>
+    private sealed class WarmLocalProvider : ILocalLLMProvider
+    {
+        private int _loads;
+        private volatile bool _loaded;
+
+        public int Loads => Volatile.Read(ref _loads);
+        public bool Loaded => _loaded;
+        public bool KeepsWarm => true;
+
+        private sealed class Generator : ILocalLLMGenerator
+        {
+            public Task<string> GenerateAsync(
+                IReadOnlyList<LLMMessage> messages, int maxTokens, Action<string> onText,
+                CancellationToken cancellationToken = default)
+            {
+                onText("Ship on Friday.");
+                return Task.FromResult("Ship on Friday.");
+            }
+        }
+
+        public async Task<T> WithLoadedModelAsync<T>(
+            string model, Func<ILocalLLMGenerator, Task<T>> body, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _loads);
+            _loaded = true;
+            try
+            {
+                return await body(new Generator());
+            }
+            finally
+            {
+                // The unload takes a moment: the gate must not be released before.
+                await Task.Delay(20, CancellationToken.None);
+                _loaded = false;
+            }
+        }
+
+        public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>>(["local"]);
+
+        public ValueTask<int> ContextWindowAsync(string model, CancellationToken cancellationToken = default) => new(128_000);
+    }
+
     private readonly List<string> _folders = [];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -365,6 +409,70 @@ public sealed class AIServiceTests : IDisposable
 
         Assert.Equal(LLMErrorKind.Provider, error.Kind);
         Assert.Empty(ChatLog.Read(conversation.Folder).Messages);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task ChatModelStaysWarmBetweenQuestionsAndLeavesForARecording()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var conversation = MakeConversation();
+        var provider = new WarmLocalProvider();
+        var gate = new ModelLoadGate();
+        var service = new AIService(gate);
+        Task<List<AIUpdate>> Ask(string question) => Collect(service.Ask(
+            question, conversation, MakeTranscript(3), summary: null, ChatLog.Read(conversation.Folder).Messages,
+            historyLimit: 10, provider, providerID: "local", model: "local", language: "en", cancellationToken: ct));
+
+        AIUpdate[] waited = [AIUpdate.Status(AIService.WaitingStatus), AIUpdate.Status(AIService.LoadingStatus)];
+        var answer = AIUpdate.Text("Ship on Friday.");
+        Assert.Equal([.. waited, answer], await Ask("What was decided?"));
+        // The next question of the same conversation goes straight to the loaded model.
+        Assert.Equal([answer], await Ask("When?"));
+        Assert.Equal(1, provider.Loads);
+        Assert.True(provider.Loaded);
+
+        // A recording transcriber gets the gate once the warm model is unloaded.
+        Assert.False(await gate.WithExclusiveModelAsync(
+            ModelLoadGate.Owner.LiveTranscript, _ => Task.FromResult(provider.Loaded), ct));
+        // That holder has ended: the next question loads the model again.
+        Assert.Equal([.. waited, answer], await Ask("Who ships?"));
+        Assert.Equal(2, provider.Loads);
+        Assert.Equal(6, ChatLog.Read(conversation.Folder).Messages.Count);
+
+        // A summary job (owner Llm too) makes the warm model leave as well, then loads its own.
+        await Collect(service.Summarize(
+            conversation, MakeTranscript(3), provider, providerID: "local", model: "local", language: "en", cancellationToken: ct));
+        Assert.Equal(3, provider.Loads);
+        Assert.False(provider.Loaded);
+        Assert.Equal("Ship on Friday.", Conversation.ReadSummary(conversation.Folder));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task QuestionCancelledWhileARecordingHoldsTheGateLoadsNothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var conversation = MakeConversation();
+        var provider = new WarmLocalProvider();
+        var gate = new ModelLoadGate();
+        var recording = await gate.AcquireAsync(ModelLoadGate.Owner.LiveTranscript, ct);
+
+        List<AIUpdate> updates = [];
+        await foreach (var update in new AIService(gate).Ask(
+            "What was decided?", conversation, MakeTranscript(3), summary: null, history: [], historyLimit: 10, provider,
+            providerID: "local", model: "local", language: "en", cancellationToken: ct))
+        {
+            updates.Add(update);
+            // Leaving the enumeration cancels the question once its holder waits for the gate.
+            while (!gate.IsContended) await Task.Delay(5, ct);
+            break;
+        }
+        Assert.Equal([AIUpdate.Status(AIService.WaitingStatus)], updates);
+        // The cancelled holder has left the queue: nothing gets the gate after the recording.
+        Assert.False(gate.IsContended);
+
+        recording.Dispose();
+        await gate.WithExclusiveModelAsync(ModelLoadGate.Owner.TranscriptionJob, _ => Task.FromResult(true), ct);
+        Assert.Equal(0, provider.Loads);
     }
 
     [Theory]

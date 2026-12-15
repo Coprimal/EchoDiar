@@ -526,7 +526,7 @@ public sealed partial class AppViewModel
     }
 
     /// <summary>
-    /// Quit: the running jobs stop and keep what they streamed, a title being asked is cancelled; nothing is waited for
+    /// Quit: the running jobs stop and keep what they streamed, a title being asked is cancelled, a chat model kept warm is freed; nothing is waited for
     /// (a CLI child dies with the app's job object, an HTTP request with the process).
     /// </summary>
     private void ShutdownAI()
@@ -538,6 +538,7 @@ public sealed partial class AppViewModel
         CatchUpRun?.FlushTimer?.Stop();
         _aiLifetime.Cancel();
         if (!AIJobs.IsEmpty || _runningCatchUps > 0) _services.AI.Stop();
+        _ = _services.AI.ReleaseWarmModelAsync();
     }
 
     // Chat history

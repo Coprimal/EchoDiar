@@ -9,7 +9,8 @@ namespace EchoDiar.Core.Models;
 /// <see cref="Owner.LiveTranscript"/>) is served before any waiting batch job, and a batch job waits for the gate
 /// while the recording transcriber holds it (the whole recording). A holder is never interrupted: a batch job
 /// already running finishes first, so a recording transcriber started during it waits for its end.
-/// Waiters of the same priority are served in FIFO order.
+/// Waiters of the same priority are served in FIFO order. A holder that keeps its model loaded past its job (a chat
+/// model kept warm between questions) leaves as soon as another owner waits: <see cref="Contended"/>.
 /// </remarks>
 public sealed class ModelLoadGate
 {
@@ -46,6 +47,18 @@ public sealed class ModelLoadGate
     private readonly List<Waiter> _waiters = [];
     private Owner? _holder;
 
+    /// <summary>Raised whenever an owner starts to wait for the gate, on its thread.</summary>
+    public event Action? Contended;
+
+    /// <summary>Whether an owner waits for the gate.</summary>
+    public bool IsContended
+    {
+        get
+        {
+            lock (_lock) return _waiters.Count > 0;
+        }
+    }
+
     /// <summary>
     /// Waits until no other owner holds the gate, then returns its lease. Throws
     /// <see cref="OperationCanceledException"/> when <paramref name="cancellationToken"/> is cancelled while waiting,
@@ -74,6 +87,7 @@ public sealed class ModelLoadGate
 
         if (waiter is not null)
         {
+            Contended?.Invoke();
             using (cancellationToken.Register(() => CancelWaiter(waiter, cancellationToken)))
             {
                 await waiter.Granted.Task.ConfigureAwait(false);

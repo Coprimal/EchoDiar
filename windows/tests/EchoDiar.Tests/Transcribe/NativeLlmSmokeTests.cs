@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using System.Text;
 using EchoDiar.AI;
+using EchoDiar.Core.Json;
+using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
+using EchoDiar.Core.Settings;
 using EchoDiar.LocalLLM;
 using EchoDiar.Transcribe;
 using LLama;
@@ -214,6 +217,73 @@ public sealed class NativeLlmSmokeTests
         Assert.True(pieces >= 1, $"{entry.Id} generated no token.");
         AssertStopped(entry.Id, stop);
         Assert.Contains("hello", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Opt-in: the prompt prefix kept between two questions about one transcript (PrefixCache), on and off in turn on one
+    // loaded model at temperature 0 (the macOS gate's questions, scripts/measure-chat.sh). The second answer must start
+    // at least 40 % sooner, the first at most 5 % later (medians), and both must be the same text as without it.
+    // ECHODIAR_MEASURE_CHAT = a transcript.json that fits the context; ECHODIAR_MEASURE_CHAT_MODEL = a catalog GGUF id
+    // (default Qwen3.5 2B).
+    [Fact]
+    public async Task ChatPrefixReuseStartsTheSecondAnswerSooner()
+    {
+        var path = Environment.GetEnvironmentVariable("ECHODIAR_MEASURE_CHAT");
+        Assert.SkipUnless(path is { Length: > 0 }, "Set ECHODIAR_MEASURE_CHAT to a transcript.json to measure the chat.");
+        var entry = ModelCatalog.Entry(Environment.GetEnvironmentVariable("ECHODIAR_MEASURE_CHAT_MODEL") ?? "gguf-qwen3.5-2b")!;
+        var transcript = SwiftJson.Read<Transcript>(path!);
+        var conversation = new Conversation { Id = Guid.NewGuid(), Title = "Weekly planning call", CreatedAt = transcript.CreatedAt };
+        string[] questions =
+        [
+            "What is the biggest risk of transcribing while the meeting is still going, and how will the team check it?",
+            "What did the team decide about memory use and about speaker names?",
+        ];
+        // On the CPU, as the app's Windows and Linux builds (a Mac's natives would use its GPU).
+        var parameters = new ModelParams(ModelFile(await NativeSmokeTests.Installed(entry), entry))
+        {
+            ContextSize = 32_768, GpuLayerCount = 0,
+        };
+        using var weights = await LLamaWeights.LoadFromFileAsync(parameters, Token);
+
+        async Task<(double[] First, string[] Answers)> Ask(bool reuse)
+        {
+            using var prefix = new PrefixCache(PrefixCache.Budget(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes));
+            var generator = new LlamaProvider.Generator(weights, parameters, reuse ? prefix : null) { Temperature = 0 };
+            List<LLMMessage> history = [];
+            var first = new double[questions.Length];
+            var answers = new string[questions.Length];
+            for (var i = 0; i < questions.Length; i++)
+            {
+                var excerpts = TranscriptChunker.QuestionExcerpts(
+                    conversation, transcript, questions[i], null, 32_768, history, null, AnswerLength.Concise);
+                var messages = PromptBuilder.QuestionMessages(
+                    conversation, transcript, excerpts, null, questions[i], history, null, AnswerLength.Concise);
+                var clock = Stopwatch.StartNew();
+                answers[i] = await generator.GenerateAsync(
+                    messages, 120, _ => first[i] = first[i] == 0 ? clock.Elapsed.TotalSeconds : first[i], Token);
+                NativeSmokeTests.Log($"chat {entry.Id} reuse {(reuse ? "on" : "off")} Q{i + 1}: first text {first[i]:0.00} s, total "
+                    + $"{clock.Elapsed.TotalSeconds:0.00} s, reused {prefix.LastReused} tokens, state {prefix.Size >> 20} MB, "
+                    + $"{generator.LastStop}");
+                history.AddRange([new(LLMRole.User, questions[i]), new(LLMRole.Assistant, answers[i])]);
+            }
+            return (first, answers);
+        }
+
+        // Not counted: the model file is read from the disk the first time.
+        await Ask(reuse: false);
+        List<(double[] First, string[] Answers)> off = [], on = [];
+        // Each goes first in turn: a machine that slows down as it heats up must not count against one of them.
+        foreach (var reuse in new[] { false, true, true, false, false, true, true, false, false, true })
+        {
+            (reuse ? on : off).Add(await Ask(reuse));
+        }
+        double Median(List<(double[] First, string[] Answers)> runs, int question) =>
+            runs.Select(r => r.First[question]).Order().ElementAt(runs.Count / 2);
+
+        NativeSmokeTests.Log($"chat {entry.Id} medians: Q1 {Median(off, 0):0.00} -> {Median(on, 0):0.00} s, "
+            + $"Q2 {Median(off, 1):0.00} -> {Median(on, 1):0.00} s\nQ1: {off[0].Answers[0]}\nQ2: {off[0].Answers[1]}");
+        Assert.All(off.Concat(on), r => Assert.Equal(off[0].Answers, r.Answers));
+        Assert.True(Median(on, 1) <= 0.6 * Median(off, 1), "The second answer starts less than 40 % sooner.");
+        Assert.True(Median(on, 0) <= 1.05 * Median(off, 0), "The first answer starts more than 5 % later.");
     }
 
     private static double Dot(float[] a, float[] b)

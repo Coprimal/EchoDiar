@@ -33,7 +33,9 @@ public readonly record struct AIUpdate(AIUpdateKind Kind, string Value)
 /// when no text was streamed yet. <see cref="CancelAsync"/> ends a job saving nothing, even after a stop, and waits for
 /// it. A title job names an archived chat and saves nothing. A catch-up appends to the recording's
 /// <c>catchups.json</c> and never runs on an in-app model. In-app models (<see cref="ILocalLLMProvider"/>) run the
-/// whole job inside <see cref="ModelLoadGate"/> (owner LLM), loaded once and unloaded before the gate is released.
+/// whole job inside <see cref="ModelLoadGate"/> (owner LLM), loaded once and unloaded before the gate is released;
+/// except the questions of <see cref="Ask"/> on a model that <see cref="ILocalLLMProvider.KeepsWarm"/>, which a
+/// <see cref="WarmModel"/> keeps loaded (holding the gate) between the questions of one conversation.
 /// </summary>
 /// <remarks>
 /// The Swift actor's only isolated members are the <c>chat.json</c> and <c>catchups.json</c> appends; here a lock
@@ -107,6 +109,8 @@ public sealed class AIService(ModelLoadGate gate)
     private readonly Lock _chatLock = new();
     private readonly Lock _catchUpLock = new();
     private readonly Lock _vocabularyLock = new();
+    /// <summary>The in-app chat model kept loaded between the questions of one conversation.</summary>
+    private readonly WarmModels _warm = new(gate);
     /// <summary>The custom vocabulary whose spelling line ends the system message of every summary, question and catch-up.</summary>
     private Vocabulary _vocabulary = new([]);
 
@@ -119,6 +123,19 @@ public sealed class AIService(ModelLoadGate gate)
         var vocabulary = new Vocabulary(terms ?? []);
         lock (_vocabularyLock) _vocabulary = vocabulary;
     }
+
+    /// <summary>
+    /// How long a chat model kept warm between questions stays loaded without a question (the "free unused models after"
+    /// setting); questions that load one afterwards use it.
+    /// </summary>
+    public void SetModelIdleMinutes(int minutes) => _warm.Idle = TimeSpan.FromMinutes(minutes);
+
+    /// <summary>
+    /// Unloads the chat model kept warm between questions, once no question uses it: only the one of
+    /// <paramref name="conversation"/> when given (it is deleted), else any (app quit, a model deleted). Completes once
+    /// the model is unloaded.
+    /// </summary>
+    public Task ReleaseWarmModelAsync(Guid? conversation = null) => _warm.QuitAsync(conversation);
 
     /// <summary>The vocabulary a job starts with.</summary>
     private Vocabulary SpellingVocabulary()
@@ -241,7 +258,7 @@ public sealed class AIService(ModelLoadGate gate)
                     Timestamp = DateTimeOffset.UtcNow,
                 },
             ]);
-        }, cancellationToken);
+        }, cancellationToken, new WarmModel.ConversationModel(conversation.Id, providerID, model));
     }
 
     /// <summary>
@@ -461,17 +478,19 @@ public sealed class AIService(ModelLoadGate gate)
     /// Runs <paramref name="work"/> on the thread pool; leaving the enumeration early or <paramref name="cancellationToken"/>
     /// cancels it, and <see cref="Stop"/> too (the enumeration then finishes without an error). An in-app model is
     /// loaded inside the gate for the whole job and unloaded before the gate is released, also on error and
-    /// cancellation. The enumeration ends only once the job has ended, after its file writes.
+    /// cancellation; with <paramref name="warmKey"/>, a model that <see cref="ILocalLLMProvider.KeepsWarm"/> is lent by
+    /// the warm holder instead and stays loaded after the job. The enumeration ends only once the job has ended, after
+    /// its file writes.
     /// </summary>
     private async IAsyncEnumerable<AIUpdate> RunAsync(
         Guid? jobId, ILLMProvider provider, string model, Work work,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken, WarmModel.ConversationModel? warmKey = null)
     {
         var updates = Channel.CreateUnbounded<AIUpdate>(new UnboundedChannelOptions { SingleReader = true });
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var job = new Job(jobId ?? Guid.NewGuid(), cancel);
         lock (_jobsLock) _jobs.Add(job);
-        var task = Task.Run(() => RunJobAsync(job, provider, model, work, updates.Writer), CancellationToken.None);
+        var task = Task.Run(() => RunJobAsync(job, provider, model, work, updates.Writer, warmKey), CancellationToken.None);
         Exception? failure;
         try
         {
@@ -479,7 +498,7 @@ public sealed class AIService(ModelLoadGate gate)
         }
         finally
         {
-            // The consumer left early: cancel and wait, so the model is unloaded and nothing is saved afterwards.
+            // The consumer left early: cancel and wait, so nothing is saved afterwards.
             if (!task.IsCompleted) cancel.Cancel();
             failure = await task;
         }
@@ -489,12 +508,26 @@ public sealed class AIService(ModelLoadGate gate)
 
     /// <summary>The job's error; null when it completed or was stopped. Never throws.</summary>
     private async Task<Exception?> RunJobAsync(
-        Job job, ILLMProvider provider, string model, Work work, ChannelWriter<AIUpdate> updates)
+        Job job, ILLMProvider provider, string model, Work work, ChannelWriter<AIUpdate> updates,
+        WarmModel.ConversationModel? warmKey)
     {
         try
         {
             void Yield(AIUpdate update) => updates.TryWrite(update);
-            if (provider is ILocalLLMProvider local)
+            if (provider is ILocalLLMProvider { KeepsWarm: true } chat && warmKey is { } key)
+            {
+                var (holder, generator) = await _warm.LendAsync(
+                    key, chat, () => Yield(AIUpdate.Status(WaitingStatus)), () => Yield(AIUpdate.Status(LoadingStatus)), job.Token);
+                try
+                {
+                    await work(new Backend(null, generator), Yield, job);
+                }
+                finally
+                {
+                    holder.GiveBack();
+                }
+            }
+            else if (provider is ILocalLLMProvider local)
             {
                 // A recording transcriber holds the gate for the whole recording; a transcription for its run.
                 Yield(AIUpdate.Status(WaitingStatus));

@@ -177,4 +177,40 @@ public sealed class LlamaSettingsTests
         Assert.Equal(599, kept[^1]);
         Assert.Same(ids, EmbedderFlavor.Truncated(ids, 600));
     }
+
+    // Prompt reuse between the questions of a conversation (PrefixCache).
+
+    [Fact]
+    public void TheStablePartEndsAtTheFirstCacheMark()
+    {
+        IReadOnlyList<LLMMessage> messages =
+        [
+            new(LLMRole.System, "Rules"),
+            LLMMessage.FromParts(LLMRole.User, [new("Transcript", true), new("Question: one", false)]),
+            new(LLMRole.Assistant, "Answer"),
+            new(LLMRole.User, "Question: two"),
+        ];
+        var stable = PrefixCache.StablePart(messages);
+        Assert.Equal(["Rules", "Transcript"], stable!.Select(m => m.Content));
+        Assert.Equal([LLMRole.System, LLMRole.User], stable!.Select(m => m.Role));
+        Assert.Null(PrefixCache.StablePart([messages[0], messages[3]]));
+    }
+
+    [Theory]
+    [InlineData(1_300, 10, 2_000, 1_024)] // Cut at a micro-batch within the shared tokens.
+    [InlineData(1_024, 10, 2_000, 1_024)]
+    [InlineData(500, 10, 2_000, 0)] // Shorter than one micro-batch.
+    [InlineData(1_300, 200, 2_000, 0)] // The template renders differently inside the prompt.
+    [InlineData(1_024, 0, 1_024, 512)] // The prompt's last token is always read: its logits start the answer.
+    public void ReuseEndsAtAMicroBatch(int shared, int tail, int promptCount, int expected)
+    {
+        var prompt = Enumerable.Range(0, promptCount).ToList();
+        List<int> alone = [.. prompt.Take(shared), .. Enumerable.Repeat(-1, tail)];
+        Assert.Equal(expected, PrefixCache.Boundary(alone, prompt, 512));
+    }
+
+    [Theory]
+    [InlineData(8_000_000_000L, 800_000_000L)]
+    [InlineData(64L << 30, 1536L << 20)]
+    public void TheKeptStateIsBounded(long memory, long budget) => Assert.Equal(budget, PrefixCache.Budget(memory));
 }

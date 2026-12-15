@@ -233,6 +233,7 @@ public sealed partial class AppViewModel : ObservableObject
             ApplyOfflineMode(value.OfflineMode, turnedOn: value.OfflineMode && !old.OfflineMode);
             // The launch load included: AI jobs started afterwards spell the terms (macOS setSpellingTerms).
             _services.AI.SetSpellingTerms(value.Vocabulary);
+            _services.AI.SetModelIdleMinutes(value.ModelIdleMinutes);
             if (!SetProperty(ref _settings, value)) return;
             OnPropertyChanged(nameof(RecordingLanguage));
             // "No system audio" counts only with "Record the screen too" on (macOS updateSettings).
@@ -836,6 +837,8 @@ public sealed partial class AppViewModel : ObservableObject
         try
         {
             await CancelAIJobAsync(id);
+            // Its transcript stays in the warm chat model's state until that model is unloaded; nothing waits for it.
+            _ = _services.AI.ReleaseWarmModelAsync(id);
             await _services.Library.DeleteAsync(id);
         }
         catch (Exception e)

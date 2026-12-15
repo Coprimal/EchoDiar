@@ -13,7 +13,8 @@ namespace EchoDiar.LocalLLM;
 /// <summary>
 /// A downloaded GGUF chat model run in-process with llama.cpp (LLamaSharp), the Windows counterpart of Swift
 /// <c>MLXProvider</c>. <see cref="WithLoadedModelAsync{T}"/> loads the file once for a whole job and frees the weights
-/// and every context before it returns. Callers run it inside <c>ModelLoadGate</c> (owner LLM).
+/// and every context before it returns. Callers run it inside <c>ModelLoadGate</c> (owner LLM). The questions of one
+/// conversation (<see cref="WithLoadedChatModelAsync{T}"/>) share the state of their prompts' common start.
 /// </summary>
 /// <param name="entryID">Catalog entry id, also the only model <see cref="ListModelsAsync"/> reports.</param>
 /// <param name="modelPath">The <c>.gguf</c> file.</param>
@@ -25,8 +26,22 @@ public sealed class LlamaProvider(string entryID, string modelPath) : ILocalLLMP
     /// <summary>Tokens the model is loaded with; see <see cref="LlamaSettings.ContextSize"/>.</summary>
     private static int ChosenContext => LlamaSettings.ContextSize(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes);
 
-    public async Task<T> WithLoadedModelAsync<T>(
+    /// <summary><c>AIService</c> keeps the model loaded between the questions of one conversation.</summary>
+    public bool KeepsWarm => true;
+
+    public Task<T> WithLoadedModelAsync<T>(
+        string model, Func<ILocalLLMGenerator, Task<T>> body, CancellationToken cancellationToken = default) =>
+        WithLoadedAsync(null, body, cancellationToken);
+
+    public async Task<T> WithLoadedChatModelAsync<T>(
         string model, Func<ILocalLLMGenerator, Task<T>> body, CancellationToken cancellationToken = default)
+    {
+        using var prefix = new PrefixCache(PrefixCache.Budget(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes));
+        return await WithLoadedAsync(prefix, body, cancellationToken);
+    }
+
+    private async Task<T> WithLoadedAsync<T>(
+        PrefixCache? prefix, Func<ILocalLLMGenerator, Task<T>> body, CancellationToken cancellationToken)
     {
         var parameters = new ModelParams(ModelPath) { ContextSize = (uint)ChosenContext };
         // Disposed after `body` has returned, so after the generator's last context is gone.
@@ -35,7 +50,7 @@ public sealed class LlamaProvider(string entryID, string modelPath) : ILocalLLMP
         // A model trained on a shorter window than the RAM cap gets its own (every catalog model takes 32K or more).
         if (weights.ContextSize > 0 && weights.ContextSize < ChosenContext)
             parameters = parameters with { ContextSize = (uint)weights.ContextSize };
-        return await body(new Generator(weights, parameters));
+        return await body(new Generator(weights, parameters, prefix));
     }
 
     public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken cancellationToken = default) =>
@@ -49,15 +64,19 @@ public sealed class LlamaProvider(string entryID, string modelPath) : ILocalLLMP
         ValueTask.FromResult(Math.Min(ChosenContext, ModelCatalog.Entry(EntryID)?.ContextTokens ?? int.MaxValue));
 
     /// <summary>
-    /// Answers from loaded weights, each in a fresh context (KV cache) freed when the answer ends. Internal for the
-    /// NativeLLM tests, which load the weights themselves.
+    /// Answers from loaded weights, each in a fresh context (KV cache) freed when the answer ends; with
+    /// <paramref name="prefix"/>, the context starts from the state after the prompt's stable start when it has it.
+    /// Internal for the NativeLLM tests, which load the weights themselves.
     /// </summary>
-    internal sealed class Generator(LLamaWeights weights, ModelParams parameters) : ILocalLLMGenerator
+    internal sealed class Generator(LLamaWeights weights, ModelParams parameters, PrefixCache? prefix = null) : ILocalLLMGenerator
     {
         private readonly LlamaPrompt _prompt = new(weights);
 
         /// <summary>Why the last answer ended and how many tokens it took; null until one ends without an error.</summary>
         internal GenerationStop? LastStop { get; private set; }
+
+        /// <summary>The sampling temperature: MLX's default, as the Mac app's; the measurements set 0 (greedy).</summary>
+        internal float Temperature { get; init; } = 0.6f;
 
         /// <summary>Streams the answer through <paramref name="onText"/>; on cancel returns the text so far (22.3).</summary>
         public async Task<string> GenerateAsync(
@@ -71,7 +90,7 @@ public sealed class LlamaProvider(string entryID, string modelPath) : ILocalLLMP
             if (prompt.Count >= context.ContextSize)
                 throw LLMException.Provider("The text is too long for this model's context.");
             // MLX's GenerateParameters defaults (the Mac app's sampling): temperature 0.6, no top-p, top-k or min-p.
-            using var sampling = new DefaultSamplingPipeline { Temperature = 0.6f, TopP = 1f, TopK = 0, MinP = 0f };
+            using var sampling = new DefaultSamplingPipeline { Temperature = Temperature, TopP = 1f, TopK = 0, MinP = 0f };
             var decoder = new StreamingTokenDecoder(context);
             var batch = new LLamaBatch();
             var text = new StringBuilder();
@@ -80,7 +99,10 @@ public sealed class LlamaProvider(string entryID, string modelPath) : ILocalLLMP
             StopReason? reason = null;
             try
             {
-                var (prefill, _, past) = await context.DecodeAsync(prompt, LLamaSeqId.Zero, batch, 0, cancellationToken);
+                var start = prefix is not null && PrefixCache.StablePart(messages) is { } stable
+                    ? await prefix.StartAsync(context, batch, prompt, _prompt.Tokens(stable).Select(t => t.Token), cancellationToken)
+                    : 0;
+                var (prefill, _, past) = await context.DecodeAsync(prompt[start..], LLamaSeqId.Zero, batch, start, cancellationToken);
                 if (prefill != DecodeResult.Ok) throw LLMException.Provider($"llama.cpp could not read the prompt ({prefill}).");
                 // Ends at the model's end-of-turn token, maxTokens, cancellation or a full context.
                 for (var i = 0; i < limit && past < context.ContextSize; i++)
@@ -113,6 +135,105 @@ public sealed class LlamaProvider(string entryID, string modelPath) : ILocalLLMP
             LastStop = new(reason ?? (tokens >= limit ? StopReason.TokenLimit : StopReason.ContextFull), tokens);
             return text.ToString();
         }
+    }
+}
+
+/// <summary>
+/// The model state after the stable start of a question's prompt, reused by the next questions of the same load (Swift
+/// <c>PrefixCache</c>). It ends at the last micro-batch within the first message part marked <see cref="LLMPart.Cache"/>
+/// (the transcript of <c>PromptBuilder.QuestionMessages</c>): llama.cpp then reads the prompt in the same micro-batches as
+/// without reuse, so the greedy answer is the same. Hybrid models (Qwen 3.5) cannot go back to an earlier state, so it is
+/// reused whole, and only when the new prompt starts with all of its tokens; else it is made again from the new prompt.
+/// </summary>
+/// <param name="budget">The largest state kept, in bytes; a larger one is not, and each question reads its whole prompt.</param>
+internal sealed class PrefixCache(long budget) : IDisposable
+{
+    /// <summary>
+    /// The most tokens the chat template may add after the stable part when it is rendered alone (the turn's end and the
+    /// answer's header); more means it renders differently inside the prompt.
+    /// </summary>
+    private const int MaxTemplateTail = 32;
+
+    private List<LLamaToken> _tokens = [];
+    private LLamaContext.SequenceState? _state;
+
+    /// <summary>How many tokens the last prompt took from the kept state (0 = it read them all).</summary>
+    internal int LastReused { get; private set; }
+
+    /// <summary>The kept state's size in bytes; 0 when there is none.</summary>
+    internal long Size => (long)(_state?.Size ?? 0);
+
+    /// <summary>10 % of the PC's memory, at most 1.5 GB, as on macOS.</summary>
+    internal static long Budget(long totalMemoryBytes) => Math.Min(totalMemoryBytes / 10, 1536L << 20);
+
+    /// <summary>
+    /// The messages up to the end of the first part marked <see cref="LLMPart.Cache"/>, that part's message cut after it;
+    /// null when no part is marked.
+    /// </summary>
+    internal static IReadOnlyList<LLMMessage>? StablePart(IReadOnlyList<LLMMessage> messages)
+    {
+        for (var i = 0; i < messages.Count; i++)
+        {
+            var parts = messages[i].Parts;
+            for (var part = 0; part < parts.Length; part++)
+            {
+                if (parts[part].Cache) return [.. messages.Take(i), LLMMessage.FromParts(messages[i].Role, parts.Take(part + 1))];
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Where the stable start ends: the tokens <paramref name="alone"/> (the stable part rendered by itself) and
+    /// <paramref name="prompt"/> share, cut at a micro-batch of <paramref name="step"/> tokens and before the prompt's
+    /// last token; 0 = no reuse.
+    /// </summary>
+    internal static int Boundary<T>(IReadOnlyList<T> alone, IReadOnlyList<T> prompt, int step) where T : IEquatable<T>
+    {
+        var common = 0;
+        while (common < alone.Count && common < prompt.Count && alone[common].Equals(prompt[common])) common++;
+        return alone.Count - common > MaxTemplateTail ? 0 : Math.Min(common, prompt.Count - 1) / step * step;
+    }
+
+    /// <summary>
+    /// Puts <paramref name="context"/> (a fresh one) in the state after the first tokens of <paramref name="prompt"/> and
+    /// returns how many they are: from the kept state, or by reading them, the state then kept for the next question.
+    /// </summary>
+    internal async Task<int> StartAsync(
+        LLamaContext context, LLamaBatch batch, List<LLamaToken> prompt, IEnumerable<LLamaToken> alone, CancellationToken cancellationToken)
+    {
+        LastReused = 0;
+        if (_state is { } state && prompt.Count > _tokens.Count && prompt.Take(_tokens.Count).SequenceEqual(_tokens))
+        {
+            context.LoadState(state, LLamaSeqId.Zero);
+            return LastReused = _tokens.Count;
+        }
+        // Dropped before a new one is made: never two at once.
+        Dispose();
+        var boundary = Boundary([.. alone], prompt, (int)context.NativeHandle.UBatchSize);
+        if (boundary == 0) return 0;
+        var (read, _, _) = await context.DecodeAsync(prompt[..boundary], LLamaSeqId.Zero, batch, 0, cancellationToken);
+        if (read != DecodeResult.Ok) throw LLMException.Provider($"llama.cpp could not read the prompt ({read}).");
+        if ((long)context.NativeHandle.GetStateSize(LLamaSeqId.Zero) <= budget)
+        {
+            try
+            {
+                _tokens = prompt[..boundary];
+                _state = context.GetState(LLamaSeqId.Zero);
+            }
+            catch (OutOfMemoryException)
+            {
+                // The prompt is read: only the next question reads it again.
+            }
+        }
+        return boundary;
+    }
+
+    public void Dispose()
+    {
+        _state?.Dispose();
+        _state = null;
+        _tokens = [];
     }
 }
 

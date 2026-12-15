@@ -88,7 +88,7 @@
                 </controls:SettingsCard>
 
                 <controls:SettingsCard
-                    Description="{local:T Text='While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.'}"
+                    Description="{local:T Text='While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.'}"
                     Header="{local:T Text='Free unused models after'}"
                     Tag="Free unused models after">
                     <ComboBox

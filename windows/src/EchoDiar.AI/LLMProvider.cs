@@ -93,6 +93,20 @@ public interface ILocalLLMProvider : ILLMProvider
     Task<T> WithLoadedModelAsync<T>(
         string model, Func<ILocalLLMGenerator, Task<T>> body, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// <see cref="WithLoadedModelAsync{T}"/> for the chat questions of one conversation (<see cref="WarmModel"/>), which
+    /// may share state between them (llama.cpp: the prompt prefix); the same unless the provider says otherwise.
+    /// </summary>
+    Task<T> WithLoadedChatModelAsync<T>(
+        string model, Func<ILocalLLMGenerator, Task<T>> body, CancellationToken cancellationToken = default) =>
+        WithLoadedModelAsync(model, body, cancellationToken);
+
+    /// <summary>
+    /// Whether <c>AIService</c> keeps the model loaded between the questions of one conversation
+    /// (<see cref="WarmModel"/>); false unless the provider says so.
+    /// </summary>
+    bool KeepsWarm => false;
+
     /// <summary>One answer with the model loaded for it alone (no <c>ModelLoadGate</c>); <c>AIService</c> uses <see cref="WithLoadedModelAsync{T}"/>.</summary>
     IAsyncEnumerable<string> ILLMProvider.StreamAsync(
         IReadOnlyList<LLMMessage> messages, string model, int maxTokens, CancellationToken cancellationToken) =>

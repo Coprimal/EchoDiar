@@ -5662,10 +5662,6 @@
     <value>Quand un enregistrement reste en pause aussi longtemps, le modèle qui le transcrit est libéré ; il se recharge quand vous reprenez. Un modèle de discussion local reste chargé aussi longtemps entre les questions d’une conversation, sauf si une autre tâche en a besoin. Les autres modèles sont libérés dès que leur tâche se termine.</value>
     <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.</comment>
   </data>
-  <data name="WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI_2" xml:space="preserve">
-    <value>Quand un enregistrement reste en pause aussi longtemps, le modèle qui le transcrit est libéré ; il se recharge quand vous reprenez. Les autres modèles sont libérés dès que leur tâche se termine.</value>
-    <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.</comment>
-  </data>
   <data name="WhileEchoDiarIsInTheBackgroundANotificationAsksTooWithStopNo" xml:space="preserve">
     <value>Quand EchoDiar est en arrière-plan, une notification pose aussi la question, avec Arrêter maintenant et Continuer l’enregistrement.</value>
     <comment>While EchoDiar is in the background, a notification asks too, with Stop now and Keep recording.</comment>

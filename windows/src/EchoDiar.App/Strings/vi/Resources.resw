@@ -5394,10 +5394,6 @@
     <value>Khi bản ghi âm tạm dừng lâu như vậy, mô hình đang chép lời bản ghi âm đó sẽ được giải phóng; mô hình sẽ tải lại khi bạn tiếp tục. Mô hình trò chuyện cục bộ vẫn được tải trong khoảng thời gian này giữa các câu hỏi của một cuộc hội thoại, trừ khi một tác vụ khác cần đến nó. Các mô hình khác được giải phóng ngay khi xong việc.</value>
     <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.</comment>
   </data>
-  <data name="WhileARecordingStaysPausedThisLongTheModelThatTranscribesItI_2" xml:space="preserve">
-    <value>Khi bản ghi âm tạm dừng lâu như vậy, mô hình đang chép lời bản ghi âm đó sẽ được giải phóng; mô hình sẽ tải lại khi bạn tiếp tục. Các mô hình khác được giải phóng ngay khi xong việc.</value>
-    <comment>While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. Other models are freed as soon as their job ends.</comment>
-  </data>
   <data name="WhileEchoDiarIsInTheBackgroundANotificationAsksTooWithStopNo" xml:space="preserve">
     <value>Khi EchoDiar chạy nền, một thông báo cũng hỏi, kèm nút Dừng ngay và Tiếp tục ghi âm.</value>
     <comment>While EchoDiar is in the background, a notification asks too, with Stop now and Keep recording.</comment>

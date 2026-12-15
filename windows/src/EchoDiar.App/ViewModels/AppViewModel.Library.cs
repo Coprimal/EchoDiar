@@ -799,6 +799,8 @@ public sealed partial class AppViewModel
             if (Conversations.FirstOrDefault(c => c.Id == id) is { HasAudio: false, HasVideo: false } && Route.ConversationId == id) Route = Route.List;
             try
             {
+                // Its transcript stays in the warm chat model's state until that model is unloaded.
+                _ = _services.AI.ReleaseWarmModelAsync(id);
                 await _services.Library.DeleteTranscriptsAndAIAsync(id);
             }
             catch (Exception e)
@@ -812,7 +814,7 @@ public sealed partial class AppViewModel
     /// A model may be loaded: a transcription, the recording's transcriber, an AI job of an in-app model (running or
     /// queued, the library chat's too) or an in-app embedder runs (a cloud, CLI or local-host job holds no model file).
     /// Model files are not deleted meanwhile: llama.cpp maps a GGUF file while loaded, which Windows then refuses to move
-    /// or delete.
+    /// or delete. A chat model only kept warm between questions does not count: a delete frees it first.
     /// </summary>
     public bool ModelsInUse =>
         TranscriptionProgress.Keys.Any(IsTranscribing) || RecordingCaptions is not null || AIJobs.HasInAppJob
@@ -861,6 +863,8 @@ public sealed partial class AppViewModel
     {
         try
         {
+            // A chat model kept warm between questions has its file mapped.
+            await _services.AI.ReleaseWarmModelAsync();
             await Task.Run(() => _services.Models.Delete(entry));
         }
         catch (Exception e)
