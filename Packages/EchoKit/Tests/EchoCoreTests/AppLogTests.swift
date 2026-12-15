@@ -31,12 +31,24 @@ struct AppLogTests {
             let expected = try #require(item["expected"] as? String)
             let redactor = Redactor(home: item["home"] as? String, library: item["library"] as? String)
             redactor.register(literals: item["literals"] as? [String] ?? [])
+            redactor.setProviderLiterals(item["providerLiterals"] as? [String] ?? [])
             let crash = item["crashReport"] as? Bool ?? false
             let run = { (text: String) in crash ? redactor.redactCrashReport(text) : redactor.redact(text) }
             // Byte for byte: String == would accept a canonically equivalent result.
             #expect(Array(run(input).utf8) == Array(expected.utf8), "\(name): \(run(input))")
             #expect(Array(run(expected).utf8) == Array(expected.utf8), "\(name) is not idempotent")
         }
+    }
+
+    /// Settings edits call `setProviderLiterals` on every keystroke: only the last set counts, keys stay.
+    @Test func providerLiteralsReplaceThePreviousSetAndKeepKeys() {
+        let redactor = Redactor(home: nil)
+        redactor.register(literals: ["key-0123", "Alex Lab"])
+        redactor.setProviderLiterals(["http", "https://", "Alex Lab", "Old Name"])
+        redactor.setProviderLiterals(["Lab Server"])
+        #expect(
+            redactor.redact("Old Name via https://h.example/x: key-0123, Alex Lab, Lab Server")
+                == "Old Name via https://h.example/x: <redacted>, <redacted>, <redacted>")
     }
 
     @Test func describeGivesOnlyDomainAndCodeForFileErrors() {

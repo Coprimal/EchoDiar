@@ -19,14 +19,17 @@ public sealed class Redactor
     private readonly Lock _gate = new();
     private readonly RootForms? _home;
     private string? _library;
-    private readonly HashSet<string> _literalSet = new(StringComparer.Ordinal);
-    /// <summary>Longest first, ties in code point order. Replaced, never changed in place, so a snapshot stays valid.</summary>
+    /// <summary>Secret keys, additive (<see cref="Register"/>).</summary>
+    private readonly HashSet<string> _keys = new(StringComparer.Ordinal);
+    /// <summary>Provider values, replaced as a whole (<see cref="SetProviderLiterals"/>).</summary>
+    private HashSet<string> _providers = new(StringComparer.Ordinal);
+    /// <summary>Both sets, longest first, ties in code point order. Replaced, never changed in place, so a snapshot stays valid.</summary>
     private int[][] _literals = [];
 
     /// <summary>Home = <see cref="Environment.SpecialFolder.UserProfile"/>, no library root.</summary>
     public Redactor() : this(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) { }
 
-    /// <summary><paramref name="home"/> adds path starts (step 6 a), null = none; <paramref name="library"/> is the library root, replaced with <c>&lt;library&gt;</c> (step 2).</summary>
+    /// <summary><paramref name="home"/> adds path starts (step 6 a), null = none; <paramref name="library"/> is the library root, replaced with <c>&lt;library&gt;</c> (step 1).</summary>
     public Redactor(string? home, string? library = null)
     {
         _home = string.IsNullOrEmpty(home) ? null : new RootForms(Scalars(home));
@@ -40,25 +43,50 @@ public sealed class Redactor
     }
 
     /// <summary>
-    /// Adds secrets replaced with <c>&lt;redacted&gt;</c> wherever they occur: API key values, custom provider base URLs,
-    /// hosts and display names, header values. Values shorter than 4 Unicode scalars are ignored. Thread-safe.
+    /// Adds secret keys (API key values), replaced with <c>&lt;redacted&gt;</c> wherever they occur, for good. Values
+    /// shorter than 4 Unicode scalars are ignored. Thread-safe.
     /// </summary>
     public void Register(IEnumerable<string> literals)
     {
-        var added = literals.Select(Scalars).Where(l => l.Length >= 4).ToList();
+        var added = LiteralSet(literals);
         if (added.Count == 0) return;
         lock (_gate)
         {
-            var changed = false;
-            foreach (var literal in added) changed |= _literalSet.Add(Text(literal));
-            if (!changed) return;
-            var sorted = _literalSet.Select(Scalars).ToList();
-            sorted.Sort((a, b) => a.Length != b.Length ? b.Length.CompareTo(a.Length) : a.AsSpan().SequenceCompareTo(b));
-            _literals = [.. sorted];
+            if (added.IsSubsetOf(_keys)) return;
+            _keys.UnionWith(added);
+            SortLiterals();
         }
     }
 
-    /// <summary>The six steps of the contract: literals, library root, URLs, secret patterns, emails, paths.</summary>
+    /// <summary>
+    /// Replaces the provider values replaced with <c>&lt;redacted&gt;</c> (custom provider base URLs, hosts and display
+    /// names, header values) by <paramref name="literals"/>: a value no longer set, such as a prefix typed on the way to
+    /// the full URL, stops counting. Values shorter than 4 Unicode scalars are ignored. Thread-safe.
+    /// </summary>
+    public void SetProviderLiterals(IEnumerable<string> literals)
+    {
+        var providers = LiteralSet(literals);
+        lock (_gate)
+        {
+            if (providers.SetEquals(_providers)) return;
+            _providers = providers;
+            SortLiterals();
+        }
+    }
+
+    /// <summary>The values of at least 4 Unicode scalars, normalized through <see cref="Scalars"/> (a lone surrogate reads as U+FFFD).</summary>
+    private static HashSet<string> LiteralSet(IEnumerable<string> literals) =>
+        new(literals.Select(Scalars).Where(l => l.Length >= 4).Select(Text), StringComparer.Ordinal);
+
+    /// <summary>Rebuilds <see cref="_literals"/> from both sets; called under <see cref="_gate"/>.</summary>
+    private void SortLiterals()
+    {
+        var sorted = _keys.Union(_providers, StringComparer.Ordinal).Select(Scalars).ToList();
+        sorted.Sort((a, b) => a.Length != b.Length ? b.Length.CompareTo(a.Length) : a.AsSpan().SequenceCompareTo(b));
+        _literals = [.. sorted];
+    }
+
+    /// <summary>The six steps of the contract: library root, URLs, literals, secret patterns, emails, paths.</summary>
     public string Redact(string text)
     {
         int[][] literals;
@@ -69,9 +97,9 @@ public sealed class Redactor
             library = _library;
         }
         var t = new List<int>(Scalars(text));
-        foreach (var literal in literals) t = ReplaceAll(t, literal, RedactedToken);
         if (!string.IsNullOrEmpty(library)) t = ReplaceRoot(t, new RootForms(Scalars(library)), LibraryToken);
         t = Urls(t);
+        foreach (var literal in literals) t = ReplaceAll(t, literal, RedactedToken);
         t = Secrets(t);
         t = Emails(t);
         t = Paths(t, _home);
@@ -255,7 +283,7 @@ public sealed class Redactor
         return ext;
     }
 
-    // Step 3, URLs
+    // Step 2, URLs
 
     private static bool IsSchemeChar(int c) => IsAlnum(c) || c is '+' or '.' or '-';
 
@@ -284,21 +312,27 @@ public sealed class Redactor
             var j = start;
             while (j < t.Count && !(IsSpace(t[j]) || IsQuote(t[j]) || t[j] == ')')) j++;
             var scheme = t.GetRange(i, start - 3 - i);
+            var isFile = scheme.Select(Lower).SequenceEqual(Scalars("file"));
             var rest = t.GetRange(start, j - start);
             var cut = rest.FindIndex(c => c is '?' or '#');
             if (cut >= 0) rest = rest.GetRange(0, cut);
+            // Userinfo up to the last '@' left, also when the password holds '/'.
+            var at = isFile ? -1 : rest.LastIndexOf('@');
+            if (at >= 0) rest = rest.GetRange(at + 1, rest.Count - at - 1);
             var slash = rest.IndexOf('/');
             var authority = slash >= 0 ? rest.GetRange(0, slash) : rest;
             var path = slash >= 0 ? rest.GetRange(slash, rest.Count - slash) : [];
-            if (scheme.Select(Lower).SequenceEqual(Scalars("file")))
+            if (isFile)
             {
                 output.AddRange(PathToken);
                 output.AddRange(Ext(path));
             }
             else
             {
-                var at = authority.LastIndexOf('@');
-                if (at >= 0) authority = authority.GetRange(at + 1, authority.Count - at - 1);
+                // A ':' not followed by a port is what a password cut at its '?' or '#' leaves (u:p).
+                var colon = authority.LastIndexOf(':');
+                if (colon >= 0 && (colon == authority.Count - 1 || authority.Skip(colon + 1).Any(c => c is < '0' or > '9')))
+                    authority = [.. RedactedToken];
                 output.AddRange(scheme);
                 output.AddRange(SchemeSeparator);
                 output.AddRange(authority);
@@ -607,7 +641,7 @@ public sealed class Redactor
             {
                 if (c == closing) break;
             }
-            else if (c is ':' or ',' or ';' && j + 1 < t.Count && t[j + 1] == ' ')
+            else if (c == ':' && j + 1 < t.Count && t[j + 1] == ' ')
             {
                 break;
             }

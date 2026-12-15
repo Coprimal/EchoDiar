@@ -68,6 +68,38 @@ public static class DiagnosticReport
     }
 
     /// <summary>
+    /// The provider values the log must never show, for <see cref="Redactor.SetProviderLiterals"/> after the settings
+    /// load and after each change: every custom provider's base URL, host and display name; the base URL and host of
+    /// every preset whose base URL differs from the preset's default (Azure resources, LAN servers); every
+    /// <c>ExtraHeaders</c> value. The host both as typed and as <see cref="Uri.Host"/> gives it (lowercase, as .NET
+    /// errors print it). API keys are not here: <see cref="RedactingSecretStore"/> registers them where they are read
+    /// or saved.
+    /// </summary>
+    public static IReadOnlyList<string> ProviderLiterals(AppSettings settings)
+    {
+        List<string> literals = [];
+        var presets = ProviderConfig.Presets();
+        foreach (var config in settings.Providers)
+        {
+            var baseURL = config.BaseURL.Trim();
+            var presetBase = config.Preset is { } slug ? presets.FirstOrDefault(p => p.Id == slug)?.BaseURL : null;
+            if (config.Preset is null) literals.Add(config.DisplayName);
+            if (baseURL != presetBase)
+            {
+                literals.Add(baseURL);
+                if (Uri.TryCreate(baseURL, UriKind.Absolute, out var uri) && uri.Host.Length > 0)
+                {
+                    literals.Add(uri.Host);
+                    var typed = baseURL.IndexOf(uri.Host, StringComparison.OrdinalIgnoreCase);
+                    if (typed >= 0) literals.Add(baseURL.Substring(typed, uri.Host.Length));
+                }
+            }
+            literals.AddRange(config.ExtraHeaders.Values);
+        }
+        return literals;
+    }
+
+    /// <summary>
     /// The short text the issue link prefills: version, build, configuration, OS, architectures and the transcription
     /// and AI provider lines of the settings summary (not the models: a custom model name is free text).
     /// </summary>
@@ -201,8 +233,9 @@ public static class DiagnosticReport
     /// <summary>
     /// A custom provider (a saved config with no preset) as <c>custom (&lt;kind&gt;)</c>, the kind as Swift writes it
     /// (<c>openAICompatible</c>); any other id (a preset slug, an in-app catalog entry) as is. Never a display name or URL.
+    /// Also the provider of the transcription log lines.
     /// </summary>
-    private static string ProviderLabel(string id, AppSettings settings)
+    public static string ProviderLabel(string id, AppSettings settings)
     {
         var config = settings.Providers.FirstOrDefault(p => p.Id == id);
         return config is { Preset: null } ? $"custom ({JsonNamingPolicy.CamelCase.ConvertName(config.Kind.ToString())})" : id;

@@ -10,7 +10,8 @@ public struct KeychainError: Error, LocalizedError {
 }
 
 /// Provider API keys as generic passwords, service `dinh.thi.EchoDiar.provider.<id>`. Keys live only here,
-/// never in settings.json; nothing in this file logs or returns a key except `apiKey(forProvider:)`.
+/// never in settings.json; nothing in this file logs or returns a key except `apiKey(forProvider:)`. Every key read or
+/// saved here is registered with `Redactor.shared`, so the diagnostic log never shows it.
 /// Uses the login keychain (no data-protection keychain: a Developer ID build has no application identifier),
 /// so `security find-generic-password -s <service>` finds the items.
 public enum KeychainStore {
@@ -29,7 +30,9 @@ public enum KeychainStore {
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = result as? Data else { throw KeychainError(status: status) }
-        return String(decoding: data, as: UTF8.self)
+        let key = String(decoding: data, as: UTF8.self)
+        Redactor.shared.register(literals: [key])
+        return key
     }
 
     /// Whether a key is saved, without reading it (attribute-only queries never show an access prompt).
@@ -46,6 +49,7 @@ public enum KeychainStore {
     /// Saves `key`, replacing an older one; an empty key deletes it.
     public static func setAPIKey(_ key: String, forProvider id: String) throws {
         guard !key.isEmpty else { return try deleteAPIKey(forProvider: id) }
+        Redactor.shared.register(literals: [key])
         let data = Data(key.utf8)
         var query = baseQuery(id)
         query[kSecValueData as String] = data

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EchoDiar.App.ViewModels;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Windows.ApplicationModel;
 using Windows.Management.Deployment;
@@ -346,20 +347,25 @@ internal sealed partial class Updater : ObservableObject, IDisposable
                     Post(() => Checked(available: true, token));
                     return new UpdateReport(UpdateReportKind.Available);
                 case PackageUpdateAvailability.NoUpdates:
+                    AppLog.Info("update", "update check: no update found");
                     Post(() => Checked(available: false, token));
                     return new UpdateReport(UpdateReportKind.UpToDate);
                 default:
-                    Debug.WriteLine($"EchoDiar: update check: {result.Availability} 0x{result.ExtendedError?.HResult ?? 0:X8}");
+                    AppLog.Error("update", result.ExtendedError is { } failure
+                        ? $"update check failed: {AppLog.Describe(failure)} (0x{failure.HResult:X8})"
+                        : $"update check failed: {result.Availability}");
                     return new UpdateReport(UpdateReportKind.CheckFailed, result.ExtendedError is { } error ? Reason(error) : null);
             }
         }
         catch (OperationCanceledException)
         {
+            // Offline mode (on purpose) or the quit: not a failure.
+            AppLog.Info("update", "update check cancelled");
             throw;
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: update check failed: {e.GetType().Name} 0x{e.HResult:X8}");
+            AppLog.Error("update", $"update check failed: {AppLog.Describe(e)} (0x{e.HResult:X8})");
             return new UpdateReport(UpdateReportKind.CheckFailed, Reason(e));
         }
         finally
@@ -427,9 +433,10 @@ internal sealed partial class Updater : ObservableObject, IDisposable
             });
             if (available is not { } found)
             {
-                Debug.WriteLine("EchoDiar: Store update check: no window yet.");
+                AppLog.Error("update", "Store update check failed: no window yet");
                 return new UpdateReport(UpdateReportKind.CheckFailed);
             }
+            if (!found) AppLog.Info("update", "update check: no update found");
             Post(() => Checked(available: found, token));
             return new UpdateReport(found ? UpdateReportKind.Available : UpdateReportKind.UpToDate);
         }
@@ -439,7 +446,7 @@ internal sealed partial class Updater : ObservableObject, IDisposable
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: Store update check failed: {e.GetType().Name} 0x{e.HResult:X8}");
+            AppLog.Error("update", $"Store update check failed: {AppLog.Describe(e)} (0x{e.HResult:X8})");
             return new UpdateReport(UpdateReportKind.CheckFailed);
         }
     }

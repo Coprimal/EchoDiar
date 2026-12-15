@@ -1,16 +1,16 @@
 {
   "notes": [
     "Shared contract for the log Redactor (Swift EchoCore Redactor.swift, C# EchoDiar.Core Diagnostics/Redactor.cs). Both test suites run every case and assert that the output equals expected byte for byte.",
-    "Case fields: name; home (the user's home folder); library (optional, the library root); literals (optional, passed to Redactor.register(literals:) before redacting); crashReport (optional, true = run redactCrashReport, the .ips masking, instead of redact); input; expected.",
+    "Case fields: name; home (the user's home folder); library (optional, the library root); literals (optional, secret keys, passed to Redactor.register(literals:) before redacting); providerLiterals (optional, provider values, passed to Redactor.setProviderLiterals before redacting); crashReport (optional, true = run redactCrashReport, the .ips masking, instead of redact); input; expected.",
     "Character classes are ASCII only. Whitespace = space, tab, CR, LF. A line ends at CR or LF; the text is processed as a whole, never split into lines, and line breaks are kept as written. Quote characters = \" ' “ ”. Name characters = A-Z a-z 0-9 _ -. \"Case-insensitive\" means ASCII case-insensitive (OrdinalIgnoreCase / .caseInsensitive).",
     "redact applies six steps in this order, each over the output of the previous one. Every replacement is non-overlapping, scanning left to right; after a replacement, scanning resumes right after the replaced text.",
-    "Step 1, literals: registered values shorter than 4 characters are ignored. The rest, longest first (ties in ordinal order), replace every exact, case-sensitive occurrence with <redacted>. No escaped or case-folded forms.",
-    "Step 2, library root (skipped when there is no library): each of its forms is replaced with <library> wherever it occurs (no boundary needed before it), but only when the next character is the end of text or not one of A-Z a-z 0-9 _ - . (so .../EchoDiarMCP is not the library). A root is Windows-style when it starts with a letter, ':' and '\\' or '/'. Windows-style forms, matched case-insensitively: the root with every separator written '\\', written '/', and written '\\\\' (JSON-escaped). Other roots, matched case-sensitively: as written, and with every '/' written '\\/' (JSON-escaped). What follows <library> is kept as written.",
-    "Step 3, URLs: a URL starts at a scheme [A-Za-z][A-Za-z0-9+.-]* followed by '://', where the character before the scheme is the start of text or not one of A-Z a-z 0-9 + . -. It runs to the first whitespace, quote character or ')' (not included), or to the end. Inside it, everything from the first '?' or '#' on (query and fragment) is dropped. The rest is scheme '://' authority path, the authority running to the first '/'. A URL whose scheme is 'file' (case-insensitive) becomes <path> plus the extension of its path (extension rule below, no percent-decoding). Any other URL keeps scheme, '://', authority and path as written, except that everything up to and including the last '@' of the authority (user:pass@) is dropped.",
-    "Step 4, secret patterns, in five sub-steps in this order. Names match case-insensitively. A listed name matches only at the start of text or after a character that is not a name character. In (4a) and (4d), the compound words token, secret, password and key also match right after '_' or '-', whatever name characters come before (the end of a compound name such as access_token, client_secret, x-client-secret or my-api-key). A name must be directly followed by the stated character, so max_tokens=, input_tokens:, passwordless=, monkey= and hotkey= never match. Value rule for (4a) and (4d): when the value starts with '\"' or ''', the value is the text inside the quotes, up to the same quote, CR, LF or the end (no escapes), and the quotes are kept; otherwise it runs to the stop characters given below. The value becomes <redacted> when it is not empty. (4a) Header forms: authorization, x-api-key, api-key, x-goog-api-key, xi-api-key, x-gladia-key, apikey, accesstoken, refreshtoken, clientsecret, password, secret, or a compound word, directly followed by ':'. The name, ':' and any spaces/tabs after it are kept; an unquoted value runs up to the first CR, LF, '\"', ''', ',' or ';', or the end. So 'Authorization: Bearer abc.def' becomes 'Authorization: <redacted>' and 'Password: \"a, b\"' becomes 'Password: \"<redacted>\"'. A bare token: or key: is not a header form (log prose such as 'unexpected token: }' or 'missing key: title' stays). (4b) 'bearer' or 'token' followed by one or more spaces, then a run of A-Z a-z 0-9 . _ ~ + / = - of at least 16 characters: the run becomes <redacted>, the word and spaces are kept; a shorter run (as in 'Token expired') stays. (4c) 'sk-' or 'sk_' (lowercase only, case-sensitive, with the same name boundary before it, so 'task-…', 'task_…' or 'risk-…' never match) followed by a run of at least 16 name characters: the prefix plus the run becomes <redacted> (covers sk-ant-api03-..., sk-proj-... and ElevenLabs sk_...). (4d) Query forms: api_key, apikey, accesstoken, refreshtoken, clientsecret, password, secret, token, key, or a compound word, directly followed by '='. The name and '=' are kept; an unquoted value runs up to the first '&', '#', whitespace, quote character or ')', or the end. (4e) JSON forms: '\"', a JSON name, '\"', optional spaces/tabs, ':', optional spaces/tabs, '\"', then the value. A JSON name is a run of one or more name characters that, as a whole, is authorization, apikey, accesstoken, refreshtoken, clientsecret, password, secret, token or key, or ends with '_' or '-' followed by token, secret, password or key (so api_key, api-key, x-api-key, xi-api-key, x-goog-api-key, x-gladia-key, access_token, refresh_token and client_secret count; max_tokens, key_count, keychain and crashReporterKey do not). The value runs to the next '\"' that is not escaped, CR, LF or the end; a '\\' skips the character after it (so '\\\"' does not end it) unless that character is CR or LF. It becomes <redacted> when it is not empty; name, quotes, spacing and ':' are kept, so '\"Authorization\": \"Basic dXNl\"' becomes '\"Authorization\": \"<redacted>\"'. Only double-quoted names count: single-quoted names and JSON written inside a JSON string (\\\"api_key\\\":\\\"…\\\") are not matched; register(literals:) remains the main defence for key values.",
+    "Step 1, library root (skipped when there is no library): each of its forms is replaced with <library> wherever it occurs (no boundary needed before it), but only when the next character is the end of text or not one of A-Z a-z 0-9 _ - . (so .../EchoDiarMCP is not the library). A root is Windows-style when it starts with a letter, ':' and '\\' or '/'. Windows-style forms, matched case-insensitively: the root with every separator written '\\', written '/', and written '\\\\' (JSON-escaped). Other roots, matched case-sensitively: as written, and with every '/' written '\\/' (JSON-escaped). What follows <library> is kept as written.",
+    "Step 2, URLs: a URL starts at a scheme [A-Za-z][A-Za-z0-9+.-]* followed by '://', where the character before the scheme is the start of text or not one of A-Z a-z 0-9 + . -. It runs to the first whitespace, quote character or ')' (not included), or to the end. Inside it, in this order: (1) everything from the first '?' or '#' on (query and fragment) is dropped; (2) when the scheme is not 'file' (case-insensitive) and what remains holds an '@', everything from after '://' up to and including its last '@' is dropped (user:pass@, also when the password holds '/'); (3) the rest is scheme '://' authority path, the authority running to the first '/'. A URL whose scheme is 'file' becomes <path> plus the extension of its path (extension rule below, no percent-decoding). Any other URL keeps scheme, '://', authority and path as written, except that an authority that still holds ':' where the text after its last ':' is not a non-empty run of ASCII digits (not a port) becomes <redacted> as a whole: this catches a password holding '?' or '#' (https://u:p?w#d@host/ is cut to u:p and gives https://<redacted>). Over-redaction is accepted: https://medium.com/@user/post gives https://user/post, an IPv6 literal without a port (http://[::1]/v1) and an empty port (http://localhost:/x) give http://<redacted>/... . An '@' in the query or fragment is dropped with it, so the host and path stay.",
+    "Step 3, literals: two registered sets, used together: secret keys (register(literals:), additive: API key values) and provider literals (setProviderLiterals, each call replaces the previous provider set: custom provider base URLs, hosts, display names, header values). Values shorter than 4 characters are ignored. The rest of both sets, deduplicated, longest first (ties in ordinal order), replace every exact, case-sensitive occurrence with <redacted>. No escaped or case-folded forms. Literals run after the URL step, so a URL is first reduced to scheme://authority/path and a registered prefix such as 'https://' can no longer keep userinfo, query or fragment in place.",
+    "Step 4, secret patterns, in five sub-steps in this order. Names match case-insensitively. A listed name matches only at the start of text or after a character that is not a name character. In (4a) and (4d), the compound words token, secret, password and key also match right after '_' or '-', whatever name characters come before (the end of a compound name such as access_token, client_secret, x-client-secret or my-api-key). A name must be directly followed by the stated character, so max_tokens=, input_tokens:, passwordless=, monkey= and hotkey= never match. Value rule for (4a) and (4d): when the value starts with '\"' or ''', the value is the text inside the quotes, up to the same quote, CR, LF or the end (no escapes), and the quotes are kept; otherwise it runs to the stop characters given below. The value becomes <redacted> when it is not empty. (4a) Header forms: authorization, x-api-key, api-key, x-goog-api-key, xi-api-key, x-gladia-key, apikey, accesstoken, refreshtoken, clientsecret, password, secret, or a compound word, directly followed by ':'. The name, ':' and any spaces/tabs after it are kept; an unquoted value runs up to the first CR, LF, '\"', ''', ',' or ';', or the end. So 'Authorization: Bearer abc.def' becomes 'Authorization: <redacted>' and 'Password: \"a, b\"' becomes 'Password: \"<redacted>\"'. A bare token: or key: is not a header form (log prose such as 'unexpected token: }' or 'missing key: title' stays). (4b) 'bearer' or 'token' followed by one or more spaces, then a run of A-Z a-z 0-9 . _ ~ + / = - of at least 16 characters: the run becomes <redacted>, the word and spaces are kept; a shorter run (as in 'Token expired') stays. (4c) 'sk-' or 'sk_' (lowercase only, case-sensitive, with the same name boundary before it, so 'task-…', 'task_…' or 'risk-…' never match) followed by a run of at least 16 name characters: the prefix plus the run becomes <redacted> (covers sk-ant-api03-..., sk-proj-... and ElevenLabs sk_...). (4d) Query forms: api_key, apikey, accesstoken, refreshtoken, clientsecret, password, secret, token, key, or a compound word, directly followed by '='. The name and '=' are kept; an unquoted value runs up to the first '&', '#', whitespace, quote character or ')', or the end. (4e) JSON forms: '\"', a JSON name, '\"', optional spaces/tabs, ':', optional spaces/tabs, '\"', then the value. A JSON name is a run of one or more name characters that, as a whole, is authorization, apikey, accesstoken, refreshtoken, clientsecret, password, secret, token or key, or ends with '_' or '-' followed by token, secret, password or key (so api_key, api-key, x-api-key, xi-api-key, x-goog-api-key, x-gladia-key, access_token, refresh_token and client_secret count; max_tokens, key_count, keychain and crashReporterKey do not). The value runs to the next '\"' that is not escaped, CR, LF or the end; a '\\' skips the character after it (so '\\\"' does not end it) unless that character is CR or LF. It becomes <redacted> when it is not empty; name, quotes, spacing and ':' are kept, so '\"Authorization\": \"Basic dXNl\"' becomes '\"Authorization\": \"<redacted>\"'. Only double-quoted names count: single-quoted names and JSON written inside a JSON string (\\\"api_key\\\":\\\"…\\\") are not matched; the registered literals (step 3) remain the main defence for key values.",
     "Step 5, emails: every match of [A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+ (ordinary regex semantics: leftmost, greedy) becomes <email>.",
-    "Step 6, path starts. A path starts at index i when (a) one of the forms of home (same forms, case rule and next-character rule as the library root in step 2) begins at i, whatever comes before it; or (b) the text at i is a drive letter (an ASCII letter, ':', then '\\' or '/') and i is the start of text or the character before it is not an ASCII letter or digit (so 'https://' and 'echodiar://' never start one); or (c) the character before i is the start of text, whitespace, a quote character, '(' or '=', and the text at i is '/', '~/' or '\\/' (JSON-escaped) followed by a character that is neither whitespace nor the end of text; or (d) the character before i is as in (c) and the text at i is a UNC path: '\\\\', a server (one or more of A-Z a-z 0-9 _ - . ? $, so \\\\nas.local, \\\\192.168.1.20, \\\\wsl$ and the \\\\?\\ and \\\\.\\ prefixes all count), '\\', then a character that is not whitespace, '\\' or the end of text; or the same JSON-escaped, every '\\' written '\\\\' ('\\\\\\\\', server, '\\\\', then that character). A server alone ('\\\\nas'), a lone '\\\\' and JSON escapes such as '\"\\\\n\"' or '\"\\\\n\\\\t\"' are therefore not paths. Exception: a (c) start whose text begins with /System/, /usr/lib/, /Applications/EchoDiar.app/ or their JSON-escaped forms \\/System\\/, \\/usr\\/lib\\/, \\/Applications\\/EchoDiar.app\\/ (case-sensitive) is not a start: that character is kept and scanning goes on at the next one, so a home inside it still starts a path.",
-    "Step 6, path end. When the character before the start is a quote character, the path is quoted and runs to its closing quote (\" closes \", ' closes ', “ and ” are closed by ”), or to the end of the line when there is none. Otherwise it runs to the end of the line or to the first ': ', ', ' or '; ' (that punctuation followed by a space), whichever comes first. Over-redaction is accepted. Quotes, separators and line breaks around the path are kept; only the run from its start to its end is replaced, by <path> plus its extension.",
+    "Step 6, path starts. A path starts at index i when (a) one of the forms of home (same forms, case rule and next-character rule as the library root in step 1) begins at i, whatever comes before it; or (b) the text at i is a drive letter (an ASCII letter, ':', then '\\' or '/') and i is the start of text or the character before it is not an ASCII letter or digit (so 'https://' and 'echodiar://' never start one); or (c) the character before i is the start of text, whitespace, a quote character, '(' or '=', and the text at i is '/', '~/' or '\\/' (JSON-escaped) followed by a character that is neither whitespace nor the end of text; or (d) the character before i is as in (c) and the text at i is a UNC path: '\\\\', a server (one or more of A-Z a-z 0-9 _ - . ? $, so \\\\nas.local, \\\\192.168.1.20, \\\\wsl$ and the \\\\?\\ and \\\\.\\ prefixes all count), '\\', then a character that is not whitespace, '\\' or the end of text; or the same JSON-escaped, every '\\' written '\\\\' ('\\\\\\\\', server, '\\\\', then that character). A server alone ('\\\\nas'), a lone '\\\\' and JSON escapes such as '\"\\\\n\"' or '\"\\\\n\\\\t\"' are therefore not paths. Exception: a (c) start whose text begins with /System/, /usr/lib/, /Applications/EchoDiar.app/ or their JSON-escaped forms \\/System\\/, \\/usr\\/lib\\/, \\/Applications\\/EchoDiar.app\\/ (case-sensitive) is not a start: that character is kept and scanning goes on at the next one, so a home inside it still starts a path.",
+    "Step 6, path end. When the character before the start is a quote character, the path is quoted and runs to its closing quote (\" closes \", ' closes ', “ and ” are closed by ”), or to the end of the line when there is none. Otherwise it runs to the end of the line or to the first ': ' (a colon followed by a space; Finder cannot put ':' in a name and Windows forbids it), whichever comes first. ', ' and '; ' do not end it, since file and folder names hold them ('Meeting with Anna, Bob.m4a'). Over-redaction is accepted: the rest of the line after an unquoted path is replaced too. Quotes, separators and line breaks around the path are kept; only the run from its start to its end is replaced, by <path> plus its extension.",
     "Extension rule: the last component of the run (or of a file URL's path) is the text after its last '/' or '\\'. When it has a '.' that is not its first character and the text after its last '.' is 1 to 5 ASCII letters or digits, the run becomes <path>.<that text, case as written>; otherwise <path>. An unquoted run that goes on past the file name ('a.txt and failed') therefore gives <path>.",
     "home only adds path starts in step 6 (a); it has no other effect. A home already folded to '~' is covered by the '~/' start.",
     "redactCrashReport(text) = redact(text) first, then, for each key crashReporterKey, sleepWakeUUID, bootSessionUUID, deviceIdentifierForVendor and userID: '\"<key>\"' (quoted, case-sensitive), optional spaces/tabs, ':', optional spaces/tabs, then a JSON string ('\"' up to the next '\"' on the same line, no escapes) or a JSON integer (optional '-', then digits). That value becomes the string \"<redacted>\", quotes included, so \"userID\" : 501 becomes \"userID\" : \"<redacted>\"; key, colon and spacing are kept. Plain redact never masks these keys.",
@@ -93,6 +93,36 @@
       "expected": "proxy https://proxy.example.net:8080/path ok"
     },
     {
+      "name": "url-userinfo-password-with-slash",
+      "home": "/Users/alex",
+      "input": "proxy https://alex:pa/ss@proxy.example.net:8080/x?y=1 ok",
+      "expected": "proxy https://proxy.example.net:8080/x ok"
+    },
+    {
+      "name": "url-userinfo-password-with-query-and-fragment-chars",
+      "home": "/Users/alex",
+      "input": "login https://u:p?w@host.example/ and https://u:a#b/c@h.example/v1?q=1#f done",
+      "expected": "login https://<redacted> and https://<redacted> done"
+    },
+    {
+      "name": "url-at-in-query-stays-cut",
+      "home": "/Users/alex",
+      "input": "callback https://h.example/cb?login_hint=anna@corp.example&state=XYZ&code=4/0AbC",
+      "expected": "callback https://h.example/cb"
+    },
+    {
+      "name": "url-port-stays",
+      "home": "/Users/alex",
+      "input": "GET https://host.example:8443/x?y=1 and http://[::1]:8080/v1",
+      "expected": "GET https://host.example:8443/x and http://[::1]:8080/v1"
+    },
+    {
+      "name": "url-over-redaction-accepted",
+      "home": "/Users/alex",
+      "input": "read https://medium.com/@user/post, http://[::1]/v1 and http://localhost:/x",
+      "expected": "read https://user/post, http://<redacted>/v1 and http://<redacted>/x"
+    },
+    {
       "name": "authorization-bearer-header",
       "home": "/Users/alex",
       "input": "Authorization: Bearer abc.def",
@@ -138,7 +168,9 @@
       "name": "registered-key-and-custom-base-url",
       "home": "/Users/alex",
       "literals": [
-        "7c1e9a52-4b3d-4f0e-9a61-2d8b5c0f3e17",
+        "7c1e9a52-4b3d-4f0e-9a61-2d8b5c0f3e17"
+      ],
+      "providerLiterals": [
         "https://llm.alex-lab.example:8443/v1",
         "llm.alex-lab.example"
       ],
@@ -148,7 +180,7 @@
     {
       "name": "registered-display-name",
       "home": "/Users/alex",
-      "literals": [
+      "providerLiterals": [
         "Alex Lab GPT"
       ],
       "input": "AI request failed for cloud(provider: Alex Lab GPT): 429 rate limited",
@@ -157,23 +189,47 @@
     {
       "name": "registered-azure-base-url-and-host",
       "home": "/Users/alex",
-      "literals": [
+      "providerLiterals": [
         "https://contoso-ai.openai.azure.com/openai/deployments/x",
         "contoso-ai.openai.azure.com"
       ],
       "input": "Azure OpenAI 404 at https://contoso-ai.openai.azure.com/openai/deployments/x/chat/completions?api-version=2024-10-21 (see https://contoso-ai.openai.azure.com/openai/models?api-version=2024-10-21)",
-      "expected": "Azure OpenAI 404 at <redacted>/chat/completions?api-version=2024-10-21 (see https://<redacted>/openai/models)"
+      "expected": "Azure OpenAI 404 at <redacted>/chat/completions (see https://<redacted>/openai/models)"
     },
     {
       "name": "literal-length-threshold",
       "home": "/Users/alex",
       "literals": [
         "abc",
-        "Bob",
         "Zed1"
+      ],
+      "providerLiterals": [
+        "Bob"
       ],
       "input": "abc failed for Bob with Zed1",
       "expected": "abc failed for Bob with <redacted>"
+    },
+    {
+      "name": "key-and-provider-literals-longest-first",
+      "home": "/Users/alex",
+      "literals": [
+        "Lab GPT"
+      ],
+      "providerLiterals": [
+        "Alex Lab GPT"
+      ],
+      "input": "provider Alex Lab GPT answered, Lab GPT key ok",
+      "expected": "provider <redacted> answered, <redacted> key ok"
+    },
+    {
+      "name": "provider-literal-scheme-prefix-keeps-url-step",
+      "home": "/Users/alex",
+      "providerLiterals": [
+        "http",
+        "https://"
+      ],
+      "input": "GET https://u:p@h.example/x?session=abc#f",
+      "expected": "GET <redacted>h.example/x"
     },
     {
       "name": "token-length-and-boundary",
@@ -245,8 +301,8 @@
     {
       "name": "unc-long-path-prefixes",
       "home": "C:\\Users\\Alex",
-      "input": "opened \\\\?\\C:\\Users\\Alex\\Music\\Weekly sync.wav; \\\\?\\UNC\\nas\\share\\call.mp3; \\\\.\\pipe\\EchoDiar",
-      "expected": "opened <path>.wav; <path>.mp3; <path>"
+      "input": "opened \\\\?\\C:\\Users\\Alex\\Music\\Weekly sync.wav\n\\\\?\\UNC\\nas\\share\\call.mp3\n\\\\.\\pipe\\EchoDiar",
+      "expected": "opened <path>.wav\n<path>.mp3\n<path>"
     },
     {
       "name": "unc-json-escaped",
@@ -301,6 +357,12 @@
       "expected": "could not write <path>.pdf: denied"
     },
     {
+      "name": "unquoted-path-with-comma-and-semicolon",
+      "home": "/Users/alex",
+      "input": "imported /Users/alex/Desktop/Meeting with Anna, Bob.m4a\nopened C:\\Users\\Alex\\Music\\Q4; Anna call.wav",
+      "expected": "imported <path>.m4a\nopened <path>.wav"
+    },
+    {
       "name": "unquoted-run-to-line-end",
       "home": "/Users/alex",
       "input": "wrote /Users/alex/a.txt and failed",
@@ -339,8 +401,8 @@
     {
       "name": "file-url",
       "home": "/Users/alex",
-      "input": "importing file:///Users/alex/Weekly%20sync.m4a",
-      "expected": "importing <path>.m4a"
+      "input": "importing file:///Users/alex/Weekly%20sync.m4a and file:///Users/alex/Meeting@9.m4a",
+      "expected": "importing <path>.m4a and <path>.m4a"
     },
     {
       "name": "non-paths-stay",

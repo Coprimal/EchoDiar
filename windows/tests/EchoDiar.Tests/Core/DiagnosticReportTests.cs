@@ -81,6 +81,29 @@ public sealed class DiagnosticReportTests
             Assert.False(text.Contains(secret, StringComparison.Ordinal), $"{secret} in {text}");
     }
 
+    // The values Redactor.SetProviderLiterals gets after the settings load and each change (macOS
+    // providerLiteralsNameCustomProvidersMovedPresetsAndHeaders).
+    [Fact]
+    public void ProviderLiteralsNameCustomProvidersMovedPresetsAndHeaders()
+    {
+        var custom = ProviderConfig.Custom("Acme Internal GPT", "https://LLM.acme-corp.example/v1");
+        var presets = ProviderConfig.Presets();
+        var azure = presets.First(p => p.Id == "azure") with { BaseURL = "https://my-resource.openai.azure.com/openai/v1" };
+        var openAI = presets.First(p => p.Id == "openai") with { ExtraHeaders = new() { ["OpenAI-Organization"] = "org-secret123" } };
+        var settings = new AppSettings { Providers = [custom, azure, openAI] };
+
+        var literals = DiagnosticReport.ProviderLiterals(settings).ToHashSet(StringComparer.Ordinal);
+        // The host as typed and as .NET errors print it (lowercase).
+        Assert.Superset(new HashSet<string>(StringComparer.Ordinal)
+        {
+            "Acme Internal GPT", "https://LLM.acme-corp.example/v1", "LLM.acme-corp.example", "llm.acme-corp.example",
+            "https://my-resource.openai.azure.com/openai/v1", "my-resource.openai.azure.com", "org-secret123",
+        }, literals);
+        // A preset at its default base URL and its name are public.
+        Assert.DoesNotContain("https://api.openai.com/v1", literals);
+        Assert.DoesNotContain("OpenAI", literals);
+    }
+
     [Fact]
     public void IssueURLStaysUnder1800Characters()
     {

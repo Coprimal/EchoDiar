@@ -3,6 +3,7 @@ using EchoDiar.AI.Cloud;
 using EchoDiar.App.Services;
 using EchoDiar.App.Views;
 using EchoDiar.Core;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
 using Microsoft.UI.Dispatching;
@@ -129,6 +130,9 @@ public sealed partial class AppViewModel
         var ragChanged = RagChanged(Settings, settings);
         var notificationTurnedOff = !settings.EndPromptNotification && Settings.EndPromptNotification;
         Settings = settings;
+        // A new or edited provider URL, name or header value never reaches the diagnostic log; the set is replaced, so
+        // the prefixes typed on the way (https://, https://api.) stop counting.
+        Redactor.Shared.SetProviderLiterals(DiagnosticReport.ProviderLiterals(settings));
         if (retentionChanged) SyncRetention();
         if (hotKeysChanged) SyncHotKeys();
         if (ragChanged) SyncLibraryIndex(restart: true);

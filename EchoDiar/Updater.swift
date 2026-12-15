@@ -1,6 +1,5 @@
 import AppKit
 import Observation
-import os
 import EchoCore
 import Sparkle
 
@@ -52,8 +51,7 @@ final class Updater: NSObject {
         let key = (Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard Data(base64Encoded: key)?.count == 32 else {
-            Logger(subsystem: "dinh.thi.EchoDiar", category: "Updater")
-                .notice("Updater off: SUPublicEDKey is not a base64 32-byte EdDSA public key")
+            AppLog.info("update", "updater off: SUPublicEDKey is not a base64 32-byte EdDSA public key")
             return
         }
         controller.startUpdater()
@@ -123,6 +121,16 @@ extension Updater: SPUUpdaterDelegate {
 
     func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
         availableUpdateVersion = nil
+    }
+
+    /// A check that ended on an error; Sparkle reports "no update found" this way too, logged as info.
+    func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
+        let error = error as NSError
+        if error.domain == SUSparkleErrorDomain, error.code == Int(SUError.noUpdateError.rawValue) {
+            AppLog.info("update", "update check: no update found")
+        } else {
+            AppLog.error("update", "update check failed: \(AppLog.describe(error))")
+        }
     }
 
     func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem,

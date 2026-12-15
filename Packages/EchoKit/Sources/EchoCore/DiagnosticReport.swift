@@ -83,6 +83,25 @@ public enum DiagnosticReport {
         ]
     }
 
+    /// The provider values the log must never show, for `Redactor.setProviderLiterals(_:)` after the settings load and
+    /// after each change: every custom provider's base URL, host and display name; the base URL and host of every
+    /// preset whose base URL differs from the preset's default (Azure resources, LAN servers); every `extraHeaders`
+    /// value. API keys are not here: `KeychainStore` registers them where they are read or saved.
+    public static func providerLiterals(_ settings: AppSettings) -> [String] {
+        var literals: [String] = []
+        for config in settings.providers {
+            let base = config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            let presetBase = config.preset.flatMap { slug in ProviderConfig.presets.first { $0.id == slug } }?.baseURL
+            if config.preset == nil { literals.append(config.displayName) }
+            if base != presetBase {
+                literals.append(base)
+                if let host = URL(string: base)?.host { literals.append(host) }
+            }
+            literals += config.extraHeaders.values
+        }
+        return literals
+    }
+
     /// The short text the issue link prefills: version, build, configuration, OS, architectures and the transcription
     /// and AI provider lines of the settings summary (not the models: a custom model name is free text).
     public static func environmentSummary(_ info: SystemInfo) -> String {
@@ -198,8 +217,8 @@ public enum DiagnosticReport {
     }
 
     /// A custom provider (a saved config with no preset) as `custom (<kind>)`; any other id (a preset slug, an
-    /// in-app catalog entry) as is. Never a display name or URL.
-    private static func providerLabel(_ id: String, _ settings: AppSettings) -> String {
+    /// in-app catalog entry) as is. Never a display name or URL. Also the provider of the transcription log lines.
+    public static func providerLabel(_ id: String, _ settings: AppSettings) -> String {
         if let config = settings.providers.first(where: { $0.id == id }), config.preset == nil {
             return "custom (\(config.kind.rawValue))"
         }

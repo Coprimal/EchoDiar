@@ -4,6 +4,7 @@ using EchoDiar.AI.Cloud;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Calendar;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -107,9 +108,10 @@ internal sealed class AppServices : IDisposable
 
     /// <summary>
     /// The provider API keys, in Credential Manager only (never in settings.json). Every call reads or writes the
-    /// credential store: call it off the UI thread. A provider has a key when <c>ApiKey(id) is not null</c>.
+    /// credential store: call it off the UI thread. A provider has a key when <c>ApiKey(id) is not null</c>. Every key
+    /// read or saved joins the diagnostic log's redactor.
     /// </summary>
-    public ISecretStore Secrets { get; } = new CredentialStore();
+    public ISecretStore Secrets { get; } = new RedactingSecretStore(new CredentialStore());
 
     /// <summary>Summaries and questions (Phase 24.3), in <see cref="Gate"/> with transcription: one heavy model at a time.</summary>
     public AIService AI { get; }

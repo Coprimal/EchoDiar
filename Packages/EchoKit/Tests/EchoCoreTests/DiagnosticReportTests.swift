@@ -122,6 +122,23 @@ struct DiagnosticReportTests {
         }
     }
 
+    @Test func providerLiteralsNameCustomProvidersMovedPresetsAndHeaders() {
+        let custom = ProviderConfig.custom(displayName: "Acme Internal GPT", baseURL: "https://llm.acme-corp.example/v1")
+        var azure = ProviderConfig.presets.first { $0.id == "azure" }!
+        azure.baseURL = "https://my-resource.openai.azure.com/openai/v1"
+        var openAI = ProviderConfig.presets.first { $0.id == "openai" }!
+        openAI.extraHeaders = ["OpenAI-Organization": "org-secret123"]
+        let settings = AppSettings(providers: [custom, azure, openAI])
+
+        let literals = Set(DiagnosticReport.providerLiterals(settings))
+        #expect(literals.isSuperset(of: [
+            "Acme Internal GPT", "https://llm.acme-corp.example/v1", "llm.acme-corp.example",
+            "https://my-resource.openai.azure.com/openai/v1", "my-resource.openai.azure.com", "org-secret123",
+        ]))
+        // A preset at its default base URL and its name are public.
+        #expect(!literals.contains("https://api.openai.com/v1") && !literals.contains("OpenAI"))
+    }
+
     @Test func issueURLStaysUnder1800Characters() throws {
         let line = "Version: 1.9.0 & Ünïcode 🎙️ #1 a+b=c/d?e\n"
         let summary = String(String(repeating: line, count: 5_000 / line.count + 1).prefix(5_000))

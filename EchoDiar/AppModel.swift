@@ -551,6 +551,9 @@ final class AppModel {
                 screenRecording.hideOverlays()
                 self?.flushAllNotes()
             }
+            // Last, so every line above is written. Unconfigured (harness runs), both do nothing.
+            AppLog.endSession()
+            AppLog.flushSync()
         }
         StatusItemController.controls = RecordingMenuControls(
             elapsed: { [weak self] in self?.engine.currentSnapshot().elapsed ?? 0 },
@@ -767,6 +770,8 @@ final class AppModel {
                         source: screen, folder: folder, settings: settings, skipsTranscription: skipsTranscription,
                         excludingWindowIDs: pill?.captureExcludedWindowID.map { [$0] } ?? [])
                 }
+                AppLog.info("recording", "recording started (mic on, system audio \(systemAudio ? "on" : "off"), "
+                    + "screen \(screen != nil ? "on" : "off"))")
                 recordingEvent = event
                 beginEndWatch(target: resolved)
                 beginCallNamesWatch(target: resolved, folder: folder)
@@ -777,7 +782,7 @@ final class AppModel {
                 engine.liveSink = nil
                 recordingCaptions = nil
                 Task { await transcriber?.cancel() }
-                NSLog("EchoDiar: could not start recording: \(error)")
+                AppLog.error("recording", "could not start recording: \(AppLog.describe(error))")
                 autoStartedAppName = nil
                 recordingEvent = nil
                 recordingTitle = nil
@@ -801,6 +806,11 @@ final class AppModel {
         recordingTitle = trimmed
         engine.setTitle(trimmed ?? recordingEvent?.title)
         updateCalendarSuggestion()
+    }
+
+    /// Seconds since `start` with one decimal and `.` whatever the locale, for the log lines.
+    private static func seconds(since start: Date) -> String {
+        String(format: "%.1f", Date().timeIntervalSince(start))
     }
 
     /// `title` without surrounding whitespace; nil when blank.
@@ -1204,9 +1214,15 @@ final class AppModel {
 
     func stopRecording() {
         guard isRecording else { return }
+        logRecordingStopped(elapsed: snapshot.elapsed)
         Task.detached(priority: .userInitiated) { [engine] in
             engine.stop(reason: .user)
         }
+    }
+
+    /// The "recording stopped" log line, for every stop path: this button, the end monitor's stop and sleep.
+    private func logRecordingStopped(elapsed: TimeInterval) {
+        AppLog.info("recording", "recording stopped (\(String(format: "%.1f", elapsed)) s)")
     }
 
     func togglePause() {
@@ -1789,6 +1805,16 @@ final class AppModel {
             speakerCountHint: settings.speakerCountHint,
             diarizerID: settings.defaultDiarizerModelID, diarize: settings.diarization, prior: prior,
             vocabulary: settings.vocabulary)
+        // Ids only: a custom provider is `custom (<kind>)`, never its name or URL; the folder name stays out too.
+        let engineLabel = cloud.flatMap { CloudTranscription.providerID(engineID: $0.engineID) }
+            .map { DiagnosticReport.providerLabel($0, settings) } ?? "on-device"
+        let model = cloud.map(\.model) ?? job.engineID ?? ""
+        let modelLabel = model.isEmpty ? "default" : model
+        let audioDuration = conversations.first { $0.id == session.id }?.duration
+            ?? (try? Conversation.read(from: folder))?.duration
+        AppLog.info("transcribe", "transcription started (engine \(engineLabel), model \(modelLabel), audio "
+            + "\(audioDuration.map { String(format: "%.1f", $0) + " s" } ?? "unknown"))")
+        let submitted = Date()
         transcriptionErrors[session.id] = nil
         // Set now so the card leaves its button before the pipeline's first event arrives.
         transcriptionProgress[session.id] = JobProgress(conversationID: session.id, step: .queued, fraction: 0)
@@ -1798,21 +1824,29 @@ final class AppModel {
         let task = Task {
             var succeeded = false
             do {
-                _ = try await pipeline.transcribe(job, cloud: cloud, cloudDiarizer: cloudDiarizer)
+                let transcript = try await pipeline.transcribe(job, cloud: cloud, cloudDiarizer: cloudDiarizer)
                 succeeded = true
+                let segments = await Task.detached(priority: .utility) {
+                    (try? Transcript.read(from: transcript.deletingLastPathComponent()))?.segments.count
+                }.value
+                AppLog.info("transcribe", "transcription finished (\(Self.seconds(since: submitted)) s, "
+                    + "\(segments.map(String.init) ?? "unknown") segments)")
                 // A Stop that lands after the transcript was written keeps the audio.
                 if !Task.isCancelled, !stoppingTranscriptions.contains(session.id),
                    deleteAudioAfter ?? settings.deleteAudioAfterTranscription {
                     await deleteAudio(of: session.id)
                 }
             } catch let error where error is CancellationError || Task.isCancelled {
-                NSLog("EchoDiar: transcription cancelled for \(folder.lastPathComponent)")
-            } catch TranscriptionError.cloud(let provider, let reason) {
-                // The kind only ("HTTP 400", "invalid API key"): the reason can quote the provider's error body.
+                AppLog.info("transcribe", "transcription cancelled (\(Self.seconds(since: submitted)) s)")
+            } catch TranscriptionError.cloud(_, let reason) {
+                // The kind only ("HTTP 400", "invalid API key"): the reason can quote the provider's error body, and
+                // the error itself names the provider (`describe` would show a custom provider's display name).
                 let kind = reason.prefix { $0 != ":" }
-                NSLog("EchoDiar: \(provider) transcription failed for \(folder.lastPathComponent): \(kind)")
+                AppLog.error("transcribe", "transcription failed (\(Self.seconds(since: submitted)) s, engine "
+                    + "\(engineLabel)): \(kind)")
             } catch {
-                NSLog("EchoDiar: transcription failed for \(folder.lastPathComponent): \(error)")
+                AppLog.error("transcribe", "transcription failed (\(Self.seconds(since: submitted)) s, engine "
+                    + "\(engineLabel)): \(AppLog.describe(error))")
             }
             transcriptionJobs -= 1
             await library.reload(id: session.id)
@@ -2055,7 +2089,7 @@ final class AppModel {
             case .failure(let error) where error is CancellationError:
                 break
             case .failure(let error):
-                NSLog("EchoDiar: model download failed for \(id): \(error)")
+                AppLog.error("models", "model download failed for \(id): \(AppLog.describe(error))")
                 downloadErrors[id] = error.localizedDescription
             }
             refreshInstalledModels()
@@ -2394,6 +2428,9 @@ final class AppModel {
             // An edit of the API embedder's `embeddingModel` changes `providers`.
             || (updated.embeddingModelID.hasPrefix(Self.apiEmbedderPrefix) && updated.providers != settings.providers)
         settings = updated
+        // A new or edited provider URL, name or header value never reaches the diagnostic log; the set is replaced,
+        // so the prefixes typed on the way (`https://`, `https://api.`) stop counting.
+        Redactor.shared.setProviderLiterals(DiagnosticReport.providerLiterals(updated))
         aiService.setSpellingTerms(updated.vocabulary)
         aiService.setModelIdleMinutes(updated.modelIdleMinutes)
         applyOfflineMode(turnedOn: offlineTurnedOn)
@@ -4668,6 +4705,7 @@ extension AppModel {
         case .stopNow(let reason):
             NSLog("EchoDiar: recording stopped: \(reason.rawValue)")
             endEndWatch()
+            logRecordingStopped(elapsed: engine.currentSnapshot().elapsed)
             // Synchronous: a `willSleep` handler has little time before the system sleeps.
             engine.stop(reason: .user)
         }
@@ -4733,6 +4771,7 @@ extension AppModel {
             } else if engine.currentSnapshot().state != .idle {
                 // Started but its end watch not armed yet. Synchronous: little time before the system sleeps.
                 NSLog("EchoDiar: recording stopped: \(MeetingEndMonitor.Reason.systemSleep.rawValue)")
+                logRecordingStopped(elapsed: engine.currentSnapshot().elapsed)
                 engine.stop(reason: .user)
             }
         case .screenLocked: recordEnd(.screenLocked(true))

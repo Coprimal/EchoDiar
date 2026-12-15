@@ -31,6 +31,7 @@ public sealed class AppLogTests
             var name = item!["name"]!.GetValue<string>();
             var redactor = new Redactor(item["home"]?.GetValue<string>(), item["library"]?.GetValue<string>());
             redactor.Register(item["literals"]?.AsArray().Select(l => l!.GetValue<string>()) ?? []);
+            redactor.SetProviderLiterals(item["providerLiterals"]?.AsArray().Select(l => l!.GetValue<string>()) ?? []);
             var crash = item["crashReport"]?.GetValue<bool>() ?? false;
             string Run(string text) => crash ? redactor.RedactCrashReport(text) : redactor.Redact(text);
             var input = item["input"]!.GetValue<string>();
@@ -41,6 +42,19 @@ public sealed class AppLogTests
             if (Run(expected) != expected) failures.Add($"{name} is not idempotent: {Run(expected)}");
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    // Settings edits call SetProviderLiterals on every change: only the last set counts, keys stay.
+    [Fact]
+    public void ProviderLiteralsReplaceThePreviousSetAndKeepKeys()
+    {
+        var redactor = new Redactor(null, null);
+        redactor.Register(["key-0123", "Alex Lab"]);
+        redactor.SetProviderLiterals(["http", "https://", "Alex Lab", "Old Name"]);
+        redactor.SetProviderLiterals(["Lab Server"]);
+        Assert.Equal(
+            "Old Name via https://h.example/x: <redacted>, <redacted>, <redacted>",
+            redactor.Redact("Old Name via https://h.example/x: key-0123, Alex Lab, Lab Server"));
     }
 
     [Fact]

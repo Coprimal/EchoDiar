@@ -77,6 +77,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             quit(handingOffTo: running, showWindow: !background)
             return
         }
+        // Harness launches never write or rotate the user's `Logs/`; the rest of the launch still runs.
+        let harness = ProcessInfo.processInfo.arguments.contains {
+            $0.hasPrefix("--measure") || AppModel.harnessArguments.contains($0)
+        }
+        if !harness { startLogging() }
         if !measuring { recovery = Task.detached(priority: .background) { SessionRecovery.recover() } }
         // Dark only.
         NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -99,6 +104,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // Before `start`: the end prompt's notification buttons reach the model through it.
         model.endPromptNotifier.install(model: model)
         model.start()
+        // The provider URLs, hosts, names and header values join the redactor (`updateSettings` replaces them on edits).
+        Redactor.shared.setProviderLiterals(DiagnosticReport.providerLiterals(model.settings))
+        if !harness { logHeader() }
         modelStarted = true
         for url in pendingURLs { model.handle(url) }
         pendingURLs = []
@@ -112,12 +120,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             guard let route = AppURL(url: url) else {
-                // The URL as an argument, never in the format string: it is any web page's text.
-                NSLog("EchoDiar: ignored URL %@", url.absoluteString)
+                // Redacted by AppLog: it is any web page's text.
+                AppLog.info("app", "ignored URL \(url.absoluteString)")
                 continue
             }
             if modelStarted { model.handle(route) } else { pendingURLs.append(route) }
         }
+    }
+
+    /// `Logs/app.log` and the session marker, with uncaught Objective-C exceptions written before the app dies (Swift
+    /// traps leave the marker and an `.ips`). A marker left by the previous run (a crash, a force quit, a power cut)
+    /// gives a warning naming the EchoDiar crash reports written since it started.
+    private func startLogging() {
+        AppLog.configure(logsDirectory: SystemInfoCollector.logsDirectory)
+        NSSetUncaughtExceptionHandler { exception in
+            let reason = String(Redactor.shared.redact(exception.reason ?? "").prefix(300))
+            AppLog.errorSync("app", "uncaught exception \(exception.name.rawValue): \(reason)")
+            for frame in exception.callStackSymbols { AppLog.errorSync("app", "  \(frame)") }
+            AppLog.flushSync()
+        }
+        guard let previous = AppLog.beginSession() else { return }
+        let started = previous.startedAt.formatted(.iso8601)
+        AppLog.warning("app", "the previous session ended unexpectedly (started \(started))")
+        let folder = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/DiagnosticReports", isDirectory: true)
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        let reports = files.filter { url in
+            let name = url.lastPathComponent
+            let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            return name.hasPrefix("EchoDiar") && name.hasSuffix(".ips")
+                && (modified ?? .distantPast) > previous.startedAt
+        }
+        for report in reports { AppLog.warning("app", "crash report \(report.lastPathComponent)") }
+    }
+
+    /// After `model.start()` and the provider literals: the launch header shows this Mac and the real settings, one
+    /// line per field.
+    private func logHeader() {
+        let info = SystemInfoCollector.collect(settings: model.settings)
+        AppLog.info("app", "launch")
+        for line in DiagnosticReport.systemInfoText(info).split(separator: "\n") { AppLog.info("app", String(line)) }
     }
 
     /// The model once `model.start()` ran (at once after it), for App Intents: an intent that launched the app acts at

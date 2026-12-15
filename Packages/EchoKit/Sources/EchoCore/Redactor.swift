@@ -16,15 +16,24 @@ public final class Redactor: Sendable {
 
     private struct State {
         var library: String?
-        var literalSet: Set<[Unicode.Scalar]> = []
-        /// Longest first, ties in scalar order.
+        /// Secret keys, additive (`register(literals:)`).
+        var keys: Set<[Unicode.Scalar]> = []
+        /// Provider values, replaced as a whole (`setProviderLiterals(_:)`).
+        var providers: Set<[Unicode.Scalar]> = []
+        /// Both sets, longest first, ties in scalar order.
         var literals: [[Unicode.Scalar]] = []
+
+        mutating func sortLiterals() {
+            literals = keys.union(providers).sorted { a, b in
+                a.count != b.count ? a.count > b.count : a.lexicographicallyPrecedes(b)
+            }
+        }
     }
 
     private let home: String?
     private let state: Mutex<State>
 
-    /// `home` adds path starts (step 6 a); `library` is the library root, replaced with `<library>` (step 2).
+    /// `home` adds path starts (step 6 a); `library` is the library root, replaced with `<library>` (step 1).
     public init(home: String? = NSHomeDirectory(), library: String? = nil) {
         self.home = home
         state = Mutex(State(library: library))
@@ -35,30 +44,43 @@ public final class Redactor: Sendable {
         state.withLock { $0.library = root }
     }
 
-    /// Adds secrets replaced with `<redacted>` wherever they occur: API key values, custom provider base URLs, hosts
-    /// and display names, header values. Values shorter than 4 characters are ignored. Thread-safe.
+    /// Adds secret keys (API key values), replaced with `<redacted>` wherever they occur, for good. Values shorter
+    /// than 4 characters are ignored. Thread-safe.
     public func register(literals: [String]) {
-        let added = literals.map { Array($0.unicodeScalars) }.filter { $0.count >= 4 }
+        let added = Self.literalSet(literals)
         guard !added.isEmpty else { return }
         state.withLock { state in
-            let before = state.literalSet.count
-            state.literalSet.formUnion(added)
-            guard state.literalSet.count != before else { return }
-            state.literals = state.literalSet.sorted { a, b in
-                a.count != b.count ? a.count > b.count : a.lexicographicallyPrecedes(b)
-            }
+            guard !added.isSubset(of: state.keys) else { return }
+            state.keys.formUnion(added)
+            state.sortLiterals()
         }
     }
 
-    /// The six steps of the contract: literals, library root, URLs, secret patterns, emails, paths.
+    /// Replaces the provider values replaced with `<redacted>` (custom provider base URLs, hosts and display names,
+    /// header values) by `literals`: a value no longer set, such as a prefix typed on the way to the full URL, stops
+    /// counting. Values shorter than 4 characters are ignored. Thread-safe.
+    public func setProviderLiterals(_ literals: [String]) {
+        let providers = Self.literalSet(literals)
+        state.withLock { state in
+            guard providers != state.providers else { return }
+            state.providers = providers
+            state.sortLiterals()
+        }
+    }
+
+    private static func literalSet(_ literals: [String]) -> Set<[Unicode.Scalar]> {
+        Set(literals.map { Array($0.unicodeScalars) }.filter { $0.count >= 4 })
+    }
+
+    /// The six steps of the contract: library root, URLs, literals, secret patterns, emails, paths.
     public func redact(_ text: String) -> String {
         let snapshot = state.withLock { $0 }
         var t = Array(text.unicodeScalars)
-        for literal in snapshot.literals { t = Self.replaceAll(t, literal, with: Self.redacted) }
         if let library = snapshot.library, !library.isEmpty {
             t = Self.replaceRoot(t, RootForms(library), with: Self.libraryToken)
         }
         t = Self.urls(t)
+        for literal in snapshot.literals { t = Self.replaceAll(t, literal, with: Self.redacted) }
         t = Self.secrets(t)
         t = Self.emails(t)
         t = Self.paths(t, home: home.flatMap { $0.isEmpty ? nil : RootForms($0) })
@@ -198,7 +220,7 @@ public final class Redactor: Sendable {
         return ["."] + tail
     }
 
-    // MARK: - Step 3, URLs
+    // MARK: - Step 2, URLs
 
     private static func isSchemeChar(_ c: Unicode.Scalar) -> Bool { isAlnum(c) || c == "+" || c == "." || c == "-" }
 
@@ -223,15 +245,22 @@ public final class Redactor: Sendable {
             var j = start
             while j < t.count, !(isSpace(t[j]) || isQuote(t[j]) || t[j] == ")") { j += 1 }
             let scheme = Array(t[i..<(start - 3)])
+            let isFile = scheme.map(lower) == scalars("file")
             var rest = Array(t[start..<j])
             if let cut = rest.firstIndex(where: { $0 == "?" || $0 == "#" }) { rest = Array(rest[..<cut]) }
+            // Userinfo up to the last '@' left, also when the password holds '/'.
+            if !isFile, let at = rest.lastIndex(of: "@") { rest = Array(rest[(at + 1)...]) }
             let slash = rest.firstIndex(of: "/")
             var authority = slash.map { Array(rest[..<$0]) } ?? rest
             let path = slash.map { Array(rest[$0...]) } ?? []
-            if scheme.map(lower) == scalars("file") {
+            if isFile {
                 out += pathToken + ext(path)
             } else {
-                if let at = authority.lastIndex(of: "@") { authority = Array(authority[(at + 1)...]) }
+                // A ':' not followed by a port is what a password cut at its '?' or '#' leaves (`u:p`).
+                if let colon = authority.lastIndex(of: ":") {
+                    let port = authority[(colon + 1)...]
+                    if port.isEmpty || !port.allSatisfy({ ("0"..."9").contains($0) }) { authority = redacted }
+                }
                 out += scheme + schemeSeparator + authority + path
             }
             i = j
@@ -499,7 +528,7 @@ public final class Redactor: Sendable {
             if c == "\r" || c == "\n" { break }
             if let close {
                 if c == close { break }
-            } else if c == ":" || c == "," || c == ";", j + 1 < t.count, t[j + 1] == " " {
+            } else if c == ":", j + 1 < t.count, t[j + 1] == " " {
                 break
             }
             j += 1

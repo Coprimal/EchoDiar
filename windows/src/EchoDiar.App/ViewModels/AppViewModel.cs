@@ -7,6 +7,7 @@ using EchoDiar.App.Services;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Calendar;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Core.Settings;
@@ -453,6 +454,12 @@ public sealed partial class AppViewModel : ObservableObject
             StartupTrace.Write("end settings load");
             return settings;
         });
+        // Before anything else can log them (recovery, a later failure in StartAsync): the provider URLs, hosts, names and
+        // header values join the redactor (ApplySettings replaces them on edits); then the launch header, one line per
+        // field (AppLog writes it only once App configured it).
+        Redactor.Shared.SetProviderLiterals(DiagnosticReport.ProviderLiterals(Settings));
+        var header = DiagnosticReport.SystemInfoText(SystemInfoCollector.Collect(Settings, _services.Paths.Root));
+        foreach (var line in header.Split('\n')) AppLog.Info("app", line);
         // Before any launch-time automatic path (library indexing, retried transcriptions) reads the providers; saved
         // through the usual delayed write (macOS migratingProviderAvailability().migratingAISettings()).
         ApplySettings(Settings.MigratingProviderAvailability().MigratingAISettings());
@@ -928,6 +935,8 @@ public sealed partial class AppViewModel : ObservableObject
                 FlushNotes(_activeFolder);
             }
             if (screen is { } source) _screen.Start(source, _activeFolder, Settings, skipsTranscription);
+            AppLog.Info("recording", $"recording started (mic on, system audio {(systemAudio ? "on" : "off")}, "
+                + $"screen {(screen is not null ? "on" : "off")})");
             _ = LoadLiveChatAsync(_activeFolder);
             _pollTimer.Start();
             BeginEndWatch(target);
@@ -937,7 +946,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: could not start recording: {e}");
+            AppLog.Error("recording", $"could not start recording: {AppLog.Describe(e)}");
             CancelRecordingTranscriber();
             RecordingSkipsTranscription = false;
             RecordingSourceName = null;
@@ -1091,6 +1100,7 @@ public sealed partial class AppViewModel : ObservableObject
     /// <summary>Stops the recording after the title edits still waiting for their delay; the end snapshot runs the steps after it.</summary>
     public Task StopRecordingAsync()
     {
+        if (IsRecording) AppLog.Info("recording", $"recording stopped ({LogSeconds(RecordingSnapshot.Elapsed)} s)");
         FlushRecordingTitle();
         var titleWrite = _titleWrite;
         var video = _screen.Recorder;
@@ -1603,10 +1613,20 @@ public sealed partial class AppViewModel : ObservableObject
     {
         var id = job.ConversationID;
         var succeeded = false;
+        // Ids only: a custom provider is `custom (<kind>)`, never its name or URL; the folder name stays out too.
+        var engineLabel = cloud.Asr is { } asrConfig ? DiagnosticReport.ProviderLabel(asrConfig.Id, Settings) : "on-device";
+        var model = cloud.Asr is { } modelConfig ? cloud.AsrModel ?? CloudTranscription.Model(modelConfig) : job.EngineID;
+        var modelLabel = string.IsNullOrEmpty(model) ? "default" : model;
+        var knownDuration = Conversations.FirstOrDefault(c => c.Id == id)?.Duration;
+        var submitted = Stopwatch.GetTimestamp();
         try
         {
-            await Task.Run(() =>
+            var transcript = await Task.Run(() =>
             {
+                // Off the UI thread: a folder not listed yet has its duration read from disk.
+                var audioDuration = knownDuration ?? AudioDuration(job.Folder);
+                AppLog.Info("transcribe", $"transcription started (engine {engineLabel}, model {modelLabel}, audio "
+                    + $"{(audioDuration is { } seconds ? LogSeconds(seconds) + " s" : "unknown")})");
                 var asr = cloud.Asr is { } config ? _services.MakeCloudEngine(config, cloud.AsrModel) : null;
                 var diarizer = cloud.Diarizer is { } diarizerConfig
                     ? _services.MakeCloudEngine(diarizerConfig, CloudTranscription.DiarizationModel(diarizerConfig))
@@ -1614,21 +1634,27 @@ public sealed partial class AppViewModel : ObservableObject
                 return _services.Pipeline.TranscribeAsync(job, asr, diarizer, cancellationToken);
             });
             succeeded = true;
+            var segments = await Task.Run(() => SegmentCount(transcript));
+            AppLog.Info("transcribe", $"transcription finished ({LogSeconds(Stopwatch.GetElapsedTime(submitted).TotalSeconds)} s, "
+                + $"{segments?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"} segments)");
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested || _stopping.Contains(id))
         {
             // Stopped: the pipeline's Cancelled event carries it to the screens.
-            Debug.WriteLine($"EchoDiar: transcription cancelled for {job.Folder}");
+            AppLog.Info("transcribe", $"transcription cancelled ({LogSeconds(Stopwatch.GetElapsedTime(submitted).TotalSeconds)} s)");
         }
         catch (TranscriptionException e) when (e.Kind == TranscriptionErrorKind.Cloud)
         {
-            // The kind only ("HTTP 400", "invalid API key"): the reason can quote the provider's error body.
-            Debug.WriteLine($"EchoDiar: cloud transcription failed for {job.Folder}: {e.Detail.Split(':').Take(2).LastOrDefault()?.Trim()}");
+            // The kind only ("HTTP 400", "invalid API key"): the reason can quote the provider's error body, and the
+            // detail names the provider (`Describe` would show a custom provider's display name).
+            AppLog.Error("transcribe", $"transcription failed ({LogSeconds(Stopwatch.GetElapsedTime(submitted).TotalSeconds)} s, "
+                + $"engine {engineLabel}): {CloudFailureKind(e.Detail, cloud.Asr?.DisplayName, cloud.Diarizer?.DisplayName)}");
         }
         catch (Exception e)
         {
             // The pipeline's Failed or NeedsModel event carries it to the screens.
-            Debug.WriteLine($"EchoDiar: transcription failed for {job.Folder}: {e}");
+            AppLog.Error("transcribe", $"transcription failed ({LogSeconds(Stopwatch.GetElapsedTime(submitted).TotalSeconds)} s, "
+                + $"engine {engineLabel}): {AppLog.Describe(e)}");
         }
         // A Stop that lands after the transcript was written keeps the audio.
         if (succeeded && !_closing && !cancellationToken.IsCancellationRequested && !_stopping.Contains(id)
@@ -1658,6 +1684,54 @@ public sealed partial class AppViewModel : ObservableObject
             }
         }
         return succeeded && !stopped;
+    }
+
+    /// <summary>Seconds with one decimal and <c>.</c> whatever the culture, for the log lines (macOS <c>%.1f</c>).</summary>
+    private static string LogSeconds(double seconds) =>
+        seconds.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>The recorded seconds from the folder's <c>conversation.json</c>; null when it cannot be read.</summary>
+    private static double? AudioDuration(string folder)
+    {
+        try
+        {
+            return Conversation.Read(folder).Duration;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The segments of the transcript at <paramref name="transcriptPath"/>; null when it cannot be read.</summary>
+    private static int? SegmentCount(string transcriptPath)
+    {
+        try
+        {
+            return Path.GetDirectoryName(transcriptPath) is { } folder ? Transcript.Read(folder).Segments.Count : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The kind of a cloud failure (<c>HTTP 400</c>, <c>invalid API key</c>) from its <c>"&lt;provider&gt;: &lt;reason&gt;"</c>
+    /// detail: the provider's display name (one of <paramref name="names"/>) is cut off, then the reason up to its first
+    /// <c>:</c>, which may quote the provider's error body. A detail without one of the names gives no text of it.
+    /// </summary>
+    private static string CloudFailureKind(string detail, params string?[] names)
+    {
+        // The longest first: one name may start with the other.
+        foreach (var name in names.OrderByDescending(n => n?.Length ?? 0))
+        {
+            if (string.IsNullOrEmpty(name) || !detail.StartsWith(name + ": ", StringComparison.Ordinal)) continue;
+            var reason = detail[(name.Length + 2)..];
+            var colon = reason.IndexOf(':', StringComparison.Ordinal);
+            return (colon < 0 ? reason : reason[..colon]).Trim();
+        }
+        return "cloud error";
     }
 
     /// <summary>The default ASR model from the settings when it is installed and handles <paramref name="language"/>; else null.</summary>
@@ -1766,7 +1840,7 @@ public sealed partial class AppViewModel : ObservableObject
         }
         catch (Exception e)
         {
-            Debug.WriteLine($"EchoDiar: model download failed for {entry.Id}: {e}");
+            AppLog.Error("models", $"model download failed for {entry.Id}: {AppLog.Describe(e)}");
             DownloadErrors = With(DownloadErrors, entry.Id, e.Message);
         }
         finally

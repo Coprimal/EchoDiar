@@ -2,6 +2,7 @@ using System.Diagnostics;
 using EchoDiar.App.Services;
 using EchoDiar.Core;
 using EchoDiar.Core.Audio;
+using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Settings;
 using EchoDiar.Platform.Audio;
 using EchoDiar.Platform.SystemServices;
@@ -591,6 +592,9 @@ public sealed partial class AppViewModel
     /// <summary>The engine stops on this thread, so its audio file is finished before the system sleeps.</summary>
     private void StopNowForSleep()
     {
+        var snapshot = _services.Engine.CurrentSnapshot();
+        if (snapshot.State != RecordingEngine.State.Idle)
+            AppLog.Info("recording", $"recording stopped ({LogSeconds(snapshot.Elapsed)} s)");
         try
         {
             // A title edit still waiting for its delay is written first (small file writes, off this thread).
