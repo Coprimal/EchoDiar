@@ -453,11 +453,22 @@ public sealed partial class TitleBarToolbar : UserControl
     private async Task ConfirmUpdateAsync()
     {
         if (_model is not { } model || _dialog is not null || XamlRoot is null || model.Updater.IsInstalling) return;
+#if HAS_UNO
+        if (NetworkPolicy.Offline && !model.Updater.IsUpdateInPlace)
+#else
         if (NetworkPolicy.Offline)
+#endif
         {
             await model.Updater.InstallAsync();
             return;
         }
+#if HAS_UNO
+        if (model.Updater.ManualDownload is { } manual)
+        {
+            await ShowManualDownloadAsync(manual.Text, manual.Page);
+            return;
+        }
+#endif
         if (model.UpdateBlocked)
         {
             await ShowUpdateBlockedAsync();
@@ -478,6 +489,20 @@ public sealed partial class TitleBarToolbar : UserControl
         if (!await model.InstallUpdateAsync() && _model is not null) await ShowUpdateBlockedAsync();
     }
 
+#if HAS_UNO
+    /// <summary>An update EchoDiar can't install itself (<see cref="Updater.ManualDownload"/>) is downloaded in the browser.</summary>
+    private async Task ShowManualDownloadAsync(string text, Uri page)
+    {
+        var dialog = NewDialog(Loc.T("Update"), text);
+        dialog.PrimaryButtonText = Loc.T("Download");
+        dialog.CloseButtonText = Loc.T("Cancel");
+        dialog.DefaultButton = ContentDialogButton.Primary;
+        var download = false;
+        await ShowAsync(dialog, result => download = result == ContentDialogResult.Primary);
+        if (download) await Windows.System.Launcher.LaunchUriAsync(page);
+    }
+
+#endif
     /// <summary>A recording or a job runs: the update waits (macOS hides Update while recording).</summary>
     private Task ShowUpdateBlockedAsync()
     {

@@ -15,7 +15,11 @@ namespace EchoDiar.App.Services;
 internal enum UpdateReportKind { UpToDate, Available, CheckFailed, InstallFailed }
 
 /// <summary>Where updates come from, chosen once at launch: none (a dev run, a sideloaded MSIX), the .appinstaller feed or the Microsoft Store.</summary>
+#if HAS_UNO // Linux's own two use one signed feed (linux/src/EchoDiar.Linux.App/Shims/UpdaterShim.cs).
+internal enum UpdateSource { None, AppInstaller, Store, AppImage, Deb }
+#else
 internal enum UpdateSource { None, AppInstaller, Store }
+#endif
 
 /// <param name="Reason">A short reason for a failure (one line, no exception dump).</param>
 internal sealed record UpdateReport(UpdateReportKind Kind, string? Reason = null);
@@ -97,6 +101,9 @@ internal sealed partial class Updater : ObservableObject, IDisposable
             _appInstaller = AppInstallerUri();
             if (_appInstaller is not null) Source = UpdateSource.AppInstaller;
         }
+#if HAS_UNO
+        Source = LinuxSource();
+#endif
         if (IsActive) _lastCheck = ReadLastCheck();
     }
 
@@ -150,6 +157,9 @@ internal sealed partial class Updater : ObservableObject, IDisposable
     public string MenuTitle => !IsActive
         ? Loc.T("Updates need an .appinstaller install")
         : IsInstalling ? Loc.T("Installing the update…")
+#if HAS_UNO
+        : DownloadPercent is { } percent ? Loc.Format("Downloading the update… %lld%%", percent)
+#endif
         : UpdateAvailable ? Loc.T("Update available…")
         : Loc.T("Check for updates…");
 
@@ -194,6 +204,9 @@ internal sealed partial class Updater : ObservableObject, IDisposable
     public async Task CheckNowAsync()
     {
         if (!IsActive || IsInstalling) return;
+#if HAS_UNO
+        _linux?.ForgetFailure(); // The schedule gave up on a bad download; the user asks again.
+#endif
         if (NetworkPolicy.Offline)
         {
             Report = OfflineReport(UpdateReportKind.CheckFailed);
@@ -219,6 +232,13 @@ internal sealed partial class Updater : ObservableObject, IDisposable
     public void OfferUpdate()
     {
         if (!UpdateAvailable || IsInstalling) return;
+#if HAS_UNO
+        if (IsUpdateInPlace)
+        {
+            Report = new UpdateReport(UpdateReportKind.Available); // Offered offline too.
+            return;
+        }
+#endif
         // Offline: the reason at once, not an install dialog whose button is refused.
         Report = NetworkPolicy.Offline ? OfflineReport(UpdateReportKind.InstallFailed) : new UpdateReport(UpdateReportKind.Available);
     }
@@ -234,6 +254,13 @@ internal sealed partial class Updater : ObservableObject, IDisposable
     public async Task InstallAsync()
     {
         if (IsInstalling) return;
+#if HAS_UNO
+        if (IsUpdateInPlace)
+        {
+            RestartIntoUpdate();
+            return;
+        }
+#endif
         // Both installs download: refused offline, from the toolbar, the tray and the Store's path alike.
         if (NetworkPolicy.Offline)
         {
@@ -337,6 +364,9 @@ internal sealed partial class Updater : ObservableObject, IDisposable
                 check = _check = CancellationTokenSource.CreateLinkedTokenSource(token);
             }
             token = check.Token;
+#if HAS_UNO
+            if (_linux is { } linux) return await CheckLinuxAsync(linux, token);
+#endif
             if (Source == UpdateSource.Store) return await CheckStoreAsync(token);
             var result = await Package.Current.CheckUpdateAvailabilityAsync().AsTask(token);
             switch (result.Availability)

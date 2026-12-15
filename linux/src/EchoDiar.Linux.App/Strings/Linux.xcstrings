@@ -547,6 +547,36 @@
         }
       }
     },
+    "EchoDiar %@ is available, but EchoDiar cannot write to the folder of its AppImage. Download the new AppImage." : {
+      "comment" : "Linux only: Shims/UpdaterShim.cs, why an update has to be downloaded by hand (a dialog with a Download button, and Settings › About): the new AppImage is written beside the running one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ está disponible, pero EchoDiar no puede escribir en la carpeta de su AppImage. Descarga el nuevo AppImage."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ est disponible, mais EchoDiar ne peut pas écrire dans le dossier de son AppImage. Téléchargez le nouvel AppImage."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã có EchoDiar %@, nhưng EchoDiar không ghi được vào thư mục chứa tệp AppImage của mình. Hãy tải về AppImage mới."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ 已可用，但 EchoDiar 无法写入其 AppImage 所在的文件夹。请下载新的 AppImage。"
+          }
+        }
+      }
+    },
     "EchoDiar %@ is available. Download the new .deb package and install it." : {
       "comment" : "Linux only: Services/Updater.cs, the .deb banner, with a Download button.",
       "extractionState" : "manual",
@@ -577,32 +607,32 @@
         }
       }
     },
-    "EchoDiar cannot write to the folder of its AppImage." : {
-      "comment" : "Linux only: Services/Updater.cs, the reason of a failed install: the new AppImage is written beside the running one.",
+    "EchoDiar's AppImage file was moved or deleted. Open EchoDiar again from where it is now." : {
+      "comment" : "Linux only: Shims/UpdaterShim.cs, the reason when Update finds no AppImage file to restart from.",
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EchoDiar no puede escribir en la carpeta de su AppImage."
+            "value" : "El archivo AppImage de EchoDiar se ha movido o eliminado. Vuelve a abrir EchoDiar desde su ubicación actual."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EchoDiar ne peut pas écrire dans le dossier de son AppImage."
+            "value" : "Le fichier AppImage d’EchoDiar a été déplacé ou supprimé. Ouvrez de nouveau EchoDiar depuis son emplacement actuel."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EchoDiar không ghi được vào thư mục chứa tệp AppImage của mình."
+            "value" : "Tệp AppImage của EchoDiar đã bị di chuyển hoặc xóa. Hãy mở lại EchoDiar từ vị trí hiện tại của tệp."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EchoDiar 无法写入其 AppImage 所在的文件夹。"
+            "value" : "EchoDiar 的 AppImage 文件已被移动或删除。请从其当前位置重新打开 EchoDiar。"
           }
         }
       }

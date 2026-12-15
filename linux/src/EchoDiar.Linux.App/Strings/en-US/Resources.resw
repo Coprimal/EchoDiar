@@ -1454,10 +1454,6 @@
     <value>EchoDiar</value>
     <comment>EchoDiar</comment>
   </data>
-  <data name="EchoDiarCannotWriteToTheFolderOfItsAppImage" xml:space="preserve">
-    <value>EchoDiar cannot write to the folder of its AppImage.</value>
-    <comment>EchoDiar cannot write to the folder of its AppImage.</comment>
-  </data>
   <data name="EchoDiarClosesInstallsTheNewVersionAndOpensAgain" xml:space="preserve">
     <value>EchoDiar closes, installs the new version and opens again.</value>
     <comment>EchoDiar closes, installs the new version and opens again.</comment>
@@ -1489,6 +1485,10 @@
   <data name="EchoDiarInstallsTheUpdateOnceTheRecordingTranscriptionsAndAI" xml:space="preserve">
     <value>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</value>
     <comment>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</comment>
+  </data>
+  <data name="EchoDiarIsAvailableButEchoDiarCannotWriteToTheFolderOfItsApp" xml:space="preserve">
+    <value>EchoDiar {0} is available, but EchoDiar cannot write to the folder of its AppImage. Download the new AppImage.</value>
+    <comment>EchoDiar %@ is available, but EchoDiar cannot write to the folder of its AppImage. Download the new AppImage.</comment>
   </data>
   <data name="EchoDiarIsAvailableDownloadTheNewDebPackageAndInstallIt" xml:space="preserve">
     <value>EchoDiar {0} is available. Download the new .deb package and install it.</value>
@@ -1569,6 +1569,10 @@
   <data name="EchoDiarRecordsYourVoiceOnItsOwnChannelSoTheTranscriptKnowsW" xml:space="preserve">
     <value>EchoDiar records your voice on its own channel, so the transcript knows what you said.</value>
     <comment>EchoDiar records your voice on its own channel, so the transcript knows what you said.</comment>
+  </data>
+  <data name="EchoDiarSAppImageFileWasMovedOrDeletedOpenEchoDiarAgainFromW" xml:space="preserve">
+    <value>EchoDiar's AppImage file was moved or deleted. Open EchoDiar again from where it is now.</value>
+    <comment>EchoDiar's AppImage file was moved or deleted. Open EchoDiar again from where it is now.</comment>
   </data>
   <data name="EchoDiarSUpdates" xml:space="preserve">
     <value>EchoDiar's updates</value>

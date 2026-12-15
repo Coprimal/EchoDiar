@@ -14,6 +14,9 @@
   <Folder Name="/tests/">
     <Project Path="tests/EchoDiar.Linux.Tests/EchoDiar.Linux.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/FeedSigner/FeedSigner.csproj" />
+  </Folder>
   <Folder Name="/ThirdParty/">
     <Project Path="ThirdParty/CommunityToolkit.SettingsControls/CommunityToolkit.SettingsControls.csproj" />
   </Folder>

@@ -16,6 +16,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- EchoDiar.Platform.Linux is an Uno library (net10.0-desktop), which this project can't reference; this file uses only
+         the shared Core and Linux.Core. -->
+    <Compile Include="..\..\src\EchoDiar.Platform.Linux\System\AppImageUpdater.cs" Link="Update\AppImageUpdater.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\EchoDiar.Linux.Core\EchoDiar.Linux.Core.csproj" />
   </ItemGroup>
 </Project>

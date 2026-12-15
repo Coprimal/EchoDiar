@@ -5,7 +5,7 @@ namespace EchoDiar.Platform.SystemServices;
 
 /// <summary>
 /// An XDG autostart entry, <c>$XDG_CONFIG_HOME/autostart/dinh.thi.EchoDiar.desktop</c> (<c>~/.config</c> when unset):
-/// on while the file exists. Its <c>Exec</c> starts <c>$APPIMAGE</c> for an AppImage, else <c>/usr/bin/echodiar</c>
+/// on while the file exists. Its <c>Exec</c> starts the AppImage file for an AppImage, else <c>/usr/bin/echodiar</c>
 /// when the .deb is installed, else the running binary, with <see cref="AtLoginArgument"/> so the app starts in the tray
 /// only (Windows <c>ExtendedActivationKind.StartupTask</c>). No one asks the user; every call may throw an
 /// <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>, and Settings shows the message.
@@ -65,8 +65,7 @@ public sealed class LaunchAtLogin : ILaunchAtLogin
 
     private static string Executable()
     {
-        var appImage = Environment.GetEnvironmentVariable("APPIMAGE");
-        if (!string.IsNullOrEmpty(appImage)) return appImage;
+        if (AppImageUpdater.RunningAppImage is { } appImage) return appImage;
         if (File.Exists(DebBinary)) return DebBinary;
         return Environment.ProcessPath ?? throw new IOException("The path of the EchoDiar binary is unknown.");
     }

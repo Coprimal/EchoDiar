@@ -1402,10 +1402,6 @@
     <value>EchoDiar</value>
     <comment>EchoDiar</comment>
   </data>
-  <data name="EchoDiarCannotWriteToTheFolderOfItsAppImage" xml:space="preserve">
-    <value>EchoDiar 无法写入其 AppImage 所在的文件夹。</value>
-    <comment>EchoDiar cannot write to the folder of its AppImage.</comment>
-  </data>
   <data name="EchoDiarClosesInstallsTheNewVersionAndOpensAgain" xml:space="preserve">
     <value>EchoDiar 将关闭、安装新版本，然后重新打开。</value>
     <comment>EchoDiar closes, installs the new version and opens again.</comment>
@@ -1437,6 +1433,10 @@
   <data name="EchoDiarInstallsTheUpdateOnceTheRecordingTranscriptionsAndAI" xml:space="preserve">
     <value>EchoDiar 会在录音、转写和 AI 回答完成后安装更新。</value>
     <comment>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</comment>
+  </data>
+  <data name="EchoDiarIsAvailableButEchoDiarCannotWriteToTheFolderOfItsApp" xml:space="preserve">
+    <value>EchoDiar {0} 已可用，但 EchoDiar 无法写入其 AppImage 所在的文件夹。请下载新的 AppImage。</value>
+    <comment>EchoDiar %@ is available, but EchoDiar cannot write to the folder of its AppImage. Download the new AppImage.</comment>
   </data>
   <data name="EchoDiarIsAvailableDownloadTheNewDebPackageAndInstallIt" xml:space="preserve">
     <value>EchoDiar {0} 已可用。请下载新的 .deb 软件包并安装。</value>
@@ -1517,6 +1517,10 @@
   <data name="EchoDiarRecordsYourVoiceOnItsOwnChannelSoTheTranscriptKnowsW" xml:space="preserve">
     <value>EchoDiar 会在单独的声道上录制你的声音，这样转写文本就能知道你说了什么。</value>
     <comment>EchoDiar records your voice on its own channel, so the transcript knows what you said.</comment>
+  </data>
+  <data name="EchoDiarSAppImageFileWasMovedOrDeletedOpenEchoDiarAgainFromW" xml:space="preserve">
+    <value>EchoDiar 的 AppImage 文件已被移动或删除。请从其当前位置重新打开 EchoDiar。</value>
+    <comment>EchoDiar's AppImage file was moved or deleted. Open EchoDiar again from where it is now.</comment>
   </data>
   <data name="EchoDiarSUpdates" xml:space="preserve">
     <value>EchoDiar 的更新</value>

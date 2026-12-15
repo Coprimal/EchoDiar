@@ -124,7 +124,7 @@ namespace Microsoft.Windows.AppLifecycle
         }
 
         /// <summary>
-        /// Starts the app again (<c>$APPIMAGE</c>, else this binary) with <c>--wait-pid &lt;this pid&gt;</c> and
+        /// Starts the app again (the AppImage file, else this binary) with <c>--wait-pid &lt;this pid&gt;</c> and
         /// <paramref name="arguments"/> (split at spaces), then ends this process, as Windows' Restart does on success:
         /// the new process waits for this one to exit before it claims the single-instance name. Not a
         /// <see cref="ChildProcessJob"/> member, so it outlives this process. Returns only when the start failed.
@@ -289,7 +289,7 @@ namespace EchoDiar.App
     /// <item>Installed from the .deb (<c>/usr/share/applications/dinh.thi.EchoDiar.desktop</c>): deletes the user-level
     /// entry this writes, never another, so it does not shadow the .deb's. Otherwise (an AppImage or a publish folder)
     /// writes <c>$XDG_DATA_HOME/applications/dinh.thi.EchoDiar.desktop</c> (<c>~/.local/share</c> when unset), marked
-    /// <c>X-EchoDiar-Generated=true</c>, with <c>Exec</c> = <c>$APPIMAGE</c> or the running binary; rewritten when it
+    /// <c>X-EchoDiar-Generated=true</c>, with <c>Exec</c> = the AppImage file or the running binary; rewritten when it
     /// changed, never over a user's own file without the mark; and, when written, makes it the <c>echodiar</c> scheme
     /// handler (<c>xdg-mime default</c>).</item>
     /// <item>Rewrites a stale autostart entry (<see cref="LaunchAtLogin.RewriteIfStale"/>).</item>
@@ -378,11 +378,10 @@ namespace EchoDiar.App
             return Path.Combine(data, "applications", AppId + ".desktop");
         }
 
-        /// <summary>The program that starts the app: <c>$APPIMAGE</c> for an AppImage, else the running binary.</summary>
+        /// <summary>The program that starts the app: the AppImage file for an AppImage, else the running binary.</summary>
         internal static string Executable()
         {
-            var appImage = Environment.GetEnvironmentVariable("APPIMAGE");
-            if (!string.IsNullOrEmpty(appImage)) return appImage;
+            if (AppImageUpdater.RunningAppImage is { } appImage) return appImage;
             return Environment.ProcessPath ?? throw new IOException("The path of the EchoDiar binary is unknown.");
         }
 

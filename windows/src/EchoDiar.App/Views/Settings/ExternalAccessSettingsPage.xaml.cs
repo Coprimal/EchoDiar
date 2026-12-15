@@ -7,6 +7,9 @@ using EchoDiar.App.ViewModels;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
+#if HAS_UNO
+using EchoDiar.Platform.SystemServices;
+#endif
 
 namespace EchoDiar.App.Views;
 
@@ -72,8 +75,8 @@ public sealed partial class ExternalAccessSettingsPage : UserControl
     }
 
 #if HAS_UNO
-    /// <summary>The AppImage file the app runs from, or null or empty.</summary>
-    private static string? AppImage => Environment.GetEnvironmentVariable("APPIMAGE");
+    /// <summary>The AppImage file the app runs from, or null.</summary>
+    private static string? AppImage => AppImageUpdater.RunningAppImage;
 
     /// <summary>The .deb's link to the MCP helper.</summary>
     private const string DebHelperPath = "/usr/bin/echodiar-mcp";
@@ -83,7 +86,7 @@ public sealed partial class ExternalAccessSettingsPage : UserControl
     /// its <c>/tmp/.mount_*</c> folder changes at every launch), else the .deb's helper, else the one next to this binary.
     /// </summary>
     private static string HelperPath =>
-        !string.IsNullOrEmpty(AppImage) ? AppImage
+        AppImage is { } appImage ? appImage
         : File.Exists(DebHelperPath) ? DebHelperPath
         : Path.Combine(AppContext.BaseDirectory, "echodiar-mcp");
 #else
@@ -136,7 +139,7 @@ public sealed partial class ExternalAccessSettingsPage : UserControl
             writer.WriteString("command", HelperPath);
 #if HAS_UNO
             // The client runs the command without a shell, so the AppImage's argument is an entry of its own.
-            if (!string.IsNullOrEmpty(AppImage))
+            if (AppImage is not null)
             {
                 writer.WriteStartArray("args");
                 writer.WriteStringValue("--mcp");

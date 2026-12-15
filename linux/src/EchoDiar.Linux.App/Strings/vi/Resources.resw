@@ -1402,10 +1402,6 @@
     <value>EchoDiar</value>
     <comment>EchoDiar</comment>
   </data>
-  <data name="EchoDiarCannotWriteToTheFolderOfItsAppImage" xml:space="preserve">
-    <value>EchoDiar không ghi được vào thư mục chứa tệp AppImage của mình.</value>
-    <comment>EchoDiar cannot write to the folder of its AppImage.</comment>
-  </data>
   <data name="EchoDiarClosesInstallsTheNewVersionAndOpensAgain" xml:space="preserve">
     <value>EchoDiar sẽ đóng, cài đặt phiên bản mới rồi mở lại.</value>
     <comment>EchoDiar closes, installs the new version and opens again.</comment>
@@ -1437,6 +1433,10 @@
   <data name="EchoDiarInstallsTheUpdateOnceTheRecordingTranscriptionsAndAI" xml:space="preserve">
     <value>EchoDiar sẽ cài đặt bản cập nhật khi việc ghi âm, chép lời và câu trả lời AI đã hoàn tất.</value>
     <comment>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</comment>
+  </data>
+  <data name="EchoDiarIsAvailableButEchoDiarCannotWriteToTheFolderOfItsApp" xml:space="preserve">
+    <value>Đã có EchoDiar {0}, nhưng EchoDiar không ghi được vào thư mục chứa tệp AppImage của mình. Hãy tải về AppImage mới.</value>
+    <comment>EchoDiar %@ is available, but EchoDiar cannot write to the folder of its AppImage. Download the new AppImage.</comment>
   </data>
   <data name="EchoDiarIsAvailableDownloadTheNewDebPackageAndInstallIt" xml:space="preserve">
     <value>Đã có EchoDiar {0}. Hãy tải về gói .deb mới rồi cài đặt.</value>
@@ -1517,6 +1517,10 @@
   <data name="EchoDiarRecordsYourVoiceOnItsOwnChannelSoTheTranscriptKnowsW" xml:space="preserve">
     <value>EchoDiar ghi giọng của bạn trên một kênh riêng, nhờ đó bản chép lời biết bạn đã nói gì.</value>
     <comment>EchoDiar records your voice on its own channel, so the transcript knows what you said.</comment>
+  </data>
+  <data name="EchoDiarSAppImageFileWasMovedOrDeletedOpenEchoDiarAgainFromW" xml:space="preserve">
+    <value>Tệp AppImage của EchoDiar đã bị di chuyển hoặc xóa. Hãy mở lại EchoDiar từ vị trí hiện tại của tệp.</value>
+    <comment>EchoDiar's AppImage file was moved or deleted. Open EchoDiar again from where it is now.</comment>
   </data>
   <data name="EchoDiarSUpdates" xml:space="preserve">
     <value>Bản cập nhật của EchoDiar</value>

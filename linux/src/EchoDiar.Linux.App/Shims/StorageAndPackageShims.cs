@@ -308,16 +308,16 @@ namespace Windows.ApplicationModel
 
         public PackageId Id { get; } = new();
 
-        // LINUX-STUB: 15.4 (Linux updates). No signature: the Updater's source stays None.
+        // Not used on Linux (Shims/UpdaterShim.cs has the updates): no signature, so never the Store.
         public PackageSignatureKind SignatureKind => PackageSignatureKind.None;
 
-        // LINUX-STUB: 15.4 (Linux updates). No .appinstaller feed: the Updater's source stays None.
+        // Not used on Linux: never installed from an .appinstaller.
         public AppInstallerInfo? GetAppInstallerInfo() => null;
 
-        // LINUX-STUB: 15.4 (Linux updates). Unreachable while GetAppInstallerInfo is null; fails if called.
+        // Not used on Linux: only an .appinstaller install asks; fails if called.
         public global::Windows.Foundation.IAsyncOperation<PackageUpdateAvailabilityResult> CheckUpdateAvailabilityAsync() =>
             Task.FromException<PackageUpdateAvailabilityResult>(
-                new PlatformNotSupportedException("No package updates on Linux yet.")).AsAsyncOperation();
+                new PlatformNotSupportedException("No package updates on Linux.")).AsAsyncOperation();
     }
 
     public sealed class PackageId

@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\..\windows\src\EchoDiar.Core\EchoDiar.Core.csproj" />
   </ItemGroup>
 </Project>

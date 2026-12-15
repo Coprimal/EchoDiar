@@ -92,7 +92,15 @@ public sealed partial class AboutSettingsPage : UserControl
         UpdatesCard.Description = !updater.IsActive
             ? Loc.T("This copy was not installed from an .appinstaller file, so it does not update itself.")
             : updater.IsInstalling ? Loc.Format("Installing the update… %lld%%", updater.InstallPercent)
+#if HAS_UNO
+            : updater.DownloadPercent is { } percent ? Loc.Format("Downloading the update… %lld%%", percent)
+#endif
             : updater.IsChecking ? Loc.T("Checking for updates…")
+#if HAS_UNO
+            : updater is { UpdateAvailable: true, IsUpdateInPlace: true }
+                ? Loc.T("The update is ready: Update in the toolbar restarts EchoDiar.")
+            : updater is { UpdateAvailable: true, ManualDownload: { } manual } ? manual.Text
+#endif
             : updater.UpdateAvailable ? Loc.T("An update is available: Update in the toolbar installs it.")
             : updater.Source == UpdateSource.Store
                 ? Loc.T("Updates come from the Microsoft Store. A new version can take up to a day to appear after its release.")

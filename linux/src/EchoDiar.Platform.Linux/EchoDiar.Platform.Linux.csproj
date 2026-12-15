@@ -1,8 +1,7 @@
 <Project Sdk="Uno.Sdk">
   <!-- Linux twin of windows/src/EchoDiar.Platform: same assembly name, namespaces and public API, so the linked App
        sources compile unchanged. Uno, not plain net10.0: public signatures use Windows.Graphics.RectInt32 and
-       Windows.UI.Color. Platform-neutral sources are linked from windows/src; the rest are Linux types (stubs until
-       their owner task, marked LINUX-STUB). -->
+       Windows.UI.Color. Platform-neutral sources are linked from windows/src; the rest are Linux types. -->
   <PropertyGroup>
     <TargetFramework>net10.0-desktop</TargetFramework>
     <OutputType>Library</OutputType>
