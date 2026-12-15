@@ -9,6 +9,11 @@
     <PackageReference Include="xunit.v3.mtp-off" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.runner.visualstudio" />
+    <!-- PdfDocumentWriter's: the versions Uno.Sdk pins for the app (linux/global.json); bump them with it. -->
+    <PackageReference Include="SkiaSharp" VersionOverride="4.156.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" VersionOverride="4.156.0" />
+    <PackageReference Include="HarfBuzzSharp" VersionOverride="14.4.0.100" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" VersionOverride="14.4.0.100" />
   </ItemGroup>
 
   <ItemGroup>
@@ -16,9 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- EchoDiar.Platform.Linux is an Uno library (net10.0-desktop), which this project can't reference; this file uses only
-         the shared Core and Linux.Core. -->
+    <!-- EchoDiar.Platform.Linux is an Uno library (net10.0-desktop), which this project can't reference; these files use only
+         the shared Core and Linux.Core (and SkiaSharp). -->
     <Compile Include="..\..\src\EchoDiar.Platform.Linux\System\AppImageUpdater.cs" Link="Update\AppImageUpdater.cs" />
+    <Compile Include="..\..\src\EchoDiar.Platform.Linux\System\PdfDocumentWriter.cs" Link="Shell\PdfDocumentWriter.cs" />
   </ItemGroup>
 
   <ItemGroup>

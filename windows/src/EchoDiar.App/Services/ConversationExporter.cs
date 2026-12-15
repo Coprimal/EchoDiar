@@ -5,11 +5,16 @@ using EchoDiar.Core;
 using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Json;
 using EchoDiar.Core.Model;
+#if HAS_UNO
+using EchoDiar.Platform.SystemServices;
+#endif
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+#if !HAS_UNO
 using Microsoft.Web.WebView2.Core;
+#endif
 using Microsoft.Windows.Storage.Pickers;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Foundation;
@@ -22,8 +27,8 @@ namespace EchoDiar.App.Services;
 /// conversation, or its Markdown shared through the Windows share sheet. Only the Markdown (export and Share) has the
 /// user's notes and moments; PDF and SRT do not. The save dialog shows at once; the conversation's files are read, and
 /// Markdown and SRT built and written, off the UI thread. The PDF's HTML is built off the UI thread, then printed to
-/// the file by a hidden WebView2 on the UI thread (WebView2 needs it). Failures are logged and shown in the window's
-/// dialog.
+/// the file by a hidden WebView2 on the UI thread (WebView2 needs it); on Linux, which has none, PdfDocumentWriter
+/// draws it off the UI thread. Failures are logged and shown in the window's dialog.
 /// </summary>
 internal static class ConversationExporter
 {
@@ -63,6 +68,17 @@ internal static class ConversationExporter
     {
         if (Target.Of(conversation, root) is not { } target) return;
         if (await ChooseFileAsync(target, "PDF", ".pdf") is not { } path) return;
+#if HAS_UNO
+        // LINUX-PERMANENT: no WebView2 to print it.
+        try
+        {
+            await Task.Run(() => PdfDocumentWriter.Write(Content.Read(target).Html(target), path));
+        }
+        catch (Exception e)
+        {
+            await FailAsync(target, e, "PDF export");
+        }
+#else
         string html;
         try
         {
@@ -74,6 +90,7 @@ internal static class ConversationExporter
             return;
         }
         await PrintPdfAsync(target, html, path);
+#endif
     }
 
     /// <summary>
@@ -287,6 +304,7 @@ internal static class ConversationExporter
     /// <summary>UTF-8 without a byte order mark, written atomically.</summary>
     private static void Write(string path, string text) => AtomicFile.Write(path, Encoding.UTF8.GetBytes(text));
 
+#if !HAS_UNO
     // PDF
 
     /// <summary>A fallback print's WebView: kept until the next PDF export, since the system print dialog outlives the call.</summary>
@@ -473,6 +491,7 @@ internal static class ConversationExporter
 
     /// <summary>The PDF WebView timed out or its process failed: the export ends with the error, not the print dialog.</summary>
     private sealed class WebViewFailedException(string message) : Exception(message);
+#endif
 
     // Errors
 
