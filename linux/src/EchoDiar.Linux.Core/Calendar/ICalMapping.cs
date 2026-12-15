@@ -323,6 +323,8 @@ public static class ICalMapping
     /// </summary>
     private static TimeZoneInfo? FindZone(string tzid)
     {
+        // A real id is short: a long one (untrusted text) is not worth a substring per '/'.
+        if (tzid.Length > 256) return null;
         for (var id = tzid.Trim(); id.Length > 0;)
         {
             if (IsZoneName(id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone)) return zone;
@@ -527,7 +529,7 @@ public static class ICalMapping
                     }
                     if (i == line.Length) return null;
                 }
-                parameters.Add((parameterName, value.ToString()));
+                parameters.Add((parameterName, Cap(value.ToString())));
             }
             return new Property(name, parameters, Cap(line[(i + 1)..]));
         }

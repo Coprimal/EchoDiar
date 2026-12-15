@@ -777,13 +777,26 @@ public sealed class AppointmentCalendarStore(Action<string>? log = null) : ICale
         }
     }
 
-    /// <summary>ECalRecurInstanceCb: copies the instance out; TRUE to go on.</summary>
+    /// <summary>
+    /// The most instances one expansion copies out. Calendar text is untrusted, and a rule such as FREQ=SECONDLY gives
+    /// hundreds of thousands in the 7-day range, each with its text: the expansion stops there instead.
+    /// </summary>
+    private const int MaxInstances = 2000;
+
+    /// <summary>ECalRecurInstanceCb: copies the instance out; TRUE to go on, FALSE once <see cref="MaxInstances"/> are
+    /// copied.</summary>
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int OnInstance(nint component, nint start, nint end, nint data, nint cancellable, nint error)
     {
         try
         {
-            ((List<Eds.Instance>)GCHandle.FromIntPtr(data).Target!).Add(Eds.ReadInstance(component, start, end, TimeZoneInfo.Local));
+            var instances = (List<Eds.Instance>)GCHandle.FromIntPtr(data).Target!;
+            if (instances.Count >= MaxInstances)
+            {
+                System.Diagnostics.Debug.WriteLine($"EchoDiar: calendar: stopped at {MaxInstances} instances");
+                return 0;
+            }
+            instances.Add(Eds.ReadInstance(component, start, end, TimeZoneInfo.Local));
         }
         catch (Exception e)
         {
