@@ -667,6 +667,8 @@ struct CustomPromptEditor: View {
         .padding(20)
         .frame(width: 600, height: 480)
         .buttonBorderShape(.capsule)
+        // The sheet hangs off the Edit button in a Form row's trailing content, whose environment aligns text trailing.
+        .multilineTextAlignment(.leading)
     }
 }
 
