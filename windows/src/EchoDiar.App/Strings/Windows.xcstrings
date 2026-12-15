@@ -2677,36 +2677,6 @@
         }
       }
     },
-    "Last checked %@" : {
-      "comment" : "Windows only: Views/Settings/AboutSettingsPage.xaml.cs.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Última comprobación: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Dernière vérification : %@"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Kiểm tra lần cuối: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次检查：%@"
-          }
-        }
-      }
-    },
     "Leaves this PC" : {
       "comment" : "Windows only: Views/Settings/RAGSettingsPage.xaml.cs.",
       "extractionState" : "manual",
@@ -3153,36 +3123,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "书面挪威语"
-          }
-        }
-      }
-    },
-    "Not checked yet" : {
-      "comment" : "Windows only: Views/Settings/AboutSettingsPage.xaml.cs.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no se ha comprobado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Pas encore vérifié"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Chưa kiểm tra"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未检查"
           }
         }
       }

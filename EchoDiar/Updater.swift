@@ -21,6 +21,8 @@ final class Updater: NSObject {
     /// session is busy and `checkForUpdates` would do nothing.
     private(set) var availableUpdateVersion: String? { didSet { onAvailableUpdateChange?() } }
     var updateAvailable: Bool { availableUpdateVersion != nil }
+    /// Sparkle's `lastUpdateCheckDate`, which `@Observable` does not see, for Settings › About.
+    private(set) var lastCheck: Date?
     /// Called when `availableUpdateVersion` is set. Set by the menu bar item; without it Sparkle shows its own dialog.
     @ObservationIgnored var onAvailableUpdateChange: (() -> Void)?
 
@@ -56,6 +58,7 @@ final class Updater: NSObject {
         }
         controller.startUpdater()
         canCheck = true
+        lastCheck = controller.updater.lastUpdateCheckDate
         if controller.updater.automaticallyChecksForUpdates { controller.updater.checkForUpdatesInBackground() }
     }
 
@@ -116,7 +119,12 @@ extension Updater: SPUUpdaterDelegate {
                  immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
         installNow = immediateInstallHandler
         availableUpdateVersion = item.displayVersionString
+        lastCheck = updater.lastUpdateCheckDate
         return true
+    }
+
+    func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        lastCheck = updater.lastUpdateCheckDate
     }
 
     func updaterDidNotFindUpdate(_ updater: SPUUpdater) {

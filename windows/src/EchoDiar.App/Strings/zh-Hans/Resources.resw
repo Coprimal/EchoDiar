@@ -1426,6 +1426,10 @@
     <value>EchoDiar 会在录音、转写和 AI 回答完成后安装更新。</value>
     <comment>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</comment>
   </data>
+  <data name="EchoDiarIsAvailable" xml:space="preserve">
+    <value>EchoDiar {0} 现已推出。</value>
+    <comment>EchoDiar %@ is available.</comment>
+  </data>
   <data name="EchoDiarIsCurrentlyTheNewestVersionAvailable" xml:space="preserve">
     <value>EchoDiar {0} 已是目前可用的最新版本。</value>
     <comment>EchoDiar %@ is currently the newest version available.</comment>
@@ -5145,6 +5149,10 @@
   <data name="UpdateAvailable_2" xml:space="preserve">
     <value>有可用更新…</value>
     <comment>Update available…</comment>
+  </data>
+  <data name="UpdateChecksAreOffInThisBuild" xml:space="preserve">
+    <value>此版本已关闭更新检查。</value>
+    <comment>Update checks are off in this build.</comment>
   </data>
   <data name="UpdateToEchoDiar" xml:space="preserve">
     <value>更新到 EchoDiar {0}…</value>

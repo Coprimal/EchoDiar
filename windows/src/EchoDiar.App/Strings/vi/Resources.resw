@@ -1426,6 +1426,10 @@
     <value>EchoDiar sẽ cài đặt bản cập nhật khi việc ghi âm, chép lời và câu trả lời AI đã hoàn tất.</value>
     <comment>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</comment>
   </data>
+  <data name="EchoDiarIsAvailable" xml:space="preserve">
+    <value>Đã có EchoDiar {0}.</value>
+    <comment>EchoDiar %@ is available.</comment>
+  </data>
   <data name="EchoDiarIsCurrentlyTheNewestVersionAvailable" xml:space="preserve">
     <value>EchoDiar {0} hiện là phiên bản mới nhất.</value>
     <comment>EchoDiar %@ is currently the newest version available.</comment>
@@ -5145,6 +5149,10 @@
   <data name="UpdateAvailable_2" xml:space="preserve">
     <value>Có bản cập nhật…</value>
     <comment>Update available…</comment>
+  </data>
+  <data name="UpdateChecksAreOffInThisBuild" xml:space="preserve">
+    <value>Bản dựng này tắt kiểm tra cập nhật.</value>
+    <comment>Update checks are off in this build.</comment>
   </data>
   <data name="UpdateToEchoDiar" xml:space="preserve">
     <value>Cập nhật lên EchoDiar {0}…</value>

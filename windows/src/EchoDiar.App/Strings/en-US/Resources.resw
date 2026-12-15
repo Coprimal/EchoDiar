@@ -1478,6 +1478,10 @@
     <value>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</value>
     <comment>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</comment>
   </data>
+  <data name="EchoDiarIsAvailable" xml:space="preserve">
+    <value>EchoDiar {0} is available.</value>
+    <comment>EchoDiar %@ is available.</comment>
+  </data>
   <data name="EchoDiarIsCurrentlyTheNewestVersionAvailable" xml:space="preserve">
     <value>EchoDiar {0} is currently the newest version available.</value>
     <comment>EchoDiar %@ is currently the newest version available.</comment>
@@ -5321,6 +5325,10 @@
   <data name="UpdateAvailable_2" xml:space="preserve">
     <value>Update available…</value>
     <comment>Update available…</comment>
+  </data>
+  <data name="UpdateChecksAreOffInThisBuild" xml:space="preserve">
+    <value>Update checks are off in this build.</value>
+    <comment>Update checks are off in this build.</comment>
   </data>
   <data name="UpdateToEchoDiar" xml:space="preserve">
     <value>Update to EchoDiar {0}…</value>

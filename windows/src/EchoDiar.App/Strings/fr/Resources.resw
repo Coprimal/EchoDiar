@@ -1478,6 +1478,10 @@
     <value>EchoDiar installe la mise à jour une fois que l’enregistrement, les transcriptions et les réponses de l’IA sont terminés.</value>
     <comment>EchoDiar installs the update once the recording, transcriptions and AI answers have finished.</comment>
   </data>
+  <data name="EchoDiarIsAvailable" xml:space="preserve">
+    <value>EchoDiar {0} est disponible.</value>
+    <comment>EchoDiar %@ is available.</comment>
+  </data>
   <data name="EchoDiarIsCurrentlyTheNewestVersionAvailable" xml:space="preserve">
     <value>EchoDiar {0} est actuellement la version la plus récente.</value>
     <comment>EchoDiar %@ is currently the newest version available.</comment>
@@ -5313,6 +5317,10 @@
   <data name="UpdateAvailable_2" xml:space="preserve">
     <value>Mise à jour disponible…</value>
     <comment>Update available…</comment>
+  </data>
+  <data name="UpdateChecksAreOffInThisBuild" xml:space="preserve">
+    <value>Les recherches de mises à jour sont désactivées dans cette version.</value>
+    <comment>Update checks are off in this build.</comment>
   </data>
   <data name="UpdateToEchoDiar" xml:space="preserve">
     <value>Mettre à jour vers EchoDiar {0}…</value>
