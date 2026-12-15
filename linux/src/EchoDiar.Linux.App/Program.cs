@@ -22,7 +22,7 @@ internal static class Program
         var smoke = args.Contains("--smoke");
         if (smoke) LogFirstChanceExceptions();
         var host = UnoPlatformHostBuilder.Create()
-            .App(() => smoke ? new SmokeApp() : new App())
+            .App(() => WithNotesEditorStyle(smoke ? new SmokeApp() : new App()))
             .UseX11()
             .Build();
         host.Run();
@@ -49,6 +49,21 @@ internal static class Program
         string?[] argv = [exe, .. args, null];
         execve(exe, argv, environment);
         Console.Error.WriteLine($"EchoDiar: could not restart with the bundled libVLC (errno {Marshal.GetLastPInvokeError()})");
+    }
+
+    /// <summary>
+    /// Gives the notes editor (<see cref="EchoDiar.App.Views.NotesMarkdownEditor"/>, a <c>RichEditBox</c> subclass) the
+    /// RichEditBox style: Uno 7.0.65's RichEditBox sets no <c>DefaultStyleKey</c>, so a subclass finds no template and
+    /// draws nothing (spike 1.6, defect 1). Drop it once the Uno pin sets the key.
+    /// </summary>
+    private static Application WithNotesEditorStyle(Application app)
+    {
+        if (app.Resources.TryGetValue("DefaultRichEditBoxStyle", out var style) && style is Style richEditBox)
+            app.Resources[typeof(EchoDiar.App.Views.NotesMarkdownEditor)] =
+                new Style(typeof(EchoDiar.App.Views.NotesMarkdownEditor)) { BasedOn = richEditBox };
+        else
+            Console.Error.WriteLine("EchoDiar: no DefaultRichEditBoxStyle: the notes editor has no template");
+        return app;
     }
 
     [DllImport("libc", SetLastError = true)]

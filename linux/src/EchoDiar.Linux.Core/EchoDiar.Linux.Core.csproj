@@ -1,8 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Pure Linux logic for EchoDiar.Platform.Linux: plain net10.0, no Uno, no native dependencies, so it is unit
-       tested on the Mac (linux/tests/EchoDiar.Linux.Tests). -->
+       tested on the Mac (linux/tests/EchoDiar.Linux.Tests). References the shared Core (plain net10.0 too) for the
+       models it maps to, such as the calendar's CalendarEvent and CalendarEventDraft. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>EchoDiar.Linux.Core</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\windows\src\EchoDiar.Core\EchoDiar.Core.csproj" />
+  </ItemGroup>
 </Project>
