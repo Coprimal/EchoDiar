@@ -20,8 +20,10 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
     public var version = 1
     public var id: UUID
     public var title: String
-    /// The user renamed it; otherwise `title` is `defaultTitle`.
+    /// The user's title (they renamed it); it wins forever. Otherwise `title` is `defaultTitle` or an AI title.
     public var customTitle: Bool
+    /// `title` was written by the AI: the AI may replace it, the user's rename replaces it. Never implies `customTitle`.
+    public var aiTitled: Bool
     public var createdAt: Date
     /// Seconds of audio.
     public var duration: Double
@@ -53,6 +55,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
         id: UUID,
         title: String? = nil,
         customTitle: Bool = false,
+        aiTitled: Bool = false,
         createdAt: Date,
         duration: Double = 0,
         sourceAppName: String? = nil,
@@ -66,6 +69,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
         self.id = id
         self.title = title ?? Self.defaultTitle(sourceAppName: sourceAppName, createdAt: createdAt)
         self.customTitle = customTitle
+        self.aiTitled = aiTitled
         self.createdAt = createdAt
         self.duration = duration
         self.sourceAppName = sourceAppName
@@ -114,7 +118,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, id, title, customTitle, createdAt, duration, sourceAppName, sourceBundleID, status
+        case version, id, title, customTitle, aiTitled, createdAt, duration, sourceAppName, sourceBundleID, status
         case hasTranscript, hasSummary, sizeBytes, skipsTranscription
         case storedAttendees = "attendees"
     }
@@ -128,6 +132,7 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
         sourceAppName = try c.decodeIfPresent(String.self, forKey: .sourceAppName)
         sourceBundleID = try c.decodeIfPresent(String.self, forKey: .sourceBundleID)
         customTitle = try c.decodeIfPresent(Bool.self, forKey: .customTitle) ?? false
+        aiTitled = try c.decodeIfPresent(Bool.self, forKey: .aiTitled) ?? false
         title = try c.decodeIfPresent(String.self, forKey: .title)
             ?? Self.defaultTitle(sourceAppName: sourceAppName, createdAt: createdAt)
         duration = try c.decodeIfPresent(Double.self, forKey: .duration) ?? 0

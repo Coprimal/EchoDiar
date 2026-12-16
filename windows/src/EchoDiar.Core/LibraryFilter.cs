@@ -1,0 +1,127 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace EchoDiar.Core;
+
+/// <summary>
+/// A filter's folder condition: in a folder (subfolders included), or in no folder (Swift <c>FolderCondition</c>).
+/// Stored as <c>{"kind": "folder", "id": "&lt;UUID&gt;"}</c> or <c>{"kind": "unfiled"}</c>; another kind, or
+/// <c>folder</c> without an id, does not read.
+/// </summary>
+[JsonConverter(typeof(FolderConditionConverter))]
+public sealed record FolderCondition
+{
+    private FolderCondition(Guid? folderID) => FolderID = folderID;
+
+    /// <summary>The folder, or null for <see cref="Unfiled"/>.</summary>
+    public Guid? FolderID { get; }
+
+    public static FolderCondition Unfiled { get; } = new((Guid?)null);
+
+    public static FolderCondition Folder(Guid id) => new(id);
+}
+
+/// <summary>Reads and writes <see cref="FolderCondition"/> as Swift's <c>FolderCondition</c> codes it.</summary>
+public sealed class FolderConditionConverter : JsonConverter<FolderCondition>
+{
+    public override FolderCondition Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartObject) throw new JsonException("Expected a folder condition object.");
+        string? kind = null;
+        Guid? id = null;
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        {
+            var key = reader.GetString();
+            reader.Read();
+            switch (key)
+            {
+                case "kind":
+                    kind = reader.TokenType == JsonTokenType.String
+                        ? reader.GetString()
+                        : throw new JsonException("Expected a folder condition kind string.");
+                    break;
+                case "id":
+                    // Read only for kind folder, as in Swift: an unreadable id leaves it null, and folder then throws.
+                    id = reader.TokenType == JsonTokenType.String && Guid.TryParseExact(reader.GetString(), "D", out var parsed)
+                        ? parsed
+                        : null;
+                    reader.Skip();
+                    break;
+                default:
+                    reader.Skip();
+                    break;
+            }
+        }
+        return kind switch
+        {
+            "folder" when id is { } folderID => FolderCondition.Folder(folderID),
+            "unfiled" => FolderCondition.Unfiled,
+            _ => throw new JsonException("Unknown folder condition."),
+        };
+    }
+
+    public override void Write(Utf8JsonWriter writer, FolderCondition value, JsonSerializerOptions options)
+    {
+        writer.WriteStartObject();
+        if (value.FolderID is { } id)
+        {
+            writer.WriteString("kind", "folder");
+            writer.WritePropertyName("id");
+            JsonSerializer.Serialize(writer, id, options);
+        }
+        else
+        {
+            writer.WriteString("kind", "unfiled");
+        }
+        writer.WriteEndObject();
+    }
+}
+
+/// <summary>
+/// The library list's filter, also a smart folder's saved condition (Swift <c>LibraryFilter</c>). Every field is
+/// optional: an empty or null field is no condition, and it is omitted from the file. Equal by content. Only the value
+/// here; it is evaluated by the library (Phase 2).
+/// </summary>
+public sealed record LibraryFilter
+{
+    /// <summary>Any of these tags. Stored as <c>tagIDs</c>, omitted when empty.</summary>
+    [JsonIgnore] public List<Guid> TagIDs { get; set; } = [];
+
+    [JsonInclude, JsonPropertyName("tagIDs")]
+    private List<Guid>? StoredTagIDs
+    {
+        get => TagIDs.Count == 0 ? null : TagIDs;
+        set => TagIDs = value ?? [];
+    }
+
+    /// <summary>Any of these source apps, ignoring case. Stored as <c>sourceApps</c>, omitted when empty.</summary>
+    [JsonIgnore] public List<string> SourceApps { get; set; } = [];
+
+    [JsonInclude, JsonPropertyName("sourceApps")]
+    private List<string>? StoredSourceApps
+    {
+        get => SourceApps.Count == 0 ? null : SourceApps;
+        set => SourceApps = value ?? [];
+    }
+
+    [JsonPropertyName("folder")] public FolderCondition? Folder { get; set; }
+    [JsonPropertyName("hasSummary")] public bool? HasSummary { get; set; }
+
+    /// <summary>No condition at all: matches every meeting.</summary>
+    [JsonIgnore]
+    public bool IsEmpty => TagIDs.Count == 0 && SourceApps.Count == 0 && Folder is null && HasSummary is null;
+
+    public bool Equals(LibraryFilter? other) =>
+        other is not null && TagIDs.SequenceEqual(other.TagIDs) && SourceApps.SequenceEqual(other.SourceApps, StringComparer.Ordinal)
+        && Folder == other.Folder && HasSummary == other.HasSummary;
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var id in TagIDs) hash.Add(id);
+        foreach (var app in SourceApps) hash.Add(app, StringComparer.Ordinal);
+        hash.Add(Folder);
+        hash.Add(HasSummary);
+        return hash.ToHashCode();
+    }
+}

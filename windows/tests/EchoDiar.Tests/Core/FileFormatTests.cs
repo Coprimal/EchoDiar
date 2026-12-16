@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using EchoDiar.Core;
 using EchoDiar.Core.Audio;
 using EchoDiar.Core.Json;
 using EchoDiar.Core.Model;
@@ -26,6 +27,13 @@ public sealed class FileFormatTests : IDisposable
     [
         Guid.Parse("9C8B7A6D-5E4F-4A3B-8C2D-1E0F9A8B7C6D"), Guid.Parse("D1E2F3A4-B5C6-4D7E-8F90-A1B2C3D4E5F6"),
     ];
+    private static readonly Guid[] TagIds =
+    [
+        Guid.Parse("7A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D"), Guid.Parse("E1F2A3B4-C5D6-4E7F-9A0B-1C2D3E4F5A6B"),
+    ];
+    private static readonly Guid ParentFolderId = Guid.Parse("3C4D5E6F-7A8B-4C9D-8E0F-1A2B3C4D5E6F");
+    private static readonly Guid ChildFolderId = Guid.Parse("8F9E0D1C-2B3A-4F5E-9D6C-7B8A9F0E1D2C");
+    private static readonly Guid SmartFolderId = Guid.Parse("B2C3D4E5-F6A7-4B8C-9D0E-F1A2B3C4D5E6");
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "EchoDiarTests-" + Guid.NewGuid().ToString("N"));
 
@@ -44,6 +52,8 @@ public sealed class FileFormatTests : IDisposable
         AssertRoundTrips(FullSummaryIndex());
         AssertRoundTrips(FullChecklist());
         AssertRoundTrips(FullCatchUpLog());
+        AssertRoundTrips(FullTags());
+        AssertRoundTrips(FullFolders());
 
         // Sparse: null optionals must be omitted, not written as null.
         AssertRoundTrips(new Conversation { Id = ConversationId, CreatedAt = At, Status = ConversationStatus.Ready });
@@ -384,6 +394,24 @@ public sealed class FileFormatTests : IDisposable
         Assert.True(Conversation.FromSession(markedSession, "folder", 1).SkipsTranscription);
         Assert.Equal(Attendees, markedSession.Attendees);
         Assert.Equal(Attendees, Conversation.FromSession(markedSession, "folder", 1).Attendees);
+        // The AI title mark; the tags (the unknown color key kept) and the folder tree with its smart folder.
+        Assert.True(macos[Conversation.FileName]!["aiTitled"]!.GetValue<bool>());
+        Assert.True(SwiftJson.Deserialize<Conversation>(Encoding.UTF8.GetBytes(macos[Conversation.FileName]!.ToJsonString())).AiTitled);
+        var tags = SwiftJson.Deserialize<LibraryTags>(Encoding.UTF8.GetBytes(macos[LibraryTags.FileName]!.ToJsonString())).Tags;
+        Assert.Equal(TagIds, tags.Select(t => t.Id));
+        Assert.Equal(["Khách hàng", "Roadmap"], tags.Select(t => t.Name));
+        Assert.Equal([Vietnamese, ""], tags.Select(t => t.Description));
+        Assert.Equal(["teal", "chartreuse"], tags.Select(t => t.Color));
+        Assert.All(tags, t => Assert.Equal([ConversationId], t.ConversationIDs));
+        var folders = SwiftJson.Deserialize<LibraryFolders>(Encoding.UTF8.GetBytes(macos[LibraryFolders.FileName]!.ToJsonString()));
+        Assert.Equal([ParentFolderId, ChildFolderId], folders.Folders.Select(f => f.Id));
+        Assert.Equal(new Guid?[] { null, ParentFolderId }, folders.Folders.Select(f => f.ParentID));
+        Assert.Equal(["", Vietnamese], folders.Folders.Select(f => f.Description));
+        Assert.Equal([ConversationId], folders.Folders[1].ConversationIDs);
+        Assert.Equal("Dự án / Sao Mai", folders.Path(ChildFolderId));
+        Assert.Equal(SmartFolderId, Assert.Single(folders.SmartFolders).Id);
+        Assert.Equal("Tóm tắt Zoom", folders.SmartFolders[0].Name);
+        Assert.Equal(SmartFilter(), folders.SmartFolders[0].Filter);
         macos[RecordingSession.FileName]!["futureKey"] = JsonNode.Parse("""{"a":1,"b":[null,"ü/"]}""");
         foreach (var (name, json) in macos)
         {
@@ -399,6 +427,8 @@ public sealed class FileFormatTests : IDisposable
                 Checklist.FileName => Checklist.Decode(bytes).Encoded(),
                 CatchUpLog.FileName => CatchUpLog.Decode(bytes).Encoded(),
                 Conversation.BookmarksFileName => BookmarkList.Decode(bytes).Encoded(),
+                LibraryTags.FileName => SwiftJson.Serialize(SwiftJson.Deserialize<LibraryTags>(bytes)),
+                LibraryFolders.FileName => SwiftJson.Serialize(SwiftJson.Deserialize<LibraryFolders>(bytes)),
                 _ => throw new InvalidDataException($"Unexpected file kind {name}"),
             };
 
@@ -482,13 +512,16 @@ public sealed class FileFormatTests : IDisposable
         [Checklist.FileName] = FullChecklist(),
         [CatchUpLog.FileName] = FullCatchUpLog(),
         [Conversation.BookmarksFileName] = FullBookmarkList(),
+        // tags.json and folders.json live in the Conversations root, not a conversation folder.
+        [LibraryTags.FileName] = FullTags(),
+        [LibraryFolders.FileName] = FullFolders(),
     };
 
     private static Conversation FullConversation() => new()
     {
         Id = ConversationId, Title = Vietnamese, CustomTitle = true, CreatedAt = At, Duration = 61.5,
         SourceAppName = "Zoom", SourceBundleID = "Zoom.exe", Status = ConversationStatus.Transcribed,
-        HasTranscript = true, HasSummary = true, SizeBytes = 1_234_567, Attendees = [.. Attendees],
+        HasTranscript = true, HasSummary = true, SizeBytes = 1_234_567, Attendees = [.. Attendees], AiTitled = true,
     };
 
     private static Transcript FullTranscript() => new()
@@ -583,6 +616,35 @@ public sealed class FileFormatTests : IDisposable
             new Bookmark { Id = BookmarkIds[0], Time = 12.5, Label = Vietnamese, CreatedAt = At },
             new Bookmark { Id = BookmarkIds[1], Time = 3725.25, CreatedAt = At.AddSeconds(60) },
         ],
+    };
+
+    // One Vietnamese tag with a description, one with a color key neither app knows (kept as is) and no description.
+    private static LibraryTags FullTags() => new()
+    {
+        Tags =
+        [
+            new LibraryTag { Id = TagIds[0], Name = "Khách hàng", Description = Vietnamese, Color = "teal", ConversationIDs = [ConversationId] },
+            new LibraryTag { Id = TagIds[1], Name = "Roadmap", Color = "chartreuse", ConversationIDs = [ConversationId] },
+        ],
+    };
+
+    // A top-level folder, a subfolder with a description and the meeting, and a smart folder with every filter field.
+    private static LibraryFolders FullFolders() => new()
+    {
+        Folders =
+        [
+            new LibraryFolder { Id = ParentFolderId, Name = "Dự án" },
+            new LibraryFolder
+            {
+                Id = ChildFolderId, Name = "Sao Mai", Description = Vietnamese, ParentID = ParentFolderId, ConversationIDs = [ConversationId],
+            },
+        ],
+        SmartFolders = [new SmartFolder { Id = SmartFolderId, Name = "Tóm tắt Zoom", Filter = SmartFilter() }],
+    };
+
+    private static LibraryFilter SmartFilter() => new()
+    {
+        TagIDs = [.. TagIds], SourceApps = ["Zoom", "Microsoft Teams"], Folder = FolderCondition.Folder(ParentFolderId), HasSummary = true,
     };
 
     private static Transcript TranscriptOf(string text, string engineID) => new()
