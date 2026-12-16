@@ -23,8 +23,16 @@ using UISettings = Windows.UI.ViewManagement.UISettings;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.UI.Core;
+using OrganizePart = EchoDiar.AI.OrganizePart;
 
 namespace EchoDiar.App.Views;
+
+/// <summary>
+/// What the one library list shows (macOS <c>AppModel.SidebarTab</c>, the list tabs): the cards by date, or the folders
+/// over the unfiled cards. Mirrors <see cref="AppViewModel.SidebarTab"/>, set by <see cref="MainWindow"/>; the view model
+/// already cuts the unfiled pages from the tab.
+/// </summary>
+public enum LibraryListMode { Conversations, Folders }
 
 /// <summary>
 /// The library (macOS ConversationListView.swift and MainView.swift libraryPane), in the sidebar's card under its header
@@ -39,7 +47,9 @@ namespace EchoDiar.App.Views;
 /// the next card opens. The ListView itself never selects: the cards draw the open conversation and the selection. The
 /// window's ↑/↓ open the previous or next card (<see cref="Move"/>), before the ListView moves the focus itself. Audio
 /// files being imported have their cards above the conversations', on every page; mp3, m4a, wav and aiff files dropped on the
-/// list are imported (<see cref="AppViewModel.ImportAudioAsync"/>).
+/// list are imported (<see cref="AppViewModel.ImportAudioAsync"/>). On the Folders tab (<see cref="ListMode"/>) the
+/// folder section (<see cref="FoldersListView"/>) and the expanded folders' cards come first, then "No Folder" over the
+/// page's unfiled cards; the selection, Shift-click and ↑/↓ follow that order.
 /// </summary>
 public sealed partial class ConversationListView : UserControl
 {
@@ -53,7 +63,13 @@ public sealed partial class ConversationListView : UserControl
     /// put back when that happened.
     /// </summary>
     private readonly ObservableCollection<ListViewItem> _items = [];
-    private readonly Dictionary<Guid, (ListViewItem Item, ConversationCard Card)> _cards = [];
+
+    /// <summary>
+    /// The cards by <see cref="CardKey"/>: the conversation's id among the dated cards, the row's
+    /// <see cref="LibraryFolderRow.Key"/> ("place/id") in an expanded folder or smart folder, as a meeting listed in
+    /// several places has one card per place.
+    /// </summary>
+    private readonly Dictionary<string, (ListViewItem Item, ConversationCard Card)> _cards = [];
     private readonly Dictionary<LibraryBucket, (ListViewItem Item, TextBlock Text)> _headers = [];
     private readonly Dictionary<Guid, (ListViewItem Item, AudioImportCard Card)> _importCards = [];
 
@@ -64,8 +80,24 @@ public sealed partial class ConversationListView : UserControl
     private static readonly UISettings UISettings = new();
     private readonly RecordingCard _card;
 
-    /// <summary>The listed conversations, in list order.</summary>
+    /// <summary>
+    /// The listed conversations, in list order (macOS <c>listed</c>): the expanded folders' cards first on the Folders
+    /// tab, then the page's; a meeting listed in several places once, where it shows first. The selection, Shift-click,
+    /// ↑/↓ and the neighbour of a delete follow it.
+    /// </summary>
     private IReadOnlyList<Conversation> _shown = [];
+
+    /// <summary>Every listed card's key and conversation, in list order (a meeting once per place).</summary>
+    private List<(string Key, Conversation Conversation)> _shownCards = [];
+
+    /// <summary>The Folders tab's folder section, at the top of the list in <see cref="LibraryListMode.Folders"/>.</summary>
+    private readonly FoldersListView _folders;
+
+    /// <summary>The Folders tab's "No Folder" over the unfiled cards; made when first shown.</summary>
+    private (ListViewItem Item, TextBlock Text)? _noFolderHeader;
+
+    /// <summary>"New Folder…" on the empty area below the list (the list's own menu), on the Folders tab only.</summary>
+    private readonly MenuFlyout _emptyAreaMenu;
 
     /// <summary>The recording state the rows were last listed for.</summary>
     private bool _listedWhileRecording;
@@ -73,16 +105,24 @@ public sealed partial class ConversationListView : UserControl
     /// <summary>The page (clamped) the rows were last listed for: another one clears the selection and scrolls to the top.</summary>
     private int _listedPage;
 
+    /// <summary>The tab the rows were last listed for: another one starts as another page does, at the open card.</summary>
+    private LibraryListMode _listedMode;
+
     /// <summary>The sidebar's selected card: the shown conversation.</summary>
     private Guid? _selectedId;
 
     /// <summary>The ids of the banner's models, in the order of their names in <see cref="ModelPicker"/>.</summary>
     private List<string> _pickerIds = [];
 
+    /// <summary>Clears <see cref="AppViewModel.OrganizeNotice"/> 6 s after it was set (macOS NoticeLine's task).</summary>
+    private readonly DispatcherQueueTimer _noticeTimer;
+
     public ConversationListView(AppViewModel model)
     {
         _model = model;
         InitializeComponent();
+        _folders = new FoldersListView(model);
+        _emptyAreaMenu = NewFolderMenu();
         ConversationList.ItemsSource = _items;
         // The rows' ListViewItem padding, so the card lines up with them.
         _card = new RecordingCard(model) { Margin = new Thickness(16, 0, 12, 0), Visibility = Visibility.Collapsed };
@@ -92,6 +132,15 @@ public sealed partial class ConversationListView : UserControl
         SelectionDeleteVideoItem.Click += (_, _) => _ = DeleteSelectionAsync(DeletePart.Video);
         SelectionDeleteConversationsItem.Click += (_, _) => _ = DeleteSelectionAsync(DeletePart.Conversation);
         SelectionCancelButton.Click += (_, _) => ClearSelection();
+        SelectionOrganizeMenu.Opening += (_, _) => FillSelectionOrganizeMenu();
+        _noticeTimer = DispatcherQueue.CreateTimer();
+        _noticeTimer.Interval = TimeSpan.FromSeconds(6);
+        _noticeTimer.IsRepeating = false;
+        _noticeTimer.Tick += (_, _) =>
+        {
+            _noticeTimer.Stop();
+            _model.OrganizeNotice = null;
+        };
         PreviousPageButton.Click += (_, _) => StepPage(-1);
         NextPageButton.Click += (_, _) => StepPage(1);
         DropArea.DragOver += OnDragOver;
@@ -105,6 +154,7 @@ public sealed partial class ConversationListView : UserControl
             _model.PropertyChanged += OnModelChanged;
             UpdateRows();
             UpdateBanner();
+            UpdateNotice();
         };
         Unloaded += (_, _) => _model.PropertyChanged -= OnModelChanged;
     }
@@ -114,6 +164,22 @@ public sealed partial class ConversationListView : UserControl
     /// the conversation that opens in place of the open one when it goes); true when something was deleted.
     /// </summary>
     internal Func<IReadOnlyList<Conversation>, DeletePart, Guid?, Task<bool>>? Delete { get; set; }
+
+    /// <summary>
+    /// The window's dialog queue (<see cref="TitleBarToolbar.ShowDialogAsync"/>: one <see cref="ContentDialog"/> at a
+    /// time), for the list's own dialogs (names, confirmations); never <see cref="ContentDialog.ShowAsync"/> directly.
+    /// </summary>
+    internal Func<ContentDialog, Task<bool>>? ShowDialog
+    {
+        get => _folders.ShowDialog;
+        set => _folders.ShowDialog = value;
+    }
+
+    /// <summary>
+    /// The list tab it shows, the sidebar's <see cref="AppViewModel.SidebarTab"/> (Conversations or Folders); set before
+    /// the view model raises the new tab's <see cref="AppViewModel.LibraryPage"/>, which lists the rows again.
+    /// </summary>
+    internal LibraryListMode ListMode { get; set; }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -143,13 +209,17 @@ public sealed partial class ConversationListView : UserControl
             case nameof(AppViewModel.DownloadErrors):
                 UpdateBanner();
                 break;
+            case nameof(AppViewModel.OrganizeNotice):
+                UpdateNotice();
+                break;
         }
     }
 
     /// <summary>
     /// The current page of the search results by section; moves, adds and removes only the items that changed, so the
     /// list keeps its scroll position, and updates every card in place. Another page starts at the top, without a
-    /// selection. Then the empty state, the page bar, and the selection without the cards that left.
+    /// selection; so does another tab (macOS lists it anew), at the open card. Then the empty state, the page bar, and
+    /// the selection without the cards that left.
     /// </summary>
     private void UpdateRows()
     {
@@ -159,7 +229,10 @@ public sealed partial class ConversationListView : UserControl
         // The recording's own entry is left out (AppViewModel.Listed): its card is the recording card.
         var page = _model.CurrentLibraryPage();
         var sections = page.Sections;
-        var pageChanged = page.Page != _listedPage;
+        var modeChanged = ListMode != _listedMode;
+        _listedMode = ListMode;
+        // Another tab lists other rows, even on the same page number.
+        var pageChanged = page.Page != _listedPage || modeChanged;
         _listedPage = page.Page;
 
         var wanted = new List<ListViewItem>();
@@ -179,36 +252,49 @@ public sealed partial class ConversationListView : UserControl
             }
             wanted.Add(row.Item);
         }
-        var shown = new List<Conversation>();
+        var shownCards = new List<(string Key, Conversation Conversation)>();
+        // The Folders tab (macOS ConversationListView with `folders`): the folder section, then "No Folder" over the
+        // unfiled meetings when the page has some.
+        var tree = ListMode == LibraryListMode.Folders ? page.Folders : null;
+        if (tree is not null)
+        {
+            _folders.AppendItems(tree, wanted,
+                row => CardItem(row.Key, row.Conversation!, row.Depth * FoldersListView.FolderIndent, shownCards));
+            if (sections.Count > 0) wanted.Add(NoFolderHeader());
+        }
+        ConversationList.ContextFlyout = tree is null ? null : _emptyAreaMenu;
         foreach (var section in sections)
         {
             wanted.Add(Header(section.Bucket));
             foreach (var conversation in section.Conversations)
             {
-                if (!_cards.TryGetValue(conversation.Id, out var row))
-                {
-                    var card = new ConversationCard(_model, this, conversation);
-                    row = (new ListViewItem
-                    {
-                        HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                        MinHeight = 0,
-                        Content = card,
-                    }, card);
-                    _cards[conversation.Id] = row;
-                }
-                wanted.Add(row.Item);
-                shown.Add(conversation);
+                wanted.Add(CardItem(CardKey(conversation.Id), conversation, 0, shownCards));
             }
         }
+        _shownCards = shownCards;
+        var seen = new HashSet<Guid>();
+        var shown = shownCards.Select(c => c.Conversation).Where(c => seen.Add(c.Id)).ToList();
         _shown = shown;
         Sync(wanted);
         // At once, not enqueued: a conversation opened from outside the list changes the page first, then the window
         // scrolls its card into view (ShowAsSidebar).
         if (pageChanged) ScrollToTop();
+        // A tab switch keeps the route, so ShowAsSidebar does not run: the open card comes into view here (macOS shows
+        // it as the new tab's list appears), unless it is listed in several places.
+        if (modeChanged && _selectedId is { } open && FirstCard(open) is { Row: { } openRow, Places: 1 })
+        {
+            ConversationList.ScrollIntoView(openRow.Item);
+        }
 
-        // Cards of deleted conversations, headers of sections no longer listed.
+        // Cards of deleted conversations, and those of folders no longer expanded (made again when listed); headers of
+        // sections no longer listed.
         var ids = _model.Conversations.Select(c => c.Id).ToHashSet();
-        foreach (var id in _cards.Keys.Where(id => !ids.Contains(id)).ToList()) _cards.Remove(id);
+        var listedKeys = shownCards.Select(c => c.Key).ToHashSet();
+        foreach (var key in _cards.Where(c => !ids.Contains(c.Value.Card.Conversation.Id) || (IsPlaceKey(c.Key) && !listedKeys.Contains(c.Key)))
+                     .Select(c => c.Key).ToList())
+        {
+            _cards.Remove(key);
+        }
         var buckets = sections.Select(s => s.Bucket).ToHashSet();
         foreach (var bucket in _headers.Keys.Where(bucket => !buckets.Contains(bucket)).ToList()) _headers.Remove(bucket);
         var imports = _model.AudioImports.Select(i => i.Id).ToHashSet();
@@ -218,9 +304,96 @@ public sealed partial class ConversationListView : UserControl
         if (pageChanged) _selection.Clear();
         else _selection.Prune(shown.Select(c => c.Id).ToList());
         UpdateCards();
-        UpdateEmptyState(sections.Count == 0 && imports.Count == 0, recording, _model.Conversations.Any(_model.Listed));
+        UpdateEmptyState(page);
         UpdatePageBar(page);
         StartupTrace.Write($"library rows updated ({shown.Count} rows)");
+    }
+
+    /// <summary>
+    /// The card's list item for <paramref name="key"/> (<see cref="_cards"/>), made the first time: the same card, clicks
+    /// and selection among the dated cards and in a folder. <paramref name="indent"/>: its folder's depth, in a folder.
+    /// Adds it to <paramref name="shownCards"/>.
+    /// </summary>
+    private ListViewItem CardItem(string key, Conversation conversation, double indent, List<(string Key, Conversation Conversation)> shownCards)
+    {
+        if (!_cards.TryGetValue(key, out var row))
+        {
+            var card = new ConversationCard(_model, this, conversation);
+            row = (new ListViewItem
+            {
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                MinHeight = 0,
+                Content = card,
+                // Shift+F10 and the menu key on the focused item: the card's menu, never the list's (Folders tab).
+                ContextFlyout = card.Menu,
+            }, card);
+            _cards[key] = row;
+        }
+        if (row.Card.Margin.Left != indent) row.Card.Margin = new Thickness(indent, 0, 0, 0);
+        shownCards.Add((key, conversation));
+        return row.Item;
+    }
+
+    /// <summary>A dated card's key in <see cref="_cards"/>: its conversation's id.</summary>
+    private static string CardKey(Guid id) => id.ToString();
+
+    /// <summary>A card's key in an expanded folder or smart folder (<see cref="LibraryFolderRow.Key"/>, "place/id").</summary>
+    private static bool IsPlaceKey(string key) => key.Contains('/');
+
+    /// <summary>
+    /// The conversation's first listed card (in a folder before the dated ones, as <see cref="_shown"/>), and in how many
+    /// places it is listed.
+    /// </summary>
+    private ((ListViewItem Item, ConversationCard Card)? Row, int Places) FirstCard(Guid id)
+    {
+        (ListViewItem Item, ConversationCard Card)? first = null;
+        var places = 0;
+        foreach (var (key, conversation) in _shownCards)
+        {
+            if (conversation.Id != id) continue;
+            places++;
+            if (first is null && _cards.TryGetValue(key, out var row)) first = row;
+        }
+        return (first, places);
+    }
+
+    /// <summary>
+    /// The Folders tab's "No Folder" (macOS FolderGroupHeader with its menu): muted, not focusable, with "New Folder…"
+    /// in its menu. Hit-testable, unlike the date headers, for its menu (and a drop target for dragged cards).
+    /// </summary>
+    private ListViewItem NoFolderHeader()
+    {
+        if (_noFolderHeader is not { } header)
+        {
+            var text = new TextBlock { Style = (Style)Resources["FolderGroupHeaderText"], Text = Loc.T("No Folder") };
+            var item = new ListViewItem
+            {
+                IsTabStop = false,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                MinHeight = 0,
+                Content = text,
+                ContextFlyout = NewFolderMenu(),
+                AllowDrop = true,
+            };
+            FoldersListView.Plain(item);
+            // Cards dropped here leave their folders (macOS ConversationDrop on FolderGroupHeader).
+            _folders.AcceptDrops(item, null);
+            AutomationProperties.SetHeadingLevel(item, AutomationHeadingLevel.Level2);
+            header = (item, text);
+            _noFolderHeader = header;
+        }
+        if (!ReferenceEquals(header.Item.Content, header.Text)) header.Item.Content = header.Text;
+        return header.Item;
+    }
+
+    /// <summary>A menu with "New Folder…", which asks for a name and creates a top-level folder.</summary>
+    private MenuFlyout NewFolderMenu()
+    {
+        var item = new MenuFlyoutItem { Text = Loc.T("New Folder…") };
+        item.Click += (_, _) => _ = _folders.NewFolderAsync(XamlRoot);
+        var menu = new MenuFlyout();
+        menu.Items.Add(item);
+        return menu;
     }
 
     /// <summary>The list's own scroller at the top, with the recording's card (the list's header).</summary>
@@ -322,18 +495,13 @@ public sealed partial class ConversationListView : UserControl
     }
 
     /// <summary>
-    /// macOS libraryPane: the recording's card alone while recording with nothing listed yet and nothing searched;
-    /// "No conversations yet" for an empty library; "No conversations match" for a search without results.
+    /// macOS libraryPane (<see cref="AppViewModel.LibraryEmptyText"/>): the recording's card alone while recording with
+    /// nothing listed yet and nothing searched or filtered; "No conversations yet" for an empty library; "No
+    /// conversations match" for a search without results, "No conversations match the filter." for a filter without.
     /// </summary>
-    private void UpdateEmptyState(bool noSections, bool recording, bool anyListed)
+    private void UpdateEmptyState(LibraryPageContent page)
     {
-        string? text = null;
-        if (noSections && !(recording && _model.SearchTerm.Length == 0))
-        {
-            text = anyListed
-                ? Loc.Format("No conversations match \"%@\"", _model.SearchTerm)
-                : Loc.T("No conversations yet — press Ctrl+R to record");
-        }
+        var text = _model.LibraryEmptyText(page);
         EmptyText.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
         if (text is not null) RecordingCard.SetText(EmptyText, text);
     }
@@ -348,7 +516,9 @@ public sealed partial class ConversationListView : UserControl
         _selectedId = selectedId;
         _card.Selected = _model.Route.Kind == RouteKind.Recording;
         UpdateCards();
-        if (selectedId is { } id && _cards.TryGetValue(id, out var row) && _items.Contains(row.Item)) ConversationList.ScrollIntoView(row.Item);
+        // Not a meeting listed in several places (a folder and a smart folder): a click on one of them does not scroll to
+        // another (macOS scrollID onlyPlace).
+        if (selectedId is { } id && FirstCard(id) is { Row: { } row, Places: 1 }) ConversationList.ScrollIntoView(row.Item);
         else if (selectedId is { } importId && _importCards.TryGetValue(importId, out var import)) ConversationList.ScrollIntoView(import.Item);
     }
 
@@ -360,9 +530,9 @@ public sealed partial class ConversationListView : UserControl
     /// </summary>
     private void UpdateCards()
     {
-        foreach (var conversation in _shown)
+        foreach (var (key, conversation) in _shownCards)
         {
-            if (!_cards.TryGetValue(conversation.Id, out var row)) continue;
+            if (!_cards.TryGetValue(key, out var row)) continue;
             if (!ReferenceEquals(row.Item.Content, row.Card)) row.Item.Content = row.Card;
             var selected = _selection.IsEmpty ? conversation.Id == _selectedId : _selection.Ids.Contains(conversation.Id);
             row.Card.Update(conversation, selected);
@@ -395,6 +565,13 @@ public sealed partial class ConversationListView : UserControl
         else _selection.Toggle(id);
         UpdateCards();
     }
+
+    /// <summary>
+    /// The meetings a drag of <paramref name="id"/>'s card carries (macOS <c>dragIDs</c>), read as the drag starts: the
+    /// selection in list order when the card is in it (not merely the open card), else that card alone.
+    /// </summary>
+    internal IReadOnlyList<Guid> DragIds(Guid id) =>
+        _selection.Ids.Contains(id) ? SelectedConversations().Select(c => c.Id).ToList() : [id];
 
     /// <summary>Deletes the selection, asking first: the Delete key (<see cref="MainWindow"/>, wherever the focus is).</summary>
     internal void DeleteSelection() => _ = DeleteFromKeyboardAsync(SelectedConversations(), selection: true);
@@ -485,10 +662,10 @@ public sealed partial class ConversationListView : UserControl
         return true;
     }
 
-    /// <summary>Opens the card as a click does, and gives it the focus.</summary>
+    /// <summary>Opens the card as a click does, and gives it the focus (its first card).</summary>
     private void OpenAndFocus(Guid id)
     {
-        if (!_cards.TryGetValue(id, out var row)) return;
+        if (FirstCard(id).Row is not { } row) return;
         Open(row.Card);
         FocusCard(id);
     }
@@ -501,7 +678,7 @@ public sealed partial class ConversationListView : UserControl
     /// </summary>
     private void FocusCard(Guid id)
     {
-        if (!_cards.TryGetValue(id, out var row)) return;
+        if (FirstCard(id).Row is not { } row) return;
         var item = row.Item;
         ConversationList.ScrollIntoView(item);
         ConversationList.UpdateLayout();
@@ -603,9 +780,164 @@ public sealed partial class ConversationListView : UserControl
     internal Task<bool> DeleteAsync(IReadOnlyList<Conversation> conversations, DeletePart part, Guid? replacement = null) =>
         Delete is { } delete && conversations.Count > 0 ? delete(conversations, part, replacement) : Task.FromResult(false);
 
+    // Organize (macOS OrganizeMenuItems and OrganizeNameSheet)
+
+    /// <summary>The selection bar's Organize menu: the three organize submenus for the selection.</summary>
+    private void FillSelectionOrganizeMenu()
+    {
+        SelectionOrganizeMenu.Items.Clear();
+        foreach (var item in OrganizeItems(SelectedConversations(), XamlRoot)) SelectionOrganizeMenu.Items.Add(item);
+    }
+
+    /// <summary>
+    /// A card's or the selection bar's organize submenus for <paramref name="conversations"/>, made from the current
+    /// <see cref="AppViewModel.Organize"/> snapshot when the menu opens (macOS OrganizeMenuItems); new items each time, as
+    /// the other dynamic submenus. The ids are taken now, so a selection that changes meanwhile does not matter:
+    /// <list type="bullet">
+    /// <item>"Organize with AI": Title (off when every meeting has a title the user gave), Tags (off when every meeting has
+    /// 5 tags), Folder (off without folders), All. Off without a transcript, and off with "Choose a model in Settings ›
+    /// Organize." as its tooltip and help without an Organize model.</item>
+    /// <item>"Tags": a check per tag, checked when every meeting has it; choosing a checked tag removes it from all, else
+    /// gives it to all (skipping those with 5 tags). An unchecked tag is off when every meeting without it has 5 tags.
+    /// "New Tag…" last, off when every meeting has 5 tags.</item>
+    /// <item>"Move to Folder": the folder paths, "No Folder", "New Folder…".</item>
+    /// </list>
+    /// </summary>
+    internal IReadOnlyList<MenuFlyoutSubItem> OrganizeItems(IReadOnlyList<Conversation> conversations, XamlRoot? root)
+    {
+        var aiItem = new MenuFlyoutSubItem { Text = Loc.T("Organize with AI") };
+        var tagsItem = new MenuFlyoutSubItem { Text = Loc.T("Tags") };
+        var folderItem = new MenuFlyoutSubItem { Text = Loc.T("Move to Folder") };
+        var ids = conversations.Select(c => c.Id).ToList();
+        var organize = _model.Organize;
+        var full = ids.Where(id => organize.Tags.TagIDs(id).Count >= LibraryTags.MaxTagsPerConversation).ToHashSet();
+        var allFull = full.Count == ids.Count;
+        var noProvider = _model.ProvidersModel.OrganizeProvider is null;
+        var order = StringComparer.CurrentCultureIgnoreCase;
+
+        aiItem.Items.Add(OrganizeItem(Loc.T("Title"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Title),
+            !conversations.All(c => c.CustomTitle)));
+        aiItem.Items.Add(OrganizeItem(Loc.T("Tags"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Tags), !allFull));
+        aiItem.Items.Add(OrganizeItem(Loc.T("Folder"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Folder),
+            organize.Folders.Folders.Count > 0));
+        aiItem.Items.Add(OrganizeItem(Loc.T("All"),
+            () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Title | OrganizePart.Tags | OrganizePart.Folder)));
+        aiItem.IsEnabled = !noProvider && conversations.Any(c => c.HasTranscript);
+        // A disabled item shows no tooltip on Windows: the help text tells screen readers why too.
+        var help = noProvider ? Loc.T("Choose a model in Settings › Organize.") : null;
+        ToolTipService.SetToolTip(aiItem, help);
+        AutomationProperties.SetHelpText(aiItem, help ?? "");
+
+        var tags = organize.Tags.Tags.OrderBy(t => t.Name, order).ToList();
+        foreach (var tag in tags)
+        {
+            var all = ids.All(tag.ConversationIDs.Contains);
+            var toggle = new ToggleMenuFlyoutItem
+            {
+                Text = tag.Name,
+                IsChecked = all,
+                // Nothing to add: every meeting without it already has 5 tags.
+                IsEnabled = all || !ids.All(id => tag.ConversationIDs.Contains(id) || full.Contains(id)),
+            };
+            var tagId = tag.Id;
+            toggle.Click += (_, _) => _ = all ? _model.UnassignTagAsync(tagId, ids) : AssignTagAsync(tagId, ids);
+            tagsItem.Items.Add(toggle);
+        }
+        if (tags.Count > 0) tagsItem.Items.Add(new MenuFlyoutSeparator());
+        tagsItem.Items.Add(OrganizeItem(Loc.T("New Tag…"), () => _ = NewTagAsync(ids, root), !allFull));
+
+        var folders = organize.Folders.Folders
+            .Select(f => (f.Id, Path: organize.Folders.Path(f.Id)))
+            .Where(f => f.Path is not null)
+            .OrderBy(f => f.Path, order)
+            .ToList();
+        foreach (var (folderId, path) in folders)
+        {
+            folderItem.Items.Add(OrganizeItem(path!, () => _ = _model.MoveConversationsAsync(ids, folderId)));
+        }
+        if (folders.Count > 0) folderItem.Items.Add(new MenuFlyoutSeparator());
+        folderItem.Items.Add(OrganizeItem(Loc.T("No Folder"), () => _ = _model.MoveConversationsAsync(ids, null)));
+        folderItem.Items.Add(OrganizeItem(Loc.T("New Folder…"), () => _ = NewFolderAsync(ids, root)));
+        return [aiItem, tagsItem, folderItem];
+    }
+
+    private static MenuFlyoutItem OrganizeItem(string text, Action click, bool enabled = true)
+    {
+        var item = new MenuFlyoutItem { Text = text, IsEnabled = enabled };
+        item.Click += (_, _) => click();
+        return item;
+    }
+
+    /// <summary>
+    /// Gives the tag to the meetings; for several, <see cref="AppViewModel.OrganizeNotice"/> says how many were skipped
+    /// at 5 tags (the view model says it for one).
+    /// </summary>
+    private async Task AssignTagAsync(Guid tagId, IReadOnlyList<Guid> ids)
+    {
+        var skipped = await _model.AssignTagAsync(tagId, ids);
+        if (ids.Count > 1 && skipped.Count > 0)
+        {
+            _model.OrganizeNotice = Loc.Format("Meetings with 5 tags skipped: %lld", skipped.Count);
+        }
+    }
+
+    /// <summary>
+    /// "New Tag…" (macOS OrganizeNameSheet, the texts of Settings › Organize): a name and a description; the new tag goes
+    /// to <paramref name="ids"/>, taken when the item was chosen. A name a tag already has keeps the dialog open with the
+    /// reason (<see cref="AppViewModel.CreateTagAsync"/> would give that tag's id).
+    /// </summary>
+    private async Task NewTagAsync(IReadOnlyList<Guid> ids, XamlRoot? root)
+    {
+        if (root is null || ShowDialog is not { } show) return;
+        await TextPromptDialog.ShowAsync(show, root, Loc.T("Add Tag"), name: "", description: "",
+            descriptionCaption: Loc.T("Used by AI to choose this tag."),
+            nameIsValid: n => LibraryTags.NormalizedName(n) is not null,
+            save: async (name, description) =>
+            {
+                if (_model.Organize.Tags.Tag(name) is not null) return Loc.T("A tag with this name already exists.");
+                // Null: not saved (logged).
+                if (await _model.CreateTagAsync(name, description) is { } id) await AssignTagAsync(id, ids);
+                return null;
+            });
+    }
+
+    /// <summary>
+    /// "New Folder…" of a card or the selection bar: a top-level folder <paramref name="ids"/> (taken when the item was
+    /// chosen) move to. A name a top-level folder already has keeps the dialog open with the reason.
+    /// </summary>
+    private async Task NewFolderAsync(IReadOnlyList<Guid> ids, XamlRoot? root)
+    {
+        if (root is null || ShowDialog is not { } show) return;
+        await TextPromptDialog.ShowAsync(show, root, Loc.T("Add Folder"), name: "",
+            nameIsValid: n => LibraryFolders.NormalizedName(n) is not null,
+            save: async (name, _) =>
+            {
+                if (await _model.CreateFolderAsync(name) is not { } id) return Loc.T("A folder with this name already exists here.");
+                await _model.MoveConversationsAsync(ids, id);
+                return null;
+            });
+    }
+
+    /// <summary>
+    /// The organize notice strip under the selection bar (macOS NoticeLine): shown while
+    /// <see cref="AppViewModel.OrganizeNotice"/> is set, which a new notice keeps for another 6 s.
+    /// </summary>
+    private void UpdateNotice()
+    {
+        var notice = _model.OrganizeNotice;
+        NoticeBar.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
+        _noticeTimer.Stop();
+        if (notice is null) return;
+        RecordingCard.SetText(NoticeText, notice);
+        _noticeTimer.Start();
+    }
+
     // Drop
 
-    /// <summary>Files dragged over the list: copied (imported), with the drop highlight; anything else is refused.</summary>
+    /// <summary>
+    /// Files dragged over the list: copied (imported), with the drop highlight; anything else is refused, dragged cards
+    /// too (no highlight): a folder row or "No Folder" takes those first (<see cref="FoldersListView.AcceptDrops"/>).
+    /// </summary>
     private void OnDragOver(object sender, DragEventArgs e)
     {
         var files = e.DataView.Contains(StandardDataFormats.StorageItems);

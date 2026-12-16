@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using VirtualKey = Windows.System.VirtualKey;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace EchoDiar.App.Views;
 
@@ -44,6 +45,18 @@ public sealed partial class ConversationCard : UserControl
     /// <summary>The size's tint as last set (null: no size), so Update re-tints only when it changes.</summary>
     private SizeLevel.Level? _sizeLevel;
 
+    /// <summary>The tags the badge row was last built for (ids, names, colors), so Update rebuilds it only when they change.</summary>
+    private string _shownTags = "";
+
+    /// <summary>A badge's widest, so three long names (up to 32 characters) still fit with "+N" in the 360 px sidebar.</summary>
+    private const double TagBadgeMaxWidth = 72;
+
+    /// <summary>The organize submenus of the menu's last opening, replaced at the next (new items each time, as other dynamic submenus).</summary>
+    private IReadOnlyList<MenuFlyoutSubItem> _organizeItems = [];
+
+    /// <summary>How many tags the badge row shows before "+N" (macOS tagLine).</summary>
+    private const int ShownTagCount = 3;
+
     internal ConversationCard(AppViewModel model, ConversationListView list, Conversation conversation)
     {
         _model = model;
@@ -66,6 +79,7 @@ public sealed partial class ConversationCard : UserControl
             StopTranscriptionItem.Visibility = Shown(_model.CanStopTranscription(Conversation.Id));
             UpdateExportItems();
             UpdateDeleteItems();
+            UpdateOrganizeItems();
         };
         StopTranscriptionItem.Click += (_, _) => _model.StopTranscription(Conversation.Id);
         CardMenu.Closed += (_, _) =>
@@ -93,6 +107,9 @@ public sealed partial class ConversationCard : UserControl
         Loaded += (_, _) => ApplySizeTint();
 
         Tapped += OnTapped;
+        // Dragged onto a folder row or "No Folder" (FoldersListView.AcceptDrops); a click without movement stays a click.
+        CanDrag = true;
+        DragStarting += OnDragStarting;
         TitleText.DoubleTapped += OnTitleDoubleTapped;
         TitleBox.KeyDown += OnTitleBoxKeyDown;
         // Clicking elsewhere cancels, like Esc; only Enter saves.
@@ -103,6 +120,12 @@ public sealed partial class ConversationCard : UserControl
 
     /// <summary>The conversation as last listed. Internal: the XAML type info would try to create a public property's type.</summary>
     internal Conversation Conversation { get; private set; }
+
+    /// <summary>
+    /// The card's context menu, also its list item's (<see cref="ConversationListView"/>): Shift+F10 and the menu key come
+    /// from the focused item, above the card, and must open this menu, not the list's own.
+    /// </summary>
+    internal MenuFlyout Menu => CardMenu;
 
     /// <summary>Shows <paramref name="conversation"/>; selected adds the accent fill and edge.</summary>
     internal void Update(Conversation conversation, bool selected)
@@ -115,6 +138,7 @@ public sealed partial class ConversationCard : UserControl
         RecordingCard.SetText(TitleText, conversation.Title);
         SetTip(TitleText, conversation.Title, ref _titleTip);
         UpdateDetails(conversation);
+        UpdateTags(conversation);
         UpdateStatus(conversation);
         UpdateBadge(conversation);
         // An empty row would only add space.
@@ -173,6 +197,34 @@ public sealed partial class ConversationCard : UserControl
             }
         }
         NoAudioIcon.Visibility = Shown(removed);
+    }
+
+    /// <summary>
+    /// macOS tagLine: up to <see cref="ShownTagCount"/> of the meeting's tags by name (<see cref="TagColors.Badge"/>),
+    /// then "+N" for the rest (verbatim, as macOS); collapsed without tags. Read from the current
+    /// <see cref="AppViewModel.Organize"/> snapshot, whose changes list the rows again.
+    /// </summary>
+    private void UpdateTags(Conversation c)
+    {
+        var tags = _model.Organize.Tags.Tags
+            .Where(t => t.ConversationIDs.Contains(c.Id))
+            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        var key = string.Join("\n", tags.Select(t => $"{t.Id}\t{t.Name}\t{t.Color}"));
+        if (key == _shownTags) return;
+        _shownTags = key;
+        TagBadges.Children.Clear();
+        foreach (var tag in tags.Take(ShownTagCount))
+        {
+            var badge = TagColors.Badge(tag);
+            badge.MaxWidth = TagBadgeMaxWidth;
+            ToolTipService.SetToolTip(badge, tag.Name);
+            TagBadges.Children.Add(badge);
+        }
+        var more = tags.Count - ShownTagCount;
+        MoreTagsText.Text = more > 0 ? $"+{more}" : "";
+        MoreTagsText.Visibility = Shown(more > 0);
+        TagRow.Visibility = Shown(tags.Count > 0);
     }
 
     /// <summary>
@@ -339,6 +391,18 @@ public sealed partial class ConversationCard : UserControl
         }
     }
 
+    /// <summary>
+    /// macOS OrganizeMenuItems for this card's meeting, after Rename: "Organize with AI", "Tags" and "Move to Folder"
+    /// (<see cref="ConversationListView.OrganizeItems"/>), made again from the current snapshot at each opening.
+    /// </summary>
+    private void UpdateOrganizeItems()
+    {
+        foreach (var old in _organizeItems) CardMenu.Items.Remove(old);
+        _organizeItems = _list.OrganizeItems([Conversation], XamlRoot);
+        var index = CardMenu.Items.IndexOf(RenameItem) + 1;
+        foreach (var item in _organizeItems) CardMenu.Items.Insert(index++, item);
+    }
+
     /// <summary>macOS: the PDF and the subtitles are made of the transcript, so they need one.</summary>
     private void UpdateExportItems()
     {
@@ -393,6 +457,23 @@ public sealed partial class ConversationCard : UserControl
             return;
         }
         Open();
+    }
+
+    /// <summary>
+    /// macOS <c>.draggable(ConversationIDs)</c>: the drag carries the selection when this card is in it, else this card
+    /// (<see cref="ConversationListView.DragIds"/>, read now), as <see cref="FoldersListView.ConversationIdsFormat"/>, to
+    /// move. Not while the title is edited: a drag in its field selects text.
+    /// </summary>
+    private void OnDragStarting(UIElement sender, DragStartingEventArgs e)
+    {
+        if (_editing)
+        {
+            e.Cancel = true;
+            return;
+        }
+        e.Data.SetData(FoldersListView.ConversationIdsFormat, FoldersListView.JoinIds(_list.DragIds(Conversation.Id)));
+        e.Data.RequestedOperation = DataPackageOperation.Move;
+        e.AllowedOperations = DataPackageOperation.Move;
     }
 
     private void OnTitleDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)

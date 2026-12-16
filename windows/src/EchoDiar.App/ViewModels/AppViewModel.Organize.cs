@@ -9,6 +9,50 @@ using EchoDiar.Transcribe;
 
 namespace EchoDiar.App.ViewModels;
 
+/// <summary>What a Folders-tab row shows (macOS <c>FolderTree.Item</c>).</summary>
+public enum LibraryFolderRowKind
+{
+    /// <summary>A folder: chevron, name and count; expanded, its subfolders then its own meetings follow.</summary>
+    Folder,
+
+    /// <summary>A smart folder: its filter's matching meetings follow when expanded.</summary>
+    SmartFolder,
+
+    /// <summary>A meeting in the expanded folder or smart folder <see cref="LibraryFolderRow.PlaceId"/>.</summary>
+    Card,
+}
+
+/// <summary>
+/// One row of the Folders tab (macOS <c>FolderTree.Item</c>). <see cref="Id"/> is the folder's or smart folder's id, or
+/// the card's conversation id; <see cref="PlaceId"/> is the folder or smart folder the row belongs to (its own id for a
+/// folder or smart folder row). <see cref="Depth"/>: 1 at the top level; a card has its folder's depth (1 in a smart
+/// folder). <see cref="Name"/>, <see cref="Count"/> (the matching meetings, subfolders included) and
+/// <see cref="Expanded"/> are a folder's or smart folder's; <see cref="Conversation"/> is a card's.
+/// </summary>
+public sealed record LibraryFolderRow(
+    LibraryFolderRowKind Kind, Guid Id, Guid PlaceId, int Depth, string Name = "", int Count = 0, bool Expanded = false,
+    Conversation? Conversation = null)
+{
+    /// <summary>Unique among the rows: a meeting listed in several places has one card per place.</summary>
+    public string Key => Kind == LibraryFolderRowKind.Card ? $"{PlaceId}/{Id}" : Id.ToString();
+}
+
+/// <summary>
+/// The Folders tab's rows above the unfiled meetings (macOS <c>FolderTree</c>), from the library's folders and the
+/// listed meetings matching the search and filter, newest first: the folder tree (siblings by name; a folder whose
+/// parent is unknown at the top level) with each expanded folder's subfolders, then its own meetings, then the smart
+/// folders (by name) with each expanded one's matching meetings. While a search or filter is active, the rows without a
+/// matching meeting are left out. <see cref="ShowsEmptyBox"/>: no folder and no smart folder at all, and nothing searched
+/// or filtered (the "No folders yet." box). <see cref="Hidden"/>: searched or filtered and no row has a match (the section
+/// is left out). <see cref="Matches"/>: the listed meetings matching the search and filter, filed or not.
+/// </summary>
+public sealed record LibraryFolderTree(IReadOnlyList<LibraryFolderRow> Rows, bool ShowsEmptyBox, bool Hidden, int Matches)
+{
+    /// <summary>The expanded rows' meetings in row order (a meeting once per place).</summary>
+    public IEnumerable<Conversation> Cards =>
+        Rows.Where(r => r.Kind == LibraryFolderRowKind.Card).Select(r => r.Conversation!);
+}
+
 /// <summary>
 /// Tags, folders and smart folders (macOS AppModel+Organize.swift): <see cref="OrganizeStore"/> writes them,
 /// <see cref="Organize"/> follows what it raises. Every action changes the store only; the UI updates from the raised
@@ -18,6 +62,10 @@ public sealed partial class AppViewModel
 {
     private Organize _organize = new();
     private string? _organizeNotice;
+    private readonly HashSet<Guid> _expandedFolders = [];
+
+    /// <summary>Folder and smart folder names, as Settings › Organize sorts them (macOS <c>localizedStandardCompare</c>).</summary>
+    private static readonly StringComparer FolderNameOrder = StringComparer.CurrentCultureIgnoreCase;
 
     /// <summary>A <see cref="OrganizeStore.Changed"/> snapshot was applied: the launch read, older, no longer is.</summary>
     private bool _organizeChanged;
@@ -25,11 +73,95 @@ public sealed partial class AppViewModel
     /// <summary>The one writer of <c>tags.json</c> and <c>folders.json</c> in the library root.</summary>
     internal OrganizeStore OrganizeStore { get; }
 
-    /// <summary>The library's tags, folders and smart folders, as last raised by <see cref="OrganizeStore"/>.</summary>
+    /// <summary>
+    /// The library's tags, folders and smart folders, as last raised by <see cref="OrganizeStore"/>. A change also cuts
+    /// the library's pages again (<see cref="LibraryPage"/>): the filter, the search's labels and the Folders tab read it.
+    /// </summary>
     public Organize Organize
     {
         get => _organize;
-        private set => SetProperty(ref _organize, value);
+        private set
+        {
+            if (SetProperty(ref _organize, value)) RecutLibraryPages();
+        }
+    }
+
+    /// <summary>The Folders tab's expanded folders and smart folders, for this session (macOS <c>expandedFolders</c>).</summary>
+    public IReadOnlySet<Guid> ExpandedFolders => _expandedFolders;
+
+    /// <summary>
+    /// A click on a folder or smart folder row: expands or collapses it at once. Raises <see cref="ExpandedFolders"/>,
+    /// then <see cref="LibraryPage"/> on the same page, as the Folders tab's rows change.
+    /// </summary>
+    public void ToggleFolder(Guid id)
+    {
+        if (!_expandedFolders.Remove(id)) _expandedFolders.Add(id);
+        OnPropertyChanged(nameof(ExpandedFolders));
+        OnPropertyChanged(nameof(LibraryPage));
+    }
+
+    /// <summary>
+    /// The Folders tab's rows from <paramref name="list"/>, the listed meetings matching the search and filter, newest
+    /// first (macOS <c>FolderTree.init</c>); <paramref name="filtering"/>: a search or filter is active.
+    /// </summary>
+    private LibraryFolderTree FolderTree(IReadOnlyList<Conversation> list, bool filtering)
+    {
+        var organize = Organize;
+        var folders = organize.Folders;
+        var listIds = list.Select(c => c.Id).ToHashSet();
+        // A meeting in several folders (a hand-edited file) is listed in the first one.
+        var ownFolder = new Dictionary<Guid, Guid>();
+        foreach (var folder in folders.Folders)
+        {
+            foreach (var id in folder.ConversationIDs) ownFolder.TryAdd(id, folder.Id);
+        }
+        var own = new Dictionary<Guid, List<Conversation>>();
+        foreach (var conversation in list)
+        {
+            if (!ownFolder.TryGetValue(conversation.Id, out var folderId)) continue;
+            if (!own.TryGetValue(folderId, out var cards)) own[folderId] = cards = [];
+            cards.Add(conversation);
+        }
+        // A folder whose parent is unknown (a hand-edited file) is listed at the top level, as in Settings.
+        var ids = folders.Folders.Select(f => f.Id).ToHashSet();
+        var children = folders.Folders.ToLookup(f => f.ParentID is { } parent && ids.Contains(parent) ? parent : (Guid?)null);
+        var rows = new List<LibraryFolderRow>();
+        var seen = new HashSet<Guid>();
+        void Visit(Guid? parentId, int depth)
+        {
+            foreach (var folder in children[parentId].OrderBy(f => f.Name, FolderNameOrder))
+            {
+                if (!seen.Add(folder.Id)) continue;
+                var count = folders.ConversationIDs(folder.Id, listIds).Count;
+                if (filtering && count == 0) continue;
+                var expanded = _expandedFolders.Contains(folder.Id);
+                rows.Add(new LibraryFolderRow(
+                    LibraryFolderRowKind.Folder, folder.Id, folder.Id, depth, folder.Name, count, expanded));
+                if (!expanded) continue;
+                Visit(folder.Id, depth + 1);
+                if (!own.TryGetValue(folder.Id, out var cards)) continue;
+                foreach (var card in cards)
+                {
+                    rows.Add(new LibraryFolderRow(LibraryFolderRowKind.Card, card.Id, folder.Id, depth, Conversation: card));
+                }
+            }
+        }
+        Visit(null, 1);
+        foreach (var smart in folders.SmartFolders.OrderBy(s => s.Name, FolderNameOrder))
+        {
+            var matches = list.Where(c => smart.Filter.Matches(c, organize)).ToList();
+            if (filtering && matches.Count == 0) continue;
+            var expanded = _expandedFolders.Contains(smart.Id);
+            rows.Add(new LibraryFolderRow(
+                LibraryFolderRowKind.SmartFolder, smart.Id, smart.Id, 1, smart.Name, matches.Count, expanded));
+            if (!expanded) continue;
+            foreach (var card in matches)
+            {
+                rows.Add(new LibraryFolderRow(LibraryFolderRowKind.Card, card.Id, smart.Id, 1, Conversation: card));
+            }
+        }
+        var empty = folders.Folders.Count == 0 && folders.SmartFolders.Count == 0;
+        return new LibraryFolderTree(rows, !filtering && empty, filtering && rows.Count == 0, list.Count);
     }
 
     /// <summary>A refused organize action to tell the user about (e.g. the 5-tag cap); null = nothing to say.</summary>

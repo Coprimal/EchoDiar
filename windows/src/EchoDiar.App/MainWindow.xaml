@@ -51,9 +51,10 @@
                     <!--
                         The library sidebar as one card (macOS libraryWell): its header, a line, then the cards or the
                         library chat (ListHost). The header (macOS sidebarHeader), at the AI panel header's height: the
-                        Conversations | Global Chat tabs in a track (GlobalChatOpen) and the search button; expanded (the
-                        button, Ctrl+F), the search box across the width and its close button in their place, at the
-                        tabs' height so the line and the cards under it do not move.
+                        icon-only Conversations | Folders | Global Chat tabs in a track (SidebarTab), the filter button
+                        (on the list tabs) and the search button; expanded (the button, Ctrl+F), the search box across
+                        the width, the filter button and the close button in their place, at the tabs' height so the
+                        line and the cards under it do not move.
                     -->
                     <Border
                         x:Name="SidebarPane"
@@ -76,6 +77,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <!-- A track of its own: the sidebar is a card too, so the tabs would blend into it. -->
                                         <Border
@@ -88,24 +90,57 @@
                                             <SelectorBar x:Name="SidebarTabsBar" Padding="0">
                                                 <SelectorBar.Resources>
                                                     <!--
-                                                        Compact tabs (macOS: 28 → 24 pt items): 3 px above the name and
-                                                        1 px under it, then the 3 px selection pill, instead of 10 and
-                                                        7. A tab is then 26 px (a 19 px name), the track 32 px with its
-                                                        padding and border, Fluent's control height; the name stays
-                                                        centred.
+                                                        Compact icon-only tabs (macOS: 28 → 24 pt items, an SF Symbol
+                                                        each): 3 px above the icon and 1 px under it, then the selection
+                                                        pill, instead of 10 and 7. The icon is drawn at 16 px, not scaled
+                                                        to 80 %, with no spacing after it (there is no name), so it stays
+                                                        centred. The header's buttons set the row's height.
                                                     -->
+                                                    <x:Double x:Key="SelectorBarItemSpacing">0</x:Double>
+                                                    <x:Double x:Key="SelectorBarItemIconScale">1</x:Double>
                                                     <Style TargetType="SelectorBarItem">
                                                         <Setter Property="Padding" Value="12,3,12,1" />
                                                     </Style>
                                                 </SelectorBar.Resources>
-                                                <SelectorBarItem x:Name="ConversationsTab" Text="{local:T Text='Conversations'}" />
-                                                <SelectorBarItem x:Name="ChatTab" Text="{local:T Text='Global Chat'}" />
+                                                <SelectorBarItem
+                                                    x:Name="ConversationsTab"
+                                                    AutomationProperties.Name="{local:T Text='Conversations'}"
+                                                    ToolTipService.ToolTip="{local:T Text='Conversations'}">
+                                                    <SelectorBarItem.Icon>
+                                                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE8FD;" />
+                                                    </SelectorBarItem.Icon>
+                                                </SelectorBarItem>
+                                                <SelectorBarItem
+                                                    x:Name="FoldersTab"
+                                                    AutomationProperties.Name="{local:T Text='Folders'}"
+                                                    ToolTipService.ToolTip="{local:T Text='Folders'}">
+                                                    <SelectorBarItem.Icon>
+                                                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE8B7;" />
+                                                    </SelectorBarItem.Icon>
+                                                </SelectorBarItem>
+                                                <SelectorBarItem
+                                                    x:Name="ChatTab"
+                                                    AutomationProperties.Name="{local:T Text='Global Chat'}"
+                                                    ToolTipService.ToolTip="{local:T Text='Global Chat'}">
+                                                    <SelectorBarItem.Icon>
+                                                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE8F2;" />
+                                                    </SelectorBarItem.Icon>
+                                                </SelectorBarItem>
                                             </SelectorBar>
                                         </Border>
+                                        <!-- On the list tabs: the filter flyout (LibraryFilterFlyout); accent-filled while a filter is set. -->
+                                        <Button
+                                            x:Name="FilterButton"
+                                            Grid.Column="2"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="{local:T Text='Filter conversations'}"
+                                            ToolTipService.ToolTip="{local:T Text='Filter conversations'}">
+                                            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE71C;" />
+                                        </Button>
                                         <!-- From the Chat tab it shows Conversations first: the search filters the cards. -->
                                         <Button
                                             x:Name="SearchButton"
-                                            Grid.Column="2"
+                                            Grid.Column="3"
                                             VerticalAlignment="Center"
                                             AutomationProperties.Name="{local:T Text='Search conversations'}"
                                             ToolTipService.ToolTip="{local:T Text='Search conversations'}">
@@ -122,15 +157,25 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <AutoSuggestBox
                                             x:Name="SearchBox"
                                             AutomationProperties.Name="{local:T Text='Search conversations'}"
                                             PlaceholderText="{local:T Text='Search conversations'}"
                                             QueryIcon="Find" />
+                                        <!-- The filter changes during a search too (macOS: the filter button before Close). -->
+                                        <Button
+                                            x:Name="SearchFilterButton"
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="{local:T Text='Filter conversations'}"
+                                            ToolTipService.ToolTip="{local:T Text='Filter conversations'}">
+                                            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="14" Glyph="&#xE71C;" />
+                                        </Button>
                                         <Button
                                             x:Name="CloseSearchButton"
-                                            Grid.Column="1"
+                                            Grid.Column="2"
                                             VerticalAlignment="Center"
                                             AutomationProperties.Name="{local:T Text='Close search'}"
                                             ToolTipService.ToolTip="{local:T Text='Close search'}">

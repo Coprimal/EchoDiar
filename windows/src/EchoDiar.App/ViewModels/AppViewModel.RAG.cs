@@ -29,6 +29,9 @@ public sealed record RAGStatus(
 public sealed record PendingEmbeddingConsent(
     string ProviderName, string Destination, string Host, int Conversations, string? PickProviderId = null, string PickModel = "");
 
+/// <summary>The library sidebar's tabs (macOS <c>AppModel.SidebarTab</c>): the cards, the folders over the cards, or the library chat.</summary>
+public enum SidebarTab { Conversations, Folders, Chat }
+
 /// <summary>
 /// The library index and the chat across the library (macOS LibraryChatModel.swift): the index follows the library (a
 /// new transcript or summary, a deleted conversation, the settings), one pass at a time, waiting while a recording,
@@ -49,7 +52,7 @@ public sealed partial class AppViewModel
     private const int LibrarySearchLimit = 40;
 
     private RAGStatus _ragStatus = new();
-    private bool _globalChatOpen;
+    private SidebarTab _sidebarTab;
     private (Guid Id, double Seconds)? _pendingTranscriptTime;
     private PendingEmbeddingConsent? _pendingEmbeddingConsent;
 
@@ -75,18 +78,48 @@ public sealed partial class AppViewModel
     }
 
     /// <summary>
-    /// The library sidebar's Chat tab is selected (false: its Conversations tab) (macOS <c>globalChatOpen</c>): the
-    /// library chat in place of the cards, beside whatever the detail shows. It lives in the sidebar column: opening it
-    /// shows the sidebar (written directly, so this and <see cref="SetSidebarHidden"/> never call each other back). A
-    /// tab, not a page: Back and Esc leave it alone.
+    /// The library sidebar's selected tab (macOS <c>sidebarTab</c>). A tab, not a page: Back and Esc leave it alone.
+    /// Chat lives in the sidebar column: selecting it shows the sidebar (written directly, so this and
+    /// <see cref="SetSidebarHidden"/> never call each other back). Going between the two list tabs pages the other list:
+    /// the open conversation's page there, else the first (raised as <see cref="LibraryPage"/>); through Chat the page
+    /// stays. Raises <see cref="SidebarTab"/>, then <see cref="GlobalChatOpen"/>.
+    /// </summary>
+    public SidebarTab SidebarTab
+    {
+        get => _sidebarTab;
+        set
+        {
+            var old = _sidebarTab;
+            if (old == value)
+            {
+                if (value == SidebarTab.Chat) SidebarHidden = false;
+                return;
+            }
+            _sidebarTab = value;
+            // The new list's page before anything is raised, so the list never shows the new tab on the old page.
+            var repaged = old != SidebarTab.Chat && value != SidebarTab.Chat;
+            if (repaged) _libraryPage = OpenConversationPage() ?? 0;
+            OnPropertyChanged(nameof(SidebarTab));
+            OnPropertyChanged(nameof(GlobalChatOpen));
+            if (value == SidebarTab.Chat) SidebarHidden = false;
+            // The pages are cut from another list: raised even on the same page.
+            if (repaged) OnPropertyChanged(nameof(LibraryPage));
+        }
+    }
+
+    /// <summary>
+    /// The library sidebar's Chat tab is selected (macOS <c>globalChatOpen</c>), computed from <see cref="SidebarTab"/>:
+    /// the library chat in place of the cards, beside whatever the detail shows. Opening it selects Chat and shows the
+    /// sidebar; closing it goes back to the Conversations tab, and leaves the Folders tab alone, which shows the cards
+    /// too.
     /// </summary>
     public bool GlobalChatOpen
     {
-        get => _globalChatOpen;
+        get => SidebarTab == SidebarTab.Chat;
         set
         {
-            SetProperty(ref _globalChatOpen, value);
-            if (value) SidebarHidden = false;
+            if (value) SidebarTab = SidebarTab.Chat;
+            else if (SidebarTab == SidebarTab.Chat) SidebarTab = SidebarTab.Conversations;
         }
     }
 
