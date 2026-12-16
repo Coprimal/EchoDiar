@@ -1307,13 +1307,17 @@ public sealed partial class AIPanelView : UserControl
         WindowsAIHint.Text = windowsAI ?? "";
         WindowsAIHint.Visibility = Shown(current is null && windowsAI is not null);
 
-        // This conversation's job of the other tab; other conversations' jobs run beside this one's.
+        // This conversation's job of the other tab, or its organize run (on both tabs); other conversations' jobs run
+        // beside this one's.
         if (_panel.BusyElsewhere(_tab) is { } job)
         {
             var conversationTitle = _panel.Conversation?.Title ?? "";
-            BusyText.Text = job.Kind == AIJobKind.Summary
-                ? Loc.Format("Summarizing %@…", conversationTitle)
-                : Loc.Format("Answering about %@…", conversationTitle);
+            BusyText.Text = job.Kind switch
+            {
+                AIJobKind.Summary => Loc.Format("Summarizing %@…", conversationTitle),
+                AIJobKind.Organize => Loc.Format("Organizing %@…", conversationTitle),
+                _ => Loc.Format("Answering about %@…", conversationTitle),
+            };
             ToolTipService.SetToolTip(BusyText, BusyText.Text);
             BusyRow.Visibility = Visibility.Visible;
             BusyRing.IsActive = true;

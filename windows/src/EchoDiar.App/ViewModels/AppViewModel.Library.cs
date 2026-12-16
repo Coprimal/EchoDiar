@@ -714,6 +714,9 @@ public sealed partial class AppViewModel
             // Read when it runs: the setting may have changed while the scan ran.
             if (_closing || !Settings.AutoDeleteEnabled) return;
             var done = await _services.Library.ApplyRetentionAsync(Settings, IsBusyBeforeDeletionAsync);
+            // Before the closing check: the folders are gone, so their ids must not stay in the tags and folders.
+            await OrganizeConversationsDeletedAsync(
+                done.Where(d => d.Mode == RetentionMode.WholeConversation).Select(d => d.ConversationId).ToList());
             if (_closing) return;
             if (done.Any(d => d.Mode == RetentionMode.WholeConversation && d.ConversationId == Route.ConversationId)) Route = Route.List;
         }
@@ -802,6 +805,8 @@ public sealed partial class AppViewModel
                 // Its transcript stays in the warm chat model's state until that model is unloaded.
                 _ = _services.AI.ReleaseWarmModelAsync(id);
                 await _services.Library.DeleteTranscriptsAndAIAsync(id);
+                // The store deletes the whole conversation when no audio or video file is left on disk.
+                if (!_services.Library.Conversations.Any(c => c.Id == id)) await OrganizeConversationsDeletedAsync([id]);
             }
             catch (Exception e)
             {

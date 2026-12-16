@@ -49,6 +49,7 @@ public static class SettingsSearch
     public const string Transcription = "transcription";
     public const string Providers = "providers";
     public const string AISettings = "aiSettings";
+    public const string Organize = "organize";
     public const string Storage = "storage";
     public const string Shortcuts = "shortcuts";
     public const string ExternalAccess = "externalAccess";
@@ -58,9 +59,10 @@ public static class SettingsSearch
 
     /// <summary>
     /// Every section, in sidebar order (macOS: General, Recording, Calendar, Transcription, AI Providers, AI Settings,
-    /// Storage, Shortcuts, External access, Diagnostics, About, Acknowledgements). AI Settings' glyph is the app's stand-in
-    /// for macOS "sparkles" (the conversation card's Summarizing badge); External access's is Puzzle for macOS
-    /// "puzzlepiece.extension"; Diagnostics' is Diagnostic for macOS "stethoscope".
+    /// Organize, Storage, Shortcuts, External access, Diagnostics, About, Acknowledgements). AI Settings' glyph is the
+    /// app's stand-in for macOS "sparkles" (the conversation card's Summarizing badge); Organize's is Folder for macOS
+    /// "folder.badge.gearshape"; External access's is Puzzle for macOS "puzzlepiece.extension"; Diagnostics' is
+    /// Diagnostic for macOS "stethoscope".
     /// </summary>
     public static IReadOnlyList<SettingsSection> Sections { get; } =
     [
@@ -78,6 +80,9 @@ public static class SettingsSearch
         new(
             AISettings, "AI Settings", "\uE945", AISettingsPage.SubTabs, AISettingsPage.SearchEntries,
             (model, showDialog) => new AISettingsPage(model) { ShowDialog = showDialog }),
+        new(
+            Organize, "Organize", "\uE8B7", OrganizeSettingsPage.SubTabs, OrganizeSettingsPage.SearchEntries,
+            (model, showDialog) => new OrganizeSettingsPage(model) { ShowDialog = showDialog }),
         new(Storage, "Storage", "\uEDA2", StorageSettingsPage.SubTabs, StorageSettingsPage.SearchEntries, (model, _) => new StorageSettingsPage(model)),
         new(Shortcuts, "Shortcuts", "\uE765", [], ShortcutsSettingsPage.SearchEntries, (model, _) => new ShortcutsSettingsPage(model)),
         new(

@@ -71,6 +71,19 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     [JsonPropertyName("chatAIProviderID")] public string? ChatAIProviderID { get; set; }
     /// <summary>Model for <see cref="ChatAIProviderID"/>; null = that config's default model.</summary>
     [JsonPropertyName("chatAIModel")] public string? ChatAIModel { get; set; }
+    /// <summary>Provider config id or in-app model id for organizing meetings (titles, tags, folders after
+    /// transcription); null = none picked (organizing never runs).</summary>
+    [JsonPropertyName("organizeAIProviderID")] public string? OrganizeAIProviderID { get; set; }
+    /// <summary>Model for <see cref="OrganizeAIProviderID"/>; null = that config's default model.</summary>
+    [JsonPropertyName("organizeAIModel")] public string? OrganizeAIModel { get; set; }
+    /// <summary>After transcription, the Organize model names the meeting.</summary>
+    [JsonPropertyName("organizeNamesMeetings")] public bool OrganizeNamesMeetings { get; set; }
+    /// <summary>An AI title starts with the meeting's date.</summary>
+    [JsonPropertyName("organizeTitleDate")] public bool OrganizeTitleDate { get; set; }
+    /// <summary>After transcription, the Organize model tags the meeting.</summary>
+    [JsonPropertyName("organizeTagsMeetings")] public bool OrganizeTagsMeetings { get; set; }
+    /// <summary>After transcription, the Organize model files the meeting in a folder.</summary>
+    [JsonPropertyName("organizeFilesMeetings")] public bool OrganizeFilesMeetings { get; set; }
     /// <summary>Catch-up provider while recording: a provider config id outside the app (never an in-app model); empty =
     /// automatic (the AI tab provider when it is not in-app, else the first configured one).</summary>
     [JsonPropertyName("catchUpProviderID")] public string CatchUpProviderID { get; set; } = "";

@@ -242,7 +242,7 @@ public sealed partial class ConversationCard : UserControl
     /// macOS CardActivity, most important first: a transcription (queued, running or in the Stop sequence), then the AI
     /// job. Read from <see cref="AppViewModel.AIJobs"/> only, never the streamed text, so answers do not redraw the cards.
     /// </summary>
-    private enum Activity { Transcribing, Summarizing, Answering, Queued }
+    private enum Activity { Transcribing, Summarizing, Answering, Organizing, Queued }
 
     /// <summary>The activity on the icon's corner, its text as tooltip and name; hidden without one.</summary>
     private void UpdateBadge(Conversation c)
@@ -260,6 +260,7 @@ public sealed partial class ConversationCard : UserControl
             Activity.Transcribing => "\uE720",
             Activity.Summarizing => "\uE945",
             Activity.Answering => "\uE8BD",
+            Activity.Organizing => "\uE8B7",
             _ => "\uE823",
         };
         var text = ActivityText(shown);
@@ -277,7 +278,7 @@ public sealed partial class ConversationCard : UserControl
         !_model.TranscriptionProgress.ContainsKey(c.Id) && _model.IsTranscribing(c.Id) && _model.Settings.AutoTranscribe
         && c.Status is not (ConversationStatus.Compressing or ConversationStatus.Failed) && !c.HasTranscript;
 
-    /// <summary>The conversation's summary or question job: "Queued" behind another in-app job first; null without one.</summary>
+    /// <summary>The conversation's summary, question or organize job: "Queued" behind another in-app job first; null without one.</summary>
     private Activity? AIJobActivity(Guid id)
     {
         if (_model.AIJobs.EntryFor(id) is not { } entry) return null;
@@ -286,6 +287,7 @@ public sealed partial class ConversationCard : UserControl
         {
             AIJobTable.Kind.Summary => Activity.Summarizing,
             AIJobTable.Kind.Question => Activity.Answering,
+            AIJobTable.Kind.Title => Activity.Organizing,
             _ => null,
         };
     }
@@ -295,6 +297,7 @@ public sealed partial class ConversationCard : UserControl
         Activity.Transcribing => Loc.T("Transcribing…"),
         Activity.Summarizing => Loc.T("Summarizing…"),
         Activity.Answering => Loc.T("Answering…"),
+        Activity.Organizing => Loc.T("Organizing…"),
         _ => Loc.T("Queued"),
     };
 
