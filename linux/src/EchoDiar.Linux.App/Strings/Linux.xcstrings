@@ -865,6 +865,42 @@
         }
       }
     },
+    "EchoDiar %@ is available. Install it with Software Updater, or run: sudo apt update && sudo apt upgrade" : {
+      "comment" : "Linux only: Services/Updater.cs, the .deb banner when the apt source is installed and enabled, with a Download button. \"Software Updater\" is Ubuntu's update-manager name; keep the apt command untranslated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ está disponible. Instálalo con Actualizaciones de software o ejecuta: sudo apt update && sudo apt upgrade"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ est disponible. Installez-le avec Mises à jour des logiciels, ou exécutez : sudo apt update && sudo apt upgrade"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã có EchoDiar %@. Hãy cài đặt bằng Bản cập nhật phần mềm, hoặc chạy: sudo apt update && sudo apt upgrade"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ 已可用。请使用“软件更新”安装，或运行：sudo apt update && sudo apt upgrade"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EchoDiar %@ 已可用。請使用「軟體更新」安裝，或執行：sudo apt update && sudo apt upgrade"
+          }
+        }
+      }
+    },
     "EchoDiar's AppImage file was moved or deleted. Open EchoDiar again from where it is now." : {
       "comment" : "Linux only: Shims/UpdaterShim.cs, the reason when Update finds no AppImage file to restart from.",
       "extractionState" : "manual",

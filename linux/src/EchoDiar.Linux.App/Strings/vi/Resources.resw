@@ -1466,6 +1466,10 @@
     <value>Đã có EchoDiar {0}. Hãy tải về gói .deb mới rồi cài đặt.</value>
     <comment>EchoDiar %@ is available. Download the new .deb package and install it.</comment>
   </data>
+  <data name="EchoDiarIsAvailableInstallItWithSoftwareUpdaterOrRunSudoAptU" xml:space="preserve">
+    <value>Đã có EchoDiar {0}. Hãy cài đặt bằng Bản cập nhật phần mềm, hoặc chạy: sudo apt update &amp;&amp; sudo apt upgrade</value>
+    <comment>EchoDiar %@ is available. Install it with Software Updater, or run: sudo apt update &amp;&amp; sudo apt upgrade</comment>
+  </data>
   <data name="EchoDiarIsCurrentlyTheNewestVersionAvailable" xml:space="preserve">
     <value>EchoDiar {0} hiện là phiên bản mới nhất.</value>
     <comment>EchoDiar %@ is currently the newest version available.</comment>

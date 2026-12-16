@@ -1466,6 +1466,10 @@
     <value>EchoDiar {0} 已可用。请下载新的 .deb 软件包并安装。</value>
     <comment>EchoDiar %@ is available. Download the new .deb package and install it.</comment>
   </data>
+  <data name="EchoDiarIsAvailableInstallItWithSoftwareUpdaterOrRunSudoAptU" xml:space="preserve">
+    <value>EchoDiar {0} 已可用。请使用“软件更新”安装，或运行：sudo apt update &amp;&amp; sudo apt upgrade</value>
+    <comment>EchoDiar %@ is available. Install it with Software Updater, or run: sudo apt update &amp;&amp; sudo apt upgrade</comment>
+  </data>
   <data name="EchoDiarIsCurrentlyTheNewestVersionAvailable" xml:space="preserve">
     <value>EchoDiar {0} 已是目前可用的最新版本。</value>
     <comment>EchoDiar %@ is currently the newest version available.</comment>

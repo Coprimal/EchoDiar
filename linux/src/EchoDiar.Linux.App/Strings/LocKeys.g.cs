@@ -403,6 +403,7 @@ public static partial class Loc
         "EchoDiar %@ is available, but EchoDiar cannot write to the folder of its AppImage. Download the new AppImage.",
         "EchoDiar %@ is available.",
         "EchoDiar %@ is available. Download the new .deb package and install it.",
+        "EchoDiar %@ is available. Install it with Software Updater, or run: sudo apt update && sudo apt upgrade",
         "EchoDiar %@ is currently the newest version available.",
         "EchoDiar closes, installs the new version and opens again.",
         "EchoDiar has no Accessibility access.",

@@ -28,6 +28,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The sources file the .deb installs, as committed: AptSourceTests reads it. -->
+    <None Include="../../packaging/deb/echodiar.sources" Link="Update/echodiar.sources" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\EchoDiar.Linux.Core\EchoDiar.Linux.Core.csproj" />
   </ItemGroup>
 </Project>
