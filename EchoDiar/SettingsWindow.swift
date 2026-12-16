@@ -4,8 +4,8 @@ import SwiftUI
 
 /// A sidebar section. Adding one: a case, its row in `label`, its view in `SettingsView.content`.
 enum SettingsTab: CaseIterable, Identifiable {
-    case general, recording, calendar, transcription, providers, aiSettings, storage, shortcuts, externalAccess,
-         diagnostics, about, acknowledgements
+    case general, recording, calendar, transcription, providers, aiSettings, organize, storage, shortcuts,
+         externalAccess, diagnostics, about, acknowledgements
 
     var id: Self { self }
 
@@ -18,6 +18,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .transcription: return ("Transcription", "waveform")
         case .providers: return ("AI Providers", "cpu")
         case .aiSettings: return ("AI Settings", "sparkles")
+        case .organize: return ("Organize", "folder.badge.gearshape")
         case .storage: return ("Storage", "internaldrive")
         case .shortcuts: return ("Shortcuts", "keyboard")
         case .externalAccess: return ("External access", "puzzlepiece.extension")
@@ -41,6 +42,8 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .aiSettings:
             [.init(id: "chat", title: "Chat"), .init(id: "summary", title: "Summary"),
              .init(id: "catchUp", title: "Catch-up"), .init(id: "library", title: "Library chat")]
+        case .organize:
+            [.init(id: "ai", title: "AI"), .init(id: "tags", title: "Tags"), .init(id: "folders", title: "Folders")]
         case .storage:
             [.init(id: "usage", title: "Usage"), .init(id: "audio", title: "Audio"),
              .init(id: "autoDelete", title: "Auto-delete")]
@@ -218,6 +221,7 @@ struct SettingsView: View {
         case .transcription: ModelsSettingsView(model: model)
         case .providers: ProvidersSettingsView(model: model)
         case .aiSettings: AISettingsView(model: model)
+        case .organize: OrganizeSettingsView(model: model)
         case .storage: StorageSettingsView(model: model)
         case .shortcuts: ShortcutsSettingsView(model: model)
         case .externalAccess: ExternalAccessSettingsView(model: model)

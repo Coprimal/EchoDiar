@@ -48,6 +48,19 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var chatAIProviderID: String?
     /// Model for `chatAIProviderID`; nil = that config's `defaultModel`.
     public var chatAIModel: String?
+    /// Organize provider (meeting titles, tags, folders after transcription): a `ProviderConfig` id or an LLM catalog
+    /// entry id (Foundation Models, MLX); nil = none picked (organizing never runs).
+    public var organizeAIProviderID: String?
+    /// Model for `organizeAIProviderID`; nil = that config's `defaultModel`.
+    public var organizeAIModel: String?
+    /// After transcription, the Organize model names the meeting.
+    public var organizeNamesMeetings: Bool
+    /// An AI title starts with the meeting's date.
+    public var organizeTitleDate: Bool
+    /// After transcription, the Organize model tags the meeting.
+    public var organizeTagsMeetings: Bool
+    /// After transcription, the Organize model files the meeting in a folder.
+    public var organizeFilesMeetings: Bool
     /// Catch-up provider while recording: a `ProviderConfig` id outside the app (never an in-app model); empty =
     /// automatic (the AI tab provider when it is not in-app, else the first configured one).
     public var catchUpProviderID: String
@@ -230,6 +243,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
         summaryAIModel: String? = nil,
         chatAIProviderID: String? = nil,
         chatAIModel: String? = nil,
+        organizeAIProviderID: String? = nil,
+        organizeAIModel: String? = nil,
+        organizeNamesMeetings: Bool = false,
+        organizeTitleDate: Bool = false,
+        organizeTagsMeetings: Bool = false,
+        organizeFilesMeetings: Bool = false,
         catchUpProviderID: String = "",
         catchUpModel: String = "",
         catchUpFromStart: Bool = false,
@@ -326,6 +345,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.summaryAIModel = summaryAIModel
         self.chatAIProviderID = chatAIProviderID
         self.chatAIModel = chatAIModel
+        self.organizeAIProviderID = organizeAIProviderID
+        self.organizeAIModel = organizeAIModel
+        self.organizeNamesMeetings = organizeNamesMeetings
+        self.organizeTitleDate = organizeTitleDate
+        self.organizeTagsMeetings = organizeTagsMeetings
+        self.organizeFilesMeetings = organizeFilesMeetings
         self.catchUpProviderID = catchUpProviderID
         self.catchUpModel = catchUpModel
         self.catchUpFromStart = catchUpFromStart
@@ -422,6 +447,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case defaultASRModelID, defaultDiarizerModelID, providers
         case cloudSTTConfirmed, defaultAIProviderID, defaultAIModel, summaryLanguage, chatContextMessages
         case summaryAIProviderID, summaryAIModel, chatAIProviderID, chatAIModel
+        case organizeAIProviderID, organizeAIModel, organizeNamesMeetings, organizeTitleDate, organizeTagsMeetings
+        case organizeFilesMeetings
         case catchUpProviderID, catchUpModel, catchUpFromStart, summaryLength, chatLength, catchUpLength
         case summaryTemplates, defaultSummaryTemplateID, savedPrompts, customPrompts
         case ragEnabled, embeddingModelID, embeddingAPIModel, cloudEmbeddingConfirmed
@@ -471,6 +498,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
         summaryAIModel = try container.decodeIfPresent(String.self, forKey: .summaryAIModel)
         chatAIProviderID = try container.decodeIfPresent(String.self, forKey: .chatAIProviderID)
         chatAIModel = try container.decodeIfPresent(String.self, forKey: .chatAIModel)
+        organizeAIProviderID = try container.decodeIfPresent(String.self, forKey: .organizeAIProviderID)
+        organizeAIModel = try container.decodeIfPresent(String.self, forKey: .organizeAIModel)
+        organizeNamesMeetings = try container.decodeIfPresent(Bool.self, forKey: .organizeNamesMeetings) ?? false
+        organizeTitleDate = try container.decodeIfPresent(Bool.self, forKey: .organizeTitleDate) ?? false
+        organizeTagsMeetings = try container.decodeIfPresent(Bool.self, forKey: .organizeTagsMeetings) ?? false
+        organizeFilesMeetings = try container.decodeIfPresent(Bool.self, forKey: .organizeFilesMeetings) ?? false
         catchUpProviderID = try container.decodeIfPresent(String.self, forKey: .catchUpProviderID) ?? ""
         catchUpModel = try container.decodeIfPresent(String.self, forKey: .catchUpModel) ?? ""
         catchUpFromStart = try container.decodeIfPresent(Bool.self, forKey: .catchUpFromStart) ?? false

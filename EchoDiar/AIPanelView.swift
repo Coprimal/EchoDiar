@@ -1004,14 +1004,15 @@ struct AIPanelView: View {
         .disabled(chat.isEmpty || questionJob != nil)
     }
 
-    /// This conversation's job of the other tab: it blocks Ask and Summarize until it ends, so it says what runs and
-    /// can be stopped from here. Other conversations' jobs run beside this one's.
+    /// This conversation's job of the other tab, or its organize run (on both tabs): it blocks Ask and Summarize until
+    /// it ends, so it says what runs and can be stopped from here. Other conversations' jobs run beside this one's.
     @ViewBuilder private var busyElsewhere: some View {
         if let job = model.aiJobs.entry(for: conversation.id),
            (model.detailTab == .chat ? questionJob : summaryJob) == nil {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
                 (job.kind == .summary ? Text("Summarizing \(conversation.title)…")
+                    : job.kind == .title ? Text("Organizing \(conversation.title)…")
                     : Text("Answering about \(conversation.title)…"))
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -1149,7 +1150,7 @@ struct AIPanelView: View {
     }
 
     private var questionJob: AppModel.AIJobs.Entry? {
-        guard let job = model.aiJobs.entry(for: conversation.id), job.kind != .summary else { return nil }
+        guard let job = model.aiJobs.entry(for: conversation.id), job.kind == .question else { return nil }
         return job
     }
 
@@ -1427,6 +1428,7 @@ struct AIModelMenu: View {
         case .summary: Text("Model for summaries")
         case .chat: Text("Model for questions")
         case .catchUp: Text("Model for catch-ups and live chat")
+        case .organize: Text("Model for organizing")
         }
     }
 
