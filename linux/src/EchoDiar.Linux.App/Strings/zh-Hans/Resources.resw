@@ -70,6 +70,10 @@
     <value>已打开自定义摘要提示词（设置 › AI 设置 › 摘要）。</value>
     <comment>A custom summary prompt is on (Settings › AI Settings › Summary).</comment>
   </data>
+  <data name="AFolderWithThisNameAlreadyExistsHere" xml:space="preserve">
+    <value>此处已存在同名文件夹。</value>
+    <comment>A folder with this name already exists here.</comment>
+  </data>
   <data name="AGNOMEExtensionThatLetsEchoDiarReadBrowserMeetingTitlesAttac" xml:space="preserve">
     <value>一个 GNOME 扩展，让 EchoDiar 能够读取浏览器中的会议标题、将指示器附着在会议窗口上、突出显示你选择录制的窗口，并在屏幕录制中显示点按。</value>
     <comment>A GNOME extension that lets EchoDiar read browser meeting titles, attach the indicator to the meeting window, highlight the window you pick to record, and show clicks in screen recordings.</comment>
@@ -102,6 +106,10 @@
     <value>AI 设置</value>
     <comment>AI Settings</comment>
   </data>
+  <data name="AMeetingHasUpTo5TagsTheAIReadsEachTagSDescriptionToChooseThe" xml:space="preserve">
+    <value>每个会议最多有 5 个标签。AI 会读取每个标签的描述来选择标签。</value>
+    <comment>A meeting has up to 5 tags. The AI reads each tag's description to choose them.</comment>
+  </data>
   <data name="APIKey" xml:space="preserve">
     <value>API 密钥</value>
     <comment>API key</comment>
@@ -109,6 +117,10 @@
   <data name="APIKeys" xml:space="preserve">
     <value>API 密钥</value>
     <comment>API Keys</comment>
+  </data>
+  <data name="ATagWithThisNameAlreadyExists" xml:space="preserve">
+    <value>已存在同名标签。</value>
+    <comment>A tag with this name already exists.</comment>
   </data>
   <data name="ATemplateShapesTheSectionsOfNewSummariesTheOutputFormatRules" xml:space="preserve">
     <value>模板决定新摘要包含哪些部分。输出格式规则始终适用。</value>
@@ -154,6 +166,14 @@
     <value>添加端点</value>
     <comment>Add Endpoint</comment>
   </data>
+  <data name="AddFolder" xml:space="preserve">
+    <value>添加文件夹</value>
+    <comment>Add Folder</comment>
+  </data>
+  <data name="AddFolder_2" xml:space="preserve">
+    <value>添加文件夹…</value>
+    <comment>Add Folder…</comment>
+  </data>
   <data name="AddItToClaudeDesktopSConfigFileThenRestartClaudeDesktop" xml:space="preserve">
     <value>将其添加到 Claude Desktop 的配置文件中，然后重新启动 Claude Desktop。</value>
     <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
@@ -166,9 +186,29 @@
     <value>添加提示词</value>
     <comment>Add Prompt</comment>
   </data>
+  <data name="AddSubfolder" xml:space="preserve">
+    <value>添加子文件夹</value>
+    <comment>Add Subfolder</comment>
+  </data>
+  <data name="AddSubfolder_2" xml:space="preserve">
+    <value>添加子文件夹…</value>
+    <comment>Add Subfolder…</comment>
+  </data>
+  <data name="AddTag" xml:space="preserve">
+    <value>添加标签</value>
+    <comment>Add Tag</comment>
+  </data>
+  <data name="AddTag_2" xml:space="preserve">
+    <value>添加标签…</value>
+    <comment>Add Tag…</comment>
+  </data>
   <data name="AddTemplate" xml:space="preserve">
     <value>添加模板</value>
     <comment>Add Template</comment>
+  </data>
+  <data name="AddTheDateToTheTitle" xml:space="preserve">
+    <value>在标题中添加日期</value>
+    <comment>Add the date to the title</comment>
   </data>
   <data name="Added" xml:space="preserve">
     <value>已添加</value>
@@ -181,6 +221,14 @@
   <data name="AfterRecording" xml:space="preserve">
     <value>录音结束后</value>
     <comment>After recording</comment>
+  </data>
+  <data name="AfterTranscription" xml:space="preserve">
+    <value>转写后</value>
+    <comment>After transcription</comment>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>全部</value>
+    <comment>All</comment>
   </data>
   <data name="AllFilesOfLldConversationsWillBeMovedToTheRecycleBinAtTheNex" xml:space="preserve">
     <value>{0} 个对话的所有文件将在下次运行时（启动时或一天内）移到回收站：</value>
@@ -325,6 +373,10 @@
   <data name="AnswersQuestionsAboutAllYourTranscribedConversationsCitingTh_2" xml:space="preserve">
     <value>回答关于你所有已转写对话的问题，并注明出处对话和时间点。除非你选择 API 嵌入服务，否则索引会保留在这台电脑上。</value>
     <comment>Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this PC unless you pick an API embedder.</comment>
+  </data>
+  <data name="Any" xml:space="preserve">
+    <value>任意</value>
+    <comment>Any</comment>
   </data>
   <data name="AnyAppOrWebPageCanOpenTheseLinksSoTheyAreOffByDefault" xml:space="preserve">
     <value>任何应用或网页都可以打开这些链接，因此它们默认关闭。</value>
@@ -794,6 +846,14 @@
     <value>繁体中文</value>
     <comment>Chinese, Traditional</comment>
   </data>
+  <data name="ChooseAModelInSettingsOrganize" xml:space="preserve">
+    <value>请在“设置 › 整理”中选择一个模型。</value>
+    <comment>Choose a model in Settings › Organize.</comment>
+  </data>
+  <data name="ChooseAModelToOrganizeMeetingsWithAI" xml:space="preserve">
+    <value>请选择一个模型，以便用 AI 整理会议。</value>
+    <comment>Choose a model to organize meetings with AI.</comment>
+  </data>
   <data name="ChooseAPlaceOutsideTheConversationSFolder" xml:space="preserve">
     <value>请选择对话文件夹以外的位置。</value>
     <comment>Choose a place outside the conversation's folder.</comment>
@@ -809,6 +869,10 @@
   <data name="ClaudeDesktop" xml:space="preserve">
     <value>Claude Desktop</value>
     <comment>Claude Desktop</comment>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>清除</value>
+    <comment>Clear</comment>
   </data>
   <data name="ClearSearch" xml:space="preserve">
     <value>清除搜索</value>
@@ -897,6 +961,10 @@
   <data name="Collapsed" xml:space="preserve">
     <value>已折叠</value>
     <comment>Collapsed</comment>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>颜色</value>
+    <comment>Color</comment>
   </data>
   <data name="Compressing" xml:space="preserve">
     <value>正在压缩…</value>
@@ -1037,6 +1105,10 @@
   <data name="CouldNotTurnOnTheGNOMEHelper" xml:space="preserve">
     <value>无法启用 GNOME 辅助扩展。</value>
     <comment>Could not turn on the GNOME helper.</comment>
+  </data>
+  <data name="CreateOne" xml:space="preserve">
+    <value>新建一个</value>
+    <comment>Create one</comment>
   </data>
   <data name="Current" xml:space="preserve">
     <value>当前</value>
@@ -1242,6 +1314,18 @@
     <value>删除音频、视频或整个对话</value>
     <comment>Delete the audio, the video or the whole conversation</comment>
   </data>
+  <data name="DeleteTheFolderOnlyTheFolderIsDeletedItsMeetingsStayInYourLi" xml:space="preserve">
+    <value>要删除文件夹“{0}”吗？只会删除文件夹：其中的会议会留在你的资料库中，不属于任何文件夹。其子文件夹会上移一级。</value>
+    <comment>Delete the folder "%@"? Only the folder is deleted: its meetings stay in your library, with no folder. Its subfolders move up one level.</comment>
+  </data>
+  <data name="DeleteTheSmartFolderItsMeetingsStayInYourLibrary" xml:space="preserve">
+    <value>要删除智能文件夹“{0}”吗？其中的会议仍会留在你的资料库中。</value>
+    <comment>Delete the smart folder "%@"? Its meetings stay in your library.</comment>
+  </data>
+  <data name="DeleteTheTagItIsRemovedFromItsMeetingsTheMeetingsStayInYourL" xml:space="preserve">
+    <value>要删除标签“{0}”吗？它会从相关会议中移除；这些会议仍会留在你的资料库中。</value>
+    <comment>Delete the tag "%@"? It is removed from its meetings; the meetings stay in your library.</comment>
+  </data>
   <data name="DeleteTheTranscriptsSummariesAndChatsOfLldConversations" xml:space="preserve">
     <value>要删除 {0} 个对话的转写文本、摘要和聊天吗？</value>
     <comment>Delete the transcripts, summaries and chats of %lld conversations?</comment>
@@ -1278,6 +1362,10 @@
     <value>删除“{0}”</value>
     <comment>Delete %@</comment>
   </data>
+  <data name="Delete_4" xml:space="preserve">
+    <value>删除…</value>
+    <comment>Delete…</comment>
+  </data>
   <data name="DeletesTheIndexAndEmbedsEveryConversationAgain" xml:space="preserve">
     <value>删除索引并重新嵌入每个对话。</value>
     <comment>Deletes the index and embeds every conversation again.</comment>
@@ -1285,6 +1373,10 @@
   <data name="DeploymentName" xml:space="preserve">
     <value>部署名称</value>
     <comment>Deployment name</comment>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>描述</value>
+    <comment>Description</comment>
   </data>
   <data name="DesktopIntegrationDBus" xml:space="preserve">
     <value>桌面集成（D-Bus）</value>
@@ -1558,9 +1650,21 @@
     <value>编辑</value>
     <comment>Edit</comment>
   </data>
+  <data name="EditDescription" xml:space="preserve">
+    <value>编辑描述</value>
+    <comment>Edit Description</comment>
+  </data>
+  <data name="EditDescription_2" xml:space="preserve">
+    <value>编辑描述…</value>
+    <comment>Edit Description…</comment>
+  </data>
   <data name="EditEvent" xml:space="preserve">
     <value>编辑日程</value>
     <comment>Edit Event</comment>
+  </data>
+  <data name="EditFilter" xml:space="preserve">
+    <value>编辑过滤条件…</value>
+    <comment>Edit Filter…</comment>
   </data>
   <data name="EditPrompt" xml:space="preserve">
     <value>编辑提示词</value>
@@ -1730,6 +1834,10 @@
     <value>过滤</value>
     <comment>Filter</comment>
   </data>
+  <data name="FilterConversations" xml:space="preserve">
+    <value>过滤对话</value>
+    <comment>Filter conversations</comment>
+  </data>
   <data name="FilterModels" xml:space="preserve">
     <value>过滤模型</value>
     <comment>Filter models</comment>
@@ -1745,6 +1853,14 @@
   <data name="FloatingIndicator" xml:space="preserve">
     <value>悬浮指示器</value>
     <comment>Floating indicator</comment>
+  </data>
+  <data name="Folder" xml:space="preserve">
+    <value>文件夹</value>
+    <comment>Folder</comment>
+  </data>
+  <data name="Folders" xml:space="preserve">
+    <value>文件夹</value>
+    <comment>Folders</comment>
   </data>
   <data name="FollowUpEmail" xml:space="preserve">
     <value>跟进邮件</value>
@@ -2334,6 +2450,10 @@
     <value>{0} MB</value>
     <comment>%lld MB</comment>
   </data>
+  <data name="LldMeetings" xml:space="preserve">
+    <value>{0} 个会议</value>
+    <comment>%lld meetings</comment>
+  </data>
   <data name="LldMessages" xml:space="preserve">
     <value>{0} · {1} 条消息</value>
     <comment>%@ · %lld messages</comment>
@@ -2482,6 +2602,10 @@
     <value>会议</value>
     <comment>Meetings</comment>
   </data>
+  <data name="MeetingsWith5TagsSkippedLld" xml:space="preserve">
+    <value>已跳过已有 5 个标签的会议：{0} 个</value>
+    <comment>Meetings with 5 tags skipped: %lld</comment>
+  </data>
   <data name="MenuBarWhileRecording" xml:space="preserve">
     <value>录音时的菜单栏</value>
     <comment>Menu bar while recording</comment>
@@ -2554,6 +2678,10 @@
     <value>用于回顾和实时聊天的模型</value>
     <comment>Model for catch-ups and live chat</comment>
   </data>
+  <data name="ModelForOrganizing" xml:space="preserve">
+    <value>用于整理的模型</value>
+    <comment>Model for organizing</comment>
+  </data>
   <data name="ModelForQuestions" xml:space="preserve">
     <value>用于提问的模型</value>
     <comment>Model for questions</comment>
@@ -2610,6 +2738,14 @@
     <value>更多</value>
     <comment>More</comment>
   </data>
+  <data name="MoveTo" xml:space="preserve">
+    <value>移到</value>
+    <comment>Move to</comment>
+  </data>
+  <data name="MoveToFolder" xml:space="preserve">
+    <value>移到文件夹</value>
+    <comment>Move to Folder</comment>
+  </data>
   <data name="MoveToRecycleBin" xml:space="preserve">
     <value>移到回收站</value>
     <comment>Move to Recycle Bin</comment>
@@ -2650,6 +2786,10 @@
     <value>“{0}”的名称</value>
     <comment>Name for %@</comment>
   </data>
+  <data name="NameMeetingsAfterTranscription" xml:space="preserve">
+    <value>转写后为会议命名</value>
+    <comment>Name meetings after transcription</comment>
+  </data>
   <data name="NameOrTerm" xml:space="preserve">
     <value>名称或术语</value>
     <comment>Name or term</comment>
@@ -2665,6 +2805,10 @@
   <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndTo" xml:space="preserve">
     <value>转写文本中需要正确拼写的名称和术语。供 Whisper 使用，并用于在所有引擎上纠正拼写。</value>
     <comment>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</comment>
+  </data>
+  <data name="NamesMeetingsTagsThemAndPutsThemInAFolderWithYourTagsAndFold" xml:space="preserve">
+    <value>为会议命名、添加标签并放入文件夹，使用的是你的标签和文件夹。</value>
+    <comment>Names meetings, tags them and puts them in a folder, with your tags and folders.</comment>
   </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} 需要你的账户开通付费或有可用额度。</value>
@@ -2718,9 +2862,25 @@
     <value>新建日程…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewFolder" xml:space="preserve">
+    <value>新建文件夹</value>
+    <comment>New Folder</comment>
+  </data>
+  <data name="NewFolder_2" xml:space="preserve">
+    <value>新建文件夹…</value>
+    <comment>New Folder…</comment>
+  </data>
   <data name="NewPrompt" xml:space="preserve">
     <value>新建提示词</value>
     <comment>New Prompt</comment>
+  </data>
+  <data name="NewSubfolder" xml:space="preserve">
+    <value>新建子文件夹…</value>
+    <comment>New Subfolder…</comment>
+  </data>
+  <data name="NewTag" xml:space="preserve">
+    <value>新建标签…</value>
+    <comment>New Tag…</comment>
   </data>
   <data name="NewTemplate" xml:space="preserve">
     <value>新建模板</value>
@@ -2782,6 +2942,10 @@
     <value>没有与“{0}”匹配的对话</value>
     <comment>No conversations match "%@"</comment>
   </data>
+  <data name="NoConversationsMatchTheFilter" xml:space="preserve">
+    <value>没有与过滤条件匹配的对话。</value>
+    <comment>No conversations match the filter.</comment>
+  </data>
   <data name="NoConversationsYet" xml:space="preserve">
     <value>还没有对话</value>
     <comment>No conversations yet</comment>
@@ -2801,6 +2965,14 @@
   <data name="NoEmbeddingModelsListedTypeTheModelId" xml:space="preserve">
     <value>未列出嵌入模型；请输入模型 ID。</value>
     <comment>No embedding models listed; type the model id.</comment>
+  </data>
+  <data name="NoFolder" xml:space="preserve">
+    <value>无文件夹</value>
+    <comment>No Folder</comment>
+  </data>
+  <data name="NoFoldersYet" xml:space="preserve">
+    <value>还没有文件夹。</value>
+    <comment>No folders yet.</comment>
   </data>
   <data name="NoInstalledLiveModelSupportsThisRecordingSLanguageDownloadOn" xml:space="preserve">
     <value>已安装的实时转写模型都不支持此录音的语言。请在“设置 › AI 提供商 › 本地 AI”中下载一个。</value>
@@ -2854,6 +3026,10 @@
     <value>没有与“{0}”匹配的设置</value>
     <comment>No settings match "%@"</comment>
   </data>
+  <data name="NoSmartFoldersYetSaveAFilterAsASmartFolderFromTheFilterButto" xml:space="preserve">
+    <value>还没有智能文件夹。可通过过滤按钮将过滤条件存储为智能文件夹。</value>
+    <comment>No smart folders yet. Save a filter as a smart folder from the filter button.</comment>
+  </data>
   <data name="NoSoundForLldMinStopRecording" xml:space="preserve">
     <value>已 {0} 分钟没有声音 — 要停止录音吗？</value>
     <comment>No sound for %lld min — stop recording?</comment>
@@ -2869,6 +3045,10 @@
   <data name="NoSystemAudio" xml:space="preserve">
     <value>没有系统音频</value>
     <comment>No system audio</comment>
+  </data>
+  <data name="NoTagsYet" xml:space="preserve">
+    <value>还没有标签。</value>
+    <comment>No tags yet.</comment>
   </data>
   <data name="NoTemplatesYet" xml:space="preserve">
     <value>还没有模板。</value>
@@ -3110,6 +3290,14 @@
     <value>仅上传系统声道，作为一次额外的转写由提供商计费；只保留说话人标签。如果转写模型已能标注说话人，则不使用。价格为每音频小时的大致标价。</value>
     <comment>Only the system channel is uploaded, as one extra transcription billed by the provider; only the speaker labels are kept. Not used when the transcription model already labels speakers. Prices are approximate list prices per audio hour.</comment>
   </data>
+  <data name="OnlyWhatAMeetingStillLacksATitleYouDidNotGiveItTagsAFolder" xml:space="preserve">
+    <value>仅补充会议尚缺的内容：不是你设定的标题、标签、文件夹。</value>
+    <comment>Only what a meeting still lacks: a title you did not give it, tags, a folder.</comment>
+  </data>
+  <data name="OnlyWithASummary" xml:space="preserve">
+    <value>仅限有摘要</value>
+    <comment>Only with a summary</comment>
+  </data>
   <data name="Open" xml:space="preserve">
     <value>打开</value>
     <comment>Open</comment>
@@ -3197,6 +3385,30 @@
   <data name="Open_2" xml:space="preserve">
     <value>要打开 {0} 吗？</value>
     <comment>Open %@?</comment>
+  </data>
+  <data name="Organize" xml:space="preserve">
+    <value>整理</value>
+    <comment>Organize</comment>
+  </data>
+  <data name="OrganizeModel" xml:space="preserve">
+    <value>整理模型</value>
+    <comment>Organize model</comment>
+  </data>
+  <data name="OrganizeTheSelectedConversationsAITagsFolder" xml:space="preserve">
+    <value>整理所选对话：AI、标签、文件夹</value>
+    <comment>Organize the selected conversations: AI, tags, folder</comment>
+  </data>
+  <data name="OrganizeWithAI" xml:space="preserve">
+    <value>用 AI 整理</value>
+    <comment>Organize with AI</comment>
+  </data>
+  <data name="Organizing" xml:space="preserve">
+    <value>正在整理“{0}”…</value>
+    <comment>Organizing %@…</comment>
+  </data>
+  <data name="Organizing_2" xml:space="preserve">
+    <value>正在整理…</value>
+    <comment>Organizing…</comment>
   </data>
   <data name="Others" xml:space="preserve">
     <value>其他人</value>
@@ -3417,6 +3629,10 @@
   <data name="ProviderModel" xml:space="preserve">
     <value>提供商/模型</value>
     <comment>provider/model</comment>
+  </data>
+  <data name="PutMeetingsInAFolderAfterTranscription" xml:space="preserve">
+    <value>转写后将会议放入文件夹</value>
+    <comment>Put meetings in a folder after transcription</comment>
   </data>
   <data name="Quality" xml:space="preserve">
     <value>质量</value>
@@ -3698,6 +3914,18 @@
     <value>重命名</value>
     <comment>Rename</comment>
   </data>
+  <data name="RenameFolder" xml:space="preserve">
+    <value>重命名文件夹</value>
+    <comment>Rename Folder</comment>
+  </data>
+  <data name="RenameSmartFolder" xml:space="preserve">
+    <value>重命名智能文件夹</value>
+    <comment>Rename Smart Folder</comment>
+  </data>
+  <data name="RenameTag" xml:space="preserve">
+    <value>重命名标签</value>
+    <comment>Rename Tag</comment>
+  </data>
   <data name="RenameThisSpeaker" xml:space="preserve">
     <value>重命名此说话人</value>
     <comment>Rename this speaker</comment>
@@ -3705,6 +3933,10 @@
   <data name="RenameTo" xml:space="preserve">
     <value>重命名为“{0}”？</value>
     <comment>Rename to "%@"?</comment>
+  </data>
+  <data name="Rename_2" xml:space="preserve">
+    <value>重命名…</value>
+    <comment>Rename…</comment>
   </data>
   <data name="Repeat" xml:space="preserve">
     <value>重复</value>
@@ -3806,6 +4038,14 @@
     <value>在“设置 › API 密钥”中存储 {0} 的密钥</value>
     <comment>Save a key for %@ in Settings › API Keys</comment>
   </data>
+  <data name="SaveAsSmartFolder" xml:space="preserve">
+    <value>存储为智能文件夹…</value>
+    <comment>Save as Smart Folder…</comment>
+  </data>
+  <data name="SaveChanges" xml:space="preserve">
+    <value>存储更改</value>
+    <comment>Save Changes</comment>
+  </data>
   <data name="SaveChangesToARepeatingEvent" xml:space="preserve">
     <value>要存储对重复日程的更改吗？</value>
     <comment>Save changes to a repeating event?</comment>
@@ -3813,6 +4053,10 @@
   <data name="Saved" xml:space="preserve">
     <value>已存储</value>
     <comment>Saved</comment>
+  </data>
+  <data name="SavedFiltersTheirMeetingsStayWhereTheyAre" xml:space="preserve">
+    <value>已存储的过滤条件。其中的会议仍留在原处。</value>
+    <comment>Saved filters. Their meetings stay where they are.</comment>
   </data>
   <data name="SavedPrompts" xml:space="preserve">
     <value>已存储的提示词</value>
@@ -4130,6 +4374,14 @@
     <value>更小</value>
     <comment>Smaller</comment>
   </data>
+  <data name="SmartFolderName" xml:space="preserve">
+    <value>智能文件夹名称</value>
+    <comment>Smart folder name</comment>
+  </data>
+  <data name="SmartFolders" xml:space="preserve">
+    <value>智能文件夹</value>
+    <comment>Smart folders</comment>
+  </data>
   <data name="SomeOfItsPluginsAreUnderGPL20OrLaterTheDebUsesTheSystemSLibV" xml:space="preserve">
     <value>其部分插件采用 GPL-2.0-or-later 许可。.deb 使用系统的 libVLC。</value>
     <comment>Some of its plugins are under GPL-2.0-or-later. The .deb uses the system's libVLC.</comment>
@@ -4137,6 +4389,10 @@
   <data name="SonnetOpusOrHaikuEmptyDefault" xml:space="preserve">
     <value>sonnet、opus 或 haiku（留空 = 默认）</value>
     <comment>sonnet, opus or haiku (empty = default)</comment>
+  </data>
+  <data name="SourceApps" xml:space="preserve">
+    <value>来源应用</value>
+    <comment>Source apps</comment>
   </data>
   <data name="Sources" xml:space="preserve">
     <value>来源</value>
@@ -4437,6 +4693,14 @@
   <data name="Tab" xml:space="preserve">
     <value>标签页</value>
     <comment>Tab</comment>
+  </data>
+  <data name="TagMeetingsAfterTranscription" xml:space="preserve">
+    <value>转写后为会议添加标签</value>
+    <comment>Tag meetings after transcription</comment>
+  </data>
+  <data name="Tags" xml:space="preserve">
+    <value>标签</value>
+    <comment>Tags</comment>
   </data>
   <data name="TellSpeakersApart" xml:space="preserve">
     <value>区分说话人</value>
@@ -4950,6 +5214,10 @@
     <value>这台 Mac</value>
     <comment>This Mac</comment>
   </data>
+  <data name="ThisMeetingAlreadyHas5Tags" xml:space="preserve">
+    <value>此会议已有 5 个标签。</value>
+    <comment>This meeting already has 5 tags.</comment>
+  </data>
   <data name="ThisModelDoesNotLabelSpeakersAModelOnThisMacIsUsedInstead" xml:space="preserve">
     <value>此模型不会标注说话人；将改用这台 Mac 上的模型。</value>
     <comment>This model does not label speakers; a model on this Mac is used instead.</comment>
@@ -4997,6 +5265,10 @@
   <data name="TooLongLldOfLldBytesEchoDiarSLimitKeepsRoomForTheMeetingInSm" xml:space="preserve">
     <value>过长：{0} / {1} 字节。EchoDiar 的限制可为小模型留出容纳会议内容的空间。</value>
     <comment>Too long: %lld of %lld bytes. EchoDiar's limit keeps room for the meeting in small models.</comment>
+  </data>
+  <data name="TopLevel" xml:space="preserve">
+    <value>顶层</value>
+    <comment>Top Level</comment>
   </data>
   <data name="Total" xml:space="preserve">
     <value>总计</value>
@@ -5230,6 +5502,10 @@
     <value>未命名</value>
     <comment>Untitled</comment>
   </data>
+  <data name="UpTo3LevelsAMeetingIsInOneFolderAtMost" xml:space="preserve">
+    <value>最多 3 层。一个会议最多位于一个文件夹中。</value>
+    <comment>Up to 3 levels. A meeting is in one folder at most.</comment>
+  </data>
   <data name="UpToLldTermsOfLldCharacters" xml:space="preserve">
     <value>最多 {0} 个术语，每个最多 {1} 个字符。</value>
     <comment>Up to %lld terms of %lld characters.</comment>
@@ -5314,6 +5590,14 @@
     <value>将实时流结果用作转写文本</value>
     <comment>Use the realtime result as the transcript</comment>
   </data>
+  <data name="UsedByAIToChooseThisFolder" xml:space="preserve">
+    <value>AI 会据此选择此文件夹。</value>
+    <comment>Used by AI to choose this folder.</comment>
+  </data>
+  <data name="UsedByAIToChooseThisTag" xml:space="preserve">
+    <value>AI 会据此选择此标签。</value>
+    <comment>Used by AI to choose this tag.</comment>
+  </data>
   <data name="UsedByLLamaSharp" xml:space="preserve">
     <value>由 LLamaSharp 使用</value>
     <comment>Used by LLamaSharp</comment>
@@ -5357,6 +5641,10 @@
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>用于“聊天”标签页和“资料库聊天”中的提问。“聊天”标签页中的模型菜单也可以更改它。</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
+  </data>
+  <data name="UsedToNameTagAndFileMeetingsWithNoneMeetingsAreNotOrganizedW" xml:space="preserve">
+    <value>用于为会议命名、添加标签并归入文件夹。选择“无”时，不会用 AI 整理会议。</value>
+    <comment>Used to name, tag and file meetings. With None, meetings are not organized with AI.</comment>
   </data>
   <data name="UsesTheLanguagePickedInTheRecordMenuForTheNextRecordingsInst" xml:space="preserve">
     <value>后续录制使用在“录制”菜单中选择的语言，而不是默认语言。录制过程中更改的语言不计入。</value>
