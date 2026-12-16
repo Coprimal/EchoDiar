@@ -421,6 +421,205 @@ public sealed class AIService(ModelLoadGate gate)
         return "";
     }
 
+    // Organize
+
+    /// <summary>The transcript block of an organize prompt whose excerpt is empty.</summary>
+    internal const string EmptyTranscriptBlock = "<transcript>\n\n</transcript>";
+
+    /// <summary>
+    /// Names, tags and/or files a meeting in one call (<see cref="PromptBuilder.OrganizeMessages"/>, sized to
+    /// <paramref name="model"/>'s context window; Swift <c>organize</c>): nothing is streamed, the whole answer goes
+    /// through <see cref="ParseOrganizeAnswer"/>; null when it gave nothing usable. The model is not called when no part
+    /// is left (<paramref name="tagSlots"/> 0 or less drops the tags) or the transcript excerpt would be empty (a tiny
+    /// context window). <paramref name="existingTags"/> (most used first) and <paramref name="folders"/> (paths joined
+    /// with " / ") as <see cref="PromptBuilder.OrganizeMessages"/> takes them; <paramref name="language"/>, the
+    /// summary-language setting (<c>"auto"</c> = the transcript's language). Runs as job <paramref name="jobId"/>, an
+    /// in-app model inside the gate, as <see cref="ConversationTitle"/> does.
+    /// </summary>
+    public async Task<OrganizeAnswer?> OrganizeAsync(
+        Transcript transcript, Conversation conversation, OrganizePart parts, int tagSlots,
+        IReadOnlyList<(string Name, string Description)> existingTags,
+        IReadOnlyList<(string Path, string Description)> folders, ILLMProvider provider, string model, string language,
+        CancellationToken cancellationToken = default, Guid? jobId = null)
+    {
+        if (tagSlots <= 0) parts &= ~OrganizePart.Tags;
+        if (parts == OrganizePart.None) return null;
+        // Built before the job, so an in-app model is not loaded for a prompt that is never sent.
+        var context = await provider.ContextWindowAsync(model, cancellationToken);
+        var messages = PromptBuilder.OrganizeMessages(
+            transcript, conversation, parts, tagSlots, existingTags, folders, OutputLanguage.Answer(language), context);
+        if (messages.Count == 0 || messages[^1].Content.Contains(EmptyTranscriptBlock, StringComparison.Ordinal)) return null;
+        var answer = new StringBuilder();
+        await foreach (var update in RunAsync(jobId, provider, model, async (backend, yield, job) =>
+        {
+            yield(AIUpdate.Text(await AnswerAsync(messages, backend, model, context, null, job.Token)));
+        }, cancellationToken))
+        {
+            if (update.Kind == AIUpdateKind.Text) answer.Append(update.Value);
+        }
+        return ParseOrganizeAnswer(
+            answer.ToString(), parts, tagSlots, existingTags.Select(t => t.Name).ToList(),
+            folders.Select(f => f.Path).ToList());
+    }
+
+    /// <summary>Trimmed from the start of an organize answer line: Markdown marks, quotes, bullets and whitespace.</summary>
+    private const string OrganizeLeadingMarks = "*#_`\"'“”‘’-•+>";
+
+    /// <summary>Trimmed from both ends of a label or a value: Markdown emphasis, quotes and whitespace (not <c>#</c>: <c>C#</c> stays).</summary>
+    private const string OrganizeMarks = "*_`\"'“”‘’";
+
+    /// <summary>
+    /// The parts of an organize answer that are requested in <paramref name="parts"/> and usable; null when none is
+    /// (Swift <c>parseOrganizeAnswer</c>). Lines are read by their English label (<c>Title:</c>, <c>Tags:</c>,
+    /// <c>New tag:</c>, <c>Folder:</c>, any case, Markdown marks, quotes and bullets around it ignored). Title:
+    /// <see cref="TitleLine"/>, control characters as spaces. Tags: the <c>Tags:</c> names (split on <c>;</c> and
+    /// <c>,</c>), then those of <c>New tag: name — description</c> lines (else <c> - </c>, else <c>:</c>) with a
+    /// description, normalized (<see cref="LibraryTags.NormalizedName"/>), an existing tag's name in its existing
+    /// spelling, no repeats; a name neither existing nor described is dropped, then the list is cut to
+    /// <paramref name="tagSlots"/>. <see cref="OrganizeAnswer.NewTagDescriptions"/>: the descriptions of the kept new
+    /// names, on one line, at most <see cref="LibraryTags.MaxDescriptionLength"/> characters. Folder: the path of
+    /// <paramref name="folderPaths"/> that matches ignoring case and the spaces around "/"; null for <c>None</c> or an
+    /// unknown path. Without any label, the first line that is not empty once cleaned (marks, quotes, a bullet and a
+    /// leading label of 1-3 words ending in ":" or "：" removed) is the title, and nothing else is taken.
+    /// </summary>
+    internal static OrganizeAnswer? ParseOrganizeAnswer(
+        string answer, OrganizePart parts, int tagSlots, IReadOnlyList<string> existingTagNames,
+        IReadOnlyList<string> folderPaths)
+    {
+        var lines = answer.Split(PromptBuilder.NewlineCharacters, StringSplitOptions.RemoveEmptyEntries);
+        var labeled = lines.Select(OrganizeLabel).OfType<(string Label, string Value)>().ToList();
+        string? title = null;
+        var tagNames = new List<string>();
+        var newTags = new List<(string Name, string Description)>();
+        string? folderValue = null;
+        if (labeled.Count == 0 && parts.HasFlag(OrganizePart.Title))
+        {
+            title = lines.Select(UnlabeledTitle).FirstOrDefault(t => t is not null);
+        }
+        foreach (var (label, value) in labeled)
+        {
+            switch (label)
+            {
+                case "title":
+                    if (parts.HasFlag(OrganizePart.Title) && title is null) title = OrganizeTitle(value);
+                    break;
+                case "tags":
+                    if (parts.HasFlag(OrganizePart.Tags)) tagNames.AddRange(value.Split([';', ','], StringSplitOptions.RemoveEmptyEntries));
+                    break;
+                case "new tag":
+                    if (parts.HasFlag(OrganizePart.Tags) && NewTag(value) is { } tag) newTags.Add(tag);
+                    break;
+                case "folder":
+                    if (parts.HasFlag(OrganizePart.Folder) && folderValue is null) folderValue = value;
+                    break;
+            }
+        }
+        var (tags, descriptions) = OrganizeTags(tagNames, newTags, tagSlots, existingTagNames);
+        var folder = folderValue is null ? null : FolderPath(folderValue, folderPaths);
+        if (title is null && tags.Count == 0 && folder is null) return null;
+        return new OrganizeAnswer(title, tags, descriptions, folder);
+    }
+
+    /// <summary>The label (lowercased, single spaces) and the value of a labeled organize answer line; null for any other line.</summary>
+    private static (string Label, string Value)? OrganizeLabel(string line)
+    {
+        var text = TrimLeadingMarks(line, OrganizeLeadingMarks);
+        var colon = text.IndexOf(':');
+        if (colon < 0) return null;
+        var label = string.Join(' ', TrimMarks(text[..colon], OrganizeMarks).ToLowerInvariant()
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (label is not ("title" or "tags" or "new tag" or "folder")) return null;
+        return (label, TrimMarks(text[(colon + 1)..], OrganizeMarks));
+    }
+
+    /// <summary><see cref="TitleLine"/> with control characters as spaces (<see cref="PromptBuilder.ListText"/>); null when nothing is left.</summary>
+    private static string? OrganizeTitle(string value)
+    {
+        var title = PromptBuilder.ListText(TitleLine(value));
+        return title.Length == 0 ? null : title;
+    }
+
+    /// <summary>
+    /// The title of an answer line without labels: marks, quotes and a bullet removed, then a leading label of 1-3 words
+    /// ending in ":" or "：" (<c>Tiêu đề:</c>, <c>标题：</c>); null when nothing is left.
+    /// </summary>
+    private static string? UnlabeledTitle(string line)
+    {
+        var text = TrimLeadingMarks(line, OrganizeLeadingMarks);
+        var colon = text.IndexOfAny([':', '：']);
+        if (colon >= 0)
+        {
+            var words = TrimMarks(text[..colon], OrganizeMarks).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length is >= 1 and <= 3) text = text[(colon + 1)..];
+        }
+        return OrganizeTitle(TrimMarks(text, OrganizeMarks));
+    }
+
+    /// <summary>The name and the description of a <c>New tag:</c> value; null without a separator or a description.</summary>
+    private static (string Name, string Description)? NewTag(string value)
+    {
+        string? separator = null;
+        var index = -1;
+        foreach (var candidate in (string[])[" — ", " - ", ":"])
+        {
+            index = value.IndexOf(candidate, StringComparison.Ordinal);
+            if (index >= 0)
+            {
+                separator = candidate;
+                break;
+            }
+        }
+        if (separator is null) return null;
+        var description = PromptBuilder.ListText(PromptBuilder.PrefixCharacters(
+            PromptBuilder.ListText(TrimMarks(value[(index + separator.Length)..], OrganizeMarks)),
+            LibraryTags.MaxDescriptionLength));
+        return description.Length == 0 ? null : (value[..index], description);
+    }
+
+    /// <summary>The tags of an organize answer and the descriptions of the new ones (see <see cref="ParseOrganizeAnswer"/>).</summary>
+    private static (List<string> Tags, Dictionary<string, string> Descriptions) OrganizeTags(
+        List<string> names, List<(string Name, string Description)> newTags, int tagSlots,
+        IReadOnlyList<string> existingTagNames)
+    {
+        string? Existing(string name) => existingTagNames.FirstOrDefault(e => SameName(e, name));
+        var tags = new List<string>();
+        var descriptions = new Dictionary<string, string>(StringComparer.Ordinal);
+        void Add(string raw, string? description)
+        {
+            if (LibraryTags.NormalizedName(TrimMarks(raw, OrganizeMarks)) is not { } normalized) return;
+            var name = Existing(normalized) ?? normalized;
+            var spelling = name;
+            if (tags.FirstOrDefault(t => SameName(t, name)) is { } found) spelling = found;
+            else tags.Add(name);
+            if (description is not null && Existing(name) is null) descriptions.TryAdd(spelling, description);
+        }
+        foreach (var name in names) Add(name, null);
+        foreach (var (name, description) in newTags) Add(name, description);
+        tags = tags.Where(t => Existing(t) is not null || descriptions.ContainsKey(t)).ToList();
+        tags = tagSlots > 0 ? tags.Take(tagSlots).ToList() : [];
+        var kept = descriptions.Where(d => tags.Contains(d.Key)).ToDictionary(StringComparer.Ordinal);
+        return (tags, kept);
+    }
+
+    /// <summary>The path of <paramref name="folderPaths"/> that matches <paramref name="value"/> ignoring case and the spaces around "/"; null for <c>None</c>.</summary>
+    private static string? FolderPath(string value, IReadOnlyList<string> folderPaths)
+    {
+        static string Key(string path) => string.Join('/', path.Split('/').Select(p => p.Trim()));
+        if (SameName(value, "none")) return null;
+        return folderPaths.FirstOrDefault(p => SameName(Key(p), Key(value)));
+    }
+
+    /// <summary>Tag and folder names compare ignoring case, as <see cref="LibraryTags"/> does.</summary>
+    private static bool SameName(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The start of <paramref name="text"/> without whitespace and <paramref name="marks"/>.</summary>
+    private static string TrimLeadingMarks(string text, string marks)
+    {
+        var start = 0;
+        while (start < text.Length && (char.IsWhiteSpace(text[start]) || marks.Contains(text[start]))) start++;
+        return text[start..];
+    }
+
     private static List<LLMMessage> Turns(IReadOnlyList<ChatLog.Message> history, int limit) =>
         PromptBuilder.HistoryTurns(history, limit);
 
@@ -727,6 +926,14 @@ public sealed class AIService(ModelLoadGate gate)
     internal static int MaxTokens(int context) =>
         Math.Clamp((int)(context * TranscriptChunker.AnswerReserve), 512, 8_192);
 }
+
+/// <summary>
+/// What an organize answer gave (<see cref="AIService.ParseOrganizeAnswer"/>; Swift <c>OrganizeAnswer</c>): a cleaned
+/// title, the tag names (existing tags in their existing spelling, new ones as written), the descriptions of the new
+/// ones (<see cref="NewTagDescriptions"/>: keyed by their name in <see cref="Tags"/>), and a path of the caller's folders.
+/// </summary>
+public sealed record OrganizeAnswer(
+    string? Title, IReadOnlyList<string> Tags, IReadOnlyDictionary<string, string> NewTagDescriptions, string? FolderPath);
 
 /// <summary>
 /// <c>[mm:ss]</c> and <c>[h:mm:ss]</c> transcript citations in model answers (Swift <c>TranscriptCitation</c>; minutes may

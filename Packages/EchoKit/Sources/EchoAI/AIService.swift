@@ -348,6 +348,172 @@ public actor AIService {
         return String(line.prefix(60)).trimmingCharacters(in: .whitespaces)
     }
 
+    // MARK: Organize
+
+    /// The transcript block of an organize prompt whose excerpt is empty.
+    static let emptyTranscriptBlock = "<transcript>\n\n</transcript>"
+
+    /// Names, tags and/or files a meeting in one call (`PromptBuilder.organizeMessages`, sized to `model`'s context
+    /// window): nothing is streamed, the whole answer goes through `parseOrganizeAnswer`; nil when it gave nothing
+    /// usable. The model is not called when no part is left (`tagSlots` 0 or less drops the tags) or the transcript
+    /// excerpt would be empty (a tiny context window). `existingTags` (most used first) and `folders` (paths joined
+    /// with " / ") as `organizeMessages` takes them; `language`, the summary-language setting (`"auto"` = the
+    /// transcript's language). Runs as job `jobID`, an in-app model inside the gate, as `conversationTitle` does.
+    public nonisolated func organize(
+        transcript: Transcript, conversation: Conversation, parts: OrganizePart, tagSlots: Int,
+        existingTags: [(name: String, description: String)], folders: [(path: String, description: String)],
+        provider: any LLMProvider, model: String, language: String, jobID: UUID = UUID()
+    ) async throws -> OrganizeAnswer? {
+        var parts = parts
+        if tagSlots <= 0 { parts.remove(.tags) }
+        guard !parts.isEmpty else { return nil }
+        // Built before the job, so an in-app model is not loaded for a prompt that is never sent.
+        let context = await provider.contextWindow(model: model)
+        let messages = PromptBuilder.organizeMessages(
+            transcript: transcript, conversation: conversation, parts: parts, tagSlots: tagSlots,
+            existingTags: existingTags, folders: folders,
+            language: Self.answerLanguage(setting: language, provider: provider), contextWindow: context)
+        guard let user = messages.last?.content, !user.contains(Self.emptyTranscriptBlock) else { return nil }
+        var answer = ""
+        for try await update in job(id: jobID, provider: provider, model: model, { backend, yield, _ in
+            yield(.text(try await Self.answer(messages, backend: backend, model: model, context: context)))
+        }) {
+            if case .text(let text) = update { answer += text }
+        }
+        // The stream just ends when the caller is cancelled; an empty answer would read as nothing usable.
+        try Task.checkCancellation()
+        return Self.parseOrganizeAnswer(
+            answer, parts: parts, tagSlots: tagSlots, existingTagNames: existingTags.map { $0.name },
+            folderPaths: folders.map { $0.path })
+    }
+
+    /// Trimmed from the start of an organize answer line: Markdown marks, quotes, bullets and whitespace.
+    private static let organizeLeadingMarks = CharacterSet(charactersIn: "*#_`\"'“”‘’-•+>")
+        .union(.whitespacesAndNewlines)
+    /// Trimmed from both ends of a label or a value: Markdown emphasis, quotes and whitespace (not `#`: `C#` stays).
+    private static let organizeMarks = CharacterSet(charactersIn: "*_`\"'“”‘’").union(.whitespacesAndNewlines)
+
+    /// The parts of an organize answer that are requested in `parts` and usable; nil when none is. Lines are read by
+    /// their English label (`Title:`, `Tags:`, `New tag:`, `Folder:`, any case, Markdown marks, quotes and bullets
+    /// around it ignored). Title: `titleLine`, control characters as spaces. Tags: the `Tags:` names (split on `;` and
+    /// `,`), then those of `New tag: name — description` lines (else ` - `, else `:`) with a description, normalized
+    /// (`LibraryTags.normalizedName`), an existing tag's name in its existing spelling, no repeats; a name neither
+    /// existing nor described is dropped, then the list is cut to `tagSlots`. `newTagDescriptions`: the descriptions of
+    /// the kept new names, on one line, at most `LibraryTags.maxDescriptionLength` characters. Folder: the path of
+    /// `folderPaths` that matches ignoring case and the spaces around "/"; nil for `None` or an unknown path. Without
+    /// any label, the first line that is not empty once cleaned (marks, quotes, a bullet and a leading label of 1-3
+    /// words ending in ":" or "：" removed) is the title, and nothing else is taken.
+    static func parseOrganizeAnswer(
+        _ answer: String, parts: OrganizePart, tagSlots: Int, existingTagNames: [String], folderPaths: [String]
+    ) -> OrganizeAnswer? {
+        let lines = answer.split(whereSeparator: \.isNewline).map(String.init)
+        let labeled = lines.compactMap(organizeLabel)
+        var title: String?
+        var tagNames: [String] = []
+        var newTags: [(name: String, description: String)] = []
+        var folderValue: String?
+        if labeled.isEmpty, parts.contains(.title) {
+            title = lines.lazy.compactMap(unlabeledTitle).first
+        }
+        for (label, value) in labeled {
+            switch label {
+            case "title":
+                if parts.contains(.title), title == nil { title = organizeTitle(value) }
+            case "tags":
+                if parts.contains(.tags) { tagNames += value.split { $0 == ";" || $0 == "," }.map(String.init) }
+            case "new tag":
+                if parts.contains(.tags), let tag = newTag(value) { newTags.append(tag) }
+            case "folder":
+                if parts.contains(.folder), folderValue == nil { folderValue = value }
+            default:
+                break
+            }
+        }
+        let (tags, descriptions) = organizeTags(
+            tagNames, newTags: newTags, tagSlots: tagSlots, existingTagNames: existingTagNames)
+        let folder = folderValue.flatMap { folderPath($0, in: folderPaths) }
+        guard title != nil || !tags.isEmpty || folder != nil else { return nil }
+        return OrganizeAnswer(title: title, tags: tags, newTagDescriptions: descriptions, folderPath: folder)
+    }
+
+    /// The label (lowercased, single spaces) and the value of a labeled organize answer line; nil for any other line.
+    private static func organizeLabel(_ line: String) -> (label: String, value: String)? {
+        let text = String(String.UnicodeScalarView(line.unicodeScalars.drop { organizeLeadingMarks.contains($0) }))
+        guard let colon = text.firstIndex(of: ":") else { return nil }
+        let label = text[..<colon].trimmingCharacters(in: organizeMarks).lowercased()
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard ["title", "tags", "new tag", "folder"].contains(label) else { return nil }
+        return (label, text[text.index(after: colon)...].trimmingCharacters(in: organizeMarks))
+    }
+
+    /// `titleLine` with control characters as spaces (`PromptBuilder.listText`); nil when nothing is left.
+    private static func organizeTitle(_ value: String) -> String? {
+        let title = PromptBuilder.listText(titleLine(value))
+        return title.isEmpty ? nil : title
+    }
+
+    /// The title of an answer line without labels: marks, quotes and a bullet removed, then a leading label of 1-3
+    /// words ending in ":" or "：" (`Tiêu đề:`, `标题：`); nil when nothing is left.
+    private static func unlabeledTitle(_ line: String) -> String? {
+        var text = String(String.UnicodeScalarView(line.unicodeScalars.drop { organizeLeadingMarks.contains($0) }))
+        if let colon = text.firstIndex(where: { $0 == ":" || $0 == "：" }) {
+            let head = text[..<colon].trimmingCharacters(in: organizeMarks)
+            if (1...3).contains(head.split(whereSeparator: \.isWhitespace).count) {
+                text = String(text[text.index(after: colon)...])
+            }
+        }
+        return organizeTitle(text.trimmingCharacters(in: organizeMarks))
+    }
+
+    /// The name and the description of a `New tag:` value; nil without a separator or a description.
+    private static func newTag(_ value: String) -> (name: String, description: String)? {
+        guard let separator = value.range(of: " — ") ?? value.range(of: " - ") ?? value.range(of: ":") else {
+            return nil
+        }
+        let description = PromptBuilder.listText(String(
+            PromptBuilder.listText(value[separator.upperBound...].trimmingCharacters(in: organizeMarks))
+                .prefix(LibraryTags.maxDescriptionLength)))
+        return description.isEmpty ? nil : (String(value[..<separator.lowerBound]), description)
+    }
+
+    /// The tags of an organize answer and the descriptions of the new ones (see `parseOrganizeAnswer`).
+    private static func organizeTags(
+        _ names: [String], newTags: [(name: String, description: String)], tagSlots: Int, existingTagNames: [String]
+    ) -> (tags: [String], descriptions: [String: String]) {
+        func existing(_ name: String) -> String? { existingTagNames.first { sameName($0, name) } }
+        var tags: [String] = []
+        var descriptions: [String: String] = [:]
+        func add(_ raw: String, description: String?) {
+            guard let normalized = LibraryTags.normalizedName(raw.trimmingCharacters(in: organizeMarks)) else { return }
+            let name = existing(normalized) ?? normalized
+            var spelling = name
+            if let found = tags.first(where: { sameName($0, name) }) { spelling = found } else { tags.append(name) }
+            if let description, existing(name) == nil, descriptions[spelling] == nil {
+                descriptions[spelling] = description
+            }
+        }
+        for name in names { add(name, description: nil) }
+        for tag in newTags { add(tag.name, description: tag.description) }
+        tags = tags.filter { existing($0) != nil || descriptions[$0] != nil }
+        tags = tagSlots > 0 ? Array(tags.prefix(tagSlots)) : []
+        return (tags, descriptions.filter { tags.contains($0.key) })
+    }
+
+    /// The path of `folderPaths` that matches `value` ignoring case and the spaces around "/"; nil for `None`.
+    private static func folderPath(_ value: String, in folderPaths: [String]) -> String? {
+        func key(_ path: String) -> String {
+            path.split(separator: "/", omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "/")
+        }
+        guard !sameName(value, "none") else { return nil }
+        return folderPaths.first { sameName(key($0), key(value)) }
+    }
+
+    /// Tag and folder names compare ignoring case, as `LibraryTags` does.
+    private static func sameName(_ a: String, _ b: String) -> Bool {
+        a.caseInsensitiveCompare(b) == .orderedSame
+    }
+
     /// Serialized here so two answers finishing together cannot drop each other's messages.
     private func appendChat(_ messages: [ChatLog.Message], folder: URL) throws {
         var log = ChatLog.read(from: folder)
@@ -536,6 +702,23 @@ public actor AIService {
     /// The 20% of the context `TranscriptChunker` keeps for the answer, from 512 to 8192 tokens.
     static func maxTokens(context: Int) -> Int {
         min(max(Int(Double(context) * TranscriptChunker.answerReserve), 512), 8_192)
+    }
+}
+
+/// What an organize answer gave (`AIService.parseOrganizeAnswer`): a cleaned title, the tag names (existing tags in
+/// their existing spelling, new ones as written), the descriptions of the new ones, and a path of the caller's folders.
+public struct OrganizeAnswer: Equatable, Sendable {
+    public var title: String?
+    public var tags: [String]
+    /// The description of each tag in `tags` that is not an existing tag, keyed by its name in `tags`.
+    public var newTagDescriptions: [String: String]
+    public var folderPath: String?
+
+    public init(title: String?, tags: [String], newTagDescriptions: [String: String], folderPath: String?) {
+        self.title = title
+        self.tags = tags
+        self.newTagDescriptions = newTagDescriptions
+        self.folderPath = folderPath
     }
 }
 

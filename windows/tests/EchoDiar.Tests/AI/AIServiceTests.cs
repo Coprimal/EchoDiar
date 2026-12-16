@@ -924,6 +924,56 @@ public sealed class AIServiceTests : IDisposable
     public void TitleLineTakesTheFirstCleanLineCutAt60Characters(string answer, string title) =>
         Assert.Equal(title, AIService.TitleLine(answer));
 
+    [Fact]
+    public void OrganizeAnswerTakesEveryLabelWithExistingSpellingsNewTagsAndAKnownFolder()
+    {
+        const string answer = "**Title:** Q3 roadmap\u0007 review\nTags: roadmap; Budget, Hiring\n"
+            + "New tag: Hiring — Interviews and\u0007 open roles\n- Folder: work/clients  /  acme";
+        var parsed = AIService.ParseOrganizeAnswer(
+            answer, OrganizePart.Title | OrganizePart.Tags | OrganizePart.Folder, tagSlots: 5,
+            existingTagNames: ["Roadmap", "budget"], folderPaths: ["Work", "Work / Clients / Acme"]);
+        Assert.NotNull(parsed);
+        Assert.Equal("Q3 roadmap review", parsed.Title);
+        Assert.Equal(["Roadmap", "budget", "Hiring"], parsed.Tags);
+        Assert.Equal(new Dictionary<string, string> { ["Hiring"] = "Interviews and open roles" }, parsed.NewTagDescriptions);
+        Assert.Equal("Work / Clients / Acme", parsed.FolderPath);
+    }
+
+    [Fact]
+    public void OrganizeAnswerDropsANewTagWithoutADescription()
+    {
+        var parsed = AIService.ParseOrganizeAnswer(
+            "Title: Weekly sync\nTags: Roadmap; Zoom; Pricing\nNew tag: Pricing —   \nNew tag: Zoom",
+            OrganizePart.Title | OrganizePart.Tags, tagSlots: 5, existingTagNames: ["Roadmap"], folderPaths: []);
+        Assert.NotNull(parsed);
+        Assert.Equal("Weekly sync", parsed.Title);
+        Assert.Equal(["Roadmap"], parsed.Tags);
+        Assert.Empty(parsed.NewTagDescriptions);
+        Assert.Null(parsed.FolderPath);
+    }
+
+    [Fact]
+    public void MalformedOrganizeAnswerKeepsOnlyWhatIsUsable()
+    {
+        const OrganizePart all = OrganizePart.Title | OrganizePart.Tags | OrganizePart.Folder;
+        var unlabeled = AIService.ParseOrganizeAnswer(
+            "**Tiêu đề:** Weekly Sync\n- roadmap; Zoom", all, tagSlots: 5, existingTagNames: ["Roadmap"],
+            folderPaths: ["Work"]);
+        Assert.NotNull(unlabeled);
+        Assert.Equal("Weekly Sync", unlabeled.Title);
+        Assert.Empty(unlabeled.Tags);
+        Assert.Empty(unlabeled.NewTagDescriptions);
+        Assert.Null(unlabeled.FolderPath);
+        var overfull = AIService.ParseOrganizeAnswer(
+            "Title: Planning\nTags: Roadmap; Budget; Hiring\nFolder: Personal", all, tagSlots: 2,
+            existingTagNames: ["Roadmap", "Budget", "Hiring"], folderPaths: ["Work"]);
+        Assert.NotNull(overfull);
+        Assert.Equal("Planning", overfull.Title);
+        Assert.Equal(["Roadmap", "Budget"], overfull.Tags);
+        Assert.Empty(overfull.NewTagDescriptions);
+        Assert.Null(overfull.FolderPath);
+    }
+
     [Theory]
     [InlineData(1_500, 512)]
     [InlineData(8_192, 1_638)]

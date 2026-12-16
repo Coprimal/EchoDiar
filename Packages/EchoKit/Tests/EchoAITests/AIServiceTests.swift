@@ -720,6 +720,44 @@ struct AIServiceTests {
         #expect(long.utf8.count <= 800 && long.utf8.count >= 798)
     }
 
+    @Test
+    func organizeAnswerTakesEveryLabelWithExistingSpellingsNewTagsAndAKnownFolder() {
+        let answer = """
+            **Title:** Q3 roadmap\u{7} review
+            Tags: roadmap; Budget, Hiring
+            New tag: Hiring — Interviews and\u{7} open roles
+            - Folder: work/clients  /  acme
+            """
+        let parsed = AIService.parseOrganizeAnswer(
+            answer, parts: [.title, .tags, .folder], tagSlots: 5, existingTagNames: ["Roadmap", "budget"],
+            folderPaths: ["Work", "Work / Clients / Acme"])
+        #expect(parsed == OrganizeAnswer(
+            title: "Q3 roadmap review", tags: ["Roadmap", "budget", "Hiring"],
+            newTagDescriptions: ["Hiring": "Interviews and open roles"], folderPath: "Work / Clients / Acme"))
+    }
+
+    @Test
+    func organizeAnswerDropsANewTagWithoutADescription() {
+        let parsed = AIService.parseOrganizeAnswer(
+            "Title: Weekly sync\nTags: Roadmap; Zoom; Pricing\nNew tag: Pricing —   \nNew tag: Zoom",
+            parts: [.title, .tags], tagSlots: 5, existingTagNames: ["Roadmap"], folderPaths: [])
+        #expect(parsed == OrganizeAnswer(
+            title: "Weekly sync", tags: ["Roadmap"], newTagDescriptions: [:], folderPath: nil))
+    }
+
+    @Test
+    func malformedOrganizeAnswerKeepsOnlyWhatIsUsable() {
+        let unlabeled = AIService.parseOrganizeAnswer(
+            "**Tiêu đề:** Weekly Sync\n- roadmap; Zoom", parts: [.title, .tags, .folder], tagSlots: 5,
+            existingTagNames: ["Roadmap"], folderPaths: ["Work"])
+        #expect(unlabeled == OrganizeAnswer(title: "Weekly Sync", tags: [], newTagDescriptions: [:], folderPath: nil))
+        let overfull = AIService.parseOrganizeAnswer(
+            "Title: Planning\nTags: Roadmap; Budget; Hiring\nFolder: Personal", parts: [.title, .tags, .folder],
+            tagSlots: 2, existingTagNames: ["Roadmap", "Budget", "Hiring"], folderPaths: ["Work"])
+        #expect(overfull == OrganizeAnswer(
+            title: "Planning", tags: ["Roadmap", "Budget"], newTagDescriptions: [:], folderPath: nil))
+    }
+
     @Test(arguments: [
         ("e", "e\u{301}", "\u{301}"),
         ("Dev 👩", "Dev 👩\u{200D}💻", "\u{200D}💻"),

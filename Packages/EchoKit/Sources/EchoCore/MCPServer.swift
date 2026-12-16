@@ -38,8 +38,34 @@ import Foundation
 ///   1...500. No conversation: `No conversations.`; no match: `No conversations match.`
 /// - `search_conversations`: `query` is a required string, not blank (blank as defined below), at most 200 Unicode
 ///   scalars; a query of other whitespace only (such as U+00A0) matches every conversation. It matches the title,
-///   speaker names, transcript, `summary.md` and the open and archived chats, as the library search does
-///   (`ConversationSearch.Document.matches`, typos only when no conversation matches without them).
+///   the source app name and tag names (`ConversationSearch.labels`), speaker names, transcript, `summary.md` and the
+///   open and archived chats, as the library search does (`ConversationSearch.Document.matches`, typos only when no
+///   conversation matches without them).
+/// - `list_conversations` and `search_conversations` also take optional `tag` and `folder` strings (null means
+///   absent; another type, or a blank string, is `-32602`). `tag` keeps the conversations that carry the tag
+///   (`LibraryTags.tag(named:)`: the name normalized, then compared ignoring case). `folder` keeps the conversations
+///   filed in the folder or any folder below it; the path's `/`-separated parts are each normalized
+///   (`LibraryFolders.normalizedName`, so the spaces around `/` do not count; an empty part matches nothing), joined
+///   with ` / ` and compared ignoring case (`caseInsensitiveCompare`) with the path of each folder `list_folders`
+///   lists, the first match in its order winning. Both together keep the
+///   conversations that match both. They narrow the conversations before `limit` and before the search. With either
+///   argument, no conversation left is `No conversations match.` An unknown tag is a tool error, `No tag named
+///   <tag>.`, checked before the folder; an unknown folder is `No folder at <folder>.`, where `<tag>` and `<folder>`
+///   are the argument as sent, flattened (below).
+/// - `list_tags`: one line per tag, `name: <name> | conversations: <n> | description: <description>`, the description
+///   part left out when it is empty once flattened. Sorted by the name lowercased (`lowercased()`), compared by
+///   Unicode scalar values, then by the name itself the same way, then in file order. No tag: `No tags.`
+/// - `list_folders`: one line per folder, `path: <path> | conversations: <n> | description: <description>`, the path
+///   being `LibraryFolders.path(of:)` (names joined with ` / `), the description part left out as for tags. Tree
+///   order: the top-level folders (no parent, or a parent `folders.json` does not hold), each followed depth-first by
+///   the folders below it, siblings sorted as tags are. A folder in a parent cycle is not listed. Smart folders are
+///   never listed. No folder: `No folders.`
+/// - Counts (`conversations: <n>`) and filters see only the conversations the server lists, so a stale id or one of a
+///   conversation outside `root` never counts: `LibraryTags.count(of:among:)` (an id listed twice in a tag counts
+///   twice) and `LibraryFolders.conversationIDs(in:among:)` (a folder counts its subfolders' conversations too).
+/// - Flattened: each run of control characters (Unicode category Cc, which includes tab, `\r`, `\n` and U+0085), U+2028
+///   and U+2029 becomes one space, then the text is trimmed as blank is defined below. Tag names, folder paths,
+///   descriptions and echoed arguments are flattened, so a stored value never forges a line.
 /// - `get_transcript`, `get_summary`, `get_notes`: `ConversationExport.markdown` in UTC with only that part, so the
 ///   text is the Markdown export's: `# <title>`, the date `yyyy-MM-dd HH:mm`, then `## Transcript` (`[mm:ss] Name:
 ///   text` lines, names from `Transcript.displayName(for:)`), `## Summary` (the newest version, its task lines marked
@@ -55,7 +81,9 @@ import Foundation
 /// it holds at most `maxFileLength` bytes (32 MiB, the same as Windows' `MaxFileLength`). Any other file counts as
 /// missing, as each reader treats a missing file (an unreadable one only where a reader tells the two apart: a
 /// checklist that is there but cannot be read loses the checks). `settings.json` gets the same rules, except that its
-/// folder may be a symlink.
+/// folder may be a symlink; so do `tags.json` and `folders.json` in `root`, decoded with `LibraryTags` and
+/// `LibraryFolders` (never `read(root:)`): a file that is missing, refused, unreadable or undecodable means no tags or
+/// no folders. The server never writes them (it never uses `OrganizeStore`).
 public struct MCPServer: Sendable {
     public static let supportedProtocolVersions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
     public static let disabledText =
@@ -183,15 +211,30 @@ public struct MCPServer: Sendable {
         "description": .string("The most conversations to return (default \(defaultLimit))."),
     ])
 
+    private static let tagSchema: JSON = .object([
+        "type": .string("string"),
+        "description": .string("Only conversations with this tag (a name from list_tags, ignoring case)."),
+    ])
+
+    private static let folderSchema: JSON = .object([
+        "type": .string("string"),
+        "description": .string("Only conversations in this folder or its subfolders (a path from list_folders, "
+            + "such as Work / Design, ignoring case)."),
+    ])
+
+    private static let noArguments: JSON = .object(["type": .string("object"), "properties": .object([:])])
+
     private static let tools: [JSON] = [
         tool("list_conversations",
              "Lists the user's recorded conversations in EchoDiar, newest first: id, start date (UTC), duration, "
-                + "whether it has a summary, and title. \(meetingData)",
-             .object(["type": .string("object"), "properties": .object(["limit": limitSchema])])),
+                + "whether it has a summary, and title. Can keep only those with a tag or in a folder. \(meetingData)",
+             .object(["type": .string("object"),
+                      "properties": .object(["limit": limitSchema, "tag": tagSchema, "folder": folderSchema])])),
         tool("search_conversations",
              "Searches the user's recorded conversations in EchoDiar by title, speaker names, transcript, summary and "
                 + "chat, ignoring case and accents and allowing small typos when nothing matches exactly. Returns the "
-                + "matches newest first, in the list_conversations format. \(meetingData)",
+                + "matches newest first, in the list_conversations format. Tag names and the app the call was in "
+                + "match too, and it can keep only those with a tag or in a folder. \(meetingData)",
              .object([
                  "type": .string("object"),
                  "properties": .object([
@@ -200,6 +243,8 @@ public struct MCPServer: Sendable {
                          "description": .string("The words to look for."),
                      ]),
                      "limit": limitSchema,
+                     "tag": tagSchema,
+                     "folder": folderSchema,
                  ]),
                  "required": .array([.string("query")]),
              ])),
@@ -212,6 +257,13 @@ public struct MCPServer: Sendable {
         tool("get_notes",
              "Returns the user's own notes and marked moments ([mm:ss] label) of one conversation, after its title "
                 + "and start date (UTC). \(meetingData)", idSchema),
+        tool("list_tags",
+             "Lists the user's tags in EchoDiar, by name: name, number of conversations, and the user's description. "
+                + "\(meetingData)", noArguments),
+        tool("list_folders",
+             "Lists the user's folders in EchoDiar as a tree, each after its parent: path (names joined with /), "
+                + "number of conversations (subfolders included), and the user's description. \(meetingData)",
+             noArguments),
     ]
 
     private static func tool(_ name: String, _ description: String, _ schema: JSON) -> JSON {
@@ -230,9 +282,17 @@ public struct MCPServer: Sendable {
         switch name {
         case "list_conversations":
             let limit = try Self.limit(arguments)
-            return Self.content(listText(conversations().prefix(limit), none: "No conversations.\n"))
+            let scope = try scope(arguments)
+            if let problem = scope.problem { return Self.content(problem, isError: true) }
+            let none = scope.filtered ? "No conversations match.\n" : "No conversations.\n"
+            return Self.content(listText(scope.conversations.prefix(limit), none: none))
         case "search_conversations":
-            return Self.content(try search(arguments))
+            let (text, isError) = try search(arguments)
+            return Self.content(text, isError: isError)
+        case "list_tags":
+            return Self.content(tagsText())
+        case "list_folders":
+            return Self.content(foldersText())
         case "get_transcript", "get_summary", "get_notes":
             let id = try Self.id(arguments)
             guard let conversation = conversations().first(where: { $0.id == id }) else {
@@ -281,6 +341,19 @@ public struct MCPServer: Sendable {
         }
     }
 
+    /// An optional string argument; nil when absent or null.
+    private static func name(_ key: String, _ arguments: [String: JSON]) throws -> String? {
+        switch arguments[key] {
+        case nil, .null?:
+            return nil
+        case .string(let value)?:
+            guard !trimmed(value).isEmpty else { throw InvalidParams(message: "\(key) must not be blank") }
+            return value
+        default:
+            throw InvalidParams(message: "\(key) must be a string")
+        }
+    }
+
     private static func id(_ arguments: [String: JSON]) throws -> UUID {
         guard case .string(let text)? = arguments["id"], text.utf8.count == 36, let id = UUID(uuidString: text) else {
             throw InvalidParams(message: "id must be a conversation id (a UUID)")
@@ -311,7 +384,59 @@ public struct MCPServer: Sendable {
         }
     }
 
-    private func search(_ arguments: [String: JSON]) throws -> String {
+    /// `tags.json`, read as the type's doc comment says; empty when it counts as missing or cannot be decoded.
+    private func libraryTags() -> LibraryTags {
+        (try? Self.contents([LibraryTags.fileName], in: root, folderMayBeLink: true))
+            .flatMap { try? JSONDecoder().decode(LibraryTags.self, from: $0) } ?? LibraryTags()
+    }
+
+    /// `folders.json`, read as `libraryTags()`.
+    private func libraryFolders() -> LibraryFolders {
+        (try? Self.contents([LibraryFolders.fileName], in: root, folderMayBeLink: true))
+            .flatMap { try? JSONDecoder().decode(LibraryFolders.self, from: $0) } ?? LibraryFolders()
+    }
+
+    /// Sorted by `name` lowercased, then by `name`, both by Unicode scalar values, then in the given order.
+    private static func byName<T>(_ items: [T], _ name: (T) -> String) -> [T] {
+        items.enumerated().sorted { a, b in
+            let (nameA, nameB) = (name(a.element), name(b.element))
+            let (lowerA, lowerB) = (nameA.lowercased(), nameB.lowercased())
+            if !lowerA.unicodeScalars.elementsEqual(lowerB.unicodeScalars) {
+                return lowerA.unicodeScalars.lexicographicallyPrecedes(lowerB.unicodeScalars)
+            }
+            if nameA.unicodeScalars.elementsEqual(nameB.unicodeScalars) { return a.offset < b.offset }
+            return nameA.unicodeScalars.lexicographicallyPrecedes(nameB.unicodeScalars)
+        }.map(\.element)
+    }
+
+    /// The folders in tree order (see the type's doc comment).
+    private static func tree(_ folders: LibraryFolders) -> [LibraryFolder] {
+        let ids = Set(folders.folders.map(\.id))
+        var result = [LibraryFolder]()
+        var seen = Set<UUID>()
+        func visit(_ siblings: [LibraryFolder]) {
+            for folder in byName(siblings, \.name) where seen.insert(folder.id).inserted {
+                result.append(folder)
+                visit(folders.folders.filter { $0.parentID == folder.id })
+            }
+        }
+        visit(folders.folders.filter { $0.parentID.map { !ids.contains($0) } ?? true })
+        return result
+    }
+
+    /// The first folder in tree order whose path matches `path` (see the type's doc comment).
+    private static func folder(at path: String, in folders: LibraryFolders) -> LibraryFolder? {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+            .map { LibraryFolders.normalizedName(String($0)) }
+        // An empty part (`A//B`, a leading or trailing `/`) matches no folder.
+        guard !parts.contains(nil) else { return nil }
+        let wanted = parts.compactMap { $0 }.joined(separator: LibraryFolders.pathSeparator)
+        return tree(folders).first { folder in
+            folders.path(of: folder.id)?.caseInsensitiveCompare(wanted) == .orderedSame
+        }
+    }
+
+    private func search(_ arguments: [String: JSON]) throws -> (text: String, isError: Bool) {
         guard case .string(let query)? = arguments["query"] else {
             throw InvalidParams(message: "query must be a string")
         }
@@ -320,15 +445,73 @@ public struct MCPServer: Sendable {
             throw InvalidParams(message: "query must be at most \(Self.maxQueryLength) characters")
         }
         let limit = try Self.limit(arguments)
-        let documents = conversations().map { conversation in
-            (conversation, ConversationSearch.document(
+        let scope = try scope(arguments)
+        if let problem = scope.problem { return (problem, true) }
+        let documents = scope.conversations.map { conversation in
+            var document = ConversationSearch.document(
                 title: conversation.title,
                 transcript: Self.transcript(in: conversation.folder),
                 summary: Self.text([Conversation.summaryFileName], in: conversation.folder),
-                chat: ChatLog(messages: Self.chatMessages(in: conversation.folder))))
+                chat: ChatLog(messages: Self.chatMessages(in: conversation.folder)))
+            document.labels = ConversationSearch.labels(
+                sourceAppName: conversation.sourceAppName,
+                tagNames: scope.tags.tags.filter { $0.conversationIDs.contains(conversation.id) }.map(\.name))
+            return (conversation, document)
         }
         let matches = SearchText.filter(documents, query) { $0.1.matches(query, typos: $1) }.map(\.0)
-        return listText(matches.prefix(limit), none: "No conversations match.\n")
+        return (listText(matches.prefix(limit), none: "No conversations match.\n"), false)
+    }
+
+    /// The listed conversations narrowed by the `tag` and `folder` arguments, or the tool error for an unknown one.
+    private func scope(_ arguments: [String: JSON]) throws
+        -> (conversations: [Conversation], tags: LibraryTags, filtered: Bool, problem: String?) {
+        let tagName = try Self.name("tag", arguments)
+        let folderPath = try Self.name("folder", arguments)
+        var conversations = conversations()
+        let tags = libraryTags()
+        if let tagName {
+            guard let tag = tags.tag(named: tagName) else {
+                return ([], tags, true, "No tag named \(Self.flat(tagName)).\n")
+            }
+            let ids = Set(tag.conversationIDs)
+            conversations.removeAll { !ids.contains($0.id) }
+        }
+        if let folderPath {
+            let folders = libraryFolders()
+            guard let folder = Self.folder(at: folderPath, in: folders) else {
+                return ([], tags, true, "No folder at \(Self.flat(folderPath)).\n")
+            }
+            let ids = folders.conversationIDs(in: folder.id, among: Set(conversations.map(\.id)))
+            conversations.removeAll { !ids.contains($0.id) }
+        }
+        return (conversations, tags, tagName != nil || folderPath != nil, nil)
+    }
+
+    private func tagsText() -> String {
+        let tags = libraryTags()
+        guard !tags.tags.isEmpty else { return "No tags.\n" }
+        let listed = Set(conversations().map(\.id))
+        return Self.byName(tags.tags, \.name).map { tag in
+            "name: \(Self.flat(tag.name)) | conversations: \(tags.count(of: tag.id, among: listed))"
+                + Self.descriptionPart(tag.description)
+        }.joined(separator: "\n") + "\n"
+    }
+
+    private func foldersText() -> String {
+        let folders = libraryFolders()
+        let tree = Self.tree(folders)
+        guard !tree.isEmpty else { return "No folders.\n" }
+        let listed = Set(conversations().map(\.id))
+        return tree.map { folder in
+            "path: \(Self.flat(folders.path(of: folder.id) ?? folder.name))"
+                + " | conversations: \(folders.conversationIDs(in: folder.id, among: listed).count)"
+                + Self.descriptionPart(folder.description)
+        }.joined(separator: "\n") + "\n"
+    }
+
+    private static func descriptionPart(_ description: String) -> String {
+        let text = flat(description)
+        return text.isEmpty ? "" : " | description: \(text)"
     }
 
     private func listText(_ conversations: ArraySlice<Conversation>, none: String) -> String {
@@ -496,6 +679,22 @@ public struct MCPServer: Sendable {
         guard let first = scalars.firstIndex(where: { !blanks.contains($0) }),
               let last = scalars.lastIndex(where: { !blanks.contains($0) }) else { return "" }
         return String(String.UnicodeScalarView(scalars[first...last]))
+    }
+
+    /// Each run of control characters (Cc), U+2028 and U+2029 as one space, then trimmed (see the type's doc comment).
+    private static func flat(_ text: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        var inRun = false
+        for scalar in text.unicodeScalars {
+            let breaks = scalar.properties.generalCategory == .control || scalar == "\u{2028}" || scalar == "\u{2029}"
+            if !breaks {
+                scalars.append(scalar)
+            } else if !inRun {
+                scalars.append(" ")
+            }
+            inRun = breaks
+        }
+        return trimmed(String(scalars))
     }
 
     private static let lineBreaks: Set<Unicode.Scalar> = ["\r", "\n", "\u{2028}", "\u{2029}"]
