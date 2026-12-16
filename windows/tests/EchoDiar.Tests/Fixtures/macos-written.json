@@ -93,6 +93,7 @@
     "version" : 1
   },
   "conversation.json" : {
+    "aiTitled" : true,
     "attendees" : [
       "Nguyễn Thị Hương",
       "Anna Berg"
@@ -109,6 +110,48 @@
     "sourceBundleID" : "us.zoom.xos",
     "status" : "transcribed",
     "title" : "Xin chào, cuộc họp",
+    "version" : 1
+  },
+  "folders.json" : {
+    "folders" : [
+      {
+        "conversationIDs" : [
+  
+        ],
+        "id" : "3C4D5E6F-7A8B-4C9D-8E0F-1A2B3C4D5E6F",
+        "name" : "Dự án"
+      },
+      {
+        "conversationIDs" : [
+          "6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B"
+        ],
+        "description" : "Xin chào, cuộc họp",
+        "id" : "8F9E0D1C-2B3A-4F5E-9D6C-7B8A9F0E1D2C",
+        "name" : "Sao Mai",
+        "parentID" : "3C4D5E6F-7A8B-4C9D-8E0F-1A2B3C4D5E6F"
+      }
+    ],
+    "smartFolders" : [
+      {
+        "filter" : {
+          "folder" : {
+            "id" : "3C4D5E6F-7A8B-4C9D-8E0F-1A2B3C4D5E6F",
+            "kind" : "folder"
+          },
+          "hasSummary" : true,
+          "sourceApps" : [
+            "Zoom",
+            "Microsoft Teams"
+          ],
+          "tagIDs" : [
+            "7A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D",
+            "E1F2A3B4-C5D6-4E7F-9A0B-1C2D3E4F5A6B"
+          ]
+        },
+        "id" : "B2C3D4E5-F6A7-4B8C-9D0E-F1A2B3C4D5E6",
+        "name" : "Tóm tắt Zoom"
+      }
+    ],
     "version" : 1
   },
   "session.json" : {
@@ -179,6 +222,28 @@
         "provider" : "anthropic",
         "stopped" : true,
         "template" : "standard"
+      }
+    ],
+    "version" : 1
+  },
+  "tags.json" : {
+    "tags" : [
+      {
+        "color" : "teal",
+        "conversationIDs" : [
+          "6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B"
+        ],
+        "description" : "Xin chào, cuộc họp",
+        "id" : "7A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D",
+        "name" : "Khách hàng"
+      },
+      {
+        "color" : "chartreuse",
+        "conversationIDs" : [
+          "6F1C2A9E-3B4D-4E5F-8A7B-1C2D3E4F5A6B"
+        ],
+        "id" : "E1F2A3B4-C5D6-4E7F-9A0B-1C2D3E4F5A6B",
+        "name" : "Roadmap"
       }
     ],
     "version" : 1

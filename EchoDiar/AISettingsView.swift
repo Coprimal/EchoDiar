@@ -675,8 +675,9 @@ struct CustomPromptEditor: View {
 }
 
 /// `purpose`'s default model as a Form row, with the choices of the AI pane's model menu (`AIModelMenu`) that can run
-/// now: the in-app models first, then each provider's listed models.
-private struct AIModelPicker: View {
+/// now: the in-app models first, then each provider's listed models. For `.organize`, "None" comes first and is shown
+/// while no usable provider is picked (organizing never falls back to another provider).
+struct AIModelPicker: View {
     let model: AppModel
     let purpose: AppModel.AIPurpose
     let title: LocalizedStringKey
@@ -697,8 +698,9 @@ private struct AIModelPicker: View {
 
     var body: some View {
         LabeledContent {
-            if let current {
+            if let current = current ?? (purpose == .organize ? Self.none : nil) {
                 Picker(title, selection: binding(current)) {
+                    if purpose == .organize { Text("None").tag(Self.none) }
                     ForEach(groups(current), id: \.id) { group in
                         Section(group.title) {
                             ForEach(group.items, id: \.choice) { item in Text(item.title).tag(item.choice) }
@@ -716,7 +718,10 @@ private struct AIModelPicker: View {
         }
     }
 
-    /// What `purpose` runs with now; nil when no provider can run.
+    /// The `.organize` menu's "None": no provider has an empty id.
+    private static let none = Choice(providerID: "", model: "")
+
+    /// What `purpose` runs with now; nil when no provider can run (for `.organize`, when none is picked or it cannot run).
     private var current: Choice? {
         model.currentAIProvider(for: purpose).map {
             Choice(providerID: $0.id, model: model.aiModel(for: $0, purpose: purpose))
@@ -725,6 +730,13 @@ private struct AIModelPicker: View {
 
     private func binding(_ current: Choice) -> Binding<Choice> {
         Binding(get: { current }, set: { choice in
+            if choice == Self.none {
+                model.updateSettings {
+                    $0.organizeAIProviderID = nil
+                    $0.organizeAIModel = nil
+                }
+                return
+            }
             guard let provider = model.aiProviders.first(where: { $0.id == choice.providerID }) else { return }
             model.setAIModel(choice.model, of: provider, purpose: purpose)
         })

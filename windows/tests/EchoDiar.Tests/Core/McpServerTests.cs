@@ -82,6 +82,35 @@ public sealed class McpServerTests : IDisposable
         return new McpServer(Root, SettingsPath, "1.2.3");
     }
 
+    /// <summary>
+    /// tags.json and folders.json in the root (same as macOS). Tags (in file order "Roadmap", "budget"): "budget" has
+    /// Weekly sync, the symlinked conversation outside the root and a stale id (count 1), and a two-line description;
+    /// "Roadmap" has Design review. Folders: "Work" (Weekly sync) holds "Design" (Design review), "Archive" has a missing
+    /// parent (listed as top level), and a smart folder is never listed.
+    /// </summary>
+    private void WriteOrganize()
+    {
+        Write("""
+            {"version":1,"tags":[
+             {"id":"7a000000-0000-4000-8000-000000000001","name":"Roadmap","color":"blue",
+              "conversationIDs":["6f1c2b3a-0000-4000-8000-000000000002"]},
+             {"id":"7a000000-0000-4000-8000-000000000002","name":"budget","description":"Money talks.\nNext line",
+              "color":"red","conversationIDs":["6F1C2B3A-0000-4000-8000-000000000001",
+              "6f1c2b3a-0000-4000-8000-000000000003","6f1c2b3a-0000-4000-8000-000000000009"]}]}
+            """, Path.Combine(Root, "tags.json"));
+        Write("""
+            {"version":1,"folders":[
+             {"id":"8b000000-0000-4000-8000-000000000002","name":"Design",
+              "parentID":"8b000000-0000-4000-8000-000000000001",
+              "conversationIDs":["6f1c2b3a-0000-4000-8000-000000000002"]},
+             {"id":"8b000000-0000-4000-8000-000000000001","name":"Work","description":"Team meetings.",
+              "conversationIDs":["6f1c2b3a-0000-4000-8000-000000000001"]},
+             {"id":"8b000000-0000-4000-8000-000000000003","name":"Archive",
+              "parentID":"8b000000-0000-4000-8000-000000000099"}],
+             "smartFolders":[{"id":"9c000000-0000-4000-8000-000000000001","name":"Smart"}]}
+            """, Path.Combine(Root, "folders.json"));
+    }
+
     private static void Write(string text, string path) => File.WriteAllBytes(path, Encoding.UTF8.GetBytes(text));
 
     // Helpers
@@ -143,8 +172,8 @@ public sealed class McpServerTests : IDisposable
 
         var list = Reply(server, Request(2, "tools/list"));
         var tools = Assert.IsType<JsonArray>(list["result"]?["tools"]);
-        Assert.Equal(["list_conversations", "search_conversations", "get_transcript", "get_summary", "get_notes"],
-            tools.Select(t => (string?)t?["name"]));
+        Assert.Equal(["list_conversations", "search_conversations", "get_transcript", "get_summary", "get_notes",
+            "list_tags", "list_folders"], tools.Select(t => (string?)t?["name"]));
         foreach (var tool in tools)
         {
             Assert.Equal("object", (string?)tool?["inputSchema"]?["type"]);
@@ -277,6 +306,72 @@ public sealed class McpServerTests : IDisposable
         var server = Library();
         Assert.Equal($"{WeeklyLine}\n", Call(server, "search_conversations", new { query = "budgat" }).Text);
         Assert.Equal("No conversations match.\n", Call(server, "search_conversations", new { query = "zebra" }).Text);
+    }
+
+    [Fact]
+    public void ListTagsAndFoldersCountOnlyListedConversations()
+    {
+        var server = Library();
+        Assert.Equal("No tags.\n", Call(server, "list_tags").Text);
+        Assert.Equal("No folders.\n", Call(server, "list_folders").Text);
+        WriteOrganize();
+        // Shared expected texts (same as macOS): tags by name, folders in tree order, a stored newline flattened.
+        Assert.Equal("name: budget | conversations: 1 | description: Money talks. Next line\n"
+            + "name: Roadmap | conversations: 1\n", Call(server, "list_tags").Text);
+        Assert.Equal("path: Archive | conversations: 0\n"
+            + "path: Work | conversations: 2 | description: Team meetings.\n"
+            + "path: Work / Design | conversations: 1\n", Call(server, "list_folders").Text);
+    }
+
+    [Fact]
+    public void TagAndFolderArgumentsNarrowTheListAndTheSearch()
+    {
+        var server = Library();
+        WriteOrganize();
+        const string design = $"id: {DesignId} | date: 2026-11-28T14:05:30Z | duration: 01:01 | summary: no"
+            + " | title: Design review";
+        Assert.Equal($"{WeeklyLine}\n", Call(server, "list_conversations", new { tag = "BUDGET" }).Text);
+        // A folder includes its subfolders' meetings; the path ignores case and the spaces around "/".
+        Assert.Equal($"{WeeklyLine}\n{design}\n", Call(server, "list_conversations", new { folder = "work" }).Text);
+        Assert.Equal($"{design}\n", Call(server, "list_conversations", new { folder = " Work/design " }).Text);
+        // The search matches tag names, as the library search does.
+        Assert.Equal($"{design}\n", Call(server, "search_conversations", new { query = "roadmap" }).Text);
+        Assert.Equal("No conversations match.\n",
+            Call(server, "search_conversations", new { query = "roadmap", folder = "Archive" }).Text);
+
+        // Shared expected texts (same as macOS).
+        var tag = Call(server, "list_conversations", new { tag = "Nope" });
+        Assert.True(tag.IsError);
+        Assert.Equal("No tag named Nope.\n", tag.Text);
+        var folder = Call(server, "search_conversations", new { query = "sync", folder = "Work / Nope" });
+        Assert.True(folder.IsError);
+        Assert.Equal("No folder at Work / Nope.\n", folder.Text);
+    }
+
+    /// <summary>Security: tags.json and folders.json are read like every other file, so a symlinked one counts as missing.</summary>
+    [Fact]
+    public void LinkedOrganizeFilesCountAsMissing()
+    {
+        var server = Library();
+        WriteOrganize();
+        try
+        {
+            foreach (var name in new[] { "tags.json", "folders.json" })
+            {
+                var outside = Path.Combine(_folder, "Outside", name);
+                File.Move(Path.Combine(Root, name), outside);
+                File.CreateSymbolicLink(Path.Combine(Root, name), outside);
+            }
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            Assert.Skip($"Creating symlinks needs a privilege here: {e.Message}");
+        }
+        Assert.Equal("No tags.\n", Call(server, "list_tags").Text);
+        Assert.Equal("No folders.\n", Call(server, "list_folders").Text);
+        var tag = Call(server, "list_conversations", new { tag = "budget" });
+        Assert.True(tag.IsError);
+        Assert.Equal("No tag named budget.\n", tag.Text);
     }
 
     [Fact]

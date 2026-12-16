@@ -150,8 +150,8 @@ public sealed partial class AppViewModel
 
     /// <summary>
     /// <paramref name="updated"/> without the auto-excluded ids that one of its picks now points at, where that pick
-    /// changed from <paramref name="old"/>: the engine and diarizer (<c>cloud:&lt;id&gt;</c>), the summary, chat and
-    /// catch-up providers (the id) and the embedder (<c>api:&lt;id&gt;</c>).
+    /// changed from <paramref name="old"/>: the engine and diarizer (<c>cloud:&lt;id&gt;</c>), the summary, chat, organize
+    /// and catch-up providers (the id) and the embedder (<c>api:&lt;id&gt;</c>).
     /// </summary>
     private static AppSettings Unexcluding(AppSettings old, AppSettings updated)
     {
@@ -162,6 +162,7 @@ public sealed partial class AppViewModel
             picked.Add(CloudTranscription.ProviderId(updated.DefaultDiarizerModelID));
         if (updated.SummaryAIProviderID != old.SummaryAIProviderID) picked.Add(updated.SummaryAIProviderID);
         if (updated.ChatAIProviderID != old.ChatAIProviderID) picked.Add(updated.ChatAIProviderID);
+        if (updated.OrganizeAIProviderID != old.OrganizeAIProviderID) picked.Add(updated.OrganizeAIProviderID);
         if (updated.CatchUpProviderID != old.CatchUpProviderID) picked.Add(updated.CatchUpProviderID);
         if (updated.EmbeddingModelID != old.EmbeddingModelID
             && updated.EmbeddingModelID.StartsWith(ModelCatalog.ApiEmbedderPrefix, StringComparison.Ordinal))

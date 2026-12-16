@@ -2,16 +2,19 @@ using EchoDiar.Core.Model;
 
 namespace EchoDiar.Core;
 
-/// <summary>Swift <c>ConversationSearch</c>: full-text search over a conversation: title, speakers, transcript, summary and chat.</summary>
+/// <summary>Swift <c>ConversationSearch</c>: full-text search over a conversation: title, labels, speakers, transcript, summary and chat.</summary>
 public static class ConversationSearch
 {
     /// <summary>The searchable text of one conversation, one string per field.</summary>
     /// <param name="Speakers">Display and default names of every speaker, in first-appearance order.</param>
     public sealed record Document(string Title, IReadOnlyList<string> Speakers, string Transcript, string Summary, string Chat)
     {
+        /// <summary>The source app name and the tag names (<see cref="ConversationSearch.Labels"/>), matched like the title.</summary>
+        public IReadOnlyList<string> Labels { get; init; } = [];
+
         /// <summary>
-        /// The words of every field but the title (the one field a rename changes, with <c>with</c>), folded once, for the
-        /// search on every keystroke.
+        /// The words of every field but the title and labels (the fields a rename or a tag change sets, with <c>with</c>),
+        /// folded once, for the search on every keystroke.
         /// </summary>
         private readonly SearchText.Words _words = new(new[] { Transcript, Summary, Chat }.Concat(Speakers));
 
@@ -21,7 +24,20 @@ public static class ConversationSearch
         /// <paramref name="typos"/> (Swift <c>matches(_:typos:)</c>).
         /// </summary>
         public bool Matches(string term, bool typos = false) =>
-            SearchText.Matches(term, [Title, Transcript, Summary, Chat, .. Speakers], [new SearchText.Words([Title]), _words], typos);
+            SearchText.Matches(term, [Title, .. Labels, Transcript, Summary, Chat, .. Speakers],
+                [new SearchText.Words([Title, .. Labels]), _words], typos);
+    }
+
+    /// <summary>
+    /// The labels of one conversation: the source app name, if any, then the tag names (Swift
+    /// <c>labels(sourceAppName:tagNames:)</c>).
+    /// </summary>
+    public static IReadOnlyList<string> Labels(string? sourceAppName, IEnumerable<string> tagNames)
+    {
+        var labels = new List<string>();
+        if (!string.IsNullOrEmpty(sourceAppName)) labels.Add(sourceAppName);
+        labels.AddRange(tagNames);
+        return labels;
     }
 
     /// <summary>Builds the document of one conversation; a missing transcript, summary or chat yields empty fields.</summary>

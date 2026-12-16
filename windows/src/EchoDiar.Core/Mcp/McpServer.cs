@@ -31,7 +31,10 @@ namespace EchoDiar.Core.Mcp;
 /// A file counts only when it is not a symlink or other reparse point, reached from its conversation folder through
 /// directories that are not either (<c>summaries</c>, <c>chats</c>), so its real path stays inside the folder's, and
 /// holds at most <see cref="MaxFileLength"/> bytes; any other file counts as missing (settings.json the same, except
-/// that its folder may be a link). Conversations are the direct child folders of the root that are directories (not symlinks or other reparse points,
+/// that its folder may be a link; so do <c>tags.json</c> and <c>folders.json</c> in the root, decoded with
+/// <see cref="LibraryTags"/> and <see cref="LibraryFolders"/>, never their <c>Read</c>: a file that is missing, refused,
+/// unreadable or undecodable means no tags or no folders, and the server never writes them, never using
+/// <see cref="OrganizeStore"/>). Conversations are the direct child folders of the root that are directories (not symlinks or other reparse points,
 /// not hidden) with a readable <c>conversation.json</c>; an id argument is looked up among them, never joined into a path.
 /// </para>
 /// </summary>
@@ -244,16 +247,39 @@ public sealed class McpServer(string root, string settingsPath, string version)
         ["description"] = $"The most conversations to return (default {DefaultLimit}).",
     };
 
+    private static JsonObject TagSchema() => new()
+    {
+        ["type"] = "string",
+        ["description"] = "Only conversations with this tag (a name from list_tags, ignoring case).",
+    };
+
+    private static JsonObject FolderSchema() => new()
+    {
+        ["type"] = "string",
+        ["description"] = "Only conversations in this folder or its subfolders (a path from list_folders, "
+            + "such as Work / Design, ignoring case).",
+    };
+
+    private static JsonObject NoArguments() => new() { ["type"] = "object", ["properties"] = new JsonObject() };
+
     private static JsonArray Tools() =>
     [
         Tool("list_conversations",
             "Lists the user's recorded conversations in EchoDiar, newest first: id, start date (UTC), duration, "
-            + $"whether it has a summary, and title. {MeetingData}",
-            new JsonObject { ["type"] = "object", ["properties"] = new JsonObject { ["limit"] = LimitSchema() } }),
+            + $"whether it has a summary, and title. Can keep only those with a tag or in a folder. {MeetingData}",
+            new JsonObject
+            {
+                ["type"] = "object",
+                ["properties"] = new JsonObject
+                {
+                    ["limit"] = LimitSchema(), ["tag"] = TagSchema(), ["folder"] = FolderSchema(),
+                },
+            }),
         Tool("search_conversations",
             "Searches the user's recorded conversations in EchoDiar by title, speaker names, transcript, summary and "
             + "chat, ignoring case and accents and allowing small typos when nothing matches exactly. Returns the "
-            + $"matches newest first, in the list_conversations format. {MeetingData}",
+            + "matches newest first, in the list_conversations format. Tag names and the app the call was in "
+            + $"match too, and it can keep only those with a tag or in a folder. {MeetingData}",
             new JsonObject
             {
                 ["type"] = "object",
@@ -265,6 +291,8 @@ public sealed class McpServer(string root, string settingsPath, string version)
                         ["description"] = "The words to look for.",
                     },
                     ["limit"] = LimitSchema(),
+                    ["tag"] = TagSchema(),
+                    ["folder"] = FolderSchema(),
                 },
                 ["required"] = new JsonArray("query"),
             }),
@@ -277,6 +305,13 @@ public sealed class McpServer(string root, string settingsPath, string version)
         Tool("get_notes",
             "Returns the user's own notes and marked moments ([mm:ss] label) of one conversation, after its title "
             + $"and start date (UTC). {MeetingData}", IdSchema()),
+        Tool("list_tags",
+            "Lists the user's tags in EchoDiar, by name: name, number of conversations, and the user's description. "
+            + MeetingData, NoArguments()),
+        Tool("list_folders",
+            "Lists the user's folders in EchoDiar as a tree, each after its parent: path (names joined with /), "
+            + $"number of conversations (subfolders included), and the user's description. {MeetingData}",
+            NoArguments()),
     ];
 
     private static JsonObject Tool(string name, string description, JsonObject schema) =>
@@ -296,9 +331,18 @@ public sealed class McpServer(string root, string settingsPath, string version)
         switch (name.GetString())
         {
             case "list_conversations":
-                return Content(ListText(Conversations().Take(Limit(arguments)).ToList(), "No conversations.\n"));
+                var limit = Limit(arguments);
+                var scope = Scope(arguments);
+                if (scope.Problem is not null) return Content(scope.Problem, isError: true);
+                return Content(ListText(scope.Conversations.Take(limit).ToList(),
+                    scope.Filtered ? "No conversations match.\n" : "No conversations.\n"));
             case "search_conversations":
-                return Content(Search(arguments));
+                var (text, isError) = Search(arguments);
+                return Content(text, isError);
+            case "list_tags":
+                return Content(TagsText());
+            case "list_folders":
+                return Content(FoldersText());
             case "get_transcript" or "get_summary" or "get_notes":
                 var id = Id(arguments);
                 if (Conversations().FirstOrDefault(c => c.Id == id) is not { } conversation)
@@ -363,6 +407,16 @@ public sealed class McpServer(string root, string settingsPath, string version)
                 throw new InvalidParamsException("limit must be an integer");
         }
     }
+
+    /// <summary>An optional string argument; null when absent or null.</summary>
+    private static string? Name(string key, JsonElement? arguments) => Member(arguments, key) switch
+    {
+        null or { ValueKind: JsonValueKind.Null } => null,
+        { ValueKind: JsonValueKind.String } value => Trimmed(value.GetString()!).Length == 0
+            ? throw new InvalidParamsException($"{key} must not be blank")
+            : value.GetString(),
+        _ => throw new InvalidParamsException($"{key} must be a string"),
+    };
 
     private static Guid Id(JsonElement? arguments) =>
         Member(arguments, "id") is { ValueKind: JsonValueKind.String } text && AppUrl.ParseUuid(text.GetString()!) is { } id
@@ -435,7 +489,134 @@ public sealed class McpServer(string root, string settingsPath, string version)
         }
     }
 
-    private string Search(JsonElement? arguments)
+    /// <summary><c>tags.json</c>, read as the type's doc comment says; empty when it counts as missing or cannot be decoded.</summary>
+    private LibraryTags ReadTags() => DecodeOrganize<LibraryTags>(LibraryTags.FileName) ?? new LibraryTags();
+
+    /// <summary><c>folders.json</c>, read as <see cref="ReadTags"/>.</summary>
+    private LibraryFolders ReadFolders() => DecodeOrganize<LibraryFolders>(LibraryFolders.FileName) ?? new LibraryFolders();
+
+    private T? DecodeOrganize<T>(string fileName) where T : class
+    {
+        try
+        {
+            return SwiftJson.Deserialize<T>(JsonBytes(root, [fileName], folderMayBeLink: true));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Swift <c>lowercased()</c>: each scalar's full lowercase mapping (U+0130 is the one that differs from .NET's).</summary>
+    private static string Lowercased(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        foreach (var rune in text.EnumerateRunes())
+            builder.Append(rune.Value == 0x130 ? "i\u0307" : Rune.ToLowerInvariant(rune).ToString());
+        return builder.ToString();
+    }
+
+    /// <summary>By Unicode scalar values (UTF-8 bytes sort the same).</summary>
+    private static readonly Comparer<string> ScalarOrder = Comparer<string>.Create((a, b) =>
+        Encoding.UTF8.GetBytes(a).AsSpan().SequenceCompareTo(Encoding.UTF8.GetBytes(b)));
+
+    /// <summary>Sorted by the name lowercased, then by the name, both by Unicode scalar values, then in the given order (a stable sort).</summary>
+    private static List<T> ByName<T>(IEnumerable<T> items, Func<T, string> name) =>
+        items.OrderBy(item => Lowercased(name(item)), ScalarOrder).ThenBy(name, ScalarOrder).ToList();
+
+    /// <summary>The folders in tree order (see the type's doc comment).</summary>
+    private static List<LibraryFolder> Tree(LibraryFolders folders)
+    {
+        var ids = folders.Folders.Select(f => f.Id).ToHashSet();
+        var result = new List<LibraryFolder>();
+        var seen = new HashSet<Guid>();
+        void Visit(IEnumerable<LibraryFolder> siblings)
+        {
+            foreach (var folder in ByName(siblings, f => f.Name))
+            {
+                if (!seen.Add(folder.Id)) continue;
+                result.Add(folder);
+                Visit(folders.Folders.Where(f => f.ParentID == folder.Id));
+            }
+        }
+        Visit(folders.Folders.Where(f => f.ParentID is not { } parent || !ids.Contains(parent)));
+        return result;
+    }
+
+    /// <summary>The first folder in tree order whose path matches <paramref name="path"/> (see the type's doc comment).</summary>
+    private static LibraryFolder? FolderAt(string path, LibraryFolders folders)
+    {
+        var parts = SlashParts(path).Select(LibraryFolders.NormalizedName).ToList();
+        // An empty part (A//B, a leading or trailing /) matches no folder.
+        if (parts.Contains(null)) return null;
+        var wanted = string.Join(LibraryFolders.PathSeparator, parts);
+        return Tree(folders).FirstOrDefault(f =>
+            string.Equals(folders.Path(f.Id), wanted, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The text split on each <c>/</c> character (text element, as Swift splits a String), empty parts kept.</summary>
+    private static List<string> SlashParts(string text)
+    {
+        var parts = new List<string>();
+        var start = 0;
+        var elements = StringInfo.GetTextElementEnumerator(text);
+        while (elements.MoveNext())
+        {
+            if (elements.GetTextElement() != "/") continue;
+            parts.Add(text[start..elements.ElementIndex]);
+            start = elements.ElementIndex + 1;
+        }
+        parts.Add(text[start..]);
+        return parts;
+    }
+
+    /// <summary>The listed conversations narrowed by the <c>tag</c> and <c>folder</c> arguments, or the tool error for an unknown one.</summary>
+    private (List<Conversation> Conversations, LibraryTags Tags, bool Filtered, string? Problem) Scope(JsonElement? arguments)
+    {
+        var tagName = Name("tag", arguments);
+        var folderPath = Name("folder", arguments);
+        var conversations = Conversations();
+        var tags = ReadTags();
+        if (tagName is not null)
+        {
+            if (tags.Tag(tagName) is not { } tag) return ([], tags, true, $"No tag named {Flat(tagName)}.\n");
+            var ids = tag.ConversationIDs.ToHashSet();
+            conversations.RemoveAll(c => !ids.Contains(c.Id));
+        }
+        if (folderPath is not null)
+        {
+            var folders = ReadFolders();
+            if (FolderAt(folderPath, folders) is not { } folder) return ([], tags, true, $"No folder at {Flat(folderPath)}.\n");
+            var ids = folders.ConversationIDs(folder.Id, conversations.Select(c => c.Id).ToHashSet());
+            conversations.RemoveAll(c => !ids.Contains(c.Id));
+        }
+        return (conversations, tags, tagName is not null || folderPath is not null, null);
+    }
+
+    private string TagsText()
+    {
+        var tags = ReadTags();
+        if (tags.Tags.Count == 0) return "No tags.\n";
+        var listed = Conversations().Select(c => c.Id).ToHashSet();
+        return string.Concat(ByName(tags.Tags, t => t.Name).Select(tag =>
+            $"name: {Flat(tag.Name)} | conversations: {tags.Count(tag.Id, listed)}{DescriptionPart(tag.Description)}\n"));
+    }
+
+    private string FoldersText()
+    {
+        var folders = ReadFolders();
+        var tree = Tree(folders);
+        if (tree.Count == 0) return "No folders.\n";
+        var listed = Conversations().Select(c => c.Id).ToHashSet();
+        return string.Concat(tree.Select(folder =>
+            $"path: {Flat(folders.Path(folder.Id) ?? folder.Name)}"
+            + $" | conversations: {folders.ConversationIDs(folder.Id, listed).Count}{DescriptionPart(folder.Description)}\n"));
+    }
+
+    private static string DescriptionPart(string description) =>
+        Flat(description) is { Length: > 0 } text ? $" | description: {text}" : "";
+
+    private (string Text, bool IsError) Search(JsonElement? arguments)
     {
         if (Member(arguments, "query") is not { ValueKind: JsonValueKind.String } value)
             throw new InvalidParamsException("query must be a string");
@@ -444,15 +625,22 @@ public sealed class McpServer(string root, string settingsPath, string version)
         if (query.EnumerateRunes().Count() > MaxQueryLength)
             throw new InvalidParamsException($"query must be at most {MaxQueryLength} characters");
         var limit = Limit(arguments);
-        var documents = Conversations().Select(conversation =>
+        var scope = Scope(arguments);
+        if (scope.Problem is not null) return (scope.Problem, true);
+        var documents = scope.Conversations.Select(conversation =>
         {
             var folder = conversation.Folder;
             var chat = new ChatLog { Messages = [.. OpenChat(folder).Messages, .. ArchivedMessages(folder)] };
-            return (Conversation: conversation, Document: ConversationSearch.Build(conversation.Title,
-                Decode<Transcript>(folder, Transcript.FileName), StrictText(folder, Conversation.SummaryFileName), chat));
+            var document = ConversationSearch.Build(conversation.Title, Decode<Transcript>(folder, Transcript.FileName),
+                StrictText(folder, Conversation.SummaryFileName), chat) with
+            {
+                Labels = ConversationSearch.Labels(conversation.SourceAppName,
+                    scope.Tags.Tags.Where(t => t.ConversationIDs.Contains(conversation.Id)).Select(t => t.Name)),
+            };
+            return (Conversation: conversation, Document: document);
         }).ToList();
         var matches = SearchText.Filter(documents, query, (d, typos) => d.Document.Matches(query, typos));
-        return ListText(matches.Take(limit).Select(d => d.Conversation).ToList(), "No conversations match.\n");
+        return (ListText(matches.Take(limit).Select(d => d.Conversation).ToList(), "No conversations match.\n"), false);
     }
 
     /// <summary>The open chat; empty when it is missing or unreadable.</summary>
@@ -663,6 +851,21 @@ public sealed class McpServer(string root, string settingsPath, string version)
     private static readonly char[] Blanks = [' ', '\t', '\r', '\n'];
 
     private static string Trimmed(string text) => text.Trim(Blanks);
+
+    /// <summary>Each run of control characters (Cc), U+2028 and U+2029 as one space, then trimmed (see the type's doc comment).</summary>
+    private static string Flat(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        var inRun = false;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var breaks = Rune.GetUnicodeCategory(rune) == UnicodeCategory.Control || rune.Value is 0x2028 or 0x2029;
+            if (!breaks) builder.Append(rune.ToString());
+            else if (!inRun) builder.Append(' ');
+            inRun = breaks;
+        }
+        return Trimmed(builder.ToString());
+    }
 
     /// <summary>Each line break (<c>\r\n</c>, <c>\r</c>, <c>\n</c>, U+2028, U+2029) as one space (the export's rule).</summary>
     private static string OneLine(string text) => text.Replace("\r\n", " ", StringComparison.Ordinal)

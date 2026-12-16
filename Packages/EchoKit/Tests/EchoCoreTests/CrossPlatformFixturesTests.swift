@@ -17,6 +17,16 @@ struct CrossPlatformFixturesTests {
         UUID(uuidString: "9C8B7A6D-5E4F-4A3B-8C2D-1E0F9A8B7C6D")!,
         UUID(uuidString: "D1E2F3A4-B5C6-4D7E-8F90-A1B2C3D4E5F6")!,
     ]
+    private static let tagIDs = [
+        UUID(uuidString: "7A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D")!,
+        UUID(uuidString: "E1F2A3B4-C5D6-4E7F-9A0B-1C2D3E4F5A6B")!,
+    ]
+    private static let parentFolderID = UUID(uuidString: "3C4D5E6F-7A8B-4C9D-8E0F-1A2B3C4D5E6F")!
+    private static let childFolderID = UUID(uuidString: "8F9E0D1C-2B3A-4F5E-9D6C-7B8A9F0E1D2C")!
+    private static let smartFolderID = UUID(uuidString: "B2C3D4E5-F6A7-4B8C-9D0E-F1A2B3C4D5E6")!
+    /// The smart folder's filter, every field set.
+    private static let smartFilter = LibraryFilter(
+        tagIDs: tagIDs, sourceApps: ["Zoom", "Microsoft Teams"], folder: .folder(parentFolderID), hasSummary: true)
     /// 2026-10-21T09:30:15.25Z: fractional, and exact as a double (and in .NET ticks).
     private static let at = Date(timeIntervalSinceReferenceDate: 814_267_815.25)
     /// The same instant as ISO 8601 stores it, truncated to whole seconds.
@@ -51,8 +61,13 @@ struct CrossPlatformFixturesTests {
         try Self.transcript.write(to: folder)
         try Self.session.write(to: folder)
         try Self.chat.write(to: folder)
+        try Self.tags.write(root: folder)
+        try Self.folders.write(root: folder)
         var files: [String: Data] = [:]
-        for name in [Conversation.fileName, Transcript.fileName, RecordingSession.fileName, ChatLog.fileName] {
+        for name in [
+            Conversation.fileName, Transcript.fileName, RecordingSession.fileName, ChatLog.fileName,
+            LibraryTags.fileName, LibraryFolders.fileName,
+        ] {
             files[name] = try Data(contentsOf: folder.appendingPathComponent(name))
         }
         files[ChatArchive.indexFileName] = try ChatArchive.Index(chats: [
@@ -93,6 +108,7 @@ struct CrossPlatformFixturesTests {
         for name in [Conversation.fileName, RecordingSession.fileName] {
             #expect((written?[name] as? [String: Any])?["attendees"] as? [String] == Self.attendees)
         }
+        #expect((written?[Conversation.fileName] as? [String: Any])?["aiTitled"] as? Bool == true)
     }
 
     /// The session's calendar invitees reach the conversation built from it; without any, neither file has the key,
@@ -146,7 +162,7 @@ struct CrossPlatformFixturesTests {
 
     private static func conversation(folder: URL) -> Conversation {
         var conversation = Conversation(
-            id: conversationID, title: vietnamese, customTitle: true, createdAt: at, duration: 61.5,
+            id: conversationID, title: vietnamese, customTitle: true, aiTitled: true, createdAt: at, duration: 61.5,
             sourceAppName: "Zoom", sourceBundleID: "us.zoom.xos", status: .transcribed, hasTranscript: true,
             hasSummary: true, sizeBytes: 1_234_567, folder: folder)
         conversation.skipsTranscription = true
@@ -181,6 +197,24 @@ struct CrossPlatformFixturesTests {
         return session
     }
 
+    /// One Vietnamese tag with a description, one with a color key neither app knows (kept as is) and no description.
+    private static let tags = LibraryTags(tags: [
+        LibraryTag(
+            id: tagIDs[0], name: "Khách hàng", description: vietnamese, color: "teal",
+            conversationIDs: [conversationID]),
+        LibraryTag(id: tagIDs[1], name: "Roadmap", color: "chartreuse", conversationIDs: [conversationID]),
+    ])
+
+    /// A top-level folder, a subfolder with a description and the meeting, and a smart folder with every filter field.
+    private static let folders = LibraryFolders(
+        folders: [
+            LibraryFolder(id: parentFolderID, name: "Dự án"),
+            LibraryFolder(
+                id: childFolderID, name: "Sao Mai", description: vietnamese, parentID: parentFolderID,
+                conversationIDs: [conversationID]),
+        ],
+        smartFolders: [SmartFolder(id: smartFolderID, name: "Tóm tắt Zoom", filter: smartFilter)])
+
     private static let chat = ChatLog(title: vietnamese, messages: [
         ChatLog.Message(role: .user, text: vietnamese, timestamp: at),
         // The "/" checks Swift's `\/` escape on the Windows side.
@@ -207,6 +241,7 @@ struct CrossPlatformFixturesTests {
         #expect(conversation.title == Self.vietnamese)
         #expect(conversation.status == .transcribed)
         #expect(conversation.attendees == Self.attendees)
+        #expect(conversation.aiTitled)
         Self.expectDate(conversation.createdAt, Self.at)
 
         let transcript = try JSONDecoder().decode(Transcript.self, from: entry(Transcript.fileName))
@@ -273,6 +308,24 @@ struct CrossPlatformFixturesTests {
         #expect(bookmarks.map(\.label) == [Self.vietnamese, nil])
         Self.expectDate(bookmarks[0].createdAt, Self.atSeconds)
         Self.expectDate(bookmarks[1].createdAt, Self.atSeconds.addingTimeInterval(60))
+
+        // The unknown color key is kept; the second tag has no description key.
+        let tags = try JSONDecoder().decode(LibraryTags.self, from: entry(LibraryTags.fileName)).tags
+        #expect(tags.map(\.id) == Self.tagIDs)
+        #expect(tags.map(\.name) == ["Khách hàng", "Roadmap"])
+        #expect(tags.map(\.description) == [Self.vietnamese, ""])
+        #expect(tags.map(\.color) == ["teal", "chartreuse"])
+        #expect(tags.map(\.conversationIDs) == [[Self.conversationID], [Self.conversationID]])
+
+        let folders = try JSONDecoder().decode(LibraryFolders.self, from: entry(LibraryFolders.fileName))
+        #expect(folders.folders.map(\.id) == [Self.parentFolderID, Self.childFolderID])
+        #expect(folders.folders.map(\.parentID) == [nil, Self.parentFolderID])
+        #expect(folders.folders.map(\.description) == ["", Self.vietnamese])
+        #expect(folders.folders.map(\.conversationIDs) == [[], [Self.conversationID]])
+        #expect(folders.path(of: Self.childFolderID) == "Dự án / Sao Mai")
+        #expect(folders.smartFolders.map(\.id) == [Self.smartFolderID])
+        #expect(folders.smartFolders.first?.name == "Tóm tắt Zoom")
+        #expect(folders.smartFolders.first?.filter == Self.smartFilter)
     }
 
     private static func expectDate(

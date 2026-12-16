@@ -16,6 +16,15 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         </Style>
+        <!--
+            The Folders tab's "No Folder" over the unfiled cards (macOS FolderGroupHeader), a step above the date headers;
+            FoldersListView's "Folders" looks the same.
+        -->
+        <Style x:Key="FolderGroupHeaderText" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+            <Setter Property="Margin" Value="8,6,0,6" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
     </UserControl.Resources>
 
     <!-- In the sidebar's card (MainWindow), under its header; the search box is in that header. -->
@@ -91,11 +100,14 @@
                     The audio files being imported (newest first), then section headers and the current page's conversation
                     cards (ListViewItems made in code), newest first; the header is the recording's card while recording, on every page and with a search. No ListView selection: the cards draw the open conversation and the
                     Ctrl/Shift selection themselves. The window's ↑/↓ open the previous or next card (and focus it) before the
-                    ListView sees them.
+                    ListView sees them. On the Folders tab the folder section (FoldersListView: its head, the folder rows and
+                    the expanded folders' cards) comes first, then "No Folder" over the unfiled cards; the list's menu then has
+                    "New Folder…" (transparent, so the empty area below the cards takes the right-click).
                 -->
                 <ListView
                     x:Name="ConversationList"
                     Grid.Row="1"
+                    Background="Transparent"
                     IsItemClickEnabled="False"
                     SelectionMode="None" />
 
@@ -112,69 +124,110 @@
                     TextAlignment="Center"
                     Visibility="Collapsed" />
 
-                <!--
-                    While cards are selected (Ctrl-click, Shift-click): their count, Delete and Cancel, as a strip across the
-                    top of the list, flush under the header's line (-8 over the list host's 8 px margin) with a line under it,
-                    not a card (macOS SelectionBar). It slides down as the list moves down to make room, and back up: the host's
-                    height grows from 0 while the bar sits at its bottom, clipped (UpdateSelectionBar).
-                -->
-                <Grid
-                    x:Name="SelectionBarHost"
-                    Margin="0,-8,0,8"
-                    Visibility="Collapsed">
+                <!-- The selection bar, then the organize notice, flush under the header's line (-8 over the list host's 8 px margin). -->
+                <StackPanel Margin="0,-8,0,8">
+                    <!--
+                        While cards are selected (Ctrl-click, Shift-click): their count, Organize, Delete and Cancel, as a strip
+                        across the top of the list with a line under it, not a card (macOS SelectionBar). It slides down as the list
+                        moves down to make room, and back up: the host's height grows from 0 while the bar sits at its bottom,
+                        clipped (UpdateSelectionBar).
+                    -->
+                    <Grid
+                        x:Name="SelectionBarHost"
+                        Visibility="Collapsed">
+                        <Border
+                            x:Name="SelectionBar"
+                            VerticalAlignment="Bottom"
+                            Padding="28,4,16,4"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="0,0,0,1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    x:Name="SelectionCountText"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource BodyTextBlockStyle}"
+                                    MaxLines="1"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap" />
+                                <!--
+                                    macOS groups Organize with AI, Tags and Move to Folder under one Organize menu: filled in
+                                    SelectionOrganizeMenu.Opening for the selection.
+                                -->
+                                <Button
+                                    x:Name="SelectionOrganizeButton"
+                                    Grid.Column="1"
+                                    Width="32"
+                                    Height="32"
+                                    Padding="0"
+                                    Style="{StaticResource SubtleButtonStyle}"
+                                    AutomationProperties.Name="{local:T Text='Organize'}"
+                                    ToolTipService.ToolTip="{local:T Text='Organize the selected conversations: AI, tags, folder'}">
+                                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE8EC;" />
+                                    <Button.Flyout>
+                                        <MenuFlyout x:Name="SelectionOrganizeMenu" Placement="BottomEdgeAlignedRight" />
+                                    </Button.Flyout>
+                                </Button>
+                                <Button
+                                    x:Name="SelectionDeleteButton"
+                                    Grid.Column="2"
+                                    Width="32"
+                                    Height="32"
+                                    Padding="0"
+                                    Style="{StaticResource SubtleButtonStyle}"
+                                    AutomationProperties.Name="{local:T Text='Delete'}"
+                                    ToolTipService.ToolTip="{local:T Text='Delete the audio, the video or the selected conversations'}">
+                                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE74D;" />
+                                    <Button.Flyout>
+                                        <MenuFlyout x:Name="SelectionDeleteMenu" Placement="BottomEdgeAlignedRight">
+                                            <MenuFlyoutItem x:Name="SelectionDeleteAudioItem" />
+                                            <MenuFlyoutItem x:Name="SelectionDeleteVideoItem" />
+                                            <MenuFlyoutItem x:Name="SelectionDeleteConversationsItem" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                                <Button
+                                    x:Name="SelectionCancelButton"
+                                    Grid.Column="3"
+                                    Width="32"
+                                    Height="32"
+                                    Padding="0"
+                                    Style="{StaticResource SubtleButtonStyle}"
+                                    AutomationProperties.Name="{local:T Text='Cancel'}"
+                                    ToolTipService.ToolTip="{local:T Text='Cancel the selection (Esc)'}">
+                                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE711;" />
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!--
+                        A refused organize action (AppViewModel.OrganizeNotice, e.g. the 5-tag cap), as a strip like the
+                        selection bar's, under it; it goes after 6 s (macOS NoticeLine).
+                    -->
                     <Border
-                        x:Name="SelectionBar"
-                        VerticalAlignment="Bottom"
-                        Padding="28,4,16,4"
+                        x:Name="NoticeBar"
+                        Padding="28,6,16,6"
                         Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                         BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                        BorderThickness="0,0,0,1">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock
-                                x:Name="SelectionCountText"
-                                Margin="0,0,8,0"
-                                VerticalAlignment="Center"
-                                Style="{StaticResource BodyTextBlockStyle}"
-                                MaxLines="1"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="NoWrap" />
-                            <Button
-                                x:Name="SelectionDeleteButton"
-                                Grid.Column="1"
-                                Width="32"
-                                Height="32"
-                                Padding="0"
-                                Style="{StaticResource SubtleButtonStyle}"
-                                AutomationProperties.Name="{local:T Text='Delete'}"
-                                ToolTipService.ToolTip="{local:T Text='Delete the audio, the video or the selected conversations'}">
-                                <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE74D;" />
-                                <Button.Flyout>
-                                    <MenuFlyout x:Name="SelectionDeleteMenu" Placement="BottomEdgeAlignedRight">
-                                        <MenuFlyoutItem x:Name="SelectionDeleteAudioItem" />
-                                        <MenuFlyoutItem x:Name="SelectionDeleteVideoItem" />
-                                        <MenuFlyoutItem x:Name="SelectionDeleteConversationsItem" />
-                                    </MenuFlyout>
-                                </Button.Flyout>
-                            </Button>
-                            <Button
-                                x:Name="SelectionCancelButton"
-                                Grid.Column="2"
-                                Width="32"
-                                Height="32"
-                                Padding="0"
-                                Style="{StaticResource SubtleButtonStyle}"
-                                AutomationProperties.Name="{local:T Text='Cancel'}"
-                                ToolTipService.ToolTip="{local:T Text='Cancel the selection (Esc)'}">
-                                <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE711;" />
-                            </Button>
-                        </Grid>
+                        BorderThickness="0,0,0,1"
+                        Visibility="Collapsed">
+                        <TextBlock
+                            x:Name="NoticeText"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            MaxLines="2"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="Wrap" />
                     </Border>
-                </Grid>
+                </StackPanel>
 
                 <!--
                     "‹ 1–100 of 742 ›" under the cards while there is more than one page (macOS pageBar); the arrows are

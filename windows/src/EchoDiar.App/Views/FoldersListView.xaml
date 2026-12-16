@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The head of the Folders tab's folder section (macOS FoldersListView.swift header and emptyBox), the first item of the
+    section in ConversationListView: "Folders" with New Folder at its right once a folder or smart folder exists, else
+    the "No folders yet." box with "Create one". The folder rows and the expanded folders' cards follow as items of
+    their own (FoldersListView.xaml.cs).
+-->
+<UserControl
+    x:Class="EchoDiar.App.Views.FoldersListView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EchoDiar.App">
+
+    <!-- The folder rows' parts (built in code, FoldersListView.xaml.cs Row): muted chevron, icon and count. -->
+    <UserControl.Resources>
+        <Style x:Key="FolderRowIcon" TargetType="FontIcon">
+            <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="FolderRowName" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="MaxLines" Value="1" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+        <Style x:Key="FolderRowCount" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="4">
+        <Grid MinHeight="32">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <!-- macOS FolderGroupHeader, as ConversationListView's FolderGroupHeaderText ("No Folder"). -->
+            <TextBlock
+                Margin="8,0,0,0"
+                VerticalAlignment="Center"
+                AutomationProperties.HeadingLevel="Level2"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                Text="{local:T Text='Folders'}" />
+            <Button
+                x:Name="NewFolderButton"
+                Grid.Column="1"
+                Width="32"
+                Height="32"
+                Padding="0"
+                Style="{StaticResource SubtleButtonStyle}"
+                AutomationProperties.Name="{local:T Text='New Folder'}"
+                ToolTipService.ToolTip="{local:T Text='New Folder'}"
+                Visibility="Collapsed">
+                <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE8F4;" />
+            </Button>
+        </Grid>
+
+        <!-- No folder and no smart folder, and nothing searched or filtered: a dashed box, not a card. -->
+        <Grid x:Name="EmptyBox" Margin="0,0,0,8" Visibility="Collapsed">
+            <Rectangle
+                RadiusX="8"
+                RadiusY="8"
+                Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                StrokeDashArray="4 3"
+                StrokeThickness="1" />
+            <StackPanel
+                Padding="16"
+                HorizontalAlignment="Center"
+                Spacing="4">
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource BodyTextBlockStyle}"
+                    Text="{local:T Text='No folders yet.'}" />
+                <HyperlinkButton
+                    x:Name="CreateFolderLink"
+                    HorizontalAlignment="Center"
+                    Content="{local:T Text='Create one'}" />
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>

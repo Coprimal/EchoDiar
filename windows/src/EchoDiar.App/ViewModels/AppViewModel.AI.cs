@@ -9,8 +9,11 @@ using Microsoft.UI.Dispatching;
 
 namespace EchoDiar.App.ViewModels;
 
-/// <summary>What an AI job of one conversation does (macOS AppModel's <c>AIJob.Kind</c>).</summary>
-public enum AIJobKind { Summary, Question }
+/// <summary>
+/// What an AI job of one conversation does (macOS AppModel's <c>AIJob.Kind</c>); <see cref="Organize"/> is an organize
+/// run (AppViewModel.Organize.cs), <see cref="AIJobTable.Kind.Title"/> in <see cref="AppViewModel.AIJobs"/>.
+/// </summary>
+public enum AIJobKind { Summary, Question, Organize }
 
 /// <summary>
 /// What <see cref="AppViewModel.AIJobs"/> keeps of a running summary or question, beside its key, kind and status (macOS
@@ -357,6 +360,8 @@ public sealed partial class AppViewModel
         if (key is { } id) _aiJobEnds[id] = _aiJobEnds.GetValueOrDefault(id) + 1;
         else _libraryJobEnds++;
         OnPropertyChanged(nameof(AIJobEnds));
+        // A waiting organize run may start now that this conversation's slot is free.
+        PumpOrganizeQueue();
     }
 
     /// <summary>
@@ -486,8 +491,9 @@ public sealed partial class AppViewModel
                 // The job ended meanwhile.
             }
         }
-        // A summary still waiting for its notes to be written has no AIService job yet: its wait ends now.
-        if (job.WaitingForNotes)
+        // A summary still waiting for its notes to be written has no AIService job yet: its wait ends now. An organize
+        // run saves nothing once stopped, so it is cancelled outright, also before its AIService job exists.
+        if (job.WaitingForNotes || job.Kind == AIJobKind.Organize)
         {
             try
             {
@@ -578,7 +584,7 @@ public sealed partial class AppViewModel
     /// </summary>
     internal async Task ChangeChatAsync(Guid? id, string folder, Func<string, ChatArchive.Archived?> change)
     {
-        if (_closing || ChatChanging || AIJobs.EntryFor(id) is { Kind: not AIJobTable.Kind.Summary }
+        if (_closing || ChatChanging || AIJobs.EntryFor(id) is { Kind: AIJobTable.Kind.Question or AIJobTable.Kind.LibraryQuestion }
             || id is { } conversationId && _deletingConversationIds.Contains(conversationId)) return;
         ChatChanging = true;
         ChatArchive.Archived? archived = null;
@@ -658,15 +664,15 @@ public sealed partial class AppViewModel
     /// <summary>
     /// Names <paramref name="conversation"/> from its first summary with the summary's <paramref name="client"/> and
     /// <paramref name="model"/>, outside <see cref="AIJobs"/> (macOS <c>requestConversationTitle</c>), when that summary
-    /// is version 1 and the user has not renamed the conversation (checked again when the title arrives). Never with an
-    /// in-app model (the caller's gate, as for chat titles). <paramref name="language"/>: the summary-language setting.
-    /// Errors are logged and the default title stays.
+    /// is version 1 and <see cref="SummaryMayName"/> (checked again when the title arrives). Never with an in-app model
+    /// (the caller's gate, as for chat titles). <paramref name="language"/>: the summary-language setting. Errors are
+    /// logged and the default title stays.
     /// </summary>
     private async Task RequestConversationTitleAsync(
         Conversation conversation, ILLMProvider client, string model, string language)
     {
         var id = conversation.Id;
-        if (_closing || _deletingConversationIds.Contains(id) || IsCustomTitled(id)) return;
+        if (_closing || _deletingConversationIds.Contains(id) || !SummaryMayName(id)) return;
         var token = _aiLifetime.Token;
         string title;
         try
@@ -688,14 +694,22 @@ public sealed partial class AppViewModel
             AppLog.Error("ai", $"could not title conversation {id}: {AppLog.Describe(e)}");
             return;
         }
-        if (title.Length == 0 || _closing || _deletingConversationIds.Contains(id) || IsCustomTitled(id)) return;
-        await RenameConversationAsync(id, title);
+        if (title.Length == 0 || _closing || _deletingConversationIds.Contains(id) || !SummaryMayName(id)) return;
+        try
+        {
+            await _services.Library.ApplyAITitleAsync(id, title);
+        }
+        catch (Exception e)
+        {
+            AppLog.Error("ai", $"could not title conversation {id}: {AppLog.Describe(e)}");
+        }
     }
 
     /// <summary>
-    /// Whether the library's copy of conversation <paramref name="id"/> has a title the user gave it; true when it is
-    /// gone, so nothing names it.
+    /// Whether the first summary may name conversation <paramref name="id"/> (macOS <c>summaryMayName</c>): the library
+    /// still lists it, neither the user nor the AI titled it, and no queued or running organize run names it.
     /// </summary>
-    private bool IsCustomTitled(Guid id) =>
-        _services.Library.Conversations.FirstOrDefault(c => c.Id == id)?.CustomTitle ?? true;
+    private bool SummaryMayName(Guid id) =>
+        _services.Library.Conversations.FirstOrDefault(c => c.Id == id) is { CustomTitle: false, AiTitled: false }
+        && !OrganizeNamesSoon(id);
 }

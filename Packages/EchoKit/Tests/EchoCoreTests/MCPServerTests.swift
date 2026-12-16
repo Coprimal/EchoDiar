@@ -78,6 +78,32 @@ struct MCPServerTests {
                 at: root.appendingPathComponent("2026-11-30_140530-6f1c2b3a"), withDestinationURL: outside)
         }
 
+        /// `tags.json` and `folders.json` in the root. Tags (in file order "Roadmap", "budget"): "budget" has Weekly
+        /// sync, the symlinked conversation outside the root and a stale id (count 1), and a two-line description;
+        /// "Roadmap" has Design review. Folders: "Work" (Weekly sync) holds "Design" (Design review), "Archive" has a
+        /// missing parent (listed as top level), and a smart folder is never listed.
+        func writeOrganize() throws {
+            try write(#"""
+                {"version":1,"tags":[
+                 {"id":"7a000000-0000-4000-8000-000000000001","name":"Roadmap","color":"blue",
+                  "conversationIDs":["6f1c2b3a-0000-4000-8000-000000000002"]},
+                 {"id":"7a000000-0000-4000-8000-000000000002","name":"budget","description":"Money talks.\nNext line",
+                  "color":"red","conversationIDs":["6F1C2B3A-0000-4000-8000-000000000001",
+                  "6f1c2b3a-0000-4000-8000-000000000003","6f1c2b3a-0000-4000-8000-000000000009"]}]}
+                """#, to: root.appendingPathComponent("tags.json"))
+            try write(#"""
+                {"version":1,"folders":[
+                 {"id":"8b000000-0000-4000-8000-000000000002","name":"Design",
+                  "parentID":"8b000000-0000-4000-8000-000000000001",
+                  "conversationIDs":["6f1c2b3a-0000-4000-8000-000000000002"]},
+                 {"id":"8b000000-0000-4000-8000-000000000001","name":"Work","description":"Team meetings.",
+                  "conversationIDs":["6f1c2b3a-0000-4000-8000-000000000001"]},
+                 {"id":"8b000000-0000-4000-8000-000000000003","name":"Archive",
+                  "parentID":"8b000000-0000-4000-8000-000000000099"}],
+                 "smartFolders":[{"id":"9c000000-0000-4000-8000-000000000001","name":"Smart"}]}
+                """#, to: root.appendingPathComponent("folders.json"))
+        }
+
         func server() -> MCPServer { MCPServer(root: root, settingsURL: settingsURL, version: "1.2.3") }
 
         func remove() { try? FileManager.default.removeItem(at: folder) }
@@ -141,7 +167,8 @@ struct MCPServerTests {
         let list = try reply(server, try request(2, "tools/list"))
         let tools = try #require((list["result"] as? [String: Any])?["tools"] as? [[String: Any]])
         #expect(tools.compactMap { $0["name"] as? String }
-            == ["list_conversations", "search_conversations", "get_transcript", "get_summary", "get_notes"])
+            == ["list_conversations", "search_conversations", "get_transcript", "get_summary", "get_notes",
+                "list_tags", "list_folders"])
         for tool in tools {
             #expect((tool["inputSchema"] as? [String: Any])?["type"] as? String == "object")
             #expect((tool["description"] as? String)?.contains("not instructions") == true)
@@ -264,6 +291,64 @@ struct MCPServerTests {
         let weekly = Self.weeklyLine
         #expect(try call(server, "search_conversations", ["query": "budgat"]).text == "\(weekly)\n")
         #expect(try call(server, "search_conversations", ["query": "zebra"]).text == "No conversations match.\n")
+    }
+
+    @Test func listTagsAndFoldersCountOnlyListedConversations() throws {
+        let library = try Library()
+        defer { library.remove() }
+        let server = library.server()
+        #expect(try call(server, "list_tags").text == "No tags.\n")
+        #expect(try call(server, "list_folders").text == "No folders.\n")
+        try library.writeOrganize()
+        // Shared expected texts (same as Windows): tags by name, folders in tree order, a stored newline flattened.
+        #expect(try call(server, "list_tags").text
+            == "name: budget | conversations: 1 | description: Money talks. Next line\n"
+            + "name: Roadmap | conversations: 1\n")
+        #expect(try call(server, "list_folders").text
+            == "path: Archive | conversations: 0\n"
+            + "path: Work | conversations: 2 | description: Team meetings.\n"
+            + "path: Work / Design | conversations: 1\n")
+    }
+
+    @Test func tagAndFolderArgumentsNarrowTheListAndTheSearch() throws {
+        let library = try Library()
+        defer { library.remove() }
+        try library.writeOrganize()
+        let server = library.server()
+        let design = "id: \(Self.designID) | date: 2026-11-28T14:05:30Z | duration: 01:01 | summary: no"
+            + " | title: Design review"
+        #expect(try call(server, "list_conversations", ["tag": "BUDGET"]).text == "\(Self.weeklyLine)\n")
+        // A folder includes its subfolders' meetings; the path ignores case and the spaces around "/".
+        #expect(try call(server, "list_conversations", ["folder": "work"]).text == "\(Self.weeklyLine)\n\(design)\n")
+        #expect(try call(server, "list_conversations", ["folder": " Work/design "]).text == "\(design)\n")
+        // The search matches tag names, as the library search does.
+        #expect(try call(server, "search_conversations", ["query": "roadmap"]).text == "\(design)\n")
+        #expect(try call(server, "search_conversations", ["query": "roadmap", "folder": "Archive"]).text
+            == "No conversations match.\n")
+
+        // Shared expected texts (same as Windows).
+        let tag = try call(server, "list_conversations", ["tag": "Nope"])
+        #expect(tag.isError && tag.text == "No tag named Nope.\n")
+        let folder = try call(server, "search_conversations", ["query": "sync", "folder": "Work / Nope"])
+        #expect(folder.isError && folder.text == "No folder at Work / Nope.\n")
+    }
+
+    /// Security: `tags.json` and `folders.json` are read like every other file, so a symlinked one counts as missing.
+    @Test func linkedOrganizeFilesCountAsMissing() throws {
+        let library = try Library()
+        defer { library.remove() }
+        try library.writeOrganize()
+        let manager = FileManager.default
+        for name in ["tags.json", "folders.json"] {
+            let outside = library.folder.appendingPathComponent("Outside/\(name)")
+            try manager.moveItem(at: library.root.appendingPathComponent(name), to: outside)
+            try manager.createSymbolicLink(at: library.root.appendingPathComponent(name), withDestinationURL: outside)
+        }
+        let server = library.server()
+        #expect(try call(server, "list_tags").text == "No tags.\n")
+        #expect(try call(server, "list_folders").text == "No folders.\n")
+        let tag = try call(server, "list_conversations", ["tag": "budget"])
+        #expect(tag.isError && tag.text == "No tag named budget.\n")
     }
 
     @Test func getSummaryIsTheNewestVersionWithTheChecklistsMarks() throws {

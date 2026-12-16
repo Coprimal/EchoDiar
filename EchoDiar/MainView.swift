@@ -3,8 +3,8 @@ import EchoAudio
 import EchoCore
 import SwiftUI
 
-/// The main window, three pages: the library (a sidebar with Conversations | Chat tabs and a search button in its
-/// header, over the cards and their pages or the library chat; then a conversation, the open recording while
+/// The main window, three pages: the library (a sidebar with Conversations | Folders | Chat tabs and filter and search
+/// buttons in its header, over the cards and their pages or the library chat; then a conversation, the open recording while
 /// recording, or the welcome pane), Settings and the Calendar. The sidebar button, Back, Record (or Stop and Pause)
 /// and a conversation's title on the leading side; a conversation's Reveal in Finder, Settings and Calendar on the
 /// trailing side (a conversation's Summary | Chat tabs are in its AI panel, the library chat is the sidebar's Chat
@@ -18,8 +18,8 @@ struct MainView: View {
     /// The sidebar's search query; empty whenever the search field is collapsed, so the cards are never filtered by
     /// a query that is not on screen.
     @State private var query = ""
-    /// The sidebar header shows the search field (full width, the tabs hidden) instead of the Conversations | Chat
-    /// tabs: the search button or ⌘F (`model.searchPresented`) expands it; Esc on an empty query, the close button,
+    /// The sidebar header shows the search field (full width, the tabs hidden) instead of the Conversations | Folders |
+    /// Chat tabs: the search button or ⌘F (`model.searchPresented`) expands it; Esc on an empty query, the close button,
     /// the Chat tab and another page collapse it.
     @State private var searchExpanded = false
     /// `query` once typing pauses for 200 ms (at once when cleared): what the cards are filtered by.
@@ -32,6 +32,10 @@ struct MainView: View {
     @State private var settingsQuery = ""
     /// The sidebar's page (0-based) of the sorted, searched list; shown clamped to the pages that exist.
     @State private var listPage = 0
+    /// The sidebar's filter (its header's filter button), for this session; applied after the search.
+    @State private var libraryFilter = LibraryFilter()
+    /// The Folders tab's expanded folders and smart folders, for this session.
+    @State private var expandedFolders: Set<UUID> = []
     /// Files are dragged over the library pane: its drop highlight shows.
     @State private var dropTargeted = false
     /// The window's width, which the toolbar title's room is measured from.
@@ -155,14 +159,22 @@ struct MainView: View {
                                 transcriptEdits: model.transcriptEdits, chatChanges: model.chatHistoryChanges)) {
             await loadSearchDocuments()
         }
-        // A new search or page size starts on the first page.
+        // A new search, filter or page size starts on the first page.
         .onChange(of: debouncedQuery) { listPage = 0 }
+        .onChange(of: libraryFilter) { listPage = 0 }
         .onChange(of: model.settings.libraryPageSize) { listPage = 0 }
         // A conversation opened from outside the list (Calendar, a citation) shows on its page. Only here: paging
         // with a conversation open stays on the new page.
         .onChange(of: selectedID) { _, id in
-            guard let id, let index = pagedList.firstIndex(where: { $0.id == id }) else { return }
+            guard let id, let index = paged(pagedList).firstIndex(where: { $0.id == id }) else { return }
             listPage = LibraryPaging.page(containing: index, size: model.settings.libraryPageSize)
+        }
+        // The other list tab pages another list: the open conversation's page there, else the first. Not through
+        // the Chat tab, which keeps the list's page.
+        .onChange(of: model.sidebarTab) { old, new in
+            guard old != .chat, new != .chat else { return }
+            let index = selectedID.flatMap { id in paged(pagedList).firstIndex { $0.id == id } }
+            listPage = index.map { LibraryPaging.page(containing: $0, size: model.settings.libraryPageSize) } ?? 0
         }
         .toolbar {
             leadingItems
@@ -672,20 +684,34 @@ struct MainView: View {
     /// The cards of the current page matching the search (or why there are none), then the page bar while there is
     /// more than one page; the search field is in the sidebar header above. The recording's card stays on top while
     /// recording, alone when the library is still empty and nothing is searched.
+    /// The Folders tab shows the folder rows above the unfiled meetings, which it pages; while nothing is searched or
+    /// filtered it always shows its list (the "No folders yet." box with no folder).
     private func libraryPane(selectedID: UUID?) -> some View {
-        let list = pagedList
+        let matching = pagedList
+        let filtering = !searchTerm.isEmpty || !libraryFilter.isEmpty
+        let tree = model.sidebarTab == .folders
+            ? FolderTree(organize: model.organize, list: matching, filtering: filtering, expanded: expandedFolders)
+            : nil
+        let list = paged(matching)
         let size = model.settings.libraryPageSize
         let page = LibraryPaging.clamp(page: listPage, total: list.count, size: size)
         let range = LibraryPaging.range(page: page, total: list.count, size: size)
         let sections = LibrarySections.sections(from: Array(list[range]), now: .now)
         return VStack(spacing: 0) {
             Group {
-                if sections.isEmpty && (model.isRecording || !model.audioImports.isEmpty) && searchTerm.isEmpty {
+                if let tree, !(filtering && matching.isEmpty) {
+                    ConversationListView(model: model, sections: sections, selectedID: selectedID, folders: tree,
+                                         toggleFolder: { expandedFolders.formSymmetricDifference([$0]) })
+                        .id(page)
+                } else if sections.isEmpty && (model.isRecording || !model.audioImports.isEmpty) && searchTerm.isEmpty
+                    && libraryFilter.isEmpty {
                     ConversationListView(model: model, sections: [], selectedID: selectedID)
                 } else if !model.conversations.contains(where: listed) {
                     emptyState("No conversations yet")
-                } else if sections.isEmpty {
+                } else if sections.isEmpty && libraryFilter.isEmpty {
                     emptyState("No conversations match \"\(searchTerm)\"")
+                } else if sections.isEmpty {
+                    emptyState("No conversations match the filter.")
                 } else {
                     ConversationListView(model: model, sections: sections, selectedID: selectedID)
                         // A new page starts at the top (centered on the open card when it is on that page).
@@ -720,9 +746,20 @@ struct MainView: View {
         }
     }
 
-    /// The listed conversations matching the search, newest first: what the sidebar's pages slice.
+    /// The listed conversations matching the search, then the filter, newest first: what the sidebar's pages slice.
     private var pagedList: [Conversation] {
-        LibrarySections.sorted(searchResults.filter(listed))
+        let searched = searchResults.filter(listed)
+        guard !libraryFilter.isEmpty else { return LibrarySections.sorted(searched) }
+        let filter = libraryFilter, organize = model.organize
+        return LibrarySections.sorted(searched.filter { filter.matches($0, in: organize) })
+    }
+
+    /// What the sidebar's pages slice from `matching`: on the Folders tab only the unfiled meetings (the folders list
+    /// their own above).
+    private func paged(_ matching: [Conversation]) -> [Conversation] {
+        guard model.sidebarTab == .folders else { return matching }
+        let filed = Set(model.organize.folders.folders.flatMap(\.conversationIDs))
+        return matching.filter { !filed.contains($0.id) }
     }
 
     /// "‹ 1–100 of 742 ›" under the cards; the arrows are dimmed at the first and last page.
@@ -766,14 +803,16 @@ struct MainView: View {
     /// their lines line up.
     static let headerPadding: CGFloat = 10
 
-    /// The sidebar's header, at the top of its well: the Conversations | Chat tabs (on a track of their own: the well
-    /// is `Palette.surface` too) and the search button; expanded, the search field across the whole width and its
-    /// close button in their place. The two cross-fade (no animation under Reduce Motion).
+    /// The sidebar's header, at the top of its well: the icon-only Conversations | Folders | Chat tabs (on a track of
+    /// their own: the well is `Palette.surface` too), the filter button (on the list tabs) and the search button;
+    /// expanded, the search field across the whole width, the filter button and the close button in their place. The
+    /// two cross-fade (no animation under Reduce Motion).
     private var sidebarHeader: some View {
         ZStack {
             if searchExpanded {
                 HStack(spacing: 8) {
                     sidebarSearchField
+                    LibraryFilterButton(model: model, filter: $libraryFilter)
                     Button(action: collapseSearch) {
                         Label("Close search", systemImage: "xmark").labelStyle(.iconOnly)
                     }
@@ -783,13 +822,15 @@ struct MainView: View {
                 .transition(.opacity)
             } else {
                 HStack(spacing: 8) {
-                    // `globalChatOpen` is the selected tab: false = Conversations, true = Chat.
-                    CapsuleTabs(selection: Binding(get: { model.globalChatOpen }, set: { model.globalChatOpen = $0 }),
-                                tabs: [false, true], title: { $0 ? Text("Global Chat") : Text("Conversations") },
+                    CapsuleTabs(selection: Binding(get: { model.sidebarTab }, set: { model.sidebarTab = $0 }),
+                                tabs: [.conversations, .folders, .chat], title: Self.sidebarTabIcon,
                                 drawsTrack: true, trackFill: Palette.inputSurface,
-                                itemHeight: Self.headerControlHeight)
+                                itemHeight: Self.headerControlHeight, help: { Text(Self.sidebarTabTitle($0)) })
                         .fixedSize()
                     Spacer(minLength: 8)
+                    if model.sidebarTab != .chat {
+                        LibraryFilterButton(model: model, filter: $libraryFilter)
+                    }
                     // From the Chat tab it shows Conversations first: the search filters the cards.
                     Button(action: model.showSearch) {
                         Label("Search conversations", systemImage: "magnifyingglass").labelStyle(.iconOnly)
@@ -802,6 +843,23 @@ struct MainView: View {
         }
         .frame(height: Self.headerHeight)
         .padding(Self.headerPadding)
+    }
+
+    private static func sidebarTabTitle(_ tab: AppModel.SidebarTab) -> LocalizedStringKey {
+        switch tab {
+        case .conversations: "Conversations"
+        case .folders: "Folders"
+        case .chat: "Global Chat"
+        }
+    }
+
+    private static func sidebarTabIcon(_ tab: AppModel.SidebarTab) -> Text {
+        let symbol = switch tab {
+        case .conversations: "list.bullet"
+        case .folders: "folder"
+        case .chat: "bubble.left.and.bubble.right"
+        }
+        return Text(Image(systemName: symbol)).accessibilityLabel(Text(sidebarTabTitle(tab)))
     }
 
     /// Back to the tabs: the query cleared (the cards unfiltered) and the field's editing ended, so typing stops going
@@ -882,13 +940,22 @@ struct MainView: View {
     private var searchResults: [Conversation] {
         let term = searchTerm
         guard !term.isEmpty else { return model.conversations }
+        // Tag names by conversation, built once per search, not per conversation.
+        var tagNames: [UUID: [String]] = [:]
+        for tag in model.organize.tags.tags {
+            for id in tag.conversationIDs { tagNames[id, default: []].append(tag.name) }
+        }
         // Typos only when no conversation matches without them (`SearchText.filter`).
         return SearchText.filter(model.conversations, term) { conversation, typos in
+            // The current source app and tags: a tag change does not change the size.
+            let labels = ConversationSearch.labels(sourceAppName: conversation.sourceAppName,
+                                                   tagNames: tagNames[conversation.id] ?? [])
             guard var document = searchDocuments[conversation.id]?.document else {
-                return SearchText.matches(term, in: [conversation.title], typos: typos)
+                return SearchText.matches(term, in: [conversation.title] + labels, typos: typos)
             }
             // The current title: a rename does not change the size.
             document.title = conversation.title
+            document.labels = labels
             return document.matches(term, typos: typos)
         }
     }

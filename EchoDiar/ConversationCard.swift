@@ -3,19 +3,24 @@ import EchoAI
 import EchoCore
 import EchoTranscribe
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// One conversation of the library's sidebar, as a compact row: source app icon, title on one line (double-click to
 /// rename), then "date time · duration · size" and status on one smaller line (the size tinted by how large it is), a
 /// video badge on the icon for a screen recording, then a row with the
 /// transcription progress or its action. The actions are in the context menu and the detail. A click elsewhere opens
 /// the conversation with Summary in its AI panel; selected adds an accent fill and stroke. ⌘-click and ⇧-click select
-/// cards instead of opening.
+/// cards instead of opening. The meeting's tags show as badges under the details.
 struct ConversationCard: View {
     let conversation: Conversation
     let model: AppModel
     var selected = false
     /// ⌘-click toggles the card, ⇧-click (`extend`) adds the span from the anchor.
     var select: ((_ extend: Bool) -> Void)? = nil
+    /// "New Tag…" and "New Folder…" of the context menu: the list asks for the name.
+    var prompt: (OrganizePrompt) -> Void = { _ in }
+    /// The meetings a drag of the card carries, read when the drag starts; this card alone by default.
+    var dragIDs: (() -> [UUID])? = nil
     @State private var editing = false
     @State private var draft = ""
     @FocusState private var titleFocused: Bool
@@ -42,6 +47,7 @@ struct ConversationCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 title
                 details
+                tagLine
                 TranscriptionFailureReason(conversation: conversation, model: model, lines: 1)
                 // The status has its own row under the title and details, from the same leading edge; often empty.
                 HStack(spacing: 12) {
@@ -69,8 +75,11 @@ struct ConversationCard: View {
                              including: select == nil ? .subviews : .all)
         .highPriorityGesture(TapGesture().modifiers(.shift).onEnded { select?(true) },
                              including: select == nil ? .subviews : .all)
+        // Onto a folder row or "No Folder" (`ConversationDrop`).
+        .draggable(ConversationIDs(ids: dragIDs?() ?? [conversation.id]))
         .contextMenu {
             Button("Rename", action: beginEditing)
+            OrganizeMenuItems(conversations: [conversation], model: model, prompt: prompt)
             Button("Reveal in Finder", action: revealInFinder)
             Menu("Export") {
                 Button("Markdown…") { ConversationExporter.exportMarkdown(conversation) }
@@ -146,6 +155,25 @@ struct ConversationCard: View {
         .font(.caption)
         .foregroundStyle(.secondary)
         .lineLimit(1)
+    }
+
+    /// Up to 3 of the meeting's tags, by name, then "+N" for the rest, on one line; nothing without tags.
+    @ViewBuilder private var tagLine: some View {
+        let tags = model.organize.tags.tags
+            .filter { $0.conversationIDs.contains(conversation.id) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        if !tags.isEmpty {
+            HStack(spacing: 4) {
+                ForEach(Array(tags.prefix(3))) { TagBadge(tag: $0) }
+                if tags.count > 3 {
+                    Text(verbatim: "+\(tags.count - 3)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                }
+            }
+            .lineLimit(1)
+        }
     }
 
     private var detailText: String {
@@ -311,6 +339,86 @@ struct DeleteMenuItems: View {
         case .audio: conversation.hasAudio
         case .video: conversation.hasVideo
         case .conversation: true
+        }
+    }
+}
+
+/// A name asked for by an organize menu, with the meetings it is for (taken when chosen, so a selection that changes
+/// meanwhile does not matter): a new tag given to them, or a new top-level folder they move to.
+struct OrganizePrompt: Identifiable {
+    enum Kind { case newTag, newFolder }
+
+    let id = UUID()
+    let kind: Kind
+    let conversationIDs: [UUID]
+}
+
+/// The organize submenus of a card's meeting or of the list's selection: "Organize with AI" (Title, Tags, Folder, All;
+/// off without an Organize model or a transcript, Title off for meetings the user named), "Tags" (checked when every
+/// meeting has the tag: choosing it then removes it from all, else gives it to all, skipping those with 5 tags; "New
+/// Tag…") and "Move to Folder" (folder paths, "No Folder", "New Folder…"). `prompt` asks for a new name.
+struct OrganizeMenuItems: View {
+    let conversations: [Conversation]
+    let model: AppModel
+    let prompt: (OrganizePrompt) -> Void
+
+    var body: some View {
+        let ids = conversations.map(\.id)
+        let organize = model.organize
+        let full = Set(ids.filter { organize.tags.tagIDs(of: $0).count >= LibraryTags.maxTagsPerConversation })
+        let noProvider = model.organizeProvider == nil
+        Menu("Organize with AI") {
+            Button("Title") { model.organizeWithAI(ids: ids, parts: .title) }
+                .disabled(conversations.allSatisfy(\.customTitle))
+            Button("Tags") { model.organizeWithAI(ids: ids, parts: .tags) }
+                .disabled(full.count == ids.count)
+            Button("Folder") { model.organizeWithAI(ids: ids, parts: .folder) }
+                .disabled(organize.folders.folders.isEmpty)
+            Button("All") { model.organizeWithAI(ids: ids, parts: [.title, .tags, .folder]) }
+        }
+        .disabled(noProvider || !conversations.contains(where: \.hasTranscript))
+        .help(noProvider ? Text("Choose a model in Settings › Organize.") : Text(verbatim: ""))
+        Menu("Tags") {
+            let tags = organize.tags.tags.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            ForEach(tags) { tag in
+                let all = ids.allSatisfy(tag.conversationIDs.contains)
+                Toggle(isOn: Binding(get: { all }, set: { setTag(tag.id, on: $0, for: ids) })) {
+                    Text(verbatim: tag.name)
+                }
+                // Nothing to add: every meeting without it already has 5 tags.
+                .disabled(!all && ids.allSatisfy { tag.conversationIDs.contains($0) || full.contains($0) })
+            }
+            if !tags.isEmpty { Divider() }
+            Button("New Tag…") { prompt(OrganizePrompt(kind: .newTag, conversationIDs: ids)) }
+                .disabled(full.count == ids.count)
+        }
+        Menu("Move to Folder") {
+            let folders = organize.folders.folders
+                .compactMap { folder in organize.folders.path(of: folder.id).map { (id: folder.id, path: $0) } }
+                .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+            ForEach(folders, id: \.id) { folder in
+                Button(folder.path) { model.moveConversations(ids, toFolder: folder.id) }
+            }
+            if !folders.isEmpty { Divider() }
+            Button("No Folder") { model.moveConversations(ids, toFolder: nil) }
+            Button("New Folder…") { prompt(OrganizePrompt(kind: .newFolder, conversationIDs: ids)) }
+        }
+    }
+
+    private func setTag(_ tagID: UUID, on: Bool, for ids: [UUID]) {
+        if on {
+            Task { await Self.assign(tagID, to: ids, model) }
+        } else {
+            model.unassignTag(tagID, from: ids)
+        }
+    }
+
+    /// Gives the tag to the meetings; for several, `organizeNotice` says how many were skipped at 5 tags (the model
+    /// says it for one).
+    static func assign(_ tagID: UUID, to ids: [UUID], _ model: AppModel) async {
+        let skipped = await model.assignTag(tagID, to: ids)
+        if ids.count > 1, !skipped.isEmpty {
+            model.organizeNotice = String(localized: "Meetings with 5 tags skipped: \(skipped.count)")
         }
     }
 }
@@ -534,10 +642,10 @@ struct StatusBadge: View {
 }
 
 /// What a card shows it is busy with, most important first: a transcription (queued, running or in the Stop
-/// sequence), then its AI job: "Queued" behind another in-app job, else a summary or a question. Read from
-/// `aiJobs` only, never `aiJobText`, so streamed text does not redraw the cards.
+/// sequence), then its AI job: "Queued" behind another in-app job, else a summary, a question or an organize run. Read
+/// from `aiJobs` only, never `aiJobText`, so streamed text does not redraw the cards.
 private enum CardActivity {
-    case transcribing, summarizing, answering, queued
+    case transcribing, summarizing, answering, organizing, queued
 
     @MainActor init?(conversation: Conversation, model: AppModel) {
         let id = conversation.id
@@ -552,14 +660,16 @@ private enum CardActivity {
         }
     }
 
-    /// The conversation's summary or question job; nil without one.
+    /// The conversation's summary, question or organize job; nil without one.
     @MainActor static func aiJob(_ id: UUID, _ model: AppModel) -> CardActivity? {
         guard let entry = model.aiJobs.entry(for: id) else { return nil }
         if model.aiJobs.isQueued(id) { return .queued }
         switch entry.kind {
         case .summary: return .summarizing
         case .question: return .answering
-        case .libraryQuestion, .title: return nil
+        // Only organize runs use the `.title` kind.
+        case .title: return .organizing
+        case .libraryQuestion: return nil
         }
     }
 
@@ -568,6 +678,7 @@ private enum CardActivity {
         case .transcribing: String(localized: "Transcribing…")
         case .summarizing: String(localized: "Summarizing…")
         case .answering: String(localized: "Answering…")
+        case .organizing: String(localized: "Organizing…")
         case .queued: String(localized: "Queued")
         }
     }
@@ -577,6 +688,7 @@ private enum CardActivity {
         case .transcribing: "waveform"
         case .summarizing: "sparkles"
         case .answering: "ellipsis.bubble"
+        case .organizing: "wand.and.stars"
         case .queued: "clock"
         }
     }
@@ -586,6 +698,7 @@ private enum CardActivity {
         case .transcribing: .blue
         case .summarizing: .purple
         case .answering: .teal
+        case .organizing: .indigo
         case .queued: .gray
         }
     }
@@ -852,5 +965,19 @@ struct AudioImportDetail: View {
         #if DEBUG
         .onAppear { DetailTiming.log("placeholder", item.id) }
         #endif
+    }
+}
+
+extension UTType {
+    /// Dragged meetings, inside the app; declared in Info.plist (`UTExportedTypeDeclarations`), else drags do nothing.
+    static let echoDiarConversationIDs = UTType(exportedAs: "dev.coprimal.echodiar.conversation-ids", conformingTo: .data)
+}
+
+/// The meetings a card drag carries: the selection when the dragged card is in it, else that card.
+struct ConversationIDs: Codable, Transferable {
+    let ids: [UUID]
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: .echoDiarConversationIDs)
     }
 }

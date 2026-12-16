@@ -3,7 +3,7 @@
     One conversation of the library as a compact row (macOS ConversationCard.swift): the source icon with its activity
     badge (or its video badge for a screen recording), the title on one line (double-click to rename), then one caption
     line with the source app's name, "date time · duration · size" (the size tinted by its SizeLevel), status pill and
-    "Audio has been removed" marker, the reason of a
+    "Audio has been removed" marker, the meeting's tag badges, the reason of a
     failed transcription on one line, then a row with the transcription progress or its action. The actions are in the
     context menu and the detail. A Fluent card (subtle fill, card stroke, overlay corners) in theme resources (Light and Dark),
     on the sidebar's card panel. Selected adds the accent fill and edge.
@@ -39,6 +39,7 @@
         <Grid.ContextFlyout>
             <MenuFlyout x:Name="CardMenu">
                 <MenuFlyoutItem x:Name="RenameItem" Text="{local:T Text='Rename'}" />
+                <!-- macOS OrganizeMenuItems after Rename: made in CardMenu.Opening from the current Organize snapshot. -->
                 <MenuFlyoutItem x:Name="RevealItem" />
                 <!-- macOS: Export (PDF and SRT need a transcript), then Share. -->
                 <MenuFlyoutSubItem Text="{local:T Text='Export'}">
@@ -232,6 +233,32 @@
                         Glyph="&#xE74F;"
                         Visibility="Collapsed" />
                 </StackPanel>
+
+                <!--
+                    macOS tagLine: up to 3 of the meeting's tags by name, then "+N" for the rest, on one line; collapsed
+                    without tags. Filled in code (UpdateTags).
+                -->
+                <!-- "+N" in its own column, so it stays when a narrow card clips the badges. -->
+                <Grid
+                    x:Name="TagRow"
+                    HorizontalAlignment="Left"
+                    ColumnSpacing="4"
+                    Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel x:Name="TagBadges" Orientation="Horizontal" Spacing="4" />
+                    <TextBlock
+                        x:Name="MoreTagsText"
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        MaxLines="1"
+                        TextWrapping="NoWrap"
+                        Visibility="Collapsed" />
+                </Grid>
 
                 <!-- Why the last transcription failed, on one line (the full text on hover). -->
                 <TextBlock

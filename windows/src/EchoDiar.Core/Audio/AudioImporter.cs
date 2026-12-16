@@ -69,6 +69,8 @@ public sealed class AudioImporter(IAudioDecoder decoder)
                 var duration = Decode(path, Path.Combine(staging, session.AudioFileName), cancellationToken);
                 session.Write(staging);
                 var conversation = Conversation.FromSession(session, staging, duration);
+                // The file name is a default title, not the user's: the AI (or the first summary) may replace it.
+                conversation.CustomTitle = false;
                 conversation.SizeBytes = LibraryStore.SizeOnDisk(staging);
                 conversation.Write();
                 cancellationToken.ThrowIfCancellationRequested();

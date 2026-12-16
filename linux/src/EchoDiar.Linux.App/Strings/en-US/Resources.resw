@@ -70,6 +70,10 @@
     <value>A custom summary prompt is on (Settings › AI Settings › Summary).</value>
     <comment>A custom summary prompt is on (Settings › AI Settings › Summary).</comment>
   </data>
+  <data name="AFolderWithThisNameAlreadyExistsHere" xml:space="preserve">
+    <value>A folder with this name already exists here.</value>
+    <comment>A folder with this name already exists here.</comment>
+  </data>
   <data name="AGNOMEExtensionThatLetsEchoDiarReadBrowserMeetingTitlesAttac" xml:space="preserve">
     <value>A GNOME extension that lets EchoDiar read browser meeting titles, attach the indicator to the meeting window, highlight the window you pick to record, and show clicks in screen recordings.</value>
     <comment>A GNOME extension that lets EchoDiar read browser meeting titles, attach the indicator to the meeting window, highlight the window you pick to record, and show clicks in screen recordings.</comment>
@@ -102,6 +106,10 @@
     <value>AI Settings</value>
     <comment>AI Settings</comment>
   </data>
+  <data name="AMeetingHasUpTo5TagsTheAIReadsEachTagSDescriptionToChooseThe" xml:space="preserve">
+    <value>A meeting has up to 5 tags. The AI reads each tag's description to choose them.</value>
+    <comment>A meeting has up to 5 tags. The AI reads each tag's description to choose them.</comment>
+  </data>
   <data name="APIKey" xml:space="preserve">
     <value>API key</value>
     <comment>API key</comment>
@@ -109,6 +117,10 @@
   <data name="APIKeys" xml:space="preserve">
     <value>API Keys</value>
     <comment>API Keys</comment>
+  </data>
+  <data name="ATagWithThisNameAlreadyExists" xml:space="preserve">
+    <value>A tag with this name already exists.</value>
+    <comment>A tag with this name already exists.</comment>
   </data>
   <data name="ATemplateShapesTheSectionsOfNewSummariesTheOutputFormatRules" xml:space="preserve">
     <value>A template shapes the sections of new summaries. The output format rules always apply.</value>
@@ -154,6 +166,14 @@
     <value>Add Endpoint</value>
     <comment>Add Endpoint</comment>
   </data>
+  <data name="AddFolder" xml:space="preserve">
+    <value>Add Folder</value>
+    <comment>Add Folder</comment>
+  </data>
+  <data name="AddFolder_2" xml:space="preserve">
+    <value>Add Folder…</value>
+    <comment>Add Folder…</comment>
+  </data>
   <data name="AddItToClaudeDesktopSConfigFileThenRestartClaudeDesktop" xml:space="preserve">
     <value>Add it to Claude Desktop's config file, then restart Claude Desktop.</value>
     <comment>Add it to Claude Desktop's config file, then restart Claude Desktop.</comment>
@@ -166,9 +186,29 @@
     <value>Add Prompt</value>
     <comment>Add Prompt</comment>
   </data>
+  <data name="AddSubfolder" xml:space="preserve">
+    <value>Add Subfolder</value>
+    <comment>Add Subfolder</comment>
+  </data>
+  <data name="AddSubfolder_2" xml:space="preserve">
+    <value>Add Subfolder…</value>
+    <comment>Add Subfolder…</comment>
+  </data>
+  <data name="AddTag" xml:space="preserve">
+    <value>Add Tag</value>
+    <comment>Add Tag</comment>
+  </data>
+  <data name="AddTag_2" xml:space="preserve">
+    <value>Add Tag…</value>
+    <comment>Add Tag…</comment>
+  </data>
   <data name="AddTemplate" xml:space="preserve">
     <value>Add Template</value>
     <comment>Add Template</comment>
+  </data>
+  <data name="AddTheDateToTheTitle" xml:space="preserve">
+    <value>Add the date to the title</value>
+    <comment>Add the date to the title</comment>
   </data>
   <data name="Added" xml:space="preserve">
     <value>Added</value>
@@ -181,6 +221,14 @@
   <data name="AfterRecording" xml:space="preserve">
     <value>After recording</value>
     <comment>After recording</comment>
+  </data>
+  <data name="AfterTranscription" xml:space="preserve">
+    <value>After transcription</value>
+    <comment>After transcription</comment>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>All</value>
+    <comment>All</comment>
   </data>
   <data name="AllFilesOfLldConversationsWillBeMovedToTheRecycleBinAtTheNex" xml:space="preserve">
     <value>All files of {0} conversations will be moved to the Trash at the next run (at launch or within a day):</value>
@@ -349,6 +397,10 @@
   <data name="AnswersQuestionsAboutAllYourTranscribedConversationsCitingTh_2" xml:space="preserve">
     <value>Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this PC unless you pick an API embedder.</value>
     <comment>Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this PC unless you pick an API embedder.</comment>
+  </data>
+  <data name="Any" xml:space="preserve">
+    <value>Any</value>
+    <comment>Any</comment>
   </data>
   <data name="AnyAppOrWebPageCanOpenTheseLinksSoTheyAreOffByDefault" xml:space="preserve">
     <value>Any app or web page can open these links, so they are off by default.</value>
@@ -818,6 +870,14 @@
     <value>Chinese, Traditional</value>
     <comment>Chinese, Traditional</comment>
   </data>
+  <data name="ChooseAModelInSettingsOrganize" xml:space="preserve">
+    <value>Choose a model in Settings › Organize.</value>
+    <comment>Choose a model in Settings › Organize.</comment>
+  </data>
+  <data name="ChooseAModelToOrganizeMeetingsWithAI" xml:space="preserve">
+    <value>Choose a model to organize meetings with AI.</value>
+    <comment>Choose a model to organize meetings with AI.</comment>
+  </data>
   <data name="ChooseAPlaceOutsideTheConversationSFolder" xml:space="preserve">
     <value>Choose a place outside the conversation's folder.</value>
     <comment>Choose a place outside the conversation's folder.</comment>
@@ -833,6 +893,10 @@
   <data name="ClaudeDesktop" xml:space="preserve">
     <value>Claude Desktop</value>
     <comment>Claude Desktop</comment>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Clear</value>
+    <comment>Clear</comment>
   </data>
   <data name="ClearSearch" xml:space="preserve">
     <value>Clear search</value>
@@ -921,6 +985,10 @@
   <data name="Collapsed" xml:space="preserve">
     <value>Collapsed</value>
     <comment>Collapsed</comment>
+  </data>
+  <data name="Color" xml:space="preserve">
+    <value>Color</value>
+    <comment>Color</comment>
   </data>
   <data name="Compressing" xml:space="preserve">
     <value>Compressing…</value>
@@ -1061,6 +1129,10 @@
   <data name="CouldNotTurnOnTheGNOMEHelper" xml:space="preserve">
     <value>Could not turn on the GNOME helper.</value>
     <comment>Could not turn on the GNOME helper.</comment>
+  </data>
+  <data name="CreateOne" xml:space="preserve">
+    <value>Create one</value>
+    <comment>Create one</comment>
   </data>
   <data name="Current" xml:space="preserve">
     <value>Current</value>
@@ -1286,6 +1358,18 @@
     <value>Delete the audio, the video or the whole conversation</value>
     <comment>Delete the audio, the video or the whole conversation</comment>
   </data>
+  <data name="DeleteTheFolderOnlyTheFolderIsDeletedItsMeetingsStayInYourLi" xml:space="preserve">
+    <value>Delete the folder "{0}"? Only the folder is deleted: its meetings stay in your library, with no folder. Its subfolders move up one level.</value>
+    <comment>Delete the folder "%@"? Only the folder is deleted: its meetings stay in your library, with no folder. Its subfolders move up one level.</comment>
+  </data>
+  <data name="DeleteTheSmartFolderItsMeetingsStayInYourLibrary" xml:space="preserve">
+    <value>Delete the smart folder "{0}"? Its meetings stay in your library.</value>
+    <comment>Delete the smart folder "%@"? Its meetings stay in your library.</comment>
+  </data>
+  <data name="DeleteTheTagItIsRemovedFromItsMeetingsTheMeetingsStayInYourL" xml:space="preserve">
+    <value>Delete the tag "{0}"? It is removed from its meetings; the meetings stay in your library.</value>
+    <comment>Delete the tag "%@"? It is removed from its meetings; the meetings stay in your library.</comment>
+  </data>
   <data name="DeleteTheTranscriptsSummariesAndChatsOfLldConversations" xml:space="preserve">
     <value>Delete the transcripts, summaries and chats of {0} conversations?</value>
     <comment>Delete the transcripts, summaries and chats of %lld conversations?</comment>
@@ -1330,6 +1414,10 @@
     <value>Delete {0}</value>
     <comment>Delete %@</comment>
   </data>
+  <data name="Delete_4" xml:space="preserve">
+    <value>Delete…</value>
+    <comment>Delete…</comment>
+  </data>
   <data name="DeletesTheIndexAndEmbedsEveryConversationAgain" xml:space="preserve">
     <value>Deletes the index and embeds every conversation again.</value>
     <comment>Deletes the index and embeds every conversation again.</comment>
@@ -1337,6 +1425,10 @@
   <data name="DeploymentName" xml:space="preserve">
     <value>Deployment name</value>
     <comment>Deployment name</comment>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>Description</value>
+    <comment>Description</comment>
   </data>
   <data name="DesktopIntegrationDBus" xml:space="preserve">
     <value>Desktop integration (D-Bus)</value>
@@ -1610,9 +1702,21 @@
     <value>Edit</value>
     <comment>Edit</comment>
   </data>
+  <data name="EditDescription" xml:space="preserve">
+    <value>Edit Description</value>
+    <comment>Edit Description</comment>
+  </data>
+  <data name="EditDescription_2" xml:space="preserve">
+    <value>Edit Description…</value>
+    <comment>Edit Description…</comment>
+  </data>
   <data name="EditEvent" xml:space="preserve">
     <value>Edit Event</value>
     <comment>Edit Event</comment>
+  </data>
+  <data name="EditFilter" xml:space="preserve">
+    <value>Edit Filter…</value>
+    <comment>Edit Filter…</comment>
   </data>
   <data name="EditPrompt" xml:space="preserve">
     <value>Edit Prompt</value>
@@ -1782,6 +1886,10 @@
     <value>Filter</value>
     <comment>Filter</comment>
   </data>
+  <data name="FilterConversations" xml:space="preserve">
+    <value>Filter conversations</value>
+    <comment>Filter conversations</comment>
+  </data>
   <data name="FilterModels" xml:space="preserve">
     <value>Filter models</value>
     <comment>Filter models</comment>
@@ -1797,6 +1905,14 @@
   <data name="FloatingIndicator" xml:space="preserve">
     <value>Floating indicator</value>
     <comment>Floating indicator</comment>
+  </data>
+  <data name="Folder" xml:space="preserve">
+    <value>Folder</value>
+    <comment>Folder</comment>
+  </data>
+  <data name="Folders" xml:space="preserve">
+    <value>Folders</value>
+    <comment>Folders</comment>
   </data>
   <data name="FollowUpEmail" xml:space="preserve">
     <value>Follow-up email</value>
@@ -2414,6 +2530,14 @@
     <value>{0} MB</value>
     <comment>%lld MB</comment>
   </data>
+  <data name="LldMeetings" xml:space="preserve">
+    <value>{0} meetings</value>
+    <comment>%lld meetings</comment>
+  </data>
+  <data name="LldMeetings__One" xml:space="preserve">
+    <value>{0} meeting</value>
+    <comment>%lld meetings</comment>
+  </data>
   <data name="LldMessages" xml:space="preserve">
     <value>{0} · {1} messages</value>
     <comment>%@ · %lld messages</comment>
@@ -2582,6 +2706,10 @@
     <value>Meetings</value>
     <comment>Meetings</comment>
   </data>
+  <data name="MeetingsWith5TagsSkippedLld" xml:space="preserve">
+    <value>Meetings with 5 tags skipped: {0}</value>
+    <comment>Meetings with 5 tags skipped: %lld</comment>
+  </data>
   <data name="MenuBarWhileRecording" xml:space="preserve">
     <value>Menu bar while recording</value>
     <comment>Menu bar while recording</comment>
@@ -2654,6 +2782,10 @@
     <value>Model for catch-ups and live chat</value>
     <comment>Model for catch-ups and live chat</comment>
   </data>
+  <data name="ModelForOrganizing" xml:space="preserve">
+    <value>Model for organizing</value>
+    <comment>Model for organizing</comment>
+  </data>
   <data name="ModelForQuestions" xml:space="preserve">
     <value>Model for questions</value>
     <comment>Model for questions</comment>
@@ -2710,6 +2842,14 @@
     <value>More</value>
     <comment>More</comment>
   </data>
+  <data name="MoveTo" xml:space="preserve">
+    <value>Move to</value>
+    <comment>Move to</comment>
+  </data>
+  <data name="MoveToFolder" xml:space="preserve">
+    <value>Move to Folder</value>
+    <comment>Move to Folder</comment>
+  </data>
   <data name="MoveToRecycleBin" xml:space="preserve">
     <value>Move to Trash</value>
     <comment>Move to Recycle Bin</comment>
@@ -2750,6 +2890,10 @@
     <value>Name for {0}</value>
     <comment>Name for %@</comment>
   </data>
+  <data name="NameMeetingsAfterTranscription" xml:space="preserve">
+    <value>Name meetings after transcription</value>
+    <comment>Name meetings after transcription</comment>
+  </data>
   <data name="NameOrTerm" xml:space="preserve">
     <value>Name or term</value>
     <comment>Name or term</comment>
@@ -2765,6 +2909,10 @@
   <data name="NamesAndTermsTheTranscriptShouldSpellRightUsedByWhisperAndTo" xml:space="preserve">
     <value>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</value>
     <comment>Names and terms the transcript should spell right. Used by Whisper, and to fix spelling on every engine.</comment>
+  </data>
+  <data name="NamesMeetingsTagsThemAndPutsThemInAFolderWithYourTagsAndFold" xml:space="preserve">
+    <value>Names meetings, tags them and puts them in a folder, with your tags and folders.</value>
+    <comment>Names meetings, tags them and puts them in a folder, with your tags and folders.</comment>
   </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} needs billing or credits on your account.</value>
@@ -2818,9 +2966,25 @@
     <value>New Event…</value>
     <comment>New Event…</comment>
   </data>
+  <data name="NewFolder" xml:space="preserve">
+    <value>New Folder</value>
+    <comment>New Folder</comment>
+  </data>
+  <data name="NewFolder_2" xml:space="preserve">
+    <value>New Folder…</value>
+    <comment>New Folder…</comment>
+  </data>
   <data name="NewPrompt" xml:space="preserve">
     <value>New Prompt</value>
     <comment>New Prompt</comment>
+  </data>
+  <data name="NewSubfolder" xml:space="preserve">
+    <value>New Subfolder…</value>
+    <comment>New Subfolder…</comment>
+  </data>
+  <data name="NewTag" xml:space="preserve">
+    <value>New Tag…</value>
+    <comment>New Tag…</comment>
   </data>
   <data name="NewTemplate" xml:space="preserve">
     <value>New Template</value>
@@ -2886,6 +3050,10 @@
     <value>No conversations match "{0}"</value>
     <comment>No conversations match "%@"</comment>
   </data>
+  <data name="NoConversationsMatchTheFilter" xml:space="preserve">
+    <value>No conversations match the filter.</value>
+    <comment>No conversations match the filter.</comment>
+  </data>
   <data name="NoConversationsYet" xml:space="preserve">
     <value>No conversations yet</value>
     <comment>No conversations yet</comment>
@@ -2905,6 +3073,14 @@
   <data name="NoEmbeddingModelsListedTypeTheModelId" xml:space="preserve">
     <value>No embedding models listed; type the model id.</value>
     <comment>No embedding models listed; type the model id.</comment>
+  </data>
+  <data name="NoFolder" xml:space="preserve">
+    <value>No Folder</value>
+    <comment>No Folder</comment>
+  </data>
+  <data name="NoFoldersYet" xml:space="preserve">
+    <value>No folders yet.</value>
+    <comment>No folders yet.</comment>
   </data>
   <data name="NoInstalledLiveModelSupportsThisRecordingSLanguageDownloadOn" xml:space="preserve">
     <value>No installed live model supports this recording's language. Download one in Settings › AI Providers › Local AI.</value>
@@ -2958,6 +3134,10 @@
     <value>No settings match "{0}"</value>
     <comment>No settings match "%@"</comment>
   </data>
+  <data name="NoSmartFoldersYetSaveAFilterAsASmartFolderFromTheFilterButto" xml:space="preserve">
+    <value>No smart folders yet. Save a filter as a smart folder from the filter button.</value>
+    <comment>No smart folders yet. Save a filter as a smart folder from the filter button.</comment>
+  </data>
   <data name="NoSoundForLldMinStopRecording" xml:space="preserve">
     <value>No sound for {0} min — stop recording?</value>
     <comment>No sound for %lld min — stop recording?</comment>
@@ -2973,6 +3153,10 @@
   <data name="NoSystemAudio" xml:space="preserve">
     <value>No system audio</value>
     <comment>No system audio</comment>
+  </data>
+  <data name="NoTagsYet" xml:space="preserve">
+    <value>No tags yet.</value>
+    <comment>No tags yet.</comment>
   </data>
   <data name="NoTemplatesYet" xml:space="preserve">
     <value>No templates yet.</value>
@@ -3214,6 +3398,14 @@
     <value>Only the system channel is uploaded, as one extra transcription billed by the provider; only the speaker labels are kept. Not used when the transcription model already labels speakers. Prices are approximate list prices per audio hour.</value>
     <comment>Only the system channel is uploaded, as one extra transcription billed by the provider; only the speaker labels are kept. Not used when the transcription model already labels speakers. Prices are approximate list prices per audio hour.</comment>
   </data>
+  <data name="OnlyWhatAMeetingStillLacksATitleYouDidNotGiveItTagsAFolder" xml:space="preserve">
+    <value>Only what a meeting still lacks: a title you did not give it, tags, a folder.</value>
+    <comment>Only what a meeting still lacks: a title you did not give it, tags, a folder.</comment>
+  </data>
+  <data name="OnlyWithASummary" xml:space="preserve">
+    <value>Only with a summary</value>
+    <comment>Only with a summary</comment>
+  </data>
   <data name="Open" xml:space="preserve">
     <value>Open</value>
     <comment>Open</comment>
@@ -3301,6 +3493,30 @@
   <data name="Open_2" xml:space="preserve">
     <value>Open {0}?</value>
     <comment>Open %@?</comment>
+  </data>
+  <data name="Organize" xml:space="preserve">
+    <value>Organize</value>
+    <comment>Organize</comment>
+  </data>
+  <data name="OrganizeModel" xml:space="preserve">
+    <value>Organize model</value>
+    <comment>Organize model</comment>
+  </data>
+  <data name="OrganizeTheSelectedConversationsAITagsFolder" xml:space="preserve">
+    <value>Organize the selected conversations: AI, tags, folder</value>
+    <comment>Organize the selected conversations: AI, tags, folder</comment>
+  </data>
+  <data name="OrganizeWithAI" xml:space="preserve">
+    <value>Organize with AI</value>
+    <comment>Organize with AI</comment>
+  </data>
+  <data name="Organizing" xml:space="preserve">
+    <value>Organizing {0}…</value>
+    <comment>Organizing %@…</comment>
+  </data>
+  <data name="Organizing_2" xml:space="preserve">
+    <value>Organizing…</value>
+    <comment>Organizing…</comment>
   </data>
   <data name="Others" xml:space="preserve">
     <value>Others</value>
@@ -3521,6 +3737,10 @@
   <data name="ProviderModel" xml:space="preserve">
     <value>provider/model</value>
     <comment>provider/model</comment>
+  </data>
+  <data name="PutMeetingsInAFolderAfterTranscription" xml:space="preserve">
+    <value>Put meetings in a folder after transcription</value>
+    <comment>Put meetings in a folder after transcription</comment>
   </data>
   <data name="Quality" xml:space="preserve">
     <value>Quality</value>
@@ -3802,6 +4022,18 @@
     <value>Rename</value>
     <comment>Rename</comment>
   </data>
+  <data name="RenameFolder" xml:space="preserve">
+    <value>Rename Folder</value>
+    <comment>Rename Folder</comment>
+  </data>
+  <data name="RenameSmartFolder" xml:space="preserve">
+    <value>Rename Smart Folder</value>
+    <comment>Rename Smart Folder</comment>
+  </data>
+  <data name="RenameTag" xml:space="preserve">
+    <value>Rename Tag</value>
+    <comment>Rename Tag</comment>
+  </data>
   <data name="RenameThisSpeaker" xml:space="preserve">
     <value>Rename this speaker</value>
     <comment>Rename this speaker</comment>
@@ -3809,6 +4041,10 @@
   <data name="RenameTo" xml:space="preserve">
     <value>Rename to "{0}"?</value>
     <comment>Rename to "%@"?</comment>
+  </data>
+  <data name="Rename_2" xml:space="preserve">
+    <value>Rename…</value>
+    <comment>Rename…</comment>
   </data>
   <data name="Repeat" xml:space="preserve">
     <value>Repeat</value>
@@ -3918,6 +4154,14 @@
     <value>Save a key for {0} in Settings › API Keys</value>
     <comment>Save a key for %@ in Settings › API Keys</comment>
   </data>
+  <data name="SaveAsSmartFolder" xml:space="preserve">
+    <value>Save as Smart Folder…</value>
+    <comment>Save as Smart Folder…</comment>
+  </data>
+  <data name="SaveChanges" xml:space="preserve">
+    <value>Save Changes</value>
+    <comment>Save Changes</comment>
+  </data>
   <data name="SaveChangesToARepeatingEvent" xml:space="preserve">
     <value>Save changes to a repeating event?</value>
     <comment>Save changes to a repeating event?</comment>
@@ -3925,6 +4169,10 @@
   <data name="Saved" xml:space="preserve">
     <value>Saved</value>
     <comment>Saved</comment>
+  </data>
+  <data name="SavedFiltersTheirMeetingsStayWhereTheyAre" xml:space="preserve">
+    <value>Saved filters. Their meetings stay where they are.</value>
+    <comment>Saved filters. Their meetings stay where they are.</comment>
   </data>
   <data name="SavedPrompts" xml:space="preserve">
     <value>Saved prompts</value>
@@ -4242,6 +4490,14 @@
     <value>Smaller</value>
     <comment>Smaller</comment>
   </data>
+  <data name="SmartFolderName" xml:space="preserve">
+    <value>Smart folder name</value>
+    <comment>Smart folder name</comment>
+  </data>
+  <data name="SmartFolders" xml:space="preserve">
+    <value>Smart folders</value>
+    <comment>Smart folders</comment>
+  </data>
   <data name="SomeOfItsPluginsAreUnderGPL20OrLaterTheDebUsesTheSystemSLibV" xml:space="preserve">
     <value>Some of its plugins are under GPL-2.0-or-later. The .deb uses the system's libVLC.</value>
     <comment>Some of its plugins are under GPL-2.0-or-later. The .deb uses the system's libVLC.</comment>
@@ -4249,6 +4505,10 @@
   <data name="SonnetOpusOrHaikuEmptyDefault" xml:space="preserve">
     <value>sonnet, opus or haiku (empty = default)</value>
     <comment>sonnet, opus or haiku (empty = default)</comment>
+  </data>
+  <data name="SourceApps" xml:space="preserve">
+    <value>Source apps</value>
+    <comment>Source apps</comment>
   </data>
   <data name="Sources" xml:space="preserve">
     <value>Sources</value>
@@ -4549,6 +4809,14 @@
   <data name="Tab" xml:space="preserve">
     <value>Tab</value>
     <comment>Tab</comment>
+  </data>
+  <data name="TagMeetingsAfterTranscription" xml:space="preserve">
+    <value>Tag meetings after transcription</value>
+    <comment>Tag meetings after transcription</comment>
+  </data>
+  <data name="Tags" xml:space="preserve">
+    <value>Tags</value>
+    <comment>Tags</comment>
   </data>
   <data name="TellSpeakersApart" xml:space="preserve">
     <value>Tell speakers apart</value>
@@ -5122,6 +5390,10 @@
     <value>This Mac</value>
     <comment>This Mac</comment>
   </data>
+  <data name="ThisMeetingAlreadyHas5Tags" xml:space="preserve">
+    <value>This meeting already has 5 tags.</value>
+    <comment>This meeting already has 5 tags.</comment>
+  </data>
   <data name="ThisModelDoesNotLabelSpeakersAModelOnThisMacIsUsedInstead" xml:space="preserve">
     <value>This model does not label speakers; a model on this Mac is used instead.</value>
     <comment>This model does not label speakers; a model on this Mac is used instead.</comment>
@@ -5169,6 +5441,10 @@
   <data name="TooLongLldOfLldBytesEchoDiarSLimitKeepsRoomForTheMeetingInSm" xml:space="preserve">
     <value>Too long: {0} of {1} bytes. EchoDiar's limit keeps room for the meeting in small models.</value>
     <comment>Too long: %lld of %lld bytes. EchoDiar's limit keeps room for the meeting in small models.</comment>
+  </data>
+  <data name="TopLevel" xml:space="preserve">
+    <value>Top Level</value>
+    <comment>Top Level</comment>
   </data>
   <data name="Total" xml:space="preserve">
     <value>Total</value>
@@ -5406,6 +5682,10 @@
     <value>Untitled</value>
     <comment>Untitled</comment>
   </data>
+  <data name="UpTo3LevelsAMeetingIsInOneFolderAtMost" xml:space="preserve">
+    <value>Up to 3 levels. A meeting is in one folder at most.</value>
+    <comment>Up to 3 levels. A meeting is in one folder at most.</comment>
+  </data>
   <data name="UpToLldTermsOfLldCharacters" xml:space="preserve">
     <value>Up to {0} terms of {1} characters.</value>
     <comment>Up to %lld terms of %lld characters.</comment>
@@ -5490,6 +5770,14 @@
     <value>Use the realtime result as the transcript</value>
     <comment>Use the realtime result as the transcript</comment>
   </data>
+  <data name="UsedByAIToChooseThisFolder" xml:space="preserve">
+    <value>Used by AI to choose this folder.</value>
+    <comment>Used by AI to choose this folder.</comment>
+  </data>
+  <data name="UsedByAIToChooseThisTag" xml:space="preserve">
+    <value>Used by AI to choose this tag.</value>
+    <comment>Used by AI to choose this tag.</comment>
+  </data>
   <data name="UsedByLLamaSharp" xml:space="preserve">
     <value>Used by LLamaSharp</value>
     <comment>Used by LLamaSharp</comment>
@@ -5533,6 +5821,10 @@
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
+  </data>
+  <data name="UsedToNameTagAndFileMeetingsWithNoneMeetingsAreNotOrganizedW" xml:space="preserve">
+    <value>Used to name, tag and file meetings. With None, meetings are not organized with AI.</value>
+    <comment>Used to name, tag and file meetings. With None, meetings are not organized with AI.</comment>
   </data>
   <data name="UsesTheLanguagePickedInTheRecordMenuForTheNextRecordingsInst" xml:space="preserve">
     <value>Uses the language picked in the Record menu for the next recordings instead of the default language. Languages changed during a recording don't count.</value>

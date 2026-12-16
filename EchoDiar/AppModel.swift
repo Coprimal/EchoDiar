@@ -28,9 +28,10 @@ final class AppModel {
     /// The recording page's right panel: Catch-up | Chat | Notes.
     enum RecordingTab { case catchUp, chat, notes }
 
-    /// Which AI default a job or menu uses: summaries, chat (questions, library chat, chat titles), or the recording's
-    /// catch-ups and live chat (the catch-up settings, never an in-app model).
-    enum AIPurpose { case summary, chat, catchUp }
+    /// Which AI default a job or menu uses: summaries, chat (questions, library chat, chat titles), the recording's
+    /// catch-ups and live chat (the catch-up settings, never an in-app model), or organizing meetings (titles, tags,
+    /// folders; only an explicitly picked provider, `organizeProvider`).
+    enum AIPurpose { case summary, chat, catchUp, organize }
 
     /// DEBUG harness launch args handled here; they skip onboarding and auto-queued work.
     static let harnessArguments: Set<String> = [
@@ -85,6 +86,10 @@ final class AppModel {
     /// ends.
     private var languageOverride: String?
     var recordingError: String?
+    /// The library's tags, folders and smart folders, as last emitted by `organizeStore` (AppModel+Organize.swift).
+    var organize = Organize()
+    /// A refused organize action to tell the user about (e.g. the 5-tag cap); nil = nothing to say.
+    var organizeNotice: String?
     private var compressionJobs = 0
     private var transcriptionJobs = 0
     /// Progress of each queued or running transcription, by conversation id, written when its step (or detail)
@@ -218,11 +223,28 @@ final class AppModel {
     var listSelectionActive = false
     /// The conversation whose sidebar title is being renamed: opening Chat then leaves the cursor in its field.
     var renamingConversation: UUID?
-    /// The library sidebar's Chat tab is selected (false: its Conversations tab): the library chat in place of the
-    /// cards, beside whatever the detail shows. It lives in the sidebar pane: opening it shows the sidebar (written
-    /// directly, so the two never call each other back). A tab, not a page: Back and Esc leave it alone.
-    var globalChatOpen = false {
-        didSet { if globalChatOpen { sidebarHidden = false } }
+    /// The library sidebar's tabs: the cards, the folders over the cards, or the library chat.
+    enum SidebarTab: Hashable {
+        case conversations, folders, chat
+    }
+
+    /// The library sidebar's selected tab. A tab, not a page: Back and Esc leave it alone.
+    var sidebarTab = SidebarTab.conversations
+
+    /// The library sidebar's Chat tab is selected: the library chat in place of the cards, beside whatever the detail
+    /// shows. It lives in the sidebar pane: opening it shows the sidebar (written directly, so the two never call each
+    /// other back). Closing it goes back to the Conversations tab; it leaves the Folders tab alone, which shows the
+    /// cards too.
+    var globalChatOpen: Bool {
+        get { sidebarTab == .chat }
+        set {
+            if newValue {
+                sidebarTab = .chat
+                sidebarHidden = false
+            } else if sidebarTab == .chat {
+                sidebarTab = .conversations
+            }
+        }
     }
     /// What the library index (RAG) is doing, for Settings › AI Settings › Library chat.
     var ragStatus = RAGStatus()
@@ -258,7 +280,8 @@ final class AppModel {
 
     /// What `aiJobs` keeps of a running job, beside its key, kind and status.
     struct AIJob {
-        enum Kind: Equatable { case summary, question(String) }
+        /// `.organize`: an organize run (AppModel+Organize.swift), `AIJobTable` kind `.title`.
+        enum Kind: Equatable { case summary, question(String), organize }
         let kind: Kind
         /// Its `AIService` job id, for `aiService.stop(_:)`.
         let jobID: UUID
@@ -387,6 +410,8 @@ final class AppModel {
     /// The current recording's screen video and the source chooser's request; observable itself.
     @ObservationIgnored let screenRecording: ScreenRecordingController
     @ObservationIgnored let library: LibraryStore
+    /// The one writer of `tags.json` and `folders.json` in the library's root.
+    @ObservationIgnored let organizeStore: OrganizeStore
     /// Created with the model so FluidAudio's offline mode is set before any model load.
     @ObservationIgnored let modelStore: ModelStore
     /// The single "one heavy model at a time" lock, shared by the pipeline and the recording transcriber.
@@ -453,7 +478,9 @@ final class AppModel {
     @ObservationIgnored private var momentMarkedReset: Task<Void, Never>?
     /// Conversations `deleteConversation` is moving to the Trash: their AI job's error is not shown, and no new job
     /// starts for them.
-    @ObservationIgnored private var deletingConversationIDs: Set<UUID> = []
+    @ObservationIgnored private(set) var deletingConversationIDs: Set<UUID> = []
+    /// Organize runs waiting for their turn and the one running (AppModel+Organize.swift).
+    @ObservationIgnored var organizeQueue = OrganizeQueue()
     @ObservationIgnored private var savedKeys: [String: Bool] = [:]
     @ObservationIgnored private let meetingDetector = MeetingDetector()
     @ObservationIgnored private let systemEvents = SystemEventsMonitor()
@@ -512,6 +539,7 @@ final class AppModel {
         #endif
         self.store = store ?? SettingsStore()
         library = LibraryStore(root: libraryRoot)
+        organizeStore = OrganizeStore(root: libraryRoot)
         libraryIndex = LibraryIndex(root: indexRoot)
         let engine = RecordingEngine()
         self.engine = engine
@@ -599,6 +627,7 @@ final class AppModel {
         observeTranscriptions()
         startMeetingServices()
         refreshNotificationStatus()
+        observeOrganize()
         Task {
             // Subscribed before the first refresh, whose emit would otherwise be missed.
             let changes = await library.changes()
@@ -1945,6 +1974,7 @@ final class AppModel {
                     }
                 }
                 if previous?.step != progress.step { await library.reload(id: id) }
+                if progress.step == .finished { autoOrganize(id) }
             }
         }
     }
@@ -2229,6 +2259,7 @@ final class AppModel {
             aiService.releaseWarmModel(conversation: id)
             do {
                 try await library.delete(id: id)
+                await organizeConversationsDeleted([id])
             } catch {
                 AppLog.error("library", "could not delete conversation \(id): \(AppLog.describe(error))")
             }
@@ -2308,9 +2339,12 @@ final class AppModel {
         let done = await library.applyRetention(settings: settings) { [weak self] id in
             await self?.isBusy(id) ?? true
         }
+        var deleted = Set<UUID>()
         for deletion in done where deletion.mode == .wholeConversation {
             if route == .conversation(deletion.conversationID) { route = .list }
+            deleted.insert(deletion.conversationID)
         }
+        await organizeConversationsDeleted(deleted)
     }
 
     /// Asked by auto-delete right before each deletion.
@@ -2331,6 +2365,7 @@ final class AppModel {
     /// Storage tab: moves the transcripts, summaries and chats of these conversations to the Trash (the whole
     /// conversation when its audio and video are gone), skipping any that got a job meanwhile.
     func deleteTranscriptsAndAI(of ids: [UUID]) async {
+        var deleted = Set<UUID>()
         for id in ids where !isBusy(id) {
             let whole = conversations.first { $0.id == id }.map { !$0.hasAudio && !$0.hasVideo } ?? false
             if whole, route == .conversation(id) { route = .list }
@@ -2338,11 +2373,14 @@ final class AppModel {
             aiService.releaseWarmModel(conversation: id)
             do {
                 try await library.deleteTranscriptsAndAI(id: id)
+                // The store deletes the whole conversation when no audio or video file is left on disk.
+                if await !library.conversations.contains(where: { $0.id == id }) { deleted.insert(id) }
             } catch {
                 AppLog.error("library", "could not delete the transcript of conversation \(id): "
                     + "\(AppLog.describe(error))")
             }
         }
+        await organizeConversationsDeleted(deleted)
     }
 
     /// Storage tab: the downloaded models (not the built-in ones, nor one still downloading), which "Delete all"
@@ -2407,6 +2445,9 @@ final class AppModel {
             }
             if updated.summaryAIProviderID != settings.summaryAIProviderID { picked.append(updated.summaryAIProviderID) }
             if updated.chatAIProviderID != settings.chatAIProviderID { picked.append(updated.chatAIProviderID) }
+            if updated.organizeAIProviderID != settings.organizeAIProviderID {
+                picked.append(updated.organizeAIProviderID)
+            }
             if updated.catchUpProviderID != settings.catchUpProviderID { picked.append(updated.catchUpProviderID) }
             if updated.embeddingModelID != settings.embeddingModelID,
                updated.embeddingModelID.hasPrefix(Self.apiEmbedderPrefix) {
@@ -2474,8 +2515,8 @@ final class AppModel {
         OnboardingWindow.shared.show(model: self)
     }
 
-    /// ⌘F and the sidebar header's search button: the library sidebar's search field expanded and focused (the
-    /// Conversations tab selected and the sidebar shown; the view expands the field on `searchPresented`), or on
+    /// ⌘F and the sidebar header's search button: the library sidebar's search field expanded and focused (a list tab
+    /// selected, Conversations from Chat, and the sidebar shown; the view expands the field on `searchPresented`), or on
     /// Settings the Settings sidebar's. The Calendar page has nothing to search: back to the library first.
     func showSearch() {
         if route == .settings {
@@ -2494,7 +2535,7 @@ final class AppModel {
     }
 
     /// The one path that hides or shows the library sidebar: hiding it closes the library chat, which lives in it (the
-    /// sidebar shows again on its Conversations tab).
+    /// sidebar shows again on a list tab: Conversations after Chat).
     func setSidebarHidden(_ hidden: Bool) {
         if hidden { globalChatOpen = false }
         sidebarHidden = hidden
@@ -2737,7 +2778,7 @@ extension AppModel {
             }
             if kind == .cli && config.defaultModel.trimmingCharacters(in: .whitespaces).isEmpty { models.insert("", at: 0) }
             // The picked models stay listed, also once unchecked in Settings or typed before the menu existed.
-            for purpose in [AIPurpose.summary, .chat] {
+            for purpose in [AIPurpose.summary, .chat, .organize] {
                 let (providerID, model) = Self.aiDefault(purpose)
                 if config.id == settings[keyPath: providerID], let saved = settings[keyPath: model], !saved.isEmpty,
                    !models.contains(saved) {
@@ -2782,17 +2823,25 @@ extension AppModel {
         switch purpose {
         case .summary: (\.summaryAIProviderID, \.summaryAIModel)
         case .chat: (\.chatAIProviderID, \.chatAIModel)
+        case .organize: (\.organizeAIProviderID, \.organizeAIModel)
         case .catchUp: preconditionFailure("The catch-up settings are not an optional pair")
         }
     }
 
     /// `purpose`'s default provider when it can run, else the first one that can and is not in
-    /// `autoExcludedProviderIDs`; for `.catchUp`, `catchUpProvider`.
+    /// `autoExcludedProviderIDs`; for `.catchUp`, `catchUpProvider`; for `.organize`, `organizeProvider`.
     func currentAIProvider(for purpose: AIPurpose) -> AIProvider? {
         if purpose == .catchUp { return catchUpProvider }
+        if purpose == .organize { return organizeProvider }
         let usable = aiProviders.filter { $0.unavailableReason == nil }
         return usable.first { $0.id == settings[keyPath: Self.aiDefault(purpose).provider] }
             ?? usable.first { !settings.autoExcludedProviderIDs.contains($0.id) }
+    }
+
+    /// The picked Organize provider when it can run (in-app, on a host or a CLI); nil when none is picked or it cannot
+    /// run now. Never falls back to another provider: organizing runs only with an explicit choice.
+    var organizeProvider: AIProvider? {
+        aiProviders.first { $0.id == settings.organizeAIProviderID && $0.unavailableReason == nil }
     }
 
     /// The saved model of `purpose`'s default provider, else the provider's own; for `.catchUp`, `catchUpModel(for:)`.
@@ -2915,6 +2964,8 @@ extension AppModel {
                     jobID: jobID, systemPrompt: settings.customPrompts.summary.active)
             }
             summariesWaitingForNotes.insert(jobID)
+        case .organize:
+            preconditionFailure("Organize runs start in runOrganize (AppModel+Organize.swift)")
         case .question(let question):
             stream = aiService.ask(
                 question: question, conversation: conversation, transcript: transcript, summary: summary,
@@ -2968,6 +3019,8 @@ extension AppModel {
         aiJobStatus[key] = nil
         aiJobsEnded += 1
         aiJobEnds[key, default: 0] += 1
+        // A waiting organize run may start now that this conversation's slot is free.
+        pumpOrganizeQueue()
     }
 
     /// Shows an update of the stream of the job of `key`. Text reaches `aiJobText` at once when it is the first, then
@@ -3043,7 +3096,7 @@ extension AppModel {
     /// Runs `change` on the chat in `folder` of conversation `id` (nil: the library chat) unless a question runs for
     /// it (its answer is appended to `chat.json`) or it is being deleted; a failure shows as its AI error.
     func changeChat(of id: UUID?, in folder: URL, _ change: () throws -> ChatArchive.Archived?) {
-        if let job = aiJobs.entry(for: id), job.kind != .summary { return }
+        if let job = aiJobs.entry(for: id), job.kind == .question || job.kind == .libraryQuestion { return }
         // Its chats would recreate the folder going to the Trash.
         if let id, deletingConversationIDs.contains(id) { return }
         let archived: ChatArchive.Archived?
@@ -3083,16 +3136,15 @@ extension AppModel {
     }
 
     /// Names the conversation from its first summary with the summary's `provider` and `model`, outside `aiJobs`, when
-    /// that summary is version 1 and the user has not renamed the conversation (checked again when the title
-    /// arrives). Never with an in-app model (the caller's gate, as for chat titles). Errors are logged and the
-    /// default title stays.
+    /// that summary is version 1 and `summaryMayName` (checked again when the title arrives). Never with an in-app
+    /// model (the caller's gate, as for chat titles). Errors are logged and the default title stays.
     private func requestConversationTitle(_ conversation: Conversation, provider: any LLMProvider, model: String) {
         let id = conversation.id
         let folder = conversation.folder
         Task { [weak self] in
             // The newest version is this job's: version 1 when nothing was kept before it.
             let newest = await Task.detached { Conversation.readSummaryVersions(from: folder) }.value.last
-            guard let self, let newest, newest.number == 1, await !isCustomTitled(id) else { return }
+            guard let self, let newest, newest.number == 1, await summaryMayName(id) else { return }
             var title = ""
             do {
                 for try await update in aiService.conversationTitle(
@@ -3103,15 +3155,20 @@ extension AppModel {
                 AppLog.error("ai", "could not title conversation \(id): \(AppLog.describe(error))")
                 return
             }
-            guard !title.isEmpty, !deletingConversationIDs.contains(id), await !isCustomTitled(id) else { return }
-            renameConversation(id, to: title)
+            guard !title.isEmpty, !deletingConversationIDs.contains(id), await summaryMayName(id) else { return }
+            do {
+                _ = try await library.applyAITitle(id: id, title: title)
+            } catch {
+                AppLog.error("ai", "could not title conversation \(id): \(AppLog.describe(error))")
+            }
         }
     }
 
-    /// Whether the library's copy of conversation `id` has a title the user gave it; true when it is gone, so nothing
-    /// names it.
-    private func isCustomTitled(_ id: UUID) async -> Bool {
-        await library.conversations.first { $0.id == id }?.customTitle ?? true
+    /// Whether the first summary may name conversation `id`: the library still lists it, neither the user nor the AI
+    /// titled it, and no queued or running organize run names it.
+    private func summaryMayName(_ id: UUID) async -> Bool {
+        guard let conversation = await library.conversations.first(where: { $0.id == id }) else { return false }
+        return !conversation.customTitle && !conversation.aiTitled && !organizeNamesSoon(id)
     }
 
     /// The client for `provider`; nil when its in-app model or its config is gone.

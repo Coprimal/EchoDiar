@@ -17,9 +17,10 @@ public enum AIProviderKind { InApp, LocalHost, Cloud, Cli }
 
 /// <summary>
 /// Which AI default a job or menu uses (macOS <c>AppModel.AIPurpose</c>): summaries, chat (questions, library chat, chat
-/// titles), or the recording's catch-ups and live chat (the catch-up settings, never an in-app model).
+/// titles), the recording's catch-ups and live chat (the catch-up settings, never an in-app model), or organizing meetings
+/// (titles, tags, folders; only an explicitly picked provider, <see cref="ProvidersViewModel.OrganizeProvider"/>).
 /// </summary>
-public enum AIPurpose { Summary, Chat, CatchUp }
+public enum AIPurpose { Summary, Chat, CatchUp, Organize }
 
 /// <summary>
 /// A provider the AI pickers offer (macOS <c>AppModel.AIProvider</c>): an in-app model (its catalog id) or a configured
@@ -628,7 +629,7 @@ public sealed partial class ProvidersViewModel : ObservableObject
                 }
                 if (kind == AIProviderKind.Cli && config.DefaultModel.Trim().Length == 0) models.Insert(0, "");
                 // The picked models stay listed, also once unchecked in Settings.
-                foreach (var purpose in new[] { AIPurpose.Summary, AIPurpose.Chat })
+                foreach (var purpose in new[] { AIPurpose.Summary, AIPurpose.Chat, AIPurpose.Organize })
                 {
                     var (providerID, picked) = AIDefault(purpose);
                     if (config.Id == providerID && picked is { Length: > 0 } && !models.Contains(picked)) models.Add(picked);
@@ -655,22 +656,33 @@ public sealed partial class ProvidersViewModel : ObservableObject
     {
         AIPurpose.Summary => (Settings.SummaryAIProviderID, Settings.SummaryAIModel),
         AIPurpose.Chat => (Settings.ChatAIProviderID, Settings.ChatAIModel),
+        AIPurpose.Organize => (Settings.OrganizeAIProviderID, Settings.OrganizeAIModel),
         _ => throw new ArgumentOutOfRangeException(nameof(purpose), "The catch-up settings are not an optional pair"),
     };
 
     /// <summary>
     /// <paramref name="purpose"/>'s default provider when it can run, else the first one that can and is not in
     /// <see cref="AppSettings.AutoExcludedProviderIDs"/> (macOS <c>currentAIProvider(for:)</c>); for
-    /// <see cref="AIPurpose.CatchUp"/>, <see cref="AppViewModel.CatchUpProvider"/>.
+    /// <see cref="AIPurpose.CatchUp"/>, <see cref="AppViewModel.CatchUpProvider"/>; for <see cref="AIPurpose.Organize"/>,
+    /// <see cref="OrganizeProvider"/>.
     /// </summary>
     public AIProviderInfo? CurrentAIProvider(AIPurpose purpose)
     {
         if (purpose == AIPurpose.CatchUp) return _app.CatchUpProvider;
+        if (purpose == AIPurpose.Organize) return OrganizeProvider;
         var usable = AIProviders.Where(p => p.UnavailableReason is null).ToList();
         var providerID = AIDefault(purpose).ProviderID;
         return usable.FirstOrDefault(p => p.Id == providerID)
             ?? usable.FirstOrDefault(p => !Settings.AutoExcludedProviderIDs.Contains(p.Id));
     }
+
+    /// <summary>
+    /// The picked Organize provider when it can run (in-app, on a host or a CLI); null when none is picked or it cannot
+    /// run now (macOS <c>organizeProvider</c>). Never falls back to another provider: organizing runs only with an
+    /// explicit choice.
+    /// </summary>
+    public AIProviderInfo? OrganizeProvider =>
+        AIProviders.FirstOrDefault(p => p.Id == Settings.OrganizeAIProviderID && p.UnavailableReason is null);
 
     /// <summary>
     /// The saved model of <paramref name="purpose"/>'s default provider, else the provider's own (macOS
@@ -695,9 +707,12 @@ public sealed partial class ProvidersViewModel : ObservableObject
             return;
         }
         var saved = model == provider.DefaultModel ? null : model;
-        _app.ApplySettings(purpose == AIPurpose.Chat
-            ? Settings with { ChatAIProviderID = provider.Id, ChatAIModel = saved }
-            : Settings with { SummaryAIProviderID = provider.Id, SummaryAIModel = saved });
+        _app.ApplySettings(purpose switch
+        {
+            AIPurpose.Chat => Settings with { ChatAIProviderID = provider.Id, ChatAIModel = saved },
+            AIPurpose.Organize => Settings with { OrganizeAIProviderID = provider.Id, OrganizeAIModel = saved },
+            _ => Settings with { SummaryAIProviderID = provider.Id, SummaryAIModel = saved },
+        });
     }
 
     /// <summary>The language of summaries and answers: "auto" or a language code.</summary>

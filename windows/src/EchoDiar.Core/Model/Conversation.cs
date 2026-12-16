@@ -47,8 +47,17 @@ public sealed record Conversation
         set => _title = value;
     }
 
-    /// <summary>The user renamed it; otherwise <see cref="Title"/> is <see cref="DefaultTitle"/>.</summary>
+    /// <summary>
+    /// The user's title (they renamed it); it wins forever. Otherwise <see cref="Title"/> is <see cref="DefaultTitle"/>
+    /// or an AI title.
+    /// </summary>
     [JsonPropertyName("customTitle")] public bool CustomTitle { get; set; }
+
+    /// <summary>
+    /// <see cref="Title"/> was written by the AI: the AI may replace it, the user's rename replaces it. Never implies
+    /// <see cref="CustomTitle"/>. Missing key = false.
+    /// </summary>
+    [JsonPropertyName("aiTitled")] public bool AiTitled { get; set; }
 
     [JsonPropertyName("createdAt"), JsonConverter(typeof(AppleDateConverter))]
     public required DateTimeOffset CreatedAt { get; set; }

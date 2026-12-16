@@ -25,7 +25,7 @@ struct SettingsSearchItem: Identifiable {
     }
 
     /// The rows matching `term`, with typos only when none matches without them (`SearchText.filter`).
-    static func matching(_ term: String) -> [SettingsSearchItem] {
+    @MainActor static func matching(_ term: String) -> [SettingsSearchItem] {
         SearchText.filter(all, term) { $0.matches(term, typos: $1) }
     }
 
@@ -269,6 +269,20 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Custom prompt", keywords: customPromptWords + ["library chat", "RAG"],
               tab: .aiSettings, subTab: "library"),
 
+        // Organize
+        .init(title: "Organize model", keywords: organizeWords + ["LLM", "model", "provider"],
+              tab: .organize, subTab: "ai"),
+        .init(title: "Name meetings after transcription", keywords: organizeWords, tab: .organize, subTab: "ai"),
+        .init(title: "Add the date to the title", keywords: organizeWords + ["date"], tab: .organize, subTab: "ai"),
+        .init(title: "Tag meetings after transcription", keywords: organizeWords, tab: .organize, subTab: "ai"),
+        .init(title: "Put meetings in a folder after transcription", keywords: organizeWords,
+              tab: .organize, subTab: "ai"),
+        .init(title: "Tags", keywords: organizeWords + ["color", "description"], tab: .organize, subTab: "tags"),
+        .init(title: "Folders", keywords: organizeWords + ["subfolder", "description"],
+              tab: .organize, subTab: "folders"),
+        .init(title: "Smart folders", keywords: organizeWords + ["filter", "saved filter"],
+              tab: .organize, subTab: "folders"),
+
         // Storage
         .init(title: "Total", keywords: ["disk space", "usage", "size", "storage used"], tab: .storage, subTab: "usage"),
         .init(title: "Largest conversations", keywords: ["biggest", "size"], tab: .storage, subTab: "usage"),
@@ -336,6 +350,9 @@ struct SettingsSearchItem: Identifiable {
 
     /// The words for every "Custom prompt" section of AI Settings.
     private static let customPromptWords = ["system prompt", "instructions", "custom prompt", "override", "own prompt"]
+
+    /// The words for every row of Organize.
+    private static let organizeWords = ["tag", "label", "folder", "AI", "rename", "title", "auto"]
 }
 
 /// The settings matching the search, as surface rows on the window background; a click opens the row's section and

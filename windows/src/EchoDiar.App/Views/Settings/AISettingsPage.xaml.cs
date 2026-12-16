@@ -888,27 +888,35 @@ public sealed partial class AISettingsPage : UserControl
     /// A purpose's default model in a combo box (macOS <c>AIModelPicker</c>), with the choices of the AI
     /// pane's model menu that can run now: the in-app models first, then each host's listed models, then the providers
     /// whose data leaves this PC; what runs now is added to its provider when not listed, so the box always shows it.
-    /// "No AI model" (the placeholder) while no provider can run.
+    /// "No AI model" (the placeholder) while no provider can run. For <see cref="AIPurpose.Organize"/> (Settings ›
+    /// Organize), "None" comes first and is shown while no usable provider is picked (organizing never falls back to
+    /// another provider); picking it runs <c>clear</c>.
     /// </summary>
-    private sealed class ModelPicker
+    internal sealed class ModelPicker
     {
         private readonly ComboBox _combo;
         private readonly ProvidersViewModel _providers;
         private readonly Func<bool> _isSyncing;
+        private readonly Action? _clear;
         private List<(AIProviderInfo Provider, string Model)> _choices = [];
         /// <summary>The choices' titles as listed: the list is rebuilt only when they change (rebuilding closes it).</summary>
         private List<string> _titles = [];
 
-        public ModelPicker(ComboBox combo, ProvidersViewModel providers, AIPurpose purpose, Func<bool> isSyncing)
+        /// <param name="clear">For <see cref="AIPurpose.Organize"/>: clears the picked provider and model ("None").</param>
+        public ModelPicker(ComboBox combo, ProvidersViewModel providers, AIPurpose purpose, Func<bool> isSyncing, Action? clear = null)
         {
             _combo = combo;
             _providers = providers;
             Purpose = purpose;
             _isSyncing = isSyncing;
+            _clear = clear;
             combo.SelectionChanged += (_, _) => OnPicked();
         }
 
         public AIPurpose Purpose { get; }
+
+        /// <summary>The box starts with "None" (macOS <c>AIModelPicker</c> for <c>.organize</c>).</summary>
+        private bool HasNone => Purpose == AIPurpose.Organize;
 
         public void Refresh()
         {
@@ -938,6 +946,7 @@ public sealed partial class AISettingsPage : UserControl
                     titles.Add($"{name} · {(id.Length == 0 ? Loc.T("Default") : id)}");
                 }
             }
+            if (HasNone) titles.Insert(0, Loc.T("None"));
             if (!titles.SequenceEqual(_titles))
             {
                 _titles = titles;
@@ -945,14 +954,26 @@ public sealed partial class AISettingsPage : UserControl
                 foreach (var title in titles) _combo.Items.Add(title);
             }
             _choices = choices;
-            _combo.IsEnabled = choices.Count > 0;
-            _combo.SelectedIndex = current is null ? -1 : choices.FindIndex(c => c.Provider.Id == current.Id && c.Model == currentModel);
+            _combo.IsEnabled = HasNone || choices.Count > 0;
+            var index = current is null ? -1 : choices.FindIndex(c => c.Provider.Id == current.Id && c.Model == currentModel);
+            // With "None" first, nothing picked (-1) selects it.
+            _combo.SelectedIndex = HasNone ? index + 1 : index;
         }
 
         private void OnPicked()
         {
             var index = _combo.SelectedIndex;
-            if (_isSyncing() || index < 0 || index >= _choices.Count) return;
+            if (_isSyncing() || index < 0) return;
+            if (HasNone)
+            {
+                if (index == 0)
+                {
+                    if (_providers.CurrentAIProvider(Purpose) is not null) _clear?.Invoke();
+                    return;
+                }
+                index--;
+            }
+            if (index >= _choices.Count) return;
             var (provider, model) = _choices[index];
             var current = _providers.CurrentAIProvider(Purpose);
             if (current?.Id == provider.Id && _providers.AIModelFor(current, Purpose) == model) return;

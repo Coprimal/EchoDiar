@@ -145,6 +145,7 @@ public sealed partial class AppViewModel : ObservableObject
     {
         _services = services;
         _dispatcher = dispatcher;
+        OrganizeStore = new OrganizeStore(services.Library.Root);
         _pollTimer = dispatcher.CreateTimer();
         _pollTimer.Interval = PollInterval;
         _pollTimer.Tick += (_, _) => PollRecording();
@@ -422,6 +423,8 @@ public sealed partial class AppViewModel : ObservableObject
         StartCalendar();
         // With the loaded settings (each shortcut on or off).
         StartHotKeys();
+        // Reads the tags and folders off the UI thread; the library load does not wait for it (macOS observeOrganize).
+        _ = ObserveOrganizeAsync();
         // With the settings, before the library (macOS AppModel.start()).
         if (!Settings.OnboardingCompleted && !_closing) OnboardingRequested?.Invoke();
         StartupTrace.Write("begin library load");
@@ -840,6 +843,7 @@ public sealed partial class AppViewModel : ObservableObject
             // Its transcript stays in the warm chat model's state until that model is unloaded; nothing waits for it.
             _ = _services.AI.ReleaseWarmModelAsync(id);
             await _services.Library.DeleteAsync(id);
+            await OrganizeConversationsDeletedAsync([id]);
         }
         catch (Exception e)
         {
@@ -1816,7 +1820,17 @@ public sealed partial class AppViewModel : ObservableObject
                 }
                 break;
         }
-        if (previous?.Step != progress.Step) _ = ReloadAsync(id);
+        if (previous?.Step == progress.Step) return;
+        var reload = ReloadAsync(id);
+        // After the reload, so the organize run reads the transcribed conversation (macOS autoOrganize).
+        if (progress.Step == JobStep.Finished) _ = AutoOrganizeAfterAsync(reload, id);
+    }
+
+    /// <summary>Waits for <paramref name="reload"/> (which never throws), then queues the meeting's automatic organize run.</summary>
+    private async Task AutoOrganizeAfterAsync(Task reload, Guid id)
+    {
+        await reload;
+        await AutoOrganizeAsync(id);
     }
 
     private async Task ReloadAsync(Guid id)

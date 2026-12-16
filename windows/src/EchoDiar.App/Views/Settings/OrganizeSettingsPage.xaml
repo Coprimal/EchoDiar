@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Settings › Organize (macOS OrganizeSettingsView.swift), one panel per inner tab picked in the title bar:
+    - AI: the Organize model (macOS AIModelPicker, purpose organize, "None" first) and what it does after a
+      transcription: the four toggles, off while no model is picked.
+    - Tags: the tag manager, one row per tag sorted by name (made in code): its color, badge, description, count and
+      a "…" menu (Rename, Edit Description, Delete), then Add Tag.
+    - Folders: the folder tree (made in code) with a "…" menu per folder (Add Subfolder, Rename, Edit Description,
+      Move to, Delete), then Add Folder; then the smart folders with Rename and Delete.
+    Each searchable element's Tag is its search entry's title (SearchEntries), so a search result can bring it into
+    view.
+-->
+<UserControl
+    x:Class="EchoDiar.App.Views.OrganizeSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+    xmlns:local="using:EchoDiar.App"
+    xmlns:views="using:EchoDiar.App.Views">
+
+    <UserControl.Resources>
+        <Style x:Key="SectionDescriptionStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style
+            x:Key="NoteStyle"
+            BasedOn="{StaticResource CaptionTextBlockStyle}"
+            TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="NoticeIconStyle" TargetType="FontIcon">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <!-- The frame of the tag list and the folder tree: a settings card's fill and stroke. -->
+        <Style x:Key="ListFrameStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+            <Setter Property="Padding" Value="0,4" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer>
+        <!--
+            No MaxWidth on the ScrollViewer's own child: with it there, a window wider than MaxWidth laid the
+            page out wider than the window (the cards ran past its right edge, maximized). The column is
+            centred inside this Grid instead.
+        -->
+        <Grid>
+            <Grid MaxWidth="1000" Margin="24,12,24,24">
+
+                <!-- AI (macOS modelSection and afterTranscriptionSection) -->
+                <StackPanel x:Name="AIPanel" Spacing="4">
+                    <StackPanel Margin="1,4,0,4" Spacing="2">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='Organize with AI'}" />
+                        <TextBlock Style="{StaticResource SectionDescriptionStyle}" Text="{local:T Text='Names meetings, tags them and puts them in a folder, with your tags and folders.'}" />
+                    </StackPanel>
+                    <controls:SettingsCard
+                        Description="{local:T Text='Used to name, tag and file meetings. With None, meetings are not organized with AI.'}"
+                        Header="{local:T Text='Organize model'}"
+                        Tag="Organize model">
+                        <ComboBox
+                            x:Name="ModelCombo"
+                            MinWidth="260"
+                            MaxWidth="420"
+                            AutomationProperties.Name="{local:T Text='Organize model'}" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard Description="{local:T Text='Add or change the providers whose models are listed here.'}" Header="{local:T Text='AI Providers'}">
+                        <Button x:Name="ProvidersButton" Content="{local:T Text='Open AI Providers'}" />
+                    </controls:SettingsCard>
+                    <!-- "Data sent to … leaves this PC." while the picked provider's data does (set in code). -->
+                    <Grid
+                        x:Name="LeavesRow"
+                        Margin="1,4,0,0"
+                        ColumnSpacing="8"
+                        Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE946;" Style="{StaticResource NoticeIconStyle}" />
+                        <TextBlock
+                            x:Name="LeavesText"
+                            Grid.Column="1"
+                            Style="{StaticResource NoteStyle}" />
+                    </Grid>
+
+                    <StackPanel Margin="1,24,0,4" Spacing="2">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='After transcription'}" />
+                        <TextBlock Style="{StaticResource SectionDescriptionStyle}" Text="{local:T Text='Only what a meeting still lacks: a title you did not give it, tags, a folder.'}" />
+                    </StackPanel>
+                    <controls:SettingsCard
+                        x:Name="NamesCard"
+                        Header="{local:T Text='Name meetings after transcription'}"
+                        Tag="Name meetings after transcription">
+                        <ToggleSwitch x:Name="NamesToggle" AutomationProperties.Name="{local:T Text='Name meetings after transcription'}" />
+                    </controls:SettingsCard>
+                    <!-- A sub-option of naming: indented, and off while naming is off. -->
+                    <controls:SettingsCard
+                        x:Name="TitleDateCard"
+                        Margin="32,0,0,0"
+                        Header="{local:T Text='Add the date to the title'}"
+                        Tag="Add the date to the title">
+                        <ToggleSwitch x:Name="TitleDateToggle" AutomationProperties.Name="{local:T Text='Add the date to the title'}" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard
+                        x:Name="TagsCard"
+                        Header="{local:T Text='Tag meetings after transcription'}"
+                        Tag="Tag meetings after transcription">
+                        <ToggleSwitch x:Name="TagsToggle" AutomationProperties.Name="{local:T Text='Tag meetings after transcription'}" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard
+                        x:Name="FilesCard"
+                        Header="{local:T Text='Put meetings in a folder after transcription'}"
+                        Tag="Put meetings in a folder after transcription">
+                        <ToggleSwitch x:Name="FilesToggle" AutomationProperties.Name="{local:T Text='Put meetings in a folder after transcription'}" />
+                    </controls:SettingsCard>
+                    <TextBlock
+                        x:Name="NoModelText"
+                        Margin="1,4,0,0"
+                        Style="{StaticResource SectionDescriptionStyle}"
+                        Text="{local:T Text='Choose a model to organize meetings with AI.'}"
+                        Visibility="Collapsed" />
+                </StackPanel>
+
+                <!-- Tags (macOS tagsSection); the rows are made in code. -->
+                <StackPanel
+                    x:Name="TagsPanel"
+                    Spacing="4"
+                    Visibility="Collapsed">
+                    <StackPanel
+                        Margin="1,4,0,4"
+                        Spacing="2"
+                        Tag="Tags">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='Tags'}" />
+                        <!-- The description has an apostrophe: set in code. -->
+                        <TextBlock x:Name="TagsDescription" Style="{StaticResource SectionDescriptionStyle}" />
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="NoTagsText"
+                        Margin="1,4,0,4"
+                        Style="{StaticResource SectionDescriptionStyle}"
+                        Text="{local:T Text='No tags yet.'}" />
+                    <Border
+                        x:Name="TagsFrame"
+                        Style="{StaticResource ListFrameStyle}"
+                        Visibility="Collapsed">
+                        <ListView
+                            x:Name="TagsList"
+                            IsItemClickEnabled="False"
+                            SelectionMode="None" />
+                    </Border>
+                    <Button
+                        x:Name="AddTagButton"
+                        Margin="0,4,0,0"
+                        Content="{local:T Text='Add Tag…'}" />
+                </StackPanel>
+
+                <!-- Folders (macOS foldersSection and smartFoldersSection); the tree and the rows are made in code. -->
+                <StackPanel
+                    x:Name="FoldersPanel"
+                    Spacing="4"
+                    Visibility="Collapsed">
+                    <StackPanel
+                        Margin="1,4,0,4"
+                        Spacing="2"
+                        Tag="Folders">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='Folders'}" />
+                        <TextBlock Style="{StaticResource SectionDescriptionStyle}" Text="{local:T Text='Up to 3 levels. A meeting is in one folder at most.'}" />
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="NoFoldersText"
+                        Margin="1,4,0,4"
+                        Style="{StaticResource SectionDescriptionStyle}"
+                        Text="{local:T Text='No folders yet.'}" />
+                    <Border
+                        x:Name="FoldersFrame"
+                        Style="{StaticResource ListFrameStyle}"
+                        Visibility="Collapsed">
+                        <!-- Content mode: each node's row is made in code; its subfolders are its children. -->
+                        <TreeView
+                            x:Name="FolderTree"
+                            AllowDrop="False"
+                            CanDragItems="False"
+                            CanReorderItems="False"
+                            SelectionMode="None">
+                            <TreeView.ItemTemplate>
+                                <DataTemplate x:DataType="views:OrganizeFolderNode">
+                                    <TreeViewItem
+                                        HorizontalContentAlignment="Stretch"
+                                        AutomationProperties.Name="{x:Bind Name}"
+                                        Content="{x:Bind Row}"
+                                        IsExpanded="{x:Bind IsExpanded}"
+                                        ItemsSource="{x:Bind Children}" />
+                                </DataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+                    </Border>
+                    <Button
+                        x:Name="AddFolderButton"
+                        Margin="0,4,0,0"
+                        Content="{local:T Text='Add Folder…'}" />
+
+                    <StackPanel
+                        Margin="1,24,0,4"
+                        Spacing="2"
+                        Tag="Smart folders">
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='Smart folders'}" />
+                        <TextBlock Style="{StaticResource SectionDescriptionStyle}" Text="{local:T Text='Saved filters. Their meetings stay where they are.'}" />
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="NoSmartFoldersText"
+                        Margin="1,4,0,4"
+                        Style="{StaticResource SectionDescriptionStyle}"
+                        Text="{local:T Text='No smart folders yet. Save a filter as a smart folder from the filter button.'}" />
+                    <StackPanel x:Name="SmartFoldersList" Spacing="4" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

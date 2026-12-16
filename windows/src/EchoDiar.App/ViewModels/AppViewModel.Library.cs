@@ -15,10 +15,15 @@ namespace EchoDiar.App.ViewModels;
 /// <summary>
 /// The library sidebar's current page (macOS MainView listPane): its index (0-based, clamped to the pages that exist),
 /// the page count, the first entry's index and the entry count in the listed conversations, their total, and the
-/// page's conversations by section.
+/// page's conversations by section. On the Folders tab the pages hold only the unfiled meetings, under
+/// <see cref="Folders"/>.
 /// </summary>
 public sealed record LibraryPageContent(
-    int Page, int PageCount, int Start, int Count, int Total, IReadOnlyList<LibrarySection> Sections);
+    int Page, int PageCount, int Start, int Count, int Total, IReadOnlyList<LibrarySection> Sections)
+{
+    /// <summary>The Folders tab's folder rows, shown above the unfiled meetings' page; null on the other tabs.</summary>
+    public LibraryFolderTree? Folders { get; init; }
+}
 
 /// <summary>What a delete moves to the Recycle Bin (macOS <c>DeleteMenuItems.Part</c>).</summary>
 public enum DeletePart
@@ -95,6 +100,7 @@ public sealed partial class AppViewModel
     private string _settingsSearchTerm = "";
     private int _libraryPage;
     private bool _sidebarHidden;
+    private LibraryFilter _libraryFilter = new();
 
     /// <summary>
     /// Searchable text by conversation (speakers, transcript, summary, chat), read off the UI thread only while a term
@@ -146,9 +152,12 @@ public sealed partial class AppViewModel
     }
 
     /// <summary>
-    /// The library sidebar's page (0-based) of <see cref="LibraryList"/>: first page on a new search or page size,
-    /// clamped when the listed conversations change, and the open conversation's page when the route opens another
-    /// one (from outside the list: Calendar, a citation); paging with a conversation open stays on the new page.
+    /// The library sidebar's page (0-based) of <see cref="PagedLibraryList"/>: first page on a new search, filter or
+    /// page size, clamped when the listed conversations change, and the open conversation's page when the route opens
+    /// another one (from outside the list: Calendar, a citation) or the other list tab is picked; paging with a
+    /// conversation open stays on the new page. Also raised on the same page when the list's rows are cut again (the
+    /// filter, the tags and folders, the list tab, an expanded folder): <see cref="CurrentLibraryPage"/> is read again on
+    /// <see cref="Conversations"/>, <see cref="SearchResults"/> and this.
     /// </summary>
     public int LibraryPage
     {
@@ -233,21 +242,91 @@ public sealed partial class AppViewModel
         !(IsRecording && conversation.Status == ConversationStatus.Recording);
 
     /// <summary>
-    /// The listed conversations matching the search, newest first: what the sidebar's pages slice (macOS
-    /// <c>pagedList</c>).
+    /// The library sidebar's filter (its header's filter button), for this session (macOS <c>libraryFilter</c>); applied
+    /// after the search, before the pages are cut. A copy both ways: change the one read and assign it back. A new
+    /// filter starts on the first page.
     /// </summary>
-    private IReadOnlyList<Conversation> LibraryList() => LibrarySections.Sorted(SearchResults.Where(Listed));
+    public LibraryFilter LibraryFilter
+    {
+        get => CopyFilter(_libraryFilter);
+        set
+        {
+            if (_libraryFilter.Equals(value)) return;
+            _libraryFilter = CopyFilter(value);
+            // On the first page before anything is raised, so nothing reads the new filter on the old page.
+            _libraryPage = 0;
+            OnPropertyChanged(nameof(LibraryFilter));
+            // The pages are cut again: raised even when already on the first page.
+            OnPropertyChanged(nameof(LibraryPage));
+        }
+    }
 
-    /// <summary>The sidebar's current page of <see cref="LibraryList"/>, by section (today's sections, in local time).</summary>
+    /// <summary>A copy with lists of its own, so changing one never changes the other.</summary>
+    private static LibraryFilter CopyFilter(LibraryFilter filter) =>
+        filter with { TagIDs = [.. filter.TagIDs], SourceApps = [.. filter.SourceApps] };
+
+    /// <summary>A search or a filter narrows the list: the Folders tab then hides the folders without a match.</summary>
+    private bool LibraryFiltering => SearchTerm.Length > 0 || !_libraryFilter.IsEmpty;
+
+    /// <summary>
+    /// The listed conversations matching the search, then the filter, newest first (macOS <c>pagedList</c>): what the
+    /// Conversations tab pages, and what the Folders tab's rows count.
+    /// </summary>
+    private IReadOnlyList<Conversation> LibraryList()
+    {
+        var searched = SearchResults.Where(Listed);
+        if (_libraryFilter.IsEmpty) return LibrarySections.Sorted(searched);
+        var (filter, organize) = (_libraryFilter, Organize);
+        return LibrarySections.Sorted(searched.Where(c => filter.Matches(c, organize)));
+    }
+
+    /// <summary>
+    /// What the sidebar's pages slice from <paramref name="matching"/> (<see cref="LibraryList"/>; macOS
+    /// <c>paged(_:)</c>): on the Folders tab only the unfiled meetings, as the folders list their own above.
+    /// </summary>
+    private IReadOnlyList<Conversation> PagedLibraryList(IReadOnlyList<Conversation> matching)
+    {
+        if (SidebarTab != SidebarTab.Folders) return matching;
+        var filed = Organize.Folders.Folders.SelectMany(f => f.ConversationIDs).ToHashSet();
+        return matching.Where(c => !filed.Contains(c.Id)).ToList();
+    }
+
+    /// <inheritdoc cref="PagedLibraryList(IReadOnlyList{Conversation})"/>
+    private IReadOnlyList<Conversation> PagedLibraryList() => PagedLibraryList(LibraryList());
+
+    /// <summary>
+    /// The sidebar's current page of <see cref="PagedLibraryList"/>, by section (today's sections, in local time); on the
+    /// Folders tab with its folder rows (<see cref="LibraryPageContent.Folders"/>), counted from the same search.
+    /// </summary>
     public LibraryPageContent CurrentLibraryPage()
     {
-        var list = LibraryList();
+        var matching = LibraryList();
+        var list = PagedLibraryList(matching);
         var size = Settings.LibraryPageSize;
         var page = LibraryPaging.Clamp(LibraryPage, list.Count, size);
         var (start, count) = LibraryPaging.Range(page, list.Count, size);
         var sections = LibrarySections.Sections(list.Skip(start).Take(count), DateTimeOffset.Now, TimeZoneInfo.Local);
         var pageCount = LibraryPaging.PageCount(list.Count, size);
-        return new LibraryPageContent(page, pageCount, start, count, list.Count, sections);
+        return new LibraryPageContent(page, pageCount, start, count, list.Count, sections)
+        {
+            Folders = SidebarTab == SidebarTab.Folders ? FolderTree(matching, LibraryFiltering) : null,
+        };
+    }
+
+    /// <summary>
+    /// Why the library list of <paramref name="page"/> (<see cref="CurrentLibraryPage"/>) shows no card (macOS
+    /// libraryPane); null when it shows something: cards, the folder rows (always on the Folders tab, unless a search or
+    /// filter matches nothing), the import cards, or the recording's card alone while nothing is searched or filtered.
+    /// </summary>
+    public string? LibraryEmptyText(LibraryPageContent page)
+    {
+        var filtering = LibraryFiltering;
+        if (page.Folders is { } folders && !(filtering && folders.Matches == 0)) return null;
+        if (page.Sections.Count > 0 || AudioImports.Count > 0 || (IsRecording && !filtering)) return null;
+        if (!Conversations.Any(Listed)) return Loc.T("No conversations yet — press Ctrl+R to record");
+        return _libraryFilter.IsEmpty
+            ? Loc.Format("No conversations match \"%@\"", SearchTerm)
+            : Loc.T("No conversations match the filter.");
     }
 
     /// <summary>Conversations added or deleted, or found by the search: still on a page that exists.</summary>
@@ -255,7 +334,19 @@ public sealed partial class AppViewModel
     {
         // The first page always exists.
         if (LibraryPage == 0) return;
-        LibraryPage = LibraryPaging.Clamp(LibraryPage, LibraryList().Count, Settings.LibraryPageSize);
+        LibraryPage = LibraryPaging.Clamp(LibraryPage, PagedLibraryList().Count, Settings.LibraryPageSize);
+    }
+
+    /// <summary>
+    /// The listed rows changed without <see cref="Conversations"/> or <see cref="SearchResults"/> (the tags and folders,
+    /// which the filter, the search's labels and the Folders tab read): still on a page that exists, and the pages are
+    /// cut again, raised even on the same page.
+    /// </summary>
+    private void RecutLibraryPages()
+    {
+        var page = _libraryPage;
+        ClampLibraryPage();
+        if (_libraryPage == page) OnPropertyChanged(nameof(LibraryPage));
     }
 
     /// <summary>
@@ -271,19 +362,28 @@ public sealed partial class AppViewModel
     /// <summary>The page that lists conversation <paramref name="id"/>; the page stays when it is not listed.</summary>
     private void ShowLibraryPageOf(Guid id)
     {
-        var list = LibraryList();
-        for (var i = 0; i < list.Count; i++)
-        {
-            if (list[i].Id != id) continue;
-            LibraryPage = LibraryPaging.PageContaining(i, Settings.LibraryPageSize);
-            return;
-        }
+        if (LibraryPageOf(id) is { } page) LibraryPage = page;
     }
 
+    /// <summary>The page of <see cref="PagedLibraryList"/> that lists conversation <paramref name="id"/>; null when none does.</summary>
+    private int? LibraryPageOf(Guid id)
+    {
+        var list = PagedLibraryList();
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (list[i].Id == id) return LibraryPaging.PageContaining(i, Settings.LibraryPageSize);
+        }
+        return null;
+    }
+
+    /// <summary>The page that lists the open conversation; null when none is open or it is not listed.</summary>
+    private int? OpenConversationPage() => Route.ConversationId is { } id ? LibraryPageOf(id) : null;
+
     /// <summary>
-    /// The conversations whose title, speakers, transcript, summary or chat contain <see cref="SearchTerm"/> or each of
-    /// its words (case and accent insensitive, <see cref="ConversationSearch.Document.Matches"/>), newest first; all
-    /// without a term. The title only until a document is read.
+    /// The conversations whose title, labels (source app, tag names), speakers, transcript, summary or chat contain
+    /// <see cref="SearchTerm"/> or each of its words (case and accent insensitive,
+    /// <see cref="ConversationSearch.Document.Matches"/>), newest first; all without a term. The title and labels only
+    /// until a document is read.
     /// </summary>
     public IReadOnlyList<Conversation> SearchResults
     {
@@ -291,13 +391,29 @@ public sealed partial class AppViewModel
         {
             var term = SearchTerm;
             if (term.Length == 0) return Conversations;
+            // Tag names by conversation, built once per search, not per conversation.
+            var tagNames = new Dictionary<Guid, List<string>>();
+            foreach (var tag in Organize.Tags.Tags)
+            {
+                foreach (var id in tag.ConversationIDs)
+                {
+                    if (!tagNames.TryGetValue(id, out var names)) tagNames[id] = names = [];
+                    names.Add(tag.Name);
+                }
+            }
             // Typos only when no conversation matches without them (SearchText.Filter).
             return SearchText.Filter(Conversations, term, (c, typos) =>
             {
+                // The current source app and tags: a tag change does not change the size.
+                var labels = ConversationSearch.Labels(
+                    c.SourceAppName, tagNames.TryGetValue(c.Id, out var names) ? names : []);
                 // A stale document still serves until its new one replaces it, as on macOS.
-                if (!_searchDocuments.TryGetValue(c.Id, out var cached)) return SearchText.Matches(term, [c.Title], typos: typos);
+                if (!_searchDocuments.TryGetValue(c.Id, out var cached))
+                {
+                    return SearchText.Matches(term, [c.Title, .. labels], typos: typos);
+                }
                 // The current title: a rename does not change the size.
-                return (cached.Document with { Title = c.Title }).Matches(term, typos);
+                return (cached.Document with { Title = c.Title, Labels = labels }).Matches(term, typos);
             });
         }
     }
@@ -714,6 +830,9 @@ public sealed partial class AppViewModel
             // Read when it runs: the setting may have changed while the scan ran.
             if (_closing || !Settings.AutoDeleteEnabled) return;
             var done = await _services.Library.ApplyRetentionAsync(Settings, IsBusyBeforeDeletionAsync);
+            // Before the closing check: the folders are gone, so their ids must not stay in the tags and folders.
+            await OrganizeConversationsDeletedAsync(
+                done.Where(d => d.Mode == RetentionMode.WholeConversation).Select(d => d.ConversationId).ToList());
             if (_closing) return;
             if (done.Any(d => d.Mode == RetentionMode.WholeConversation && d.ConversationId == Route.ConversationId)) Route = Route.List;
         }
@@ -802,6 +921,8 @@ public sealed partial class AppViewModel
                 // Its transcript stays in the warm chat model's state until that model is unloaded.
                 _ = _services.AI.ReleaseWarmModelAsync(id);
                 await _services.Library.DeleteTranscriptsAndAIAsync(id);
+                // The store deletes the whole conversation when no audio or video file is left on disk.
+                if (!_services.Library.Conversations.Any(c => c.Id == id)) await OrganizeConversationsDeletedAsync([id]);
             }
             catch (Exception e)
             {

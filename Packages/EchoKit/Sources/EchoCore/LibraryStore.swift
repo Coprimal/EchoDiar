@@ -76,6 +76,29 @@ public actor LibraryStore {
         emit()
     }
 
+    /// Sets a title written by the AI (`aiTitled`, never `customTitle`) and writes `conversation.json`, read fresh as
+    /// in `rename`. Returns false, changing nothing, for a blank title or when the file says the user titled it
+    /// (a rename that landed while the AI ran wins).
+    public func applyAITitle(id: UUID, title: String) throws -> Bool {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return false }
+        guard let index = conversations.firstIndex(where: { $0.id == id }) else { throw LibraryError.notFound(id) }
+        let current = conversations[index]
+        let exists = FileManager.default.fileExists(
+            atPath: current.folder.appendingPathComponent(Conversation.fileName).path)
+        var conversation = exists ? try Conversation.read(from: current.folder) : current
+        guard !conversation.customTitle else { return false }
+        conversation.title = title
+        conversation.aiTitled = true
+        try conversation.write()
+        conversation.sizeBytes = current.sizeBytes
+        conversation.hasAudio = current.hasAudio
+        conversation.hasVideo = current.hasVideo
+        conversations[index] = conversation
+        emit()
+        return true
+    }
+
     /// Moves the conversation folder to the Trash.
     public func delete(id: UUID) throws {
         guard let index = conversations.firstIndex(where: { $0.id == id }) else { throw LibraryError.notFound(id) }

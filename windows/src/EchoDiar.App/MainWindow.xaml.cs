@@ -24,6 +24,9 @@ public sealed partial class MainWindow : Window
     private readonly WindowFrames _frames;
     private readonly ConversationListView _library;
 
+    /// <summary>The sidebar header's filter flyout on the session filter, opened by both filter buttons.</summary>
+    private readonly LibraryFilterFlyout _filterFlyout;
+
     /// <summary>The library chat, made when first opened and kept (its typed question too) while the window lives.</summary>
     private GlobalChatView? _globalChat;
 
@@ -98,10 +101,11 @@ public sealed partial class MainWindow : Window
         Toolbar.Attach(_model);
         // Import Audio…'s file picker is owned by this window.
         Toolbar.WindowHandle = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        // One library, always the sidebar beside the detail. Its deletes ask through the toolbar, which shows the
-        // window's dialogs one at a time.
-        _library = new ConversationListView(_model) { Delete = Toolbar.DeleteAsync };
+        // One library, always the sidebar beside the detail, for both list tabs. Its deletes and dialogs ask through the
+        // toolbar, which shows the window's dialogs one at a time.
+        _library = new ConversationListView(_model) { Delete = Toolbar.DeleteAsync, ShowDialog = Toolbar.ShowDialogAsync };
         ListHost.Content = _library;
+        _filterFlyout = new LibraryFilterFlyout(_model, LibraryFilterMode.Library) { ShowDialog = Toolbar.ShowDialogAsync };
         _searchTimer = DispatcherQueue.CreateTimer();
         AttachSidebarHeader();
         AddAccelerators();
@@ -349,8 +353,12 @@ public sealed partial class MainWindow : Window
             case nameof(AppViewModel.Route):
                 ShowRoute();
                 break;
-            case nameof(AppViewModel.GlobalChatOpen):
+            // Raised before GlobalChatOpen and the new list's LibraryPage: the list's mode is set before its rows.
+            case nameof(AppViewModel.SidebarTab):
                 ShowLibraryOrChat();
+                break;
+            case nameof(AppViewModel.LibraryFilter):
+                UpdateFilterButtons();
                 break;
             case nameof(AppViewModel.SearchTerm):
                 OnSearchTermChanged();
@@ -431,20 +439,33 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The sidebar's tab (macOS MainView.swift <c>chatOr</c>): the library chat in place of the cards on Chat, under the
-    /// header, which stays; the new one is there in the click's frame. Chat, whoever selects it (its tab, a citation),
-    /// shows no search box and ends a selection of cards.
+    /// The sidebar's tab (macOS MainView.swift <c>chatOr</c>, <c>sidebarTab</c>): the one library list on Conversations
+    /// and Folders (in that list mode), the library chat in place of the cards on Chat, under the header, which stays;
+    /// the new one is there in the click's frame. Chat, whoever selects it (its tab, a citation), shows no search box
+    /// nor filter button, and ends a selection of cards.
     /// </summary>
     private void ShowLibraryOrChat()
     {
-        var chat = _model.GlobalChatOpen;
-        var tab = chat ? ChatTab : ConversationsTab;
+        var sidebarTab = _model.SidebarTab;
+        var chat = sidebarTab == SidebarTab.Chat;
+        SelectorBarItem tab = sidebarTab switch
+        {
+            SidebarTab.Folders => FoldersTab,
+            SidebarTab.Chat => ChatTab,
+            _ => ConversationsTab,
+        };
         if (SidebarTabsBar.SelectedItem != tab) SidebarTabsBar.SelectedItem = tab;
+        FilterButton.Visibility = chat ? Visibility.Collapsed : Visibility.Visible;
         // The cards go off screen: their selection goes too, so Esc and Delete never act on cards that are not shown.
         if (chat)
         {
+            _filterFlyout.Hide();
             CollapseSearch();
             _library.ClearSelection();
+        }
+        else
+        {
+            _library.ListMode = sidebarTab == SidebarTab.Folders ? LibraryListMode.Folders : LibraryListMode.Conversations;
         }
         UIElement content = chat ? _globalChat ??= new GlobalChatView(_model) : _library;
         if (!ReferenceEquals(ListHost.Content, content)) ListHost.Content = content;
@@ -457,6 +478,9 @@ public sealed partial class MainWindow : Window
         SidebarTabsBar.SelectionChanged += (_, _) => OnSidebarTabSelected();
         SearchButton.Click += (_, _) => ShowSearch();
         CloseSearchButton.Click += (_, _) => CollapseSearch();
+        FilterButton.Click += (_, _) => _filterFlyout.ShowAt(FilterButton);
+        SearchFilterButton.Click += (_, _) => _filterFlyout.ShowAt(SearchFilterButton);
+        UpdateFilterButtons();
         // The header keeps the tabs' height while the search box replaces them.
         SidebarTabsRow.SizeChanged += (_, e) =>
         {
@@ -479,8 +503,19 @@ public sealed partial class MainWindow : Window
     private void OnSidebarTabSelected()
     {
         if (_closing || SidebarTabsBar.SelectedItem is not { } item) return;
-        var chat = item == ChatTab;
-        if (chat != _model.GlobalChatOpen) _model.GlobalChatOpen = chat;
+        var tab = item == ChatTab ? SidebarTab.Chat : item == FoldersTab ? SidebarTab.Folders : SidebarTab.Conversations;
+        if (tab != _model.SidebarTab) _model.SidebarTab = tab;
+    }
+
+    /// <summary>Both filter buttons accent-filled while a filter is set (macOS: the filled filter symbol).</summary>
+    private void UpdateFilterButtons()
+    {
+        var active = !_model.LibraryFilter.IsEmpty;
+        foreach (var button in new[] { FilterButton, SearchFilterButton })
+        {
+            if (active) button.Style = Application.Current.Resources["AccentButtonStyle"] as Style;
+            else button.ClearValue(FrameworkElement.StyleProperty);
+        }
     }
 
     /// <summary>The search box in place of the tabs, at once; it takes the focus once it is shown (<see cref="ShowSearch"/>).</summary>
@@ -493,6 +528,8 @@ public sealed partial class MainWindow : Window
             SidebarTabsRow.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             if (SidebarTabsRow.DesiredSize.Height > 0) SidebarHeader.MinHeight = SidebarTabsRow.DesiredSize.Height;
         }
+        // The filter button under the flyout leaves the header: its flyout goes with it (macOS onDisappear).
+        _filterFlyout.Hide();
         SidebarTabsRow.Visibility = Visibility.Collapsed;
         SearchRow.Visibility = Visibility.Visible;
     }
@@ -518,6 +555,7 @@ public sealed partial class MainWindow : Window
         var hadFocus = RootGrid.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused
             && IsWithin(focused, SearchRow);
         _searchTimer.Stop();
+        _filterFlyout.Hide();
         SearchBox.Text = "";
         _model.SearchTerm = "";
         SidebarTabsRow.Visibility = Visibility.Visible;

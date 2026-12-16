@@ -23,6 +23,20 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Meetings dragged onto a folder (UTType.echoDiarConversationIDs, ConversationCard.swift). -->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dev.coprimal.echodiar.conversation-ids</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>EchoDiar conversations</string>
+		</dict>
+	</array>
 	<!-- Sparkle: the updater stays off unless SUPublicEDKey is a base64 32-byte EdDSA key (see Updater.swift). -->
 	<key>SUFeedURL</key>
 	<string>https://echodiar.coprimal.dev/appcast.xml</string>
