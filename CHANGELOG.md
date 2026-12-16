@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-15
+
 ### Added
 
 - EchoDiar for Linux (x86_64 and arm64), tested on Ubuntu 26.04 LTS with GNOME: the Windows app's features and the same library format, as an AppImage (x86_64, aarch64) that updates itself from a signed feed, or a .deb (amd64, arm64) that you update from the releases page. An optional GNOME helper extension, in Settings > General > GNOME helper, gives EchoDiar meeting window titles and clicks in screen recordings (log out and back in after enabling it). Share is not available on Linux. (Linux)
