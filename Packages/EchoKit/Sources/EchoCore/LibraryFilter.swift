@@ -34,7 +34,7 @@ public enum FolderCondition: Codable, Equatable, Hashable, Sendable {
 }
 
 /// The library list's filter, also a smart folder's saved condition. Every field is optional: an empty or nil field is no
-/// condition, and it is omitted from the file. Only the value here; it is evaluated by the library (Phase 2).
+/// condition, and it is omitted from the file. `matches(_:in:)` evaluates it against the library's tags and folders.
 public struct LibraryFilter: Codable, Equatable, Hashable, Sendable {
     /// Any of these tags.
     public var tagIDs: [UUID]
@@ -53,6 +53,33 @@ public struct LibraryFilter: Codable, Equatable, Hashable, Sendable {
     /// No condition at all: matches every meeting.
     public var isEmpty: Bool {
         tagIDs.isEmpty && sourceApps.isEmpty && folder == nil && hasSummary == nil
+    }
+
+    /// True when the conversation meets every condition (AND); an empty filter matches everything. Tags: any of
+    /// `tagIDs`, unknown ids ignored, so a condition whose ids are all unknown matches nothing. Source apps: any of,
+    /// ignoring case; a conversation without one never matches. Folder: in that folder or a subfolder (an unknown folder
+    /// matches nothing), or in no folder for `.unfiled`.
+    public func matches(_ conversation: Conversation, in organize: Organize) -> Bool {
+        let id = conversation.id
+        if !tagIDs.isEmpty {
+            let wanted = Set(tagIDs)
+            guard organize.tags.tags.contains(where: { wanted.contains($0.id) && $0.conversationIDs.contains(id) })
+            else { return false }
+        }
+        if !sourceApps.isEmpty {
+            guard let app = conversation.sourceAppName,
+                  sourceApps.contains(where: { $0.caseInsensitiveCompare(app) == .orderedSame })
+            else { return false }
+        }
+        switch folder {
+        case nil: break
+        case .unfiled:
+            guard organize.folders.folderID(of: id) == nil else { return false }
+        case .folder(let folderID):
+            guard !organize.folders.conversationIDs(in: folderID, among: [id]).isEmpty else { return false }
+        }
+        if let hasSummary, hasSummary != conversation.hasSummary { return false }
+        return true
     }
 
     private enum CodingKeys: String, CodingKey {

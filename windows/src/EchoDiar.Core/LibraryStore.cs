@@ -101,6 +101,30 @@ public sealed class LibraryStore(string root, IFileTrash trash)
         Replace(index, conversation);
     });
 
+    /// <summary>
+    /// Sets a title written by the AI (<c>aiTitled</c>, never <c>customTitle</c>) and writes <c>conversation.json</c>,
+    /// read fresh as in <see cref="RenameAsync"/>. Returns false, changing nothing, for a blank title or when the file
+    /// says the user titled it (a rename that landed while the AI ran wins).
+    /// </summary>
+    public Task<bool> ApplyAITitleAsync(Guid id, string title) => Run(() =>
+    {
+        title = title.Trim();
+        if (title.Length == 0) return false;
+        var index = RequireIndex(id);
+        var current = Conversations[index];
+        var conversation = HasMetadataFile(current.Folder) ? Conversation.Read(current.Folder) : current with { };
+        if (conversation.CustomTitle) return false;
+        conversation.Title = title;
+        conversation.AiTitled = true;
+        conversation.Write();
+        conversation.SizeBytes = current.SizeBytes;
+        conversation.HasAudio = current.HasAudio;
+        conversation.HasVideo = current.HasVideo;
+        Normalize(conversation);
+        Replace(index, conversation);
+        return true;
+    });
+
     /// <summary>Moves the conversation folder to the Recycle Bin.</summary>
     public Task DeleteAsync(Guid id) => Run(() => DeleteLocked(id));
 

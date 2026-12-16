@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using EchoDiar.Core.Model;
 
 namespace EchoDiar.Core;
 
@@ -79,8 +80,8 @@ public sealed class FolderConditionConverter : JsonConverter<FolderCondition>
 
 /// <summary>
 /// The library list's filter, also a smart folder's saved condition (Swift <c>LibraryFilter</c>). Every field is
-/// optional: an empty or null field is no condition, and it is omitted from the file. Equal by content. Only the value
-/// here; it is evaluated by the library (Phase 2).
+/// optional: an empty or null field is no condition, and it is omitted from the file. Equal by content.
+/// <see cref="Matches"/> evaluates it against the library's tags and folders.
 /// </summary>
 public sealed record LibraryFilter
 {
@@ -110,6 +111,40 @@ public sealed record LibraryFilter
     /// <summary>No condition at all: matches every meeting.</summary>
     [JsonIgnore]
     public bool IsEmpty => TagIDs.Count == 0 && SourceApps.Count == 0 && Folder is null && HasSummary is null;
+
+    /// <summary>
+    /// True when the conversation meets every condition (AND); an empty filter matches everything. Tags: any of
+    /// <see cref="TagIDs"/>, unknown ids ignored, so a condition whose ids are all unknown matches nothing. Source apps:
+    /// any of, ignoring case; a conversation without one never matches. Folder: in that folder or a subfolder (an
+    /// unknown folder matches nothing), or in no folder for <see cref="FolderCondition.Unfiled"/>.
+    /// </summary>
+    public bool Matches(Conversation conversation, Organize organize)
+    {
+        var id = conversation.Id;
+        if (TagIDs.Count > 0)
+        {
+            var wanted = TagIDs.ToHashSet();
+            if (!organize.Tags.Tags.Any(t => wanted.Contains(t.Id) && t.ConversationIDs.Contains(id))) return false;
+        }
+        if (SourceApps.Count > 0)
+        {
+            if (conversation.SourceAppName is not { } app
+                || !SourceApps.Any(a => string.Equals(a, app, StringComparison.OrdinalIgnoreCase))) return false;
+        }
+        if (Folder is { } folder)
+        {
+            if (folder.FolderID is { } folderID)
+            {
+                if (organize.Folders.ConversationIDs(folderID, new HashSet<Guid> { id }).Count == 0) return false;
+            }
+            else if (organize.Folders.FolderID(id) is not null)
+            {
+                return false;
+            }
+        }
+        if (HasSummary is { } hasSummary && hasSummary != conversation.HasSummary) return false;
+        return true;
+    }
 
     public bool Equals(LibraryFilter? other) =>
         other is not null && TagIDs.SequenceEqual(other.TagIDs) && SourceApps.SequenceEqual(other.SourceApps, StringComparer.Ordinal)

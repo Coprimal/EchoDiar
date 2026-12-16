@@ -53,4 +53,32 @@ struct LibraryStoreReloadTests {
         #expect(old.title == Conversation.defaultTitle(sourceAppName: nil, createdAt: untitled.startedAt))
         #expect(!old.customTitle)
     }
+
+    /// An AI title replaces a default title, and never a title the user typed: the file is re-read, so a rename that
+    /// reached the disk while the AI ran wins even when the in-memory list entry is stale.
+    @Test func aiTitleNeverBeatsACustomTitle() async throws {
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory.appendingPathComponent("ai-title-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fileManager.removeItem(at: root) }
+        let folder = root.appendingPathComponent("a", isDirectory: true)
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        var conversation = Conversation(id: UUID(), createdAt: Date(), folder: folder)
+        try conversation.write()
+        let store = LibraryStore(root: root)
+        await store.refresh()
+
+        #expect(try await store.applyAITitle(id: conversation.id, title: "  Weekly sync \n"))
+        let titled = try #require(await store.conversations.first)
+        #expect(titled.title == "Weekly sync")
+        #expect(titled.aiTitled)
+        #expect(!titled.customTitle)
+        #expect(try Conversation.read(from: folder).aiTitled)
+
+        conversation.title = "Mine"
+        conversation.customTitle = true
+        try conversation.write()
+        #expect(try await !store.applyAITitle(id: conversation.id, title: "Budget review"))
+        #expect(try Conversation.read(from: folder).title == "Mine")
+        #expect(await store.conversations.first?.title == "Weekly sync")
+    }
 }

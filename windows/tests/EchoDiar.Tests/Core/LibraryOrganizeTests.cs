@@ -1,4 +1,5 @@
 using System.Text;
+using EchoDiar.Core;
 using EchoDiar.Core.Json;
 using EchoDiar.Core.Model;
 
@@ -160,5 +161,29 @@ public sealed class LibraryOrganizeTests
         Assert.Equal(work.Id, library.Create("#work")?.Id);
         var read = SwiftJson.Deserialize<LibraryTags>(SwiftJson.Serialize(library));
         Assert.Equal(["work"], read.Tags.Select(t => t.Name));
+    }
+
+    // A filter on a tag and a folder matches a meeting with the tag in a subfolder of that folder, not one with the tag
+    // in another folder; a filter whose tag ids are all unknown matches nothing.
+    [Fact]
+    public void FilterMatchesTagsAndSubfoldersAndNothingForUnknownTags()
+    {
+        var organize = new Organize();
+        var tag = organize.Tags.Create("Client")!;
+        var parent = organize.Folders.Create("Clients")!;
+        var child = organize.Folders.Create("Acme", parent.Id)!;
+        var other = organize.Folders.Create("Internal")!;
+        var inChild = new Conversation { Id = Guid.NewGuid(), CreatedAt = DateTimeOffset.Now };
+        var inOther = new Conversation { Id = Guid.NewGuid(), CreatedAt = DateTimeOffset.Now };
+        organize.Tags.Assign(tag.Id, [inChild.Id, inOther.Id]);
+        organize.Folders.MoveConversations([inChild.Id], child.Id);
+        organize.Folders.MoveConversations([inOther.Id], other.Id);
+
+        var filter = new LibraryFilter { TagIDs = [Guid.NewGuid(), tag.Id], Folder = FolderCondition.Folder(parent.Id) };
+        Assert.True(filter.Matches(inChild, organize));
+        Assert.False(filter.Matches(inOther, organize));
+
+        var unknownTags = new LibraryFilter { TagIDs = [Guid.NewGuid()] };
+        Assert.False(unknownTags.Matches(inChild, organize));
     }
 }

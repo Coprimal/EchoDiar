@@ -80,6 +80,8 @@ public enum AudioImporter {
             let duration = try decode(url, to: staging.appendingPathComponent(session.audioFileName))
             try session.write(to: staging)
             var conversation = Conversation(session: session, folder: staging, duration: duration)
+            // The file name is a default title, not the user's: the AI (or the first summary) may replace it.
+            conversation.customTitle = false
             conversation.sizeBytes = LibraryStore.sizeOnDisk(of: staging)
             try conversation.write()
             try Task.checkCancellation()

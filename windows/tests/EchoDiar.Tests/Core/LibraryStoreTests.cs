@@ -147,6 +147,37 @@ public sealed class LibraryStoreTests : IDisposable
         Assert.True(Assert.Single(store.Conversations).HasTranscript);
     }
 
+    // An AI title replaces a default title, and never a title the user typed: the file is re-read, so a rename that
+    // reached the disk while the AI ran wins even when the in-memory list entry is stale. Port of macOS
+    // LibraryStoreReloadTests.aiTitleNeverBeatsACustomTitle.
+    [Fact]
+    public async Task AiTitleNeverBeatsACustomTitle()
+    {
+        var folder = Path.Combine(_dir, "a");
+        Directory.CreateDirectory(folder);
+        var conversation = new Conversation
+        {
+            Id = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow, Status = ConversationStatus.Ready, Folder = folder,
+        };
+        conversation.Write();
+        var store = new LibraryStore(_dir, new DeletingTrash());
+        await store.RefreshAsync();
+
+        Assert.True(await store.ApplyAITitleAsync(conversation.Id, "  Weekly sync \n"));
+        var titled = Assert.Single(store.Conversations);
+        Assert.Equal("Weekly sync", titled.Title);
+        Assert.True(titled.AiTitled);
+        Assert.False(titled.CustomTitle);
+        Assert.True(Conversation.Read(folder).AiTitled);
+
+        conversation.Title = "Mine";
+        conversation.CustomTitle = true;
+        conversation.Write();
+        Assert.False(await store.ApplyAITitleAsync(conversation.Id, "Budget review"));
+        Assert.Equal("Mine", Conversation.Read(folder).Title);
+        Assert.Equal("Weekly sync", Assert.Single(store.Conversations).Title);
+    }
+
     // A screen recording's video can outlive its audio ("Delete audio"): deleting the transcripts afterwards must keep
     // the folder and the video, and usage counts the video in its own bucket. Port of macOS LibraryStoreVideoTests.
     [Fact]

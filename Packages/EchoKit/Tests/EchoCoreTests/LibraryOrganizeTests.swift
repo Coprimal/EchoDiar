@@ -161,4 +161,31 @@ struct LibraryOrganizeTests {
         let read = try JSONDecoder().decode(LibraryTags.self, from: JSONEncoder().encode(library))
         #expect(read.tags.map(\.name) == ["work"])
     }
+
+    /// A filter on a tag and a folder matches a meeting with the tag in a subfolder of that folder, not one with the tag in
+    /// another folder; a filter whose tag ids are all unknown matches nothing.
+    @Test func filterMatchesTagsAndSubfoldersAndNothingForUnknownTags() throws {
+        var organize = Organize()
+        let createdTag = organize.tags.create(name: "Client")
+        let tag = try #require(createdTag)
+        let createdParent = organize.folders.create(name: "Clients", parentID: nil)
+        let parent = try #require(createdParent)
+        let createdChild = organize.folders.create(name: "Acme", parentID: parent.id)
+        let child = try #require(createdChild)
+        let createdOther = organize.folders.create(name: "Internal", parentID: nil)
+        let other = try #require(createdOther)
+        let folder = URL(fileURLWithPath: "/tmp")
+        let inChild = Conversation(id: UUID(), createdAt: Date(), folder: folder)
+        let inOther = Conversation(id: UUID(), createdAt: Date(), folder: folder)
+        organize.tags.assign(tag.id, to: [inChild.id, inOther.id])
+        organize.folders.moveConversations([inChild.id], to: child.id)
+        organize.folders.moveConversations([inOther.id], to: other.id)
+
+        let filter = LibraryFilter(tagIDs: [UUID(), tag.id], folder: .folder(parent.id))
+        #expect(filter.matches(inChild, in: organize))
+        #expect(!filter.matches(inOther, in: organize))
+
+        let unknownTags = LibraryFilter(tagIDs: [UUID()])
+        #expect(!unknownTags.matches(inChild, in: organize))
+    }
 }
