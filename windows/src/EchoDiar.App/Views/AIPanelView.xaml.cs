@@ -583,6 +583,8 @@ public sealed partial class AIPanelView : UserControl
         // Until the first text: a remote provider sends no status before it.
         var waiting = job is { Text.Length: 0 };
         SummaryStatusPanel.Visibility = Shown(waiting);
+        // Off with its panel, as the BusyRing: Uno (Linux) keeps redrawing an active ring in a collapsed one.
+        SummaryStatusRing.IsActive = waiting;
         SummaryStatusText.Text = _panel.JobStatus ?? Loc.T("Writing the summary…");
         var text = job is not null ? job.Text : shown?.Text ?? "";
         SummaryText.Visibility = Shown(!waiting && !none);
@@ -1314,10 +1316,12 @@ public sealed partial class AIPanelView : UserControl
                 : Loc.Format("Answering about %@…", conversationTitle);
             ToolTipService.SetToolTip(BusyText, BusyText.Text);
             BusyRow.Visibility = Visibility.Visible;
+            BusyRing.IsActive = true;
         }
         else
         {
             BusyRow.Visibility = Visibility.Collapsed;
+            BusyRing.IsActive = false;
         }
     }
 

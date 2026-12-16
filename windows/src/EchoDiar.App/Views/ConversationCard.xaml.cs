@@ -194,6 +194,8 @@ public sealed partial class ConversationCard : UserControl
         Activity? waiting = running ? null : aboutToTranscribe ? Activity.Transcribing : AIJobActivity(c.Id);
 
         ProgressPanel.Visibility = Shown(running || waiting is not null);
+        // Off with its panel: Uno (Linux) keeps redrawing an active ring in a collapsed one.
+        JobRing.IsActive = running || waiting is not null;
         TranscribeNowButton.Visibility = Shown(running && progress!.Step == JobStep.Deferred);
         NeedsModelBadge.Visibility = Shown(progress is not null && !running);
         RetryButton.Visibility = Shown(failed);

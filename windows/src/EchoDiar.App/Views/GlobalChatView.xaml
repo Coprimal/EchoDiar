@@ -237,7 +237,7 @@
                             Height="14"
                             MinWidth="0"
                             MinHeight="0"
-                            IsActive="True" />
+                            IsActive="False" />
                         <FontIcon
                             x:Name="IndexingWarningIcon"
                             VerticalAlignment="Top"

@@ -130,7 +130,11 @@ public sealed partial class GlobalChatView : UserControl
         if (on && ChatContent.Visibility != Visibility.Visible) _focusTimer.Start();
         IntroPane.Visibility = Shown(!on);
         ChatContent.Visibility = Shown(on);
-        if (!on) return;
+        if (!on)
+        {
+            IndexingRing.IsActive = false;
+            return;
+        }
         UpdateChat();
         UpdateHistory();
         var error = _chat.Error;
@@ -583,6 +587,8 @@ public sealed partial class GlobalChatView : UserControl
         var waiting = status.Indexed == 0 && (status.Message is not null || status.NeedsConsent || status.Total > 0);
         var show = (status.Running && status.Indexed < status.Total) || (!status.Running && waiting);
         IndexingRow.Visibility = Shown(show);
+        // Off with its row: Uno (Linux) keeps redrawing an active ring in a collapsed one.
+        IndexingRing.IsActive = show && status.Running;
         if (!show) return;
         IndexingRing.Visibility = Shown(status.Running);
         IndexingWarningIcon.Visibility = Shown(!status.Running);

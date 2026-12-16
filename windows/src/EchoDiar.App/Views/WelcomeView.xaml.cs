@@ -77,6 +77,8 @@ public sealed partial class WelcomeView : UserControl
         SetVisible(FirstRecording, first);
         ShowStartingHint(!first && starting);
         SetVisible(PickHint, !first && !starting);
+        // Before the return: Uno (Linux) keeps redrawing an active ring in a collapsed panel.
+        StartingRing.IsActive = first && starting;
         if (!first) return;
 
         var settings = _model.Settings;
@@ -89,7 +91,6 @@ public sealed partial class WelcomeView : UserControl
         RecordButton.IsEnabled = !starting;
         SetVisible(RecordText, !starting);
         SetVisible(StartingContent, starting);
-        StartingRing.IsActive = starting;
     }
 
     /// <summary>

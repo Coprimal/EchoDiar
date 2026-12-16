@@ -256,7 +256,7 @@
                                 x:Name="JobRing"
                                 Width="16"
                                 Height="16"
-                                IsActive="True"
+                                IsActive="False"
                                 IsIndeterminate="False"
                                 Maximum="1" />
                             <TextBlock
@@ -385,9 +385,10 @@
                                 VerticalAlignment="Center"
                                 Visibility="Collapsed">
                                 <ProgressRing
+                                    x:Name="TranscribingRing"
                                     Width="16"
                                     Height="16"
-                                    IsActive="True" />
+                                    IsActive="False" />
                                 <!-- Collapsed in the compact row: the status is then the panel's tooltip. -->
                                 <TextBlock
                                     x:Name="TranscribingText"

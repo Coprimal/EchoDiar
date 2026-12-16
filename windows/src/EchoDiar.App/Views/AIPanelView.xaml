@@ -359,11 +359,12 @@
                                         <StackPanel x:Name="SummaryBody" Padding="14,10,14,16" Spacing="8">
                                             <StackPanel x:Name="SummaryStatusPanel" Orientation="Horizontal" Spacing="6">
                                                 <ProgressRing
+                                                    x:Name="SummaryStatusRing"
                                                     Width="16"
                                                     Height="16"
                                                     MinWidth="0"
                                                     MinHeight="0"
-                                                    IsActive="True" />
+                                                    IsActive="False" />
                                                 <TextBlock
                                                     x:Name="SummaryStatusText"
                                                     VerticalAlignment="Center"
@@ -565,11 +566,12 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <ProgressRing
+                                x:Name="BusyRing"
                                 Width="14"
                                 Height="14"
                                 MinWidth="0"
                                 MinHeight="0"
-                                IsActive="True" />
+                                IsActive="False" />
                             <TextBlock
                                 x:Name="BusyText"
                                 Grid.Column="1"

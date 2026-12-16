@@ -1019,6 +1019,7 @@ public sealed partial class TranscriptView : UserControl
     {
         if (_model is null || _transcript?.Conversation is not { } c)
         {
+            JobRing.IsActive = false;
             StatusPanel.Visibility = Visibility.Collapsed;
             BarStatusHost.Visibility = Visibility.Collapsed;
             return;
@@ -1031,6 +1032,7 @@ public sealed partial class TranscriptView : UserControl
         var showsProgress = running && !c.HasTranscript;
 
         ProgressPanel.Visibility = Shown(showsProgress);
+        JobRing.IsActive = showsProgress;
         NeedsModelBadge.Visibility = Shown(progress is not null && !running);
         FailureText.Visibility = Shown(failed);
         RetryButton.Visibility = Shown(failed);
@@ -1114,6 +1116,8 @@ public sealed partial class TranscriptView : UserControl
         var transcribing = _transcript.IsTranscribing;
         var stopping = _model.IsStopping(_transcript.ConversationId);
         TranscribingPanel.Visibility = Shown(transcribing);
+        // Off with its panel: Uno (Linux) keeps redrawing an active ring in a collapsed one, the other rings alike.
+        TranscribingRing.IsActive = transcribing;
         TranscribingText.Text = Loc.T(stopping ? "Stopping…" : "Transcribing…");
         // Also its only text in the compact row (macOS help(status)).
         SetTip(TranscribingPanel, TranscribingText.Text, ref _transcribingTip);
