@@ -117,6 +117,11 @@ public sealed partial class FoldersListView : UserControl
     /// </summary>
     internal void AcceptDrops(ListViewItem item, Guid? folderId, Func<bool>? accepts = null)
     {
+        void Unlight()
+        {
+            item.ClearValue(Control.BackgroundProperty);
+            _highlighted.Remove(item);
+        }
         SolidColorBrush? hover = null;
         bool Takes(DragEventArgs e) => (accepts?.Invoke() ?? true) && e.DataView.Contains(ConversationIdsFormat);
         void Over(object sender, DragEventArgs e)
@@ -126,16 +131,17 @@ public sealed partial class FoldersListView : UserControl
             e.AcceptedOperation = DataPackageOperation.Move;
             hover ??= DropHoverBrush();
             if (!ReferenceEquals(item.Background, hover)) item.Background = hover;
+            _highlighted.Add(item);
         }
         // Also when the item handled them itself (as its Tapped).
         item.AddHandler(UIElement.DragEnterEvent, new DragEventHandler(Over), handledEventsToo: true);
         item.AddHandler(UIElement.DragOverEvent, new DragEventHandler(Over), handledEventsToo: true);
         // Leaving a child of the item bubbles here too: its next DragOver highlights it again.
-        item.AddHandler(UIElement.DragLeaveEvent, new DragEventHandler((_, _) => item.ClearValue(Control.BackgroundProperty)), handledEventsToo: true);
+        item.AddHandler(UIElement.DragLeaveEvent, new DragEventHandler((_, _) => Unlight()), handledEventsToo: true);
         item.AddHandler(UIElement.DropEvent, new DragEventHandler(async (_, e) =>
         {
             // No DragLeave follows a drop.
-            item.ClearValue(Control.BackgroundProperty);
+            Unlight();
             if (!Takes(e)) return;
             e.Handled = true;
             e.AcceptedOperation = DataPackageOperation.Move;
@@ -157,6 +163,16 @@ public sealed partial class FoldersListView : UserControl
             var ids = LibraryIds(data as string);
             if (ids.Count > 0) _ = _model.MoveConversationsAsync(ids, folderId);
         }), handledEventsToo: true);
+    }
+
+    /// <summary>Rows <see cref="AcceptDrops"/> highlighted and not yet cleared.</summary>
+    private readonly HashSet<ListViewItem> _highlighted = [];
+
+    /// <summary>Clears every row still highlighted, when a card's drag ends (<see cref="ConversationListView.DragEnded"/>).</summary>
+    internal void ClearDropHighlights()
+    {
+        foreach (var item in _highlighted) item.ClearValue(Control.BackgroundProperty);
+        _highlighted.Clear();
     }
 
     /// <summary>The library's meetings among the dropped ids, once each, in order; malformed and unknown ids are left out.</summary>
@@ -265,7 +281,13 @@ public sealed partial class FoldersListView : UserControl
             {
                 if (!_editFilterAfterMenu) return;
                 _editFilterAfterMenu = false;
+#if HAS_UNO
+                // Linux: Uno queues a Hide of the flyout open by the menu's Closed, so it opens on the turn after (as MomentsBar).
+                _owner.DispatcherQueue.TryEnqueue(() =>
+                    new LibraryFilterFlyout(_owner._model, LibraryFilterMode.EditSmartFolder(_id)).ShowAt(Item));
+#else
                 new LibraryFilterFlyout(_owner._model, LibraryFilterMode.EditSmartFolder(_id)).ShowAt(Item);
+#endif
             };
         }
 

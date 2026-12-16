@@ -44,6 +44,8 @@ struct LibraryFilterPopover: View {
     @State private var naming = false
     @State private var name = ""
     @State private var saving = false
+    /// The name field takes the keys as it shows, or they reach the window (Space plays the audio).
+    @FocusState private var nameFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
     init(model: AppModel, filter: Binding<LibraryFilter>, mode: Mode = .library) {
@@ -112,6 +114,11 @@ struct LibraryFilterPopover: View {
         if naming {
             VStack(alignment: .leading, spacing: 8) {
                 TextField("Smart folder name", text: $name)
+                    .focused($nameFocused)
+                    .task {
+                        try? await Task.sleep(for: .milliseconds(50))
+                        if !Task.isCancelled { nameFocused = true }
+                    }
                     .onSubmit(saveSmartFolder)
                 HStack {
                     Spacer()

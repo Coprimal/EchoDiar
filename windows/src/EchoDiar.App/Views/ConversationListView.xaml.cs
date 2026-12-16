@@ -276,14 +276,41 @@ public sealed partial class ConversationListView : UserControl
         var shown = shownCards.Select(c => c.Conversation).Where(c => seen.Add(c.Id)).ToList();
         _shown = shown;
         Sync(wanted);
-        // At once, not enqueued: a conversation opened from outside the list changes the page first, then the window
-        // scrolls its card into view (ShowAsSidebar).
-        if (pageChanged) ScrollToTop();
         // A tab switch keeps the route, so ShowAsSidebar does not run: the open card comes into view here (macOS shows
         // it as the new tab's list appears), unless it is listed in several places.
-        if (modeChanged && _selectedId is { } open && FirstCard(open) is { Row: { } openRow, Places: 1 })
+        (ListViewItem Item, ConversationCard Card)? openCard = modeChanged && _selectedId is { } selected && FirstCard(selected) is { Row: { } selectedRow, Places: 1 }
+            ? selectedRow
+            : null;
+        // At once, not enqueued: a conversation opened from outside the list changes the page first, then the window
+        // scrolls its card into view (ShowAsSidebar). Not before scrolling to the open card: on Linux the scroller's
+        // offset 0 lands after it.
+        if (pageChanged && openCard is null) ScrollToTop();
+        // Laid out first, and once more after the realized rows have their heights: scrolled from the old tab's
+        // estimates alone, the card stopped a few rows short (Folders to Conversations).
+        if (openCard is { } openRow && _selectedId is { } open)
         {
-            ConversationList.ScrollIntoView(openRow.Item);
+            var openItem = openRow.Item;
+            ConversationList.UpdateLayout();
+#if HAS_UNO
+            // LINUX-PERMANENT: Uno's ScrollIntoView ignores a card that is not realized yet (one far down the list never
+            // is): the list first scrolls to its estimated place, by its index, so the retry below finds it realized.
+            if (openItem.ActualHeight == 0 && Scroller(ConversationList) is { } scroller
+                && ConversationList.Items.IndexOf(openItem) is var index and >= 0)
+            {
+                var estimate = scroller.ExtentHeight * index / ConversationList.Items.Count - scroller.ViewportHeight / 2;
+                scroller.ChangeView(null, Math.Max(0, estimate), null, disableAnimation: true);
+            }
+#endif
+            ConversationList.ScrollIntoView(openItem);
+            var mode = ListMode;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                // Not after another conversation was opened or another tab picked meanwhile.
+                if (_selectedId == open && ListMode == mode && ConversationList.Items.Contains(openItem))
+                {
+                    ConversationList.ScrollIntoView(openItem);
+                }
+            });
         }
 
         // Cards of deleted conversations, and those of folders no longer expanded (made again when listed); headers of
@@ -566,6 +593,9 @@ public sealed partial class ConversationListView : UserControl
         UpdateCards();
     }
 
+    /// <summary>A card's drag ended (dropped or cancelled): no folder row stays highlighted.</summary>
+    internal void DragEnded() => _folders.ClearDropHighlights();
+
     /// <summary>
     /// The meetings a drag of <paramref name="id"/>'s card carries (macOS <c>dragIDs</c>), read as the drag starts: the
     /// selection in list order when the card is in it (not merely the open card), else that card alone.
@@ -795,8 +825,8 @@ public sealed partial class ConversationListView : UserControl
     /// the other dynamic submenus. The ids are taken now, so a selection that changes meanwhile does not matter:
     /// <list type="bullet">
     /// <item>"Organize with AI": Title (off when every meeting has a title the user gave), Tags (off when every meeting has
-    /// 5 tags), Folder (off without folders), All. Off without a transcript, and off with "Choose a model in Settings ›
-    /// Organize." as its tooltip and help without an Organize model.</item>
+    /// 5 tags), Folder (off without folders), All. Off without a transcript. Without an Organize model it still opens,
+    /// "Choose a model in Settings › Organize." as a disabled first line (and its help text), every item off.</item>
     /// <item>"Tags": a check per tag, checked when every meeting has it; choosing a checked tag removes it from all, else
     /// gives it to all (skipping those with 5 tags). An unchecked tag is off when every meeting without it has 5 tags.
     /// "New Tag…" last, off when every meeting has 5 tags.</item>
@@ -815,17 +845,24 @@ public sealed partial class ConversationListView : UserControl
         var noProvider = _model.ProvidersModel.OrganizeProvider is null;
         var order = StringComparer.CurrentCultureIgnoreCase;
 
-        aiItem.Items.Add(OrganizeItem(Loc.T("Title"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Title),
-            !conversations.All(c => c.CustomTitle)));
-        aiItem.Items.Add(OrganizeItem(Loc.T("Tags"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Tags), !allFull));
-        aiItem.Items.Add(OrganizeItem(Loc.T("Folder"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Folder),
-            organize.Folders.Folders.Count > 0));
-        aiItem.Items.Add(OrganizeItem(Loc.T("All"),
-            () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Title | OrganizePart.Tags | OrganizePart.Folder)));
-        aiItem.IsEnabled = !noProvider && conversations.Any(c => c.HasTranscript);
-        // A disabled item shows no tooltip on Windows: the help text tells screen readers why too.
+        // Without a model the submenu still opens, its items disabled (macOS): a disabled item shows no tooltip on
+        // Windows, so the reason is its first line, and the help text for screen readers.
         var help = noProvider ? Loc.T("Choose a model in Settings › Organize.") : null;
-        ToolTipService.SetToolTip(aiItem, help);
+        if (help is not null)
+        {
+            aiItem.Items.Add(new MenuFlyoutItem { Text = help, IsEnabled = false });
+            aiItem.Items.Add(new MenuFlyoutSeparator());
+        }
+        aiItem.Items.Add(OrganizeItem(Loc.T("Title"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Title),
+            !noProvider && !conversations.All(c => c.CustomTitle)));
+        aiItem.Items.Add(OrganizeItem(Loc.T("Tags"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Tags),
+            !noProvider && !allFull));
+        aiItem.Items.Add(OrganizeItem(Loc.T("Folder"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Folder),
+            !noProvider && organize.Folders.Folders.Count > 0));
+        aiItem.Items.Add(OrganizeItem(Loc.T("All"),
+            () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Title | OrganizePart.Tags | OrganizePart.Folder),
+            !noProvider));
+        aiItem.IsEnabled = conversations.Any(c => c.HasTranscript);
         AutomationProperties.SetHelpText(aiItem, help ?? "");
 
         var tags = organize.Tags.Tags.OrderBy(t => t.Name, order).ToList();

@@ -110,6 +110,8 @@ public sealed partial class ConversationCard : UserControl
         // Dragged onto a folder row or "No Folder" (FoldersListView.AcceptDrops); a click without movement stays a click.
         CanDrag = true;
         DragStarting += OnDragStarting;
+        // However the drag ends: a row it passed over can miss its DragLeave and keep the highlight.
+        DropCompleted += (_, _) => _list.DragEnded();
         TitleText.DoubleTapped += OnTitleDoubleTapped;
         TitleBox.KeyDown += OnTitleBoxKeyDown;
         // Clicking elsewhere cancels, like Esc; only Enter saves.
