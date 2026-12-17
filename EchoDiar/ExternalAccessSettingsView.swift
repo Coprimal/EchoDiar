@@ -16,6 +16,7 @@ struct ExternalAccessSettingsView: View {
                     Text("Allow AI apps to read your library (MCP)")
                     Text("An AI app you connect can list, search and read your transcripts, summaries and notes. Read only: it can never record, change or delete anything.")
                 }
+                .settingsAnchor("Allow AI apps to read your library (MCP)", model: model)
                 Text("What a connected AI app reads may be sent to that app's own AI provider. Transcripts hold other people's words: tell the people you record.")
                     .foregroundStyle(.secondary)
                 LabeledContent {
@@ -34,6 +35,7 @@ struct ExternalAccessSettingsView: View {
                     Text("URL commands can start and stop recording")
                     Text("Any app or web page can open these links, so they are off by default.")
                 }
+                .settingsAnchor("URL commands can start and stop recording", model: model)
                 urlRow("Start recording", url: "echodiar://record/start")
                 urlRow("Stop recording", url: "echodiar://record/stop")
                 urlRow("Start or stop recording", url: "echodiar://record/toggle")
@@ -52,6 +54,7 @@ struct ExternalAccessSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollsToSettingsHighlight(model: model)
         .onDisappear { copiedReset?.cancel() }
     }
 

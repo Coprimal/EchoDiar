@@ -30,6 +30,8 @@ public sealed partial class AppViewModel
 
     private string _settingsLocalAIGroup = ProvidersSettingsPage.LanguageModelsGroup;
 
+    private string? _settingsHighlightTitle;
+
     private DispatcherQueueTimer? _settingsSaveTimer;
     private SettingsViewModel? _settingsModel;
 
@@ -101,6 +103,34 @@ public sealed partial class AppViewModel
         if (subTab is not null) SetSettingsSubTab(SettingsSection, subTab);
         if (Route.Kind != RouteKind.Settings) _settingsReturnRoute = Route;
         Route = Route.Settings;
+    }
+
+    /// <summary>
+    /// The row Settings brings into view and highlights once its section shows (macOS <c>settingsHighlight</c>): the
+    /// English title of its search entry, the Tag of its element, matched through <c>Loc.T</c>. Settings clears it once
+    /// shown; null = none.
+    /// </summary>
+    public string? SettingsHighlightTitle
+    {
+        get => _settingsHighlightTitle;
+        set => SetProperty(ref _settingsHighlightTitle, value);
+    }
+
+    /// <summary>
+    /// <see cref="OpenSettings"/>, with the row titled <paramref name="highlight"/> (an English title) brought into view
+    /// and highlighted, then the main window to the front, from behind the setup window or the tray (macOS
+    /// <c>openSettings(tab:subTab:highlight:)</c>: the setup's "More in Settings" and "Open Settings").
+    /// </summary>
+    public void ShowSettings(string? section = null, string? subTab = null, string? highlight = null)
+    {
+        OpenSettings(section, subTab);
+        if (highlight is not null)
+        {
+            // A second click on the same link asks again.
+            SettingsHighlightTitle = null;
+            SettingsHighlightTitle = highlight;
+        }
+        MainWindowRequested?.Invoke();
     }
 
     /// <summary>The page <paramref name="saved"/> (Settings' or the Calendar page's), or the list when that conversation is

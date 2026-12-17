@@ -125,6 +125,12 @@ final class AppModel {
     /// A provider whose row Settings › AI Providers opens and scrolls to (RAG's Set Up, `showAPIKey(for:)`); its row
     /// clears it once expanded.
     var settingsExpandedProvider: String?
+    /// The Settings row to scroll to and highlight, by its anchor key. Set by `openSettings(tab:subTab:highlight:)`,
+    /// which clears it after `settingsHighlightDuration`; the row only draws it.
+    private(set) var settingsHighlight: SettingsHighlight?
+    /// The anchor key of the Settings row the "What's new" tour is at: the page scrolls to it and the row gives its
+    /// frame, without the highlight. Set and cleared by the tour.
+    var settingsReveal: String?
     /// Running model downloads, by catalog id.
     private(set) var downloads: [String: ModelDownload] = [:]
     /// Last download error, by catalog id; cleared when a download of that id starts.
@@ -217,6 +223,8 @@ final class AppModel {
     var searchPresented = false
     /// ⌘F on the Settings page asks the Settings sidebar's search field to take the focus.
     var settingsSearchPresented = false
+    /// Bumped by `resetSearch()`: the main window, which owns both search queries, clears them.
+    private(set) var searchResets = 0
     /// The library sidebar is hidden (⌘B, the toolbar button); this session only. Hide it with `setSidebarHidden(_:)`.
     var sidebarHidden = false
     /// Cards are selected in the list: Esc cancels the selection instead of going back.
@@ -359,6 +367,14 @@ final class AppModel {
         }
     }
 
+    /// One request to highlight a Settings row; asking for the same row again is a new one, so it pulses again.
+    struct SettingsHighlight: Equatable {
+        let key: String
+        private let id = UUID()
+
+        init(key: String) { self.key = key }
+    }
+
     struct ModelDownload {
         var fraction: Double = 0
         let task: Task<Void, any Error>
@@ -429,6 +445,7 @@ final class AppModel {
     @ObservationIgnored var libraryIndexRebuild = false
     /// `library.changes()` emitted once: an empty `conversations` is then an empty library, not one still loading.
     @ObservationIgnored var libraryLoaded = false
+    @ObservationIgnored private(set) lazy var whatsNewTour = WhatsNewTour(model: self)
     @ObservationIgnored private let compressor = AudioCompressor()
     @ObservationIgnored private let store: SettingsStore
     @ObservationIgnored private var recovery: Task<[RecoveredResult], Never>?
@@ -556,6 +573,8 @@ final class AppModel {
     /// `--measure`, `--measure-chat`, `--transcribe`, `--download-model` and `--delete-model`.
     func start() {
         settings = store.load()
+        // Before anything changes them.
+        let showsWhatsNew = WhatsNew.shouldShow(settings)
         // The provider URLs, hosts, names and header values join the redactor before anything here can log
         // (`updateSettings` replaces them on edits).
         Redactor.shared.setProviderLiterals(DiagnosticReport.providerLiterals(settings))
@@ -619,7 +638,18 @@ final class AppModel {
         DebugLibrarySeed.run()
         #endif
         guard ProcessInfo.processInfo.arguments.allSatisfy({ !Self.harnessArguments.contains($0) }) else { return }
-        if !settings.onboardingCompleted { OnboardingWindow.shared.show(model: self) }
+        whatsNewTour.isPending = showsWhatsNew
+        #if DEBUG
+        let setupRequested = ProcessInfo.processInfo.arguments.contains("--show-setup")
+        if ProcessInfo.processInfo.arguments.contains("--show-whats-new") {
+            // Whatever the settings say.
+            whatsNewTour.isPending = true
+            whatsNewTour.marksSeen = false
+        }
+        #else
+        let setupRequested = false
+        #endif
+        if setupRequested || !settings.onboardingCompleted { OnboardingWindow.shared.show(model: self) }
         hotKey = GlobalHotKey(id: 1) { [weak self] in self?.toggleRecording() }
         pauseHotKey = GlobalHotKey(id: 2) { [weak self] in self?.togglePause() }
         markHotKey = GlobalHotKey(id: 3) { [weak self] in self?.markMoment() }
@@ -641,6 +671,7 @@ final class AppModel {
                         pendingURLOpenID = nil
                         openFromURL(id)
                     }
+                    whatsNewTour.startIfReady()
                     guard let pending = pendingOpenFolder else { continue }
                     if route != .list {
                         pendingOpenFolder = nil
@@ -713,6 +744,7 @@ final class AppModel {
     /// Brings the main window forward and asks the chooser's control to open it (the toolbar's Record, or its camera
     /// button while recording, both shown on every page) once the window shows; the page stays as it is.
     private func requestScreenChooser(_ request: ScreenRecordingController.ChooserRequest) {
+        whatsNewTour.postpone()
         (NSApp.delegate as? AppDelegate)?.showMainWindow()
         screenRecording.chooserRequest = request
     }
@@ -730,6 +762,7 @@ final class AppModel {
         screen: ScreenSource? = nil, systemAudio: Bool = true
     ) {
         guard !isRecording, !isStarting else { return }
+        whatsNewTour.end()
         isStarting = true
         screenRecording.chooserRequest = nil
         // Before the engine starts, so the recording page and card show it from their first frame.
@@ -772,18 +805,20 @@ final class AppModel {
                 recordingCaptions = nil
             }
             do {
-                let (folder, resolved) = try await Task.detached(priority: .userInitiated) {
+                let (folder, resolved, sessionID) = try await Task.detached(priority: .userInitiated) {
                     [engine, uid = settings.micDeviceUID, title = event?.title, attendees = event?.attendees ?? []] in
                     let resolved = Self.resolved(target)
-                    return (
-                        try engine.start(
-                            target: resolved, language: language, micDeviceUID: uid,
-                            root: harnessRoot ?? RecordingSession.conversationsRoot, probe: harnessRoot != nil,
-                            title: title, attendees: attendees, skipsTranscription: skipsTranscription,
-                            systemAudio: systemAudio),
-                        resolved)
+                    let folder = try engine.start(
+                        target: resolved, language: language, micDeviceUID: uid,
+                        root: harnessRoot ?? RecordingSession.conversationsRoot, probe: harnessRoot != nil,
+                        title: title, attendees: attendees, skipsTranscription: skipsTranscription,
+                        systemAudio: systemAudio)
+                    // The conversation's id, for the default folder (its `session.json` was just written).
+                    return (folder, resolved, (try? RecordingSession.read(from: folder))?.id)
                 }.value
                 activeFolder = folder
+                // A harness probe is never a library meeting.
+                if harnessRoot == nil, let sessionID { fileNewMeeting(sessionID) }
                 // Notes typed while it started, now that their folder exists.
                 if !recordingNotes.isEmpty {
                     editNotes(recordingNotes, in: folder)
@@ -2070,6 +2105,23 @@ final class AppModel {
         return saved
     }
 
+    /// Reads the keys `hasSavedKey` does not know yet off the main thread.
+    func loadSavedKeys() async {
+        var version: Int
+        repeat {
+            version = keychainVersion
+            let ids = providerConfigs.map(\.id).filter { savedKeys[$0] == nil }
+            guard !ids.isEmpty else { return }
+            let saved = await Task.detached(priority: .userInitiated) {
+                ids.map { (id: $0, saved: (try? KeychainStore.hasAPIKey(forProvider: $0)) == true) }
+            }.value
+            // Read again when a key was saved or removed meanwhile.
+            if version == keychainVersion {
+                for key in saved where savedKeys[key.id] == nil { savedKeys[key.id] = key.saved }
+            }
+        } while version != keychainVersion
+    }
+
     /// "Deepgram (nova-3)"; the provider name alone when it picks the model.
     func cloudEngineName(_ config: ProviderConfig) -> String {
         let model = CloudTranscription.model(for: config)
@@ -2160,16 +2212,21 @@ final class AppModel {
     /// Reads the installed models, their total size and Apple Speech's reserved locales off the main thread.
     func refreshInstalledModels() {
         Task {
-            let (ids, bytes) = await Task.detached(priority: .utility) { [modelStore] in
-                let usable = ModelCatalog.all.filter { TranscriptionPipeline.isUsable($0, in: modelStore) }
-                return (Set(usable.map(\.id)), modelStore.totalSize())
-            }.value
-            installedModelIDs = ids
-            installedModelsBytes = bytes
+            await loadInstalledModels()
             if #available(macOS 26, *), PlatformFeatures.speechAnalyzer {
                 appleSpeechReservedLocales = await AppleSpeechEngine.reservedLocaleIdentifiers()
             }
         }
+    }
+
+    /// The installed models and their total size only; returns once they are set.
+    func loadInstalledModels() async {
+        let (ids, bytes) = await Task.detached(priority: .utility) { [modelStore] in
+            let usable = ModelCatalog.all.filter { TranscriptionPipeline.isUsable($0, in: modelStore) }
+            return (Set(usable.map(\.id)), modelStore.totalSize())
+        }.value
+        installedModelIDs = ids
+        installedModelsBytes = bytes
     }
 
     /// The ASR model new recordings are transcribed with: the one set in the Models tab (a catalog or cloud engine id),
@@ -2406,11 +2463,21 @@ final class AppModel {
         (NSApp.delegate as? AppDelegate)?.showMainWindow()
     }
 
-    /// `openSettings(tab:)` on the inner tab `subTab` of that section (a search result).
-    func openSettings(tab: SettingsTab?, subTab: String?) {
+    /// `openSettings(tab:)` on the inner tab `subTab` of that section, its row of anchor key `highlight` scrolled to and
+    /// highlighted (a search result, the setup's "More in Settings").
+    func openSettings(tab: SettingsTab?, subTab: String?, highlight: String? = nil) {
         openSettings(tab: tab)
         if let subTab { settingsSubTabs[settingsTab] = subTab }
+        guard let highlight else { return }
+        let request = SettingsHighlight(key: highlight)
+        settingsHighlight = request
+        Task {
+            try? await Task.sleep(for: Self.settingsHighlightDuration)
+            if settingsHighlight == request { settingsHighlight = nil }
+        }
     }
+
+    static let settingsHighlightDuration = Duration.seconds(2.5)
 
     /// Settings › AI Providers › Local AI on `group` (a "Download" link, RAG's Set Up for a local host).
     func openLocalAI(_ group: LocalAIGroup) {
@@ -2509,9 +2576,8 @@ final class AppModel {
         if ragChanged { syncLibraryIndex(restart: true) }
     }
 
-    /// "Show onboarding again" in General: the first-run window from its first step.
+    /// "Run setup again" in General: the setup window from its first step.
     func showOnboarding() {
-        updateSettings { $0.onboardingCompleted = false }
         OnboardingWindow.shared.show(model: self)
     }
 
@@ -2519,6 +2585,7 @@ final class AppModel {
     /// selected, Conversations from Chat, and the sidebar shown; the view expands the field on `searchPresented`), or on
     /// Settings the Settings sidebar's. The Calendar page has nothing to search: back to the library first.
     func showSearch() {
+        whatsNewTour.postpone()
         if route == .settings {
             settingsSearchPresented = true
             return
@@ -2527,6 +2594,12 @@ final class AppModel {
         globalChatOpen = false
         setSidebarHidden(false)
         searchPresented = true
+    }
+
+    /// Back to no search: the library sidebar's field collapsed, and both its query and Settings' empty.
+    func resetSearch() {
+        searchPresented = false
+        searchResets += 1
     }
 
     /// ⌘B and the toolbar's sidebar button.
@@ -2597,6 +2670,7 @@ final class AppModel {
     /// screen chooser with "Record the screen too"); a start while a recording runs or starts, and a stop while idle,
     /// do nothing.
     func handle(_ url: AppURL) {
+        whatsNewTour.postpone()
         if case .open(let id) = url {
             if libraryLoaded { openFromURL(id) } else { pendingURLOpenID = id }
             return
@@ -2633,6 +2707,50 @@ final class AppModel {
         case .settings: route = returnRoute(settingsReturnRoute)
         case .calendar: route = returnRoute(calendarReturnRoute)
         }
+    }
+
+    /// Where the main window is, as far as the "What's new" tour moves it.
+    struct Place: Equatable {
+        let route: Route
+        let settingsReturnRoute: Route
+        let sidebarTab: SidebarTab
+        let sidebarHidden: Bool
+        let settingsTab: SettingsTab
+        let settingsSubTabs: [SettingsTab: String]
+    }
+
+    var place: Place {
+        Place(route: route, settingsReturnRoute: settingsReturnRoute, sidebarTab: sidebarTab,
+              sidebarHidden: sidebarHidden, settingsTab: settingsTab, settingsSubTabs: settingsSubTabs)
+    }
+
+    /// Back to `place` at once, or to the list when its conversation is gone. A Settings page that slides out for it
+    /// keeps its section until it is gone.
+    func restore(_ place: Place) {
+        let leavesSettings = route == .settings && place.route != .settings
+        route = returnRoute(place.route)
+        settingsReturnRoute = place.settingsReturnRoute
+        sidebarTab = place.sidebarTab
+        sidebarHidden = place.sidebarHidden
+        guard leavesSettings else {
+            settingsTab = place.settingsTab
+            settingsSubTabs = place.settingsSubTabs
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            // Opened again meanwhile: it stays on the section it shows.
+            guard route != .settings else { return }
+            settingsTab = place.settingsTab
+            settingsSubTabs = place.settingsSubTabs
+        }
+    }
+
+    /// The main window shows, and nothing is under way that the "What's new" tour would cover or that opens another
+    /// page by itself once done.
+    var allowsWhatsNew: Bool {
+        libraryLoaded && mainWindowVisible && !isRecording && !isStarting && pendingOpenFolder == nil
+            && pendingCloudRuns.isEmpty && audioImports.isEmpty
     }
 
     /// An import placeholder's id saved as Settings' or the Calendar page's return route becomes its conversation's

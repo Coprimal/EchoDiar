@@ -14,6 +14,17 @@ struct SettingsStoreTests {
         }
     }
 
+    /// The default folder is stored as its id (the uppercase UUID string the C# app writes too) and reads back.
+    @Test func defaultFolderRoundTrips() throws {
+        try withTemporaryStore { store in
+            let id = try #require(UUID(uuidString: "6F1C3A52-9B0E-4D8A-A1F7-2C5E8B9D0F13"))
+            try store.save(AppSettings(defaultFolderID: id))
+            let text = try String(contentsOf: store.fileURL, encoding: .utf8)
+            #expect(text.contains(#""defaultFolderID" : "6F1C3A52-9B0E-4D8A-A1F7-2C5E8B9D0F13""#))
+            #expect(store.load().defaultFolderID == id)
+        }
+    }
+
     /// A fresh Intel install (no local MLX) must default to the built-in Apple embedder, which needs no download.
     @Test func defaultEmbedderFollowsLocalMLX() {
         #expect(AppSettings.defaultEmbeddingModelID(localMLX: false) == "apple-nl")
@@ -24,8 +35,10 @@ struct SettingsStoreTests {
     func fileMissingNewerKeysDecodesWithDefaults(json: String) throws {
         try withTemporaryStore { store in
             try Data(json.utf8).write(to: store.fileURL)
-            // A file from an older build still has the availability and AI migrations to run; a fresh install does not.
-            #expect(store.load() == AppSettings(providerAvailabilityMigrated: false, aiSettingsMigrated: false))
+            // A file from an older build still has the availability and AI migrations to run, and the "What's new" tour
+            // to show; a fresh install does not.
+            #expect(store.load() == AppSettings(
+                providerAvailabilityMigrated: false, aiSettingsMigrated: false, whatsNewSeen: 0))
             #expect(store.load().chatContextMessages == 10)
             #expect(store.load().ragEnabled == false)
             #expect(store.load().embeddingModelID == "mlx-qwen3-embedding-0.6b")
@@ -59,6 +72,7 @@ struct SettingsStoreTests {
             #expect(!store.load().notesPanelShown)
             #expect(store.load().notesPanelFraction == 0.6)
             #expect(store.load().customPrompts == CustomPrompts())
+            #expect(store.load().defaultFolderID == nil)
             #expect(FileManager.default.fileExists(atPath: store.fileURL.path))
 
             // A custom prompt missing its text, or a feature missing, reads as off / empty.

@@ -29,6 +29,7 @@ struct ShortcutsSettingsView: View {
                     Text("Global record shortcut")
                     Text("Starts or stops recording from any app.")
                 }
+                .settingsAnchor("Global record shortcut", model: model)
                 LabeledContent("Shortcut") {
                     HotKeyRecorder(model: model, shortcut: .record)
                 }
@@ -42,6 +43,7 @@ struct ShortcutsSettingsView: View {
                     Text("Global pause shortcut")
                     Text("Pauses or resumes the recording from any app.")
                 }
+                .settingsAnchor("Global pause shortcut", model: model)
                 LabeledContent("Shortcut") {
                     HotKeyRecorder(model: model, shortcut: .pause)
                 }
@@ -55,6 +57,7 @@ struct ShortcutsSettingsView: View {
                     Text("Global mark moment shortcut")
                     Text("Marks the current moment of the recording from any app.")
                 }
+                .settingsAnchor("Global mark moment shortcut", model: model)
                 LabeledContent("Shortcut") {
                     HotKeyRecorder(model: model, shortcut: .mark)
                 }
@@ -63,7 +66,7 @@ struct ShortcutsSettingsView: View {
                     errorLabel(error)
                 }
             }
-            Section("In EchoDiar") {
+            Section {
                 ForEach(Self.inAppShortcuts, id: \.keys) { shortcut in
                     LabeledContent {
                         keysText(shortcut.keys).monospaced()
@@ -71,9 +74,13 @@ struct ShortcutsSettingsView: View {
                         Text(shortcut.action)
                     }
                 }
+            } header: {
+                Text("In EchoDiar")
+                    .settingsAnchor("In EchoDiar", model: model)
             }
         }
         .formStyle(.grouped)
+        .scrollsToSettingsHighlight(model: model)
     }
 
     private func errorLabel(_ error: String) -> some View {

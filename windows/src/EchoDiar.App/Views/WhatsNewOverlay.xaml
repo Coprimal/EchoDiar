@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The "What's new" tour's spotlight over the main window (macOS SpotlightCover.swift), the last child of its RootGrid
+    over both rows: the window dimmed (black at 60 %) but for a cutout around the target, an accent ring a few pixels
+    around it, and the callout beside it. Four dim rectangles around the centre cell of a 3x3 grid (no Path, Popup or
+    TeachingTip); the centre cell is transparent but takes the clicks too, so the target is inert: only the callout's
+    buttons act.
+-->
+<UserControl
+    x:Class="EchoDiar.App.Views.WhatsNewOverlay"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EchoDiar.App"
+    HorizontalAlignment="Stretch"
+    VerticalAlignment="Stretch"
+    IsTabStop="False">
+
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="WhatsNewDimBrush" Color="#99000000" />
+    </UserControl.Resources>
+
+    <Grid>
+        <!-- Set in code from the cutout: the top and left in absolute pixels, then its size, then the rest. -->
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TopRow" Height="0" />
+            <RowDefinition x:Name="CutoutRow" Height="0" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="LeftColumn" Width="0" />
+            <ColumnDefinition x:Name="CutoutColumn" Width="0" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Above and below across the whole width; beside the cutout in its row only. Not in the automation tree. -->
+        <Rectangle
+            Grid.ColumnSpan="3"
+            AutomationProperties.AccessibilityView="Raw"
+            Fill="{StaticResource WhatsNewDimBrush}" />
+        <Rectangle
+            Grid.Row="1"
+            AutomationProperties.AccessibilityView="Raw"
+            Fill="{StaticResource WhatsNewDimBrush}" />
+        <Rectangle
+            Grid.Row="1"
+            Grid.Column="2"
+            AutomationProperties.AccessibilityView="Raw"
+            Fill="{StaticResource WhatsNewDimBrush}" />
+        <Rectangle
+            Grid.Row="2"
+            Grid.ColumnSpan="3"
+            AutomationProperties.AccessibilityView="Raw"
+            Fill="{StaticResource WhatsNewDimBrush}" />
+        <!-- Lit, but the target under it takes no click. -->
+        <Border
+            Grid.Row="1"
+            Grid.Column="1"
+            AutomationProperties.AccessibilityView="Raw"
+            Background="Transparent" />
+
+        <!-- The ring and the callout, placed in code. -->
+        <Canvas Grid.RowSpan="3" Grid.ColumnSpan="3">
+            <Border
+                x:Name="Ring"
+                AutomationProperties.AccessibilityView="Raw"
+                BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                BorderThickness="2"
+                IsHitTestVisible="False" />
+
+            <Border
+                x:Name="Callout"
+                Width="320"
+                Padding="14"
+                Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}"
+                BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource OverlayCornerRadius}">
+                <StackPanel Spacing="6">
+                    <TextBlock
+                        x:Name="CounterText"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}" />
+                    <!-- Announced at each stop (WhatsNewOverlay.Announce), its message as help text. -->
+                    <TextBlock
+                        x:Name="TitleText"
+                        AutomationProperties.LiveSetting="Polite"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="MessageText"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        TextWrapping="Wrap" />
+                    <!-- Skip at the left; Back (not on the first stop) and Next, Done on the last, at the right. -->
+                    <Grid Margin="0,8,0,0" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="SkipButton" Content="{local:T Text='Skip'}" />
+                        <Button
+                            x:Name="BackButton"
+                            Grid.Column="2"
+                            Content="{local:T Text='Back'}" />
+                        <Button
+                            x:Name="NextButton"
+                            Grid.Column="3"
+                            Style="{StaticResource AccentButtonStyle}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Canvas>
+    </Grid>
+</UserControl>

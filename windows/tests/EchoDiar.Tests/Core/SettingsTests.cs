@@ -215,6 +215,22 @@ public sealed class SettingsTests : IDisposable
         Assert.False(written.ContainsKey("menuBarRecordingInfo"));
     }
 
+    // The default folder: an old file without the key reads none; a set one is written as the uppercase UUID string
+    // macOS writes and reads back.
+    [Fact]
+    public void DefaultFolderReadsNoneFromAnOldFileAndRoundTripsAsMacOSWritesIt()
+    {
+        File.WriteAllText(_store.FilePath, """{"version":1}""");
+        var loaded = _store.Load();
+        Assert.Null(loaded.DefaultFolderID);
+
+        loaded.DefaultFolderID = Guid.Parse("6F1C3A52-9B0E-4D8A-A1F7-2C5E8B9D0F13");
+        _store.Save(loaded);
+        var written = JsonNode.Parse(File.ReadAllBytes(_store.FilePath))!.AsObject();
+        Assert.Equal("6F1C3A52-9B0E-4D8A-A1F7-2C5E8B9D0F13", written["defaultFolderID"]!.GetValue<string>());
+        Assert.Equal(loaded.DefaultFolderID, _store.Load().DefaultFolderID);
+    }
+
     [Fact]
     public void OldFileReadsTheLiveTranscriptOff()
     {
@@ -559,7 +575,7 @@ public sealed class SettingsTests : IDisposable
           "globalPauseHotKeyWindows": {"virtualKey": 80, "modifiers": 3}, "globalPauseHotKeyEnabled": true,
           "globalMarkHotKeyWindows": {"virtualKey": 75, "modifiers": 3}, "globalMarkHotKeyEnabled": true,
           "autoExcludedProviderIDs": [], "providerAvailabilityMigrated": false, "aiSettingsMigrated": false,
-          "cloudLiveSource": "off", "realtimeAsFinal": false, "libraryPageSize": 100,
+          "whatsNewSeen": 0, "cloudLiveSource": "off", "realtimeAsFinal": false, "libraryPageSize": 100,
           "stackedPanes": false, "notesPosition": "panel", "notesPanelShown": false, "notesPanelFraction": 0.6,
           "screenFPS": 15, "screenQuality": 0.75, "screenShowsCursor": true,
           "screenShowsClicks": false, "screenTranscribes": true, "transcriptVideoLayout": "stacked",

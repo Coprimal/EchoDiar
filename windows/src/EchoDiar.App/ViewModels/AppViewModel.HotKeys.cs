@@ -141,6 +141,8 @@ public sealed partial class AppViewModel
     private void OnHotKeyPressed(int id)
     {
         Trace($"hot key {id} pressed");
+        // Queued, so it runs after the shortcut's own action; a postpone never needs to come first.
+        Post(PostponeWhatsNew);
 #if HAS_UNO
         if (id == RecordHotKeyId)
         {

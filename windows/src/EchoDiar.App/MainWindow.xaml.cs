@@ -228,6 +228,7 @@ public sealed partial class MainWindow : Window
         if (_xamlRoot is not null) _xamlRoot.Changed -= OnXamlRootChanged;
         _model.PropertyChanged -= OnModelChanged;
         _searchTimer.Stop();
+        StopWhatsNew();
         Toolbar.Detach();
         _frames.Save();
     }
@@ -257,7 +258,9 @@ public sealed partial class MainWindow : Window
         if (args.WindowActivationState == WindowActivationState.Deactivated) return;
         Activated -= OnFirstActivated;
         CompositionTarget.Rendering += OnFirstPresentedRendering;
-        _backstopTimer = StartOnce(TimeSpan.FromSeconds(1.5), "backstop +1.5 s");
+        // The "What's new" tour starts after it, once its layout is done.
+        _backstopTimer = StartOnce(TimeSpan.FromSeconds(1.5), "backstop +1.5 s",
+            () => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, WatchWhatsNew));
     }
 
     private void OnFirstPresentedRendering(object? sender, object e)
@@ -269,7 +272,7 @@ public sealed partial class MainWindow : Window
         _presentedTimer = StartOnce(TimeSpan.FromMilliseconds(300), "after first presented frame +300 ms");
     }
 
-    private DispatcherQueueTimer StartOnce(TimeSpan delay, string reason)
+    private DispatcherQueueTimer StartOnce(TimeSpan delay, string reason, Action? then = null)
     {
         var timer = DispatcherQueue.CreateTimer();
         timer.Interval = delay;
@@ -278,6 +281,7 @@ public sealed partial class MainWindow : Window
         {
             t.Stop();
             ReattachIfShown(reason);
+            if (!_closing) then?.Invoke();
         };
         timer.Start();
         return timer;
@@ -321,6 +325,8 @@ public sealed partial class MainWindow : Window
         var header = SidebarHeader.Child;
         SidebarHeader.Child = null;
         SidebarHeader.Child = header;
+        // The tour's overlay is RootGrid's own child, never taken out: its cutout follows the header once laid out again.
+        if (_whatsNewOverlay is not null) DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, RelayoutWhatsNew);
         StartupTrace.Write("end reattach");
     }
 
@@ -637,6 +643,8 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void OnRootPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        // The "What's new" tour's keys, and no others, while a stop shows.
+        if (HandleWhatsNewKey(e)) return;
         if (e.Key is VirtualKey.Up or VirtualKey.Down)
         {
             if (!ModifierDown(e) && MoveInLibrary(e.Key == VirtualKey.Up ? -1 : 1)) e.Handled = true;
@@ -676,6 +684,8 @@ public sealed partial class MainWindow : Window
     private bool Run(InAppAction action, bool plain)
     {
         if (_closing || _model.IsCapturingHotKey || PopupOpen()) return false;
+        // While a "What's new" stop shows, the in-app shortcuts are taken and do nothing (the system's still pass).
+        if (WhatsNewShown) return true;
         var focused = RootGrid.XamlRoot is { } root ? FocusManager.GetFocusedElement(root) : null;
         if (plain && InTextInput(focused)) return false;
         var route = _model.Route.Kind;
@@ -707,6 +717,7 @@ public sealed partial class MainWindow : Window
             // On Settings, Ctrl+F focuses the page's own search box (macOS settingsSearchPresented), once the key is done.
             case InAppAction.Search when route == RouteKind.Settings:
             {
+                _model.PostponeWhatsNew();
                 if (RouteHost.Content is SettingsPage settings)
                 {
                     DispatcherQueue.TryEnqueue(() =>
@@ -767,6 +778,8 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ShowSearch()
     {
+        // The user asked for something else: no tour this session (macOS showSearch).
+        _model.PostponeWhatsNew();
         if (_model.Route.Kind == RouteKind.Calendar) _model.GoBack();
         _model.GlobalChatOpen = false;
         _model.SetSidebarHidden(false);

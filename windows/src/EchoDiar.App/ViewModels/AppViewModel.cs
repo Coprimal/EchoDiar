@@ -415,6 +415,8 @@ public sealed partial class AppViewModel : ObservableObject
         FollowRouteChanges();
         _recovery = LoadAndRecoverAsync();
         await _recovery;
+        // Before the setup below can complete them.
+        PrepareWhatsNew();
         // Made with the loaded settings, so the cloud engines' keys are read for every saved provider (off the UI thread).
         ProvidersModel.Changed += OnProvidersChanged;
         // With the loaded settings (detection on or off).
@@ -668,6 +670,7 @@ public sealed partial class AppViewModel : ObservableObject
     public void HandleUrl(AppUrl url)
     {
         if (_closing) return;
+        PostponeWhatsNew();
         if (url is AppUrl.Open open)
         {
             if (_libraryLoaded) OpenFromUrl(open.Id);
@@ -745,27 +748,33 @@ public sealed partial class AppViewModel : ObservableObject
     internal void MainWindowHidden()
     {
         if (_closing) return;
+        InterruptWhatsNew();
         Route = Route.List;
         SearchTerm = "";
         SettingsSearchTerm = "";
     }
 
     /// <summary>
-    /// The onboarding window should show, from its first step (macOS <c>OnboardingWindow.shared.show</c>): at launch
-    /// until it is completed, and from "Show onboarding again". Raised on the UI thread.
+    /// The setup window should show, from its first step (macOS <c>OnboardingWindow.shared.show</c>): at launch until
+    /// it is completed, and from "Run setup again". Raised on the UI thread.
     /// </summary>
     public event Action? OnboardingRequested;
 
-    /// <summary>"Show onboarding again" in General: not completed until Done again (macOS AppModel <c>showOnboarding</c>).</summary>
+    /// <summary>
+    /// "Run setup again" in General: leaves the flag as it is, so an existing user never sees the setup at launch again
+    /// (macOS AppModel <c>showOnboarding</c>).
+    /// </summary>
     public void ShowOnboarding()
     {
         if (_closing) return;
-        ApplySettings(Settings with { OnboardingCompleted = false });
         OnboardingRequested?.Invoke();
     }
 
-    /// <summary>The onboarding's Done: saved through the settings queue like every settings change.</summary>
-    public void CompleteOnboarding() => ApplySettings(Settings with { OnboardingCompleted = true });
+    /// <summary>
+    /// The setup's Skip setup, Finish, or a close the user started (not quitting): saved through the settings queue like
+    /// every settings change.
+    /// </summary>
+    public void CompleteOnboarding() => ApplySettings(Settings.CompletingOnboarding());
 
     /// <summary>
     /// The Calendar page; Back returns to the library page it was opened from (from Settings, to the page Settings was
@@ -957,12 +966,15 @@ public sealed partial class AppViewModel : ObservableObject
                 await AttachRecordingTranscriberAsync(language);
             }
             var target = CaptureTarget.Global;
+            Guid? sessionId = null;
             _startTask = Task.Run<string?>(() =>
             {
                 if (_closing) return null;
                 target = Resolved(app);
                 var folder = _services.Engine.Start(
                     target, language, micEndpointId, root, eventTitle, systemAudio, skipsTranscription, eventAttendees);
+                // The conversation's id, for the default folder (its session.json was just written).
+                sessionId = ReadSession(folder)?.Id;
                 if (!_closing) return folder;
                 // The window closed while the devices opened: nothing else would stop this recording.
                 _services.Engine.Stop();
@@ -974,6 +986,7 @@ public sealed partial class AppViewModel : ObservableObject
             _activeFolder = folder;
             SyncLiveSize();
             if (_activeFolder is null) return;
+            if (sessionId is { } id) FileNewMeeting(id);
             // Notes typed while it started, now that their folder exists.
             if (RecordingNotes.Length > 0)
             {

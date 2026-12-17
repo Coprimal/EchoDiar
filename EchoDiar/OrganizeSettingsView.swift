@@ -52,6 +52,7 @@ struct OrganizeSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollsToSettingsHighlight(model: model)
         // On the Form, not a row: a lazily built row may not exist when its menu item is clicked.
         .sheet(item: $editing) { edit in editor(edit) }
         .alert(
@@ -71,6 +72,7 @@ struct OrganizeSettingsView: View {
             AIModelPicker(
                 model: model, purpose: .organize, title: "Organize model",
                 caption: "Used to name, tag and file meetings. With None, meetings are not organized with AI.")
+                .settingsAnchor("Organize model", model: model)
             AIProvidersLinkRow(model: model, caption: "Add or change the providers whose models are listed here.")
             if let note = model.organizeProvider?.leavesMacNote {
                 Label(note, systemImage: "info.circle")
@@ -88,13 +90,17 @@ struct OrganizeSettingsView: View {
         return Section {
             Toggle("Name meetings after transcription", isOn: model.setting(\.organizeNamesMeetings))
                 .disabled(noModel)
+                .settingsAnchor("Name meetings after transcription", model: model)
             Toggle("Add the date to the title", isOn: model.setting(\.organizeTitleDate))
                 .padding(.leading, TitleChevronDisclosureStyle.indent)
                 .disabled(noModel || !model.settings.organizeNamesMeetings)
+                .settingsAnchor("Add the date to the title", model: model)
             Toggle("Tag meetings after transcription", isOn: model.setting(\.organizeTagsMeetings))
                 .disabled(noModel)
+                .settingsAnchor("Tag meetings after transcription", model: model)
             Toggle("Put meetings in a folder after transcription", isOn: model.setting(\.organizeFilesMeetings))
                 .disabled(noModel)
+                .settingsAnchor("Put meetings in a folder after transcription", model: model)
             if noModel {
                 Text("Choose a model to organize meetings with AI.")
                     .foregroundStyle(.secondary)
@@ -144,6 +150,7 @@ struct OrganizeSettingsView: View {
             SectionHeader(
                 title: "Tags",
                 description: "A meeting has up to 5 tags. The AI reads each tag's description to choose them.")
+                .settingsAnchor("Tags", model: model)
         }
     }
 
@@ -181,6 +188,7 @@ struct OrganizeSettingsView: View {
         let folders = model.organize.folders
         let rows = visibleFolders(folders)
         return Section {
+            defaultFolderPicker(folders)
             if rows.isEmpty {
                 Text("No folders yet.").foregroundStyle(.secondary)
             }
@@ -193,7 +201,31 @@ struct OrganizeSettingsView: View {
             SectionHeader(
                 title: "Folders",
                 description: "Up to 3 levels. A meeting is in one folder at most.")
+                .settingsAnchor("Folders", model: model)
         }
+    }
+
+    /// The folder new meetings go into: None, then every folder by path. A stored id that is no longer a folder shows
+    /// None. Still editable while the AI files meetings, which `LibraryFolders.folderForNewMeeting` then ignores.
+    private func defaultFolderPicker(_ folders: LibraryFolders) -> some View {
+        let options = folders.folders
+            .compactMap { folder in folders.path(of: folder.id).map { (id: folder.id, path: $0) } }
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        let selection = Binding<UUID?>(
+            get: { model.settings.defaultFolderID.flatMap { id in options.contains { $0.id == id } ? id : nil } },
+            set: { value in model.updateSettings { $0.defaultFolderID = value } })
+        return Picker(selection: selection) {
+            Text("None").tag(UUID?.none)
+            ForEach(options, id: \.id) { Text(verbatim: $0.path).tag(UUID?.some($0.id)) }
+        } label: {
+            Text("Default folder")
+            if model.settings.organizeFilesMeetings {
+                Text("The AI picks the folder while \"Put meetings in a folder after transcription\" is on.")
+            } else {
+                Text("New recordings and imported files go into this folder.")
+            }
+        }
+        .settingsAnchor("Default folder", model: model)
     }
 
     private func folderRow(_ folder: LibraryFolder, depth: Int, hasChildren: Bool, in folders: LibraryFolders)
@@ -318,6 +350,7 @@ struct OrganizeSettingsView: View {
             }
         } header: {
             SectionHeader(title: "Smart folders", description: "Saved filters. Their meetings stay where they are.")
+                .settingsAnchor("Smart folders", model: model)
         }
     }
 
@@ -387,13 +420,13 @@ struct OrganizeSettingsView: View {
         }
     }
 
-    private static var duplicateTag: String { String(localized: "A tag with this name already exists.") }
+    static var duplicateTag: String { String(localized: "A tag with this name already exists.") }
 
     /// Not empty once stored ("#" or "," alone is).
-    private static func validTagName(_ name: String) -> Bool { LibraryTags.normalizedName(name) != nil }
+    static func validTagName(_ name: String) -> Bool { LibraryTags.normalizedName(name) != nil }
 
     /// Not empty once stored ("/" alone is); for smart folders too.
-    private static func validFolderName(_ name: String) -> Bool { LibraryFolders.normalizedName(name) != nil }
+    static func validFolderName(_ name: String) -> Bool { LibraryFolders.normalizedName(name) != nil }
 
     private var deletionTitle: String {
         switch deleting {
@@ -429,7 +462,7 @@ private struct MoreMenu: ViewModifier {
 
 /// A name and/or a description on solid inputs, as the template editor; Save is off while the name is not valid. `save`
 /// gets the trimmed texts and returns the error to show (the sheet stays open), nil when done.
-private struct OrganizeTextEditor: View {
+struct OrganizeTextEditor: View {
     let title: LocalizedStringKey
     /// Nil: no name field.
     let name: String?

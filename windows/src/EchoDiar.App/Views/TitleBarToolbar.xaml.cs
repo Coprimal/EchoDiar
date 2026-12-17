@@ -181,6 +181,8 @@ public sealed partial class TitleBarToolbar : UserControl
     internal async Task ImportAudioAsync()
     {
         if (_model is null || WindowHandle == 0) return;
+        // The user asked for something else (macOS importAudio): from the button and from its in-app shortcut alike.
+        _model.PostponeWhatsNew();
 #if HAS_UNO
         // Linux: Uno's picker makes one filter per extension, so a folder of wav files looks empty.
         if (XamlRoot?.ContentIslandEnvironment is not { } environment) return;

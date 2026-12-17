@@ -17,13 +17,13 @@
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         </Style>
         <!--
-            The Folders tab's "No Folder" over the unfiled cards (macOS FolderGroupHeader), a step above the date headers;
-            FoldersListView's "Folders" looks the same.
+            The Folders tab's "No Folder" over the unfiled cards (macOS FolderGroupHeader), larger and brighter than the
+            date headers; FoldersListView's "Folders" looks the same.
         -->
         <Style x:Key="FolderGroupHeaderText" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
             <Setter Property="Margin" Value="8,6,0,6" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
         </Style>
     </UserControl.Resources>
 

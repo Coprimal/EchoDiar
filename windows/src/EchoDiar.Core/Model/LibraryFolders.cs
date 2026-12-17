@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Serialization;
 using EchoDiar.Core.Json;
+using EchoDiar.Core.Settings;
 
 namespace EchoDiar.Core.Model;
 
@@ -268,6 +269,14 @@ public sealed record LibraryFolders : IJsonOnDeserialized
     /// <summary>The meeting's folder, null when it is unfiled.</summary>
     public Guid? FolderID(Guid conversationID) =>
         Folders.FirstOrDefault(f => f.ConversationIDs.Contains(conversationID))?.Id;
+
+    /// <summary>
+    /// The folder a new meeting (recording or imported file) is filed in: the settings'
+    /// <see cref="AppSettings.DefaultFolderID"/>. Null when it is unset or no longer a folder here, and while
+    /// <see cref="AppSettings.OrganizeFilesMeetings"/> is on (the AI files the meeting after transcription).
+    /// </summary>
+    public Guid? FolderForNewMeeting(AppSettings settings) =>
+        !settings.OrganizeFilesMeetings && settings.DefaultFolderID is { } id && Find(id) is not null ? id : null;
 
     /// <summary>
     /// The meetings in the folder and its subfolders among <paramref name="conversationIDs"/> only, so stale ids never

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using CommunityToolkit.WinUI.Controls;
 using EchoDiar.App.Services;
 using EchoDiar.App.ViewModels;
@@ -8,6 +9,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Color = Windows.UI.Color;
+using UISettings = Windows.UI.ViewManagement.UISettings;
 using VirtualKey = Windows.System.VirtualKey;
 
 namespace EchoDiar.App.Views;
@@ -40,13 +43,33 @@ public sealed partial class SettingsPage : UserControl
     /// <summary>The term the results were listed for.</summary>
     private string? _listedTerm;
 
-    /// <summary>How long a row a search result opened stays outlined.</summary>
-    private static readonly TimeSpan HighlightDuration = TimeSpan.FromMilliseconds(1500);
+    /// <summary>How long a row a search result opened stays highlighted, its pulses included (then it fades).</summary>
+    private static readonly TimeSpan HighlightDuration = TimeSpan.FromMilliseconds(2500);
+
+    /// <summary>One of the highlight's two pulses (macOS: down to 35 % and back, 0.175 s each way).</summary>
+    private static readonly TimeSpan PulseDuration = TimeSpan.FromMilliseconds(350);
+
+    private const int Pulses = 2;
+    private const double PulseLow = 0.35;
+    private static readonly TimeSpan FadeDuration = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>The highlight's background: the accent at about 18 % alpha.</summary>
+    private const byte TintAlpha = 46;
+
+    private const double HighlightBorder = 2;
+    private static readonly TimeSpan HighlightFrame = TimeSpan.FromMilliseconds(30);
+    private static readonly UISettings UISettings = new();
 
     private DispatcherQueueTimer? _highlightTimer;
+    private readonly Stopwatch _highlightClock = new();
 
-    /// <summary>The row outlined now.</summary>
-    private Control? _highlighted;
+    /// <summary>The highlight's tint and border, their opacity stepped by the timer (fresh brushes: the accent resource is shared).</summary>
+    private SolidColorBrush? _highlightFill;
+    private SolidColorBrush? _highlightStroke;
+
+    /// <summary>The highlighted element and the local values its highlight replaced (<c>UnsetValue</c> = none).</summary>
+    private FrameworkElement? _highlighted;
+    private readonly List<(DependencyProperty Property, object Value)> _highlightSaved = [];
 
     /// <summary>The toolbar's dialog queue, handed to the sections that show their own dialog.</summary>
     internal Func<ContentDialog, Task<bool>>? ShowDialog { get; set; }
@@ -82,6 +105,7 @@ public sealed partial class SettingsPage : UserControl
         {
             _model.PropertyChanged += OnModelChanged;
             Update();
+            ShowRequestedRow();
             // macOS focuses the sidebar when Settings opens.
             DispatcherQueue.TryEnqueue(() =>
             {
@@ -93,6 +117,7 @@ public sealed partial class SettingsPage : UserControl
             _model.PropertyChanged -= OnModelChanged;
             // Typing not applied yet is dropped: a later tick would bring back a search the model has cleared since.
             _searchTimer.Stop();
+            EndHighlight();
         };
     }
 
@@ -105,7 +130,23 @@ public sealed partial class SettingsPage : UserControl
             case nameof(AppViewModel.SettingsSection):
                 Update();
                 break;
+            case nameof(AppViewModel.SettingsHighlightTitle):
+                ShowRequestedRow();
+                break;
         }
+    }
+
+    /// <summary>
+    /// The row the setup's "More in Settings" asked for (<see cref="AppViewModel.SettingsHighlightTitle"/>, an English
+    /// title): its section shows, not a search's results, the row is brought into view and highlighted, and the request
+    /// is cleared. Settings may open with it, or hear it while open.
+    /// </summary>
+    private void ShowRequestedRow()
+    {
+        if (_model.IsClosing || _model.SettingsHighlightTitle is not { } title) return;
+        if (_model.SettingsSearchTerm.Length > 0) Open(_model.SettingsSection, null);
+        if (SectionHost.Content is FrameworkElement page) ShowRow(page, Loc.T(title));
+        _model.SettingsHighlightTitle = null;
     }
 
     /// <summary>The search's sections and results while a term is searched, else every section and the selected one's page.</summary>
@@ -200,7 +241,7 @@ public sealed partial class SettingsPage : UserControl
 
     /// <summary>
     /// Scrolls <paramref name="page"/> to the row titled <paramref name="title"/> (an element whose Tag is its entry's
-    /// title) and outlines it in the accent colour for a moment. A page made just now is laid out first.
+    /// title, localized) and highlights it for a moment. A page made just now is laid out first.
     /// </summary>
     private void ShowRow(FrameworkElement page, string title)
     {
@@ -217,35 +258,125 @@ public sealed partial class SettingsPage : UserControl
         page.Loaded += OnLoaded;
     }
 
+    /// <summary>
+    /// The row comes to about 30 % from the top, and it (a TextBlock: its group, the nearest card or panel around it) gets
+    /// an accent tint and a 2 px accent border with its own corner radius, past its edges without moving it: two pulses,
+    /// held 2.5 s, then a 0.4 s fade (macOS SettingsHighlight.swift). Animations off: held 2.5 s, then removed.
+    /// </summary>
     private void HighlightRow(FrameworkElement page, string title)
     {
         if (_model.IsClosing || FindRow(page, title) is not { } row) return;
         row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true, VerticalAlignmentRatio = 0.3 });
-        if (row is not Control control || !Application.Current.Resources.TryGetValue("AccentFillColorDefaultBrush", out var accent)) return;
-        _highlightTimer?.Stop();
-        ClearHighlight();
-        control.BorderBrush = (Brush)accent;
-        control.BorderThickness = new Thickness(2);
-        _highlighted = control;
+        EndHighlight();
+        if (HighlightTarget(row, page) is not { } target
+            || !Application.Current.Resources.TryGetValue("AccentFillColorDefaultBrush", out var accent)
+            || accent is not SolidColorBrush { Color: var color }) return;
+        _highlightStroke = new SolidColorBrush(color);
+        _highlightFill = new SolidColorBrush(Color.FromArgb(TintAlpha, color.R, color.G, color.B));
+        _highlighted = target;
+        var (brush, thickness, radius, background) = HighlightProperties(target);
+        var border = (Thickness)target.GetValue(thickness);
+        // The margin gives back what the border adds, so the row and the page around it stay where they are.
+        var margin = target.Margin;
+        SetHighlighted(FrameworkElement.MarginProperty, new Thickness(
+            margin.Left - (HighlightBorder - border.Left), margin.Top - (HighlightBorder - border.Top),
+            margin.Right - (HighlightBorder - border.Right), margin.Bottom - (HighlightBorder - border.Bottom)));
+        SetHighlighted(brush, _highlightStroke);
+        SetHighlighted(thickness, new Thickness(HighlightBorder));
+        SetHighlighted(background, _highlightFill);
+        // A panel without corners takes the cards' radius; a control keeps its own.
+        if (radius is not null && (CornerRadius)target.GetValue(radius) == default
+            && Application.Current.Resources.TryGetValue("ControlCornerRadius", out var corners) && corners is CornerRadius cardRadius)
+        {
+            SetHighlighted(radius, cardRadius);
+        }
+        var animated = UISettings.AnimationsEnabled;
         _highlightTimer ??= CreateHighlightTimer();
+        _highlightTimer.Interval = animated ? HighlightFrame : HighlightDuration;
+        _highlightTimer.IsRepeating = animated;
+        _highlightClock.Restart();
         _highlightTimer.Start();
+    }
+
+    /// <summary>The element that takes the highlight: a control, a Grid or a StackPanel, else the nearest one around it.</summary>
+    private static FrameworkElement? HighlightTarget(FrameworkElement row, FrameworkElement page)
+    {
+        for (DependencyObject? element = row; element is not null; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element is Control or Grid or StackPanel) return (FrameworkElement)element;
+            if (ReferenceEquals(element, page)) break;
+        }
+        return null;
+    }
+
+    /// <summary>The border brush, border thickness, corner radius (none on a control: it keeps its own) and background of <paramref name="target"/>.</summary>
+    private static (DependencyProperty Brush, DependencyProperty Thickness, DependencyProperty? Radius, DependencyProperty Background)
+        HighlightProperties(FrameworkElement target) => target switch
+    {
+        Grid => (Grid.BorderBrushProperty, Grid.BorderThicknessProperty, Grid.CornerRadiusProperty, Panel.BackgroundProperty),
+        StackPanel => (StackPanel.BorderBrushProperty, StackPanel.BorderThicknessProperty, StackPanel.CornerRadiusProperty, Panel.BackgroundProperty),
+        _ => (Control.BorderBrushProperty, Control.BorderThicknessProperty, null, Control.BackgroundProperty),
+    };
+
+    /// <summary>Sets <paramref name="property"/> on the highlighted element, keeping its local value for <see cref="EndHighlight"/>.</summary>
+    private void SetHighlighted(DependencyProperty property, object value)
+    {
+        _highlightSaved.Add((property, _highlighted!.ReadLocalValue(property)));
+        _highlighted.SetValue(property, value);
     }
 
     private DispatcherQueueTimer CreateHighlightTimer()
     {
         var timer = DispatcherQueue.CreateTimer();
-        timer.Interval = HighlightDuration;
-        timer.IsRepeating = false;
-        timer.Tick += (_, _) => ClearHighlight();
+        timer.Tick += (_, _) => StepHighlight();
         return timer;
     }
 
-    /// <summary>The highlighted row takes its style's border again.</summary>
-    private void ClearHighlight()
+    /// <summary>The highlight's opacity at this moment: the pulses, held, the fade, then the end. Animations off: the end.</summary>
+    private void StepHighlight()
     {
-        _highlighted?.ClearValue(Control.BorderBrushProperty);
-        _highlighted?.ClearValue(Control.BorderThicknessProperty);
+        // A tick queued before the highlight ended.
+        if (_highlighted is null) return;
+        var elapsed = _highlightClock.Elapsed;
+        if (!_highlightTimer!.IsRepeating || elapsed >= HighlightDuration + FadeDuration)
+        {
+            EndHighlight();
+            return;
+        }
+        double opacity;
+        if (elapsed < PulseDuration * Pulses)
+        {
+            // 1 → PulseLow → 1 per pulse, eased.
+            var phase = elapsed.TotalMilliseconds % PulseDuration.TotalMilliseconds / PulseDuration.TotalMilliseconds;
+            opacity = 1 - (1 - PulseLow) * (1 - Math.Cos(2 * Math.PI * phase)) / 2;
+        }
+        else if (elapsed < HighlightDuration)
+        {
+            opacity = 1;
+        }
+        else
+        {
+            var left = 1 - (elapsed - HighlightDuration) / FadeDuration;
+            opacity = left * left;
+        }
+        _highlightFill!.Opacity = _highlightStroke!.Opacity = opacity;
+    }
+
+    /// <summary>A running highlight ends: the timer stops and the element takes its own local values again.</summary>
+    private void EndHighlight()
+    {
+        _highlightTimer?.Stop();
+        if (_highlighted is { } element)
+        {
+            foreach (var (property, value) in _highlightSaved)
+            {
+                if (value == DependencyProperty.UnsetValue) element.ClearValue(property);
+                else element.SetValue(property, value);
+            }
+        }
+        _highlightSaved.Clear();
         _highlighted = null;
+        _highlightFill = _highlightStroke = null;
     }
 
     /// <summary>
@@ -262,6 +393,38 @@ public sealed partial class SettingsPage : UserControl
             if (FindRow(VisualTreeHelper.GetChild(root, i), title) is { } found) return found;
         }
         return null;
+    }
+
+    /// <summary>The search box, which the "What's new" tour points at.</summary>
+    internal Control SearchField => SearchBox;
+
+    /// <summary>
+    /// The "What's new" tour's row: the shown element of the section's page whose Tag is the source text of
+    /// <paramref name="title"/> (localized, as <see cref="FindRow"/>); null while the page is not loaded yet or the search
+    /// lists results instead.
+    /// </summary>
+    internal FrameworkElement? TourRow(string title) =>
+        !_model.IsClosing && SectionHost.Visibility == Visibility.Visible
+        && SectionHost.Content is FrameworkElement { IsLoaded: true } page ? FindRow(page, title) : null;
+
+    /// <summary>
+    /// Brings the tour's <paramref name="row"/> to about 30 % from the top at once, without the highlight's pulse.
+    /// <paramref name="byScroller"/>: through its scroll viewer's offset instead, when the first way left it out of view.
+    /// </summary>
+    internal void RevealTourRow(FrameworkElement row, bool byScroller)
+    {
+        if (!byScroller)
+        {
+            row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = 0.3 });
+            return;
+        }
+        for (var element = VisualTreeHelper.GetParent(row); element is not null; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element is not ScrollViewer scroller) continue;
+            var top = row.TransformToVisual(scroller).TransformPoint(default).Y + scroller.VerticalOffset;
+            scroller.ChangeView(null, Math.Max(top - 0.3 * scroller.ViewportHeight, 0), null, disableAnimation: true);
+            return;
+        }
     }
 
     /// <summary>

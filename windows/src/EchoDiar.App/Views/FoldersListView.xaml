@@ -42,7 +42,7 @@
                 Margin="8,0,0,0"
                 VerticalAlignment="Center"
                 AutomationProperties.HeadingLevel="Level2"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                 Style="{StaticResource BodyStrongTextBlockStyle}"
                 Text="{local:T Text='Folders'}" />
             <Button

@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     let updater = Updater()
 
     private var statusItem: StatusItemController?
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
     private let sizer = MainWindowSizer()
     /// Esc and Space of the main window.
     private var keyMonitor: Any?
@@ -248,6 +248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         model.searchPresented = false
         model.settingsSearchPresented = false
         model.mainWindowVisible = false
+        model.whatsNewTour.end()
         // The screen source chooser opens only from a shown window: a request it did not take is not kept.
         model.screenRecording.chooserRequest = nil
         // Release the window and its SwiftUI hierarchy after it finishes closing; it is recreated on the next open.
@@ -277,7 +278,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func windowDidChangeOcclusionState(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
         model.mainWindowVisible = window.occlusionState.contains(.visible)
+        model.whatsNewTour.startIfReady()
     }
+
+    func windowWillMiniaturize(_ notification: Notification) { model.whatsNewTour.end() }
+
+    func applicationWillHide(_ notification: Notification) { model.whatsNewTour.end() }
+
+    /// After each event: what a pending tour waited for (a recording, a sheet, the setup window) may have ended.
+    func windowDidUpdate(_ notification: Notification) { model.whatsNewTour.startIfReady() }
 
     @objc func showAbout() {
         if window == nil {
@@ -344,6 +353,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// mp3, m4a, wav or aiff files to import, several at once; on the main window as a sheet when it shows. The
     /// placeholders are selected before the window is shown, so a new window opens on the first.
     @objc private func importAudio() {
+        model.whatsNewTour.postpone()
         let panel = NSOpenPanel()
         panel.allowedContentTypes = AudioImport.fileTypes
         panel.allowsMultipleSelection = true
@@ -423,7 +433,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// selected cards, else the open conversation, and ↑/↓ open the previous or next card. Keys pass through with
     /// other modifiers (⌘, ⌥ or ⌃ for Esc and Space), in other windows, while the Shortcuts tab records a shortcut and
     /// while a text field or text view is edited (search, title, speaker name, chat); ↑/↓ also with text selected in
-    /// the transcript or live captions, on the playback slider and while cards are selected.
+    /// the transcript or live captions, on the playback slider and while cards are selected. While the "What's new" tour
+    /// shows, the keys are its own (`handleTourKey`).
     private func installKeyMonitor() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let handled = MainActor.assumeIsolated { self?.handleKey(event) ?? false }
@@ -432,7 +443,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func handleKey(_ event: NSEvent) -> Bool {
-        guard let window, event.window === window, !model.isCapturingHotKey else { return false }
+        guard let window, event.window === window else { return false }
+        if model.whatsNewTour.isShown { return handleTourKey(event) }
+        guard !model.isCapturingHotKey else { return false }
         // Arrows and forward Delete also carry `.function` (and arrows `.numericPad`): only these four count.
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         switch event.keyCode {
@@ -457,6 +470,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         default:
             return false
         }
+    }
+
+    /// ← is Back, → and Return are Next, Esc is Skip, each once per press. The other keys stop here, so that none acts on
+    /// the content under the tour, but for the window and app commands every app has.
+    private func handleTourKey(_ event: NSEvent) -> Bool {
+        guard !Self.isStandardCommand(event) else { return false }
+        guard event.modifierFlags.isDisjoint(with: [.command, .option, .shift]), !event.isARepeat else { return true }
+        switch event.keyCode {
+        case 123: model.whatsNewTour.back()  // kVK_LeftArrow
+        case 124, 36, 76: model.whatsNewTour.next()  // kVK_RightArrow, kVK_Return, kVK_ANSI_KeypadEnter
+        case 53: model.whatsNewTour.finish()  // kVK_Escape
+        default: break
+        }
+        return true
+    }
+
+    /// ⌘Q, ⌘H, ⌘M, ⌘W and ⌘` (also with ⌥ or ⇧), 🌐F (full screen), and anything with ⌃: full screen, window tiling and
+    /// the system's own shortcuts; EchoDiar has none with ⌃.
+    private static func isStandardCommand(_ event: NSEvent) -> Bool {
+        if event.modifierFlags.contains(.control) { return true }
+        let keys = event.modifierFlags.contains(.command) ? ["q", "h", "m", "w", "`"]
+            : event.modifierFlags.contains(.function) ? ["f"] : []
+        // Both: with ⌘, some keyboard layouts type other letters.
+        return [event.characters, event.charactersIgnoringModifiers].contains { keys.contains($0?.lowercased() ?? "") }
     }
 
     /// ⌘⌫ or Del (`move` nil) and ↑/↓ (`move` -1 or 1) for the library's sidebar, which acts on them

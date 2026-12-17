@@ -122,6 +122,7 @@ extension AppModel {
                 return
             }
             audioImports[index].state = .imported(conversation.id)
+            fileNewMeeting(conversation.id)
             // A refresh meanwhile (another import's compression) may already list it.
             adoptImportedConversations()
             // Not awaited: the next file does not wait for this one's transcription.

@@ -23,37 +23,47 @@ struct ModelsSettingsView: View {
             VocabularySection(model: model)
             Section("Speakers") {
                 SpeakerSeparationToggle(model: model)
-                if model.settings.diarization { SpeakerCountPicker(model: model) }
+                    .settingsAnchor("Tell speakers apart", model: model)
+                if model.settings.diarization {
+                    SpeakerCountPicker(model: model)
+                        .settingsAnchor("Number of other speakers", model: model)
+                }
                 DefaultEnginePicker(kind: .diarization, model: model)
                 AIProvidersLinkRow(model: model, caption: "Download local diarization models.", localAI: .diarization)
             }
         }
         .formStyle(.grouped)
+        .scrollsToSettingsHighlight(model: model)
         .task { model.refreshInstalledModels() }
     }
 
     private var generalSection: some View {
         Section {
             LanguagePicker(title: "Default language", selection: defaultLanguage, model: model)
+                .settingsAnchor("Default language", model: model)
             Toggle(isOn: model.setting(\.rememberRecordingLanguage)) {
                 Text("Remember last record language")
                 Text("Uses the language picked in the Record menu for the next recordings instead of the default language. Languages changed during a recording don't count.")
             }
+            .settingsAnchor("Remember last record language", model: model)
             Toggle(isOn: model.setting(\.transcribeWhileRecording)) {
                 Text("Transcribe while recording")
                 Text("Shows the transcript during the recording. WhisperKit and Parakeet models keep it, so it is ready within seconds of Stop; Apple Speech (macOS 26+) only shows it and transcribes after Stop. Uses more CPU and memory while recording. A cloud engine can show it with a local model or its realtime stream: see Transcription model below.")
             }
+            .settingsAnchor("Transcribe while recording", model: model)
             Picker(selection: model.setting(\.modelIdleMinutes)) {
                 ForEach(idleMinutesOptions, id: \.self) { Text("\($0) min").tag($0) }
             } label: {
                 Text("Free unused models after")
                 Text("While a recording stays paused this long, the model that transcribes it is freed; it loads again when you resume. A local chat model stays loaded this long between the questions of a conversation, unless another job needs it. Other models are freed as soon as their job ends.")
             }
+            .settingsAnchor("Free unused models after", model: model)
             // Also in Storage › Audio: the same setting.
             Toggle(isOn: model.setting(\.deleteAudioAfterTranscription)) {
                 Text("Delete audio after transcription")
                 Text("Moves the audio to the Trash once a transcription succeeds.")
             }
+            .settingsAnchor("Delete audio after transcription", model: model)
         }
     }
 
@@ -114,6 +124,7 @@ private struct VocabularySection: View {
             SectionHeader(
                 title: "Vocabulary",
                 description: "Names and terms the transcript should spell right. Used by Whisper and Apple Speech, and to fix spelling on every engine.")
+                .settingsAnchor("Vocabulary", model: model)
         }
     }
 
@@ -192,11 +203,17 @@ struct DefaultEnginePicker: View {
     }
 
     var body: some View {
-        Picker(title, selection: Binding(
+        let picker = Picker(title, selection: Binding(
             get: { selection },
             set: { id in if diarization { model.setDefaultDiarizer(id) } else { model.setDefaultASRModel(id) } }
         )) {
             ForEach(choices, id: \.id) { choice in Text(choice.name).tag(choice.id) }
+        }
+        // Here, not at the use site: the cloud note below is a row of its own.
+        if diarization {
+            picker.settingsAnchor("Default diarization model", model: model)
+        } else {
+            picker.settingsAnchor("Default transcription model", model: model)
         }
         if CloudTranscription.providerID(engineID: selection) != nil {
             Label(cloudNote, systemImage: "exclamationmark.icloud")
@@ -504,6 +521,7 @@ private struct CloudLiveOptions: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .settingsAnchor("While recording", model: model)
         Group {
             localRows
             if model.realtimeAvailable(for: config) { realtimeRows }
@@ -516,6 +534,7 @@ private struct CloudLiveOptions: View {
             Text("Live with a local model")
             Text("Shows the transcript while recording with a model on this Mac. Free: nothing is uploaded while recording, but it uses CPU, memory and battery. The saved transcript still comes from \(config.displayName) after Stop, so it can differ from what you saw.")
         }
+        .settingsAnchor("Live with a local model", model: model)
         let choices = model.cloudLiveModelChoices
         if choices.isEmpty {
             Text("No live model installed. Download a WhisperKit or Parakeet model in AI Providers › Local AI.")
@@ -548,6 +567,7 @@ private struct CloudLiveOptions: View {
         } message: { consent in
             Text(consent.message)
         }
+        .settingsAnchor("Live with realtime", model: model)
         if source == .realtime {
             VStack(alignment: .leading, spacing: 4) {
                 CloudModelField(config: config, model: model, realtime: true)
@@ -559,12 +579,14 @@ private struct CloudLiveOptions: View {
                 }
             }
             .fieldLabelColumn()
+            .settingsAnchor("Realtime model", model: model)
         }
         Toggle(isOn: Binding(get: { model.settings.realtimeAsFinal }, set: { model.setRealtimeAsFinal($0) })) {
             Text("Use the realtime result as the transcript")
             Text(finalCopy)
         }
         .disabled(source != .realtime)
+        .settingsAnchor("Use the realtime result as the transcript", model: model)
     }
 
     /// Turning realtime on asks the live realtime's consent first when one is missing (`liveRealtimeConsent`, the

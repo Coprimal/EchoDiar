@@ -70,6 +70,10 @@
     <value>已打開自訂摘要提示詞（設定 › AI 設定 › 摘要）。</value>
     <comment>A custom summary prompt is on (Settings › AI Settings › Summary).</comment>
   </data>
+  <data name="AFewQuestionsToGetYouStartedEveryStepCanBeSkippedAndYouCanCh" xml:space="preserve">
+    <value>回答幾個問題即可開始。每一步都可以跳過，之後也可以在「設定」中更改所有內容。</value>
+    <comment>A few questions to get you started. Every step can be skipped, and you can change everything later in Settings.</comment>
+  </data>
   <data name="AFolderWithThisNameAlreadyExistsHere" xml:space="preserve">
     <value>此處已有同名資料夾。</value>
     <comment>A folder with this name already exists here.</comment>
@@ -89,6 +93,14 @@
   <data name="AIApps" xml:space="preserve">
     <value>AI App</value>
     <comment>AI apps</comment>
+  </data>
+  <data name="AICanNameYourMeetingsTagThemAndPutThemInFoldersPickAModelHer" xml:space="preserve">
+    <value>AI 可以為會議命名、加上標籤並放入資料夾。請在這裡選擇一個模型，然後打開要讓它做的事。</value>
+    <comment>AI can name your meetings, tag them and put them in folders. Pick a model here, then turn on what it should do.</comment>
+  </data>
+  <data name="AIChoices" xml:space="preserve">
+    <value>AI 選項</value>
+    <comment>AI choices</comment>
   </data>
   <data name="AIModelsSummariesAndChat" xml:space="preserve">
     <value>AI 模型（摘要和聊天）</value>
@@ -146,6 +158,10 @@
     <value>新增</value>
     <comment>Add</comment>
   </data>
+  <data name="AddAFolder" xml:space="preserve">
+    <value>新增資料夾</value>
+    <comment>Add a folder</comment>
+  </data>
   <data name="AddAModel" xml:space="preserve">
     <value>新增模型</value>
     <comment>Add a model</comment>
@@ -153,6 +169,10 @@
   <data name="AddAModelId" xml:space="preserve">
     <value>新增模型 ID</value>
     <comment>Add a model id</comment>
+  </data>
+  <data name="AddATag" xml:space="preserve">
+    <value>新增標籤</value>
+    <comment>Add a tag</comment>
   </data>
   <data name="AddATitle" xml:space="preserve">
     <value>新增標題</value>
@@ -286,6 +306,10 @@
     <value>已允許</value>
     <comment>Allowed</comment>
   </data>
+  <data name="AlreadyUseEchoDiarSkipSetupYouCanRunItAgainFromSettingsGener" xml:space="preserve">
+    <value>已經在用 EchoDiar？可以跳過設定。之後可在「設定 › 一般」中重新執行。</value>
+    <comment>Already use EchoDiar? Skip setup. You can run it again from Settings › General.</comment>
+  </data>
   <data name="AlsoAnswersTheChatTabWhileRecording" xml:space="preserve">
     <value>錄音時也用於回答「聊天」分頁中的問題。</value>
     <comment>Also answers the Chat tab while recording.</comment>
@@ -369,6 +393,10 @@
   <data name="AnswersQuestionsAboutAllYourTranscribedConversationsCitingTh_2" xml:space="preserve">
     <value>回答關於你所有已轉錄對話的問題，並註明出處對話和時間點。除非你選擇 API 嵌入服務，否則索引會保留在這台電腦上。</value>
     <comment>Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this PC unless you pick an API embedder.</comment>
+  </data>
+  <data name="AnswersQuestionsAcrossAllYourMeetingsUsingASearchIndexOfYour" xml:space="preserve">
+    <value>藉助逐字稿的搜尋索引，回答關於你所有會議的問題。</value>
+    <comment>Answers questions across all your meetings, using a search index of your transcripts.</comment>
   </data>
   <data name="Any" xml:space="preserve">
     <value>任意</value>
@@ -489,6 +517,10 @@
   <data name="AudioHasBeenRemovedTheScreenRecordingStays" xml:space="preserve">
     <value>音訊已移除；螢幕錄製會保留</value>
     <comment>Audio has been removed; the screen recording stays</comment>
+  </data>
+  <data name="AudioIsUploadedToTheProviderWhichBillsPerAudioHour" xml:space="preserve">
+    <value>音訊會上傳到供應商，由供應商按音訊小時計費。</value>
+    <comment>Audio is uploaded to the provider, which bills per audio hour.</comment>
   </data>
   <data name="AudioLeavesThisMacCloudEnginesUploadTheRecordingToTheProvide" xml:space="preserve">
     <value>音訊會離開這台 Mac：雲端引擎會將錄音上傳到供應商。</value>
@@ -670,9 +702,17 @@
     <value>瀏覽模型</value>
     <comment>Browse models</comment>
   </data>
+  <data name="BuildsTheSearchIndexThatLibraryChatUsesToFindTheRightMeeting" xml:space="preserve">
+    <value>建立資料庫聊天用來尋找相關會議的搜尋索引。</value>
+    <comment>Builds the search index that Library chat uses to find the right meetings.</comment>
+  </data>
   <data name="BuiltIn" xml:space="preserve">
     <value>內建</value>
     <comment>Built in</comment>
+  </data>
+  <data name="BuiltInModels" xml:space="preserve">
+    <value>內建模型</value>
+    <comment>Built-in models</comment>
   </data>
   <data name="CLIs" xml:space="preserve">
     <value>CLI</value>
@@ -689,6 +729,10 @@
   <data name="CalendarAccessIsOffTurnOnEchoDiarInWindowsSettingsPrivacySec" xml:space="preserve">
     <value>行事曆取用權限已關閉。請在「Windows 設定 › 隱私權與安全性 › 行事曆」中打開 EchoDiar。</value>
     <comment>Calendar access is off. Turn on EchoDiar in Windows Settings › Privacy &amp; security › Calendar.</comment>
+  </data>
+  <data name="CalendarAccessIsOn" xml:space="preserve">
+    <value>行事曆取用權限已開啟。</value>
+    <comment>Calendar access is on.</comment>
   </data>
   <data name="CalendarSettings" xml:space="preserve">
     <value>行事曆設定…</value>
@@ -914,9 +958,17 @@
     <value>雲端說話者分離失敗；已在這台電腦上區分說話者。</value>
     <comment>Cloud diarization failed; speakers were told apart on this PC.</comment>
   </data>
+  <data name="CloudProviders" xml:space="preserve">
+    <value>雲端供應商</value>
+    <comment>Cloud providers</comment>
+  </data>
   <data name="CloudTranscriptionEngines" xml:space="preserve">
     <value>雲端轉錄引擎</value>
     <comment>Cloud transcription engines</comment>
+  </data>
+  <data name="CloudWhereItHelps" xml:space="preserve">
+    <value>在有幫助的地方用雲端</value>
+    <comment>Cloud where it helps</comment>
   </data>
   <data name="Cloud_2" xml:space="preserve">
     <value>雲端</value>
@@ -1042,6 +1094,10 @@
     <value>拷貝逐字稿</value>
     <comment>Copy transcript</comment>
   </data>
+  <data name="CouldNotAddTheTag" xml:space="preserve">
+    <value>無法新增標籤。</value>
+    <comment>Could not add the tag.</comment>
+  </data>
   <data name="CouldNotBeRegisteredErrorD" xml:space="preserve">
     <value>無法註冊 {0}（錯誤 {1}）。</value>
     <comment>%@ could not be registered (error %d).</comment>
@@ -1114,6 +1170,10 @@
     <value>自訂 URL</value>
     <comment>Custom URL</comment>
   </data>
+  <data name="Customer" xml:space="preserve">
+    <value>客戶</value>
+    <comment>Customer</comment>
+  </data>
   <data name="Cut" xml:space="preserve">
     <value>剪下</value>
     <comment>Cut</comment>
@@ -1165,6 +1225,10 @@
   <data name="DefaultDiarizationModel" xml:space="preserve">
     <value>預設說話者分離模型</value>
     <comment>Default diarization model</comment>
+  </data>
+  <data name="DefaultFolder" xml:space="preserve">
+    <value>預設資料夾</value>
+    <comment>Default folder</comment>
   </data>
   <data name="DefaultLanguage" xml:space="preserve">
     <value>預設語言</value>
@@ -1446,6 +1510,10 @@
     <value>下載…</value>
     <comment>Download…</comment>
   </data>
+  <data name="DownloadsContinueInTheBackgroundYouCanGoOnNow" xml:space="preserve">
+    <value>下載會在背景繼續。你現在就可以繼續下一步。</value>
+    <comment>Downloads continue in the background. You can go on now.</comment>
+  </data>
   <data name="DraftTheAgendaForTheNextMeetingFromTheOpenQuestionsTheAction" xml:space="preserve">
     <value>根據未解決的問題、待辦事項和尚未討論完的議題，草擬下次會議的議程。</value>
     <comment>Draft the agenda for the next meeting from the open questions, the action items and the topics left unfinished.</comment>
@@ -1562,6 +1630,10 @@
     <value>EchoDiar 會讀取瀏覽器的視窗標題，以判斷正在使用哪種會議服務。這需要「輔助使用」取用權限。</value>
     <comment>EchoDiar reads the browser's window title to tell which meeting service is in use. This needs Accessibility access.</comment>
   </data>
+  <data name="EchoDiarReadsYourCalendarOnThisComputerToKnowWhenMeetingsSta" xml:space="preserve">
+    <value>EchoDiar 在這台電腦上讀取你的行事曆，以了解會議何時開始。不會上傳任何內容。</value>
+    <comment>EchoDiar reads your calendar on this computer to know when meetings start. Nothing is uploaded.</comment>
+  </data>
   <data name="EchoDiarRecording" xml:space="preserve">
     <value>EchoDiar，正在錄音</value>
     <comment>EchoDiar, recording</comment>
@@ -1585,6 +1657,10 @@
   <data name="EchoDiarRecordsTheOtherPeopleOnTheCallFromYourPCSAudioTheTes" xml:space="preserve">
     <value>EchoDiar 會從你電腦的音訊中錄製通話中的其他人。測試會播放一段簡短的聲音並監聽它。</value>
     <comment>EchoDiar records the other people on the call from your PC's audio. The test plays a short sound and listens for it.</comment>
+  </data>
+  <data name="EchoDiarRecordsYourCallsTranscribesThemAndWritesSummariesYou" xml:space="preserve">
+    <value>EchoDiar 會錄製你的通話並進行轉錄，再產生摘要，你還可以就摘要提問。</value>
+    <comment>EchoDiar records your calls, transcribes them and writes summaries you can ask questions about.</comment>
   </data>
   <data name="EchoDiarRecordsYourVoiceOnItsOwnChannelSoTheTranscriptKnowsW" xml:space="preserve">
     <value>EchoDiar 會在單獨的聲道上錄製你的聲音，這樣逐字稿就能知道你說了什麼。</value>
@@ -1702,6 +1778,10 @@
     <value>上述所有授權條款，彙總在一個文字檔案中。</value>
     <comment>Every license above in one text file.</comment>
   </data>
+  <data name="EverythingOnThisComputer" xml:space="preserve">
+    <value>全部在這台電腦上</value>
+    <comment>Everything on this computer</comment>
+  </data>
   <data name="EverythingYouTypeBecomesVisibleInTheVideo" xml:space="preserve">
     <value>你輸入的所有內容都會顯示在影片中</value>
     <comment>Everything you type becomes visible in the video</comment>
@@ -1790,6 +1870,14 @@
     <value>篩選模型</value>
     <comment>Filter models</comment>
   </data>
+  <data name="FilterYourMeetings" xml:space="preserve">
+    <value>篩選會議</value>
+    <comment>Filter your meetings</comment>
+  </data>
+  <data name="Finish" xml:space="preserve">
+    <value>完成</value>
+    <comment>Finish</comment>
+  </data>
   <data name="Finishing" xml:space="preserve">
     <value>正在完成…</value>
     <comment>Finishing…</comment>
@@ -1809,6 +1897,10 @@
   <data name="Folders" xml:space="preserve">
     <value>資料夾</value>
     <comment>Folders</comment>
+  </data>
+  <data name="FoldersAndSmartFolders" xml:space="preserve">
+    <value>資料夾和智慧型資料夾</value>
+    <comment>Folders and smart folders</comment>
   </data>
   <data name="FollowUpEmail" xml:space="preserve">
     <value>後續郵件</value>
@@ -1854,6 +1946,10 @@
     <value>德文</value>
     <comment>German</comment>
   </data>
+  <data name="GetAKey" xml:space="preserve">
+    <value>取得金鑰</value>
+    <comment>Get a key</comment>
+  </data>
   <data name="GetAnAPIKey" xml:space="preserve">
     <value>取得 API 金鑰</value>
     <comment>Get an API key</comment>
@@ -1893,6 +1989,10 @@
   <data name="Greek" xml:space="preserve">
     <value>希臘文</value>
     <comment>Greek</comment>
+  </data>
+  <data name="GuidedSetup" xml:space="preserve">
+    <value>引導式設定</value>
+    <comment>Guided setup</comment>
   </data>
   <data name="HasNoRealtimeTranscriptionYouCanShowALiveTranscriptWithALoca" xml:space="preserve">
     <value>{0} 不提供即時串流轉錄。你可以在「設定」中使用本機模型顯示即時轉錄。</value>
@@ -2150,6 +2250,10 @@
     <value>加入</value>
     <comment>Join</comment>
   </data>
+  <data name="KeepCurrentCustom" xml:space="preserve">
+    <value>保留目前（自訂）</value>
+    <comment>Keep current (custom)</comment>
+  </data>
   <data name="KeepRecording" xml:space="preserve">
     <value>繼續錄音</value>
     <comment>Keep recording</comment>
@@ -2201,6 +2305,10 @@
   <data name="LabelsEachVoiceInTheMeetingAudioSpeaker12OffTheMeetingAudioI" xml:space="preserve">
     <value>為會議音訊中的每個聲音加上標籤：說話者 1、2、… 關閉時：會議音訊視為一個說話者。</value>
     <comment>Labels each voice in the meeting audio: Speaker 1, 2, … Off: the meeting audio is one speaker.</comment>
+  </data>
+  <data name="LabelsWhoSaidWhatInTheMeetingAudio" xml:space="preserve">
+    <value>標註會議音訊中誰說了什麼。</value>
+    <comment>Labels who said what in the meeting audio.</comment>
   </data>
   <data name="Language" xml:space="preserve">
     <value>語言</value>
@@ -2277,6 +2385,10 @@
   <data name="Lecture" xml:space="preserve">
     <value>講座</value>
     <comment>Lecture</comment>
+  </data>
+  <data name="LetAIOrganizeNewMeetings" xml:space="preserve">
+    <value>讓 AI 整理新會議</value>
+    <comment>Let AI organize new meetings</comment>
   </data>
   <data name="Library" xml:space="preserve">
     <value>資料庫</value>
@@ -2670,6 +2782,10 @@
     <value>更多</value>
     <comment>More</comment>
   </data>
+  <data name="MoreInSettings" xml:space="preserve">
+    <value>在「設定」中查看更多</value>
+    <comment>More in Settings</comment>
+  </data>
   <data name="MoveTo" xml:space="preserve">
     <value>移到</value>
     <comment>Move to</comment>
@@ -2742,6 +2858,14 @@
     <value>為會議命名、加上標籤並放入資料夾，使用的是你的標籤和資料夾。</value>
     <comment>Names meetings, tags them and puts them in a folder, with your tags and folders.</comment>
   </data>
+  <data name="NeedsAKey" xml:space="preserve">
+    <value>需要金鑰</value>
+    <comment>Needs a key</comment>
+  </data>
+  <data name="NeedsAModel" xml:space="preserve">
+    <value>需要模型</value>
+    <comment>Needs a model</comment>
+  </data>
   <data name="NeedsBillingOrCreditsOnYourAccount" xml:space="preserve">
     <value>{0} 需要你的帳號啟用付費或有可用額度。</value>
     <comment>%@ needs billing or credits on your account.</comment>
@@ -2806,6 +2930,10 @@
     <value>新增提示詞</value>
     <comment>New Prompt</comment>
   </data>
+  <data name="NewRecordingsAndImportedFilesGoIntoThisFolder" xml:space="preserve">
+    <value>新錄音和匯入的檔案會放入此資料夾。</value>
+    <comment>New recordings and imported files go into this folder.</comment>
+  </data>
   <data name="NewSubfolder" xml:space="preserve">
     <value>新增子資料夾…</value>
     <comment>New Subfolder…</comment>
@@ -2821,6 +2949,10 @@
   <data name="NewTerm" xml:space="preserve">
     <value>新術語</value>
     <comment>New term</comment>
+  </data>
+  <data name="Next" xml:space="preserve">
+    <value>下一步</value>
+    <comment>Next</comment>
   </data>
   <data name="NextMatch" xml:space="preserve">
     <value>下一個結果</value>
@@ -2913,6 +3045,10 @@
   <data name="NoInstalledLiveModelSupportsThisRecordingSLanguageDownloadOn_2" xml:space="preserve">
     <value>已安裝的即時轉錄模型都不支援此錄音的語言。請在「設定 › 轉錄」中下載一個。</value>
     <comment>No installed live model supports this recording's language. Download one in Settings › Transcription.</comment>
+  </data>
+  <data name="NoKeyYetAddOneHereOrLaterInSettingsAIProviders" xml:space="preserve">
+    <value>還沒有金鑰：可在此處新增，或稍後在「設定 › AI 供應商」中新增。</value>
+    <comment>No key yet: add one here or later in Settings › AI Providers.</comment>
   </data>
   <data name="NoLiveModelInstalledDownloadAWhisperKitOrParakeetModelAbove" xml:space="preserve">
     <value>未安裝即時轉錄模型。請在上方下載 WhisperKit 或 Parakeet 模型。</value>
@@ -3022,6 +3158,10 @@
     <value>在這台 Mac 上不可用</value>
     <comment>Not available on this Mac</comment>
   </data>
+  <data name="NotChanged" xml:space="preserve">
+    <value>未更改</value>
+    <comment>Not changed</comment>
+  </data>
   <data name="NotCheckedYet" xml:space="preserve">
     <value>尚未檢查</value>
     <comment>Not checked yet</comment>
@@ -3057,6 +3197,14 @@
   <data name="NotTranscribed" xml:space="preserve">
     <value>未轉錄</value>
     <comment>Not transcribed</comment>
+  </data>
+  <data name="NotUsed" xml:space="preserve">
+    <value>不使用。</value>
+    <comment>Not used.</comment>
+  </data>
+  <data name="NotUsedByYourChoices" xml:space="preserve">
+    <value>依你的選擇不會用到。</value>
+    <comment>Not used by your choices.</comment>
   </data>
   <data name="Notes" xml:space="preserve">
     <value>筆記</value>
@@ -3122,6 +3270,10 @@
     <value>預設關閉。AI App 透過 EchoDiar 的 MCP 伺服器取用它。</value>
     <comment>Off by default. AI apps reach EchoDiar through its MCP server.</comment>
   </data>
+  <data name="OffByDefaultWhenOnEachNewMeetingIsSentOnceToTheProviderYouPi" xml:space="preserve">
+    <value>預設關閉。打開後，每個新會議都會傳送一次到你選擇的供應商；雲端供應商會消耗 token。</value>
+    <comment>Off by default. When on, each new meeting is sent once to the provider you pick; a cloud provider uses tokens.</comment>
+  </data>
   <data name="OffEachCatchUpAddsWhatWasSaidSinceThePreviousOneOnEachOneRea" xml:space="preserve">
     <value>關閉：每次回顧只補充上次之後說的內容。打開：每次都重新讀取整段錄音。</value>
     <comment>Off: each catch-up adds what was said since the previous one. On: each one reads the whole recording again.</comment>
@@ -3173,6 +3325,10 @@
   <data name="OnDate" xml:space="preserve">
     <value>於日期</value>
     <comment>On date</comment>
+  </data>
+  <data name="OnThisComputer" xml:space="preserve">
+    <value>在這台電腦上</value>
+    <comment>On this computer</comment>
   </data>
   <data name="OnThisMac" xml:space="preserve">
     <value>在這台 Mac 上</value>
@@ -3434,9 +3590,17 @@
     <value>權限與知情同意</value>
     <comment>Permissions and consent</comment>
   </data>
+  <data name="Personal" xml:space="preserve">
+    <value>個人</value>
+    <comment>Personal</comment>
+  </data>
   <data name="PickAConversationInTheSidebar" xml:space="preserve">
     <value>在側邊欄中選擇一個對話。</value>
     <comment>Pick a conversation in the sidebar.</comment>
+  </data>
+  <data name="PickAFolderForNewRecordingsAndImportedFilesIfAIPutsYourMeeti" xml:space="preserve">
+    <value>為新錄音和匯入的檔案選擇一個資料夾。如果由 AI 將會議放入資料夾，則改由 AI 選擇資料夾。</value>
+    <comment>Pick a folder for new recordings and imported files. If AI puts your meetings in folders, it picks the folder instead.</comment>
   </data>
   <data name="PickAProviderInSettingsAISettingsLibraryChat" xml:space="preserve">
     <value>在「設定 › AI 設定 › 資料庫聊天」中選擇供應商</value>
@@ -3565,6 +3729,10 @@
   <data name="PutMeetingsInAFolderAfterTranscription" xml:space="preserve">
     <value>轉錄後將會議放入資料夾</value>
     <comment>Put meetings in a folder after transcription</comment>
+  </data>
+  <data name="PutYourMeetingsInFoldersASmartFolderFillsItselfWithTheMeetin" xml:space="preserve">
+    <value>把會議放進資料夾。智慧型資料夾會自動收納符合其篩選條件的會議。</value>
+    <comment>Put your meetings in folders. A smart folder fills itself with the meetings that match its filter.</comment>
   </data>
   <data name="Quality" xml:space="preserve">
     <value>品質</value>
@@ -3786,6 +3954,10 @@
     <value>錄音列表</value>
     <comment>Recordings</comment>
   </data>
+  <data name="RecordingsAndTranscriptsAreSavedOnThisComputerNothingIsSentU" xml:space="preserve">
+    <value>錄音和逐字稿會儲存在這台電腦上。除非你選擇雲端供應商，否則不會傳送任何內容。</value>
+    <comment>Recordings and transcripts are saved on this computer. Nothing is sent unless you pick a cloud provider.</comment>
+  </data>
   <data name="RecordingsAreTranscribedOnThisPCPickASpeechRecognitionModelT" xml:space="preserve">
     <value>錄音會在這台電腦上轉錄。請選擇要下載的語音辨識模型。</value>
     <comment>Recordings are transcribed on this PC. Pick a speech recognition model to download.</comment>
@@ -3942,9 +4114,21 @@
     <value>羅馬尼亞文</value>
     <comment>Romanian</comment>
   </data>
+  <data name="RunSetupAgain" xml:space="preserve">
+    <value>重新執行設定</value>
+    <comment>Run setup again</comment>
+  </data>
+  <data name="RunsOnThisComputerFreeAndNothingLeavesThisComputer" xml:space="preserve">
+    <value>在這台電腦上執行。免費，且任何內容都不會離開這台電腦。</value>
+    <comment>Runs on this computer. Free, and nothing leaves this computer.</comment>
+  </data>
   <data name="Russian" xml:space="preserve">
     <value>俄文</value>
     <comment>Russian</comment>
+  </data>
+  <data name="S_11" xml:space="preserve">
+    <value>一對一</value>
+    <comment>1:1</comment>
   </data>
   <data name="S__3" xml:space="preserve">
     <value>{0}：{1}</value>
@@ -4138,6 +4322,14 @@
     <value>設定…</value>
     <comment>Set Up…</comment>
   </data>
+  <data name="SetUpEchoDiar" xml:space="preserve">
+    <value>設定 EchoDiar</value>
+    <comment>Set up EchoDiar</comment>
+  </data>
+  <data name="SetUp_2" xml:space="preserve">
+    <value>開始設定</value>
+    <comment>Set up</comment>
+  </data>
   <data name="Settings" xml:space="preserve">
     <value>設定</value>
     <comment>Settings</comment>
@@ -4189,6 +4381,10 @@
   <data name="ShowOnboardingAgain" xml:space="preserve">
     <value>再次顯示導覽</value>
     <comment>Show onboarding again</comment>
+  </data>
+  <data name="ShowOnlyTheMeetingsWithCertainTagsFromAnAppInAFolderOrWithAS" xml:space="preserve">
+    <value>只顯示帶有特定標籤、來自某個 App、位於某個資料夾或有摘要的會議。將篩選條件儲存為智慧型資料夾即可保留它。</value>
+    <comment>Show only the meetings with certain tags, from an app, in a folder or with a summary. Save a filter as a smart folder to keep it.</comment>
   </data>
   <data name="ShowSidebar" xml:space="preserve">
     <value>顯示側邊欄</value>
@@ -4274,6 +4470,10 @@
     <value>錄音時使用這台電腦上的模型顯示逐字稿。免費：錄音期間不會上傳任何內容，但會佔用 CPU、記憶體和電力。儲存的逐字稿仍會在停止後由 {0} 產生，因此可能與你看到的不同。</value>
     <comment>Shows the transcript while recording with a model on this PC. Free: nothing is uploaded while recording, but it uses CPU, memory and battery. The saved transcript still comes from %@ after Stop, so it can differ from what you saw.</comment>
   </data>
+  <data name="ShowsTheWordsWhileYouRecord" xml:space="preserve">
+    <value>錄音時顯示文字。</value>
+    <comment>Shows the words while you record.</comment>
+  </data>
   <data name="ShowsYourCameraInARoundBubbleOnScreen" xml:space="preserve">
     <value>在螢幕上以圓形氣泡顯示你的攝影機畫面。</value>
     <comment>Shows your camera in a round bubble on screen.</comment>
@@ -4294,9 +4494,17 @@
     <value>跳過</value>
     <comment>Skip</comment>
   </data>
+  <data name="SkipSetup" xml:space="preserve">
+    <value>跳過設定</value>
+    <comment>Skip setup</comment>
+  </data>
   <data name="SkipThisMeetingNoPromptAndNoRecording" xml:space="preserve">
     <value>跳過此會議：不提示也不錄製</value>
     <comment>Skip this meeting: no prompt and no recording</comment>
+  </data>
+  <data name="SkipThisStep" xml:space="preserve">
+    <value>跳過此步驟</value>
+    <comment>Skip this step</comment>
   </data>
   <data name="Small" xml:space="preserve">
     <value>小</value>
@@ -4409,6 +4617,10 @@
   <data name="StartsRecordingInEchoDiarAsRecordDoes" xml:space="preserve">
     <value>在 EchoDiar 中開始錄音，與「錄製」相同。</value>
     <comment>Starts recording in EchoDiar, as Record does.</comment>
+  </data>
+  <data name="StartsTheTranscriptAsSoonAsARecordingStopsOffYouStartItYours" xml:space="preserve">
+    <value>錄音一停止就開始轉錄。關閉時：由你手動開始。</value>
+    <comment>Starts the transcript as soon as a recording stops. Off: you start it yourself.</comment>
   </data>
   <data name="StepLldOfLld" xml:space="preserve">
     <value>第 {0} 步，共 {1} 步</value>
@@ -4542,6 +4754,22 @@
     <value>字幕（SRT）…</value>
     <comment>Subtitles (SRT)…</comment>
   </data>
+  <data name="SuggestedTags" xml:space="preserve">
+    <value>建議的標籤</value>
+    <comment>Suggested tags</comment>
+  </data>
+  <data name="SummariesAndChat" xml:space="preserve">
+    <value>摘要和聊天</value>
+    <comment>Summaries and chat</comment>
+  </data>
+  <data name="SummariesAndChatWaitForToDownload" xml:space="preserve">
+    <value>摘要和聊天正在等待 {0} 下載完成。</value>
+    <comment>Summaries and chat wait for %@ to download.</comment>
+  </data>
+  <data name="SummariesAndChatWaitForToDownloadUntilThenTheyUse" xml:space="preserve">
+    <value>摘要和聊天正在等待 {0} 下載完成。在此之前，它們會使用 {1}。</value>
+    <comment>Summaries and chat wait for %@ to download. Until then, they use %@.</comment>
+  </data>
   <data name="Summarize" xml:space="preserve">
     <value>產生摘要</value>
     <comment>Summarize</comment>
@@ -4630,6 +4858,18 @@
     <value>標籤</value>
     <comment>Tags</comment>
   </data>
+  <data name="TagsAndFolders" xml:space="preserve">
+    <value>標籤和資料夾</value>
+    <comment>Tags and folders</comment>
+  </data>
+  <data name="TagsAndFoldersKeepYourMeetingsOrganizedYouCanAddMoreAnytime" xml:space="preserve">
+    <value>標籤和資料夾讓你的會議井然有序。你可以隨時新增更多。</value>
+    <comment>Tags and folders keep your meetings organized. You can add more anytime.</comment>
+  </data>
+  <data name="Team" xml:space="preserve">
+    <value>團隊</value>
+    <comment>Team</comment>
+  </data>
   <data name="TellSpeakersApart" xml:space="preserve">
     <value>區分說話者</value>
     <comment>Tell speakers apart</comment>
@@ -4641,6 +4881,10 @@
   <data name="TellThePeopleYouRecordYouAreResponsibleForTheirConsent" xml:space="preserve">
     <value>請告知你錄製的對象。你需要負責取得他們的同意。</value>
     <comment>Tell the people you record. You are responsible for their consent.</comment>
+  </data>
+  <data name="TellsTheVoicesApartSoTheTranscriptShowsWhoSaidWhat" xml:space="preserve">
+    <value>區分不同的聲音，讓逐字稿顯示誰說了什麼。</value>
+    <comment>Tells the voices apart so the transcript shows who said what.</comment>
   </data>
   <data name="TemplateOfTheSummary" xml:space="preserve">
     <value>摘要範本</value>
@@ -4666,9 +4910,17 @@
     <value>文字產生模型</value>
     <comment>Text generation model</comment>
   </data>
+  <data name="TextIsSentToTheCommandLineToolSServiceAndCountsAgainstYourPl" xml:space="preserve">
+    <value>文字會傳送到命令列工具的服務，並計入你的方案用量。</value>
+    <comment>Text is sent to the command-line tool's service and counts against your plan.</comment>
+  </data>
   <data name="Thai" xml:space="preserve">
     <value>泰文</value>
     <comment>Thai</comment>
+  </data>
+  <data name="TheAIPicksTheFolderWhilePutMeetingsInAFolderAfterTranscripti" xml:space="preserve">
+    <value>開啟"轉錄後將會議放入資料夾"時，由 AI 選擇資料夾。</value>
+    <comment>The AI picks the folder while "Put meetings in a folder after transcription" is on.</comment>
   </data>
   <data name="TheAITabSModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>AI 分頁的模型。在上方選擇一個供應商即可選擇其他模型。</value>
@@ -4810,6 +5062,10 @@
     <value>ggml 轉換版本的模型卡片標註為 Apache-2.0；VinAI 的原始權重採用 BSD-3-Clause 授權。</value>
     <comment>The ggml conversion's model card says Apache-2.0; the original weights by VinAI are BSD-3-Clause.</comment>
   </data>
+  <data name="TheIndexStaysOnThisComputerAnswersComeFromTheModelOfSummarie" xml:space="preserve">
+    <value>索引會保留在這台電腦上。回答來自「摘要和聊天」的模型。</value>
+    <comment>The index stays on this computer. Answers come from the model of Summaries and chat.</comment>
+  </data>
   <data name="TheIndicatorAsksBeforeStoppingWithA15SCountdownLikeTheOtherA" xml:space="preserve">
     <value>指示器會在停止前詢問，並倒數 15 秒，與其他自動停止一樣。</value>
     <comment>The indicator asks before stopping, with a 15 s countdown, like the other auto-stops.</comment>
@@ -4817,6 +5073,18 @@
   <data name="TheIndicatorAsksBeforeStoppingWithA15SCountdownReachingTheLe" xml:space="preserve">
     <value>指示器會在停止前詢問，並倒數 15 秒。達到時間上限時會立即停止。</value>
     <comment>The indicator asks before stopping, with a 15 s countdown. Reaching the length limit stops at once.</comment>
+  </data>
+  <data name="TheKeyIsStoredInYourSystemSSecureCredentialStoreNeverInTheSe" xml:space="preserve">
+    <value>金鑰會儲存在系統的安全憑證儲存區中，絕不會寫入設定檔。</value>
+    <comment>The key is stored in your system's secure credential store, never in the settings file.</comment>
+  </data>
+  <data name="TheLanguageOfSummariesAndChatAnswers" xml:space="preserve">
+    <value>摘要和聊天回答所用的語言。</value>
+    <comment>The language of summaries and chat answers.</comment>
+  </data>
+  <data name="TheLanguagePeopleSpeakInYourMeetingsAutoDetectsItButPickingO" xml:space="preserve">
+    <value>會議中所說的語言。「自動」會自動偵測，但手動選擇更準確。</value>
+    <comment>The language people speak in your meetings. Auto detects it, but picking one is more accurate.</comment>
   </data>
   <data name="TheLastArea" xml:space="preserve">
     <value>上次的區域</value>
@@ -4845,6 +5113,14 @@
   <data name="TheMeetingHasEndedStopRecording" xml:space="preserve">
     <value>會議已結束 — 要停止錄音嗎？</value>
     <comment>The meeting has ended — stop recording?</comment>
+  </data>
+  <data name="TheMicrophoneThatRecordsYourVoice" xml:space="preserve">
+    <value>用於錄製你聲音的麥克風。</value>
+    <comment>The microphone that records your voice.</comment>
+  </data>
+  <data name="TheNewSetupHelpsYouChooseAndDownloadAIModelsAndSetYourPrefer" xml:space="preserve">
+    <value>新的設定流程可協助你選擇並下載 AI 模型，並設定你的偏好。你可以隨時在這裡重新執行。</value>
+    <comment>The new setup helps you choose and download AI models and set your preferences. Run it again here at any time.</comment>
   </data>
   <data name="TheNextRecordingAlsoRecords" xml:space="preserve">
     <value>下次錄音也會錄製 {0}</value>
@@ -5038,6 +5314,10 @@
     <value>沒有足夠的可用磁碟空間來錄音。</value>
     <comment>There is not enough free disk space to record.</comment>
   </data>
+  <data name="TheseModelsRunOnThisComputerNothingIsSentAndEachOneIsDownloa" xml:space="preserve">
+    <value>這些模型在這台電腦上執行：不會傳送任何內容，每個模型只需下載一次。</value>
+    <comment>These models run on this computer: nothing is sent, and each one is downloaded once.</comment>
+  </data>
   <data name="TheseNotesCanTBeReadSoTheyCanTBeEdited" xml:space="preserve">
     <value>無法讀取這些筆記，因此無法編輯。</value>
     <comment>These notes can’t be read, so they can’t be edited.</comment>
@@ -5061,6 +5341,10 @@
   <data name="ThirdPartyNotices" xml:space="preserve">
     <value>第三方聲明</value>
     <comment>Third-party notices</comment>
+  </data>
+  <data name="ThisAlsoTurnsOffTheLiveTranscript" xml:space="preserve">
+    <value>這也會關閉即時轉錄。</value>
+    <comment>This also turns off the live transcript.</comment>
   </data>
   <data name="ThisAndFutureEvents" xml:space="preserve">
     <value>所有未來行程</value>
@@ -5254,9 +5538,17 @@
     <value>逐字稿</value>
     <comment>Transcript</comment>
   </data>
+  <data name="TranscriptTextIsSentToTheProviderAndUsesTokensWhichTheProvid" xml:space="preserve">
+    <value>逐字稿文字會傳送到供應商並消耗 token，由供應商計費。</value>
+    <comment>Transcript text is sent to the provider and uses tokens, which the provider bills.</comment>
+  </data>
   <data name="Transcription" xml:space="preserve">
     <value>轉錄</value>
     <comment>Transcription</comment>
+  </data>
+  <data name="TranscriptionAndLanguage" xml:space="preserve">
+    <value>轉錄和語言</value>
+    <comment>Transcription and language</comment>
   </data>
   <data name="TranscriptionFailed" xml:space="preserve">
     <value>轉錄失敗</value>
@@ -5370,9 +5662,21 @@
     <value>已由你的組織打開。</value>
     <comment>Turned on by your organization.</comment>
   </data>
+  <data name="TurnsSpeechIntoTextForTranscriptsAndTheLiveTranscriptNeededW" xml:space="preserve">
+    <value>將語音轉為文字，用於逐字稿和即時轉錄。不使用雲端供應商時需要。</value>
+    <comment>Turns speech into text, for transcripts and the live transcript. Needed when you don't use a cloud provider.</comment>
+  </data>
+  <data name="TurnsTheRecordingIntoText" xml:space="preserve">
+    <value>將錄音轉為文字。</value>
+    <comment>Turns the recording into text.</comment>
+  </data>
   <data name="TypeAModelIdAndPressReturnOrLoadTheModelsToPickFrom" xml:space="preserve">
     <value>輸入模型 ID 並按下 Return 鍵，或載入模型以從中選擇。</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
+  </data>
+  <data name="TypeWhatYouAreLookingForThenClickAResultToJumpToThatSetting" xml:space="preserve">
+    <value>輸入要尋找的內容，然後點按一個結果即可跳到該設定。</value>
+    <comment>Type what you are looking for, then click a result to jump to that setting.</comment>
   </data>
   <data name="URLCommands" xml:space="preserve">
     <value>URL 命令</value>
@@ -5542,6 +5846,10 @@
     <value>用於「聊天」分頁和「資料庫聊天」中的提問。「聊天」分頁中的模型選單也可以更改它。</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
   </data>
+  <data name="UsedOnlyByTheLiveTranscript" xml:space="preserve">
+    <value>僅用於即時轉錄。</value>
+    <comment>Used only by the live transcript.</comment>
+  </data>
   <data name="UsedToNameTagAndFileMeetingsWithNoneMeetingsAreNotOrganizedW" xml:space="preserve">
     <value>用於為會議命名、加上標籤並歸入資料夾。選擇「無」時，不會用 AI 整理會議。</value>
     <comment>Used to name, tag and file meetings. With None, meetings are not organized with AI.</comment>
@@ -5654,6 +5962,10 @@
     <value>每週回顧</value>
     <comment>Weekly review</comment>
   </data>
+  <data name="Welcome" xml:space="preserve">
+    <value>歡迎</value>
+    <comment>Welcome</comment>
+  </data>
   <data name="WelcomeToEchoDiar" xml:space="preserve">
     <value>歡迎使用 EchoDiar</value>
     <comment>Welcome to EchoDiar</comment>
@@ -5669,6 +5981,10 @@
   <data name="WhatDidWeDecideAboutTheLaunchDate" xml:space="preserve">
     <value>我們對發佈日期做了什麼決定？</value>
     <comment>What did we decide about the launch date?</comment>
+  </data>
+  <data name="WhatEchoDiarDoesWhenACalendarMeetingStarts" xml:space="preserve">
+    <value>行事曆中的會議開始時 EchoDiar 要做什麼。</value>
+    <comment>What EchoDiar does when a calendar meeting starts.</comment>
   </data>
   <data name="WhenAMeetingStarts" xml:space="preserve">
     <value>會議開始時</value>
@@ -5774,6 +6090,14 @@
     <value>安裝 EchoDiar 時，Windows 會顯示警告，因為它尚未使用公開憑證授權單位的憑證簽署。EchoDiar 是開放原始碼軟體，由 GitHub Actions 建置；每個版本都會列出其 SHA-256 總和檢查碼。EchoDiar 自己的憑證已在這台電腦上受信任，以便安裝更新。</value>
     <comment>Windows shows a warning when you install EchoDiar because it is not yet signed with a certificate from a public authority. EchoDiar is open source and built by GitHub Actions; every release lists its SHA-256 checksums. EchoDiar's own certificate is trusted on this PC so that updates install.</comment>
   </data>
+  <data name="WithoutAModelTheseSwitchesAreNotSaved" xml:space="preserve">
+    <value>沒有模型時，這些開關不會被儲存。</value>
+    <comment>Without a model, these switches are not saved.</comment>
+  </data>
+  <data name="Work" xml:space="preserve">
+    <value>工作</value>
+    <comment>Work</comment>
+  </data>
   <data name="WouldDeleteNowLldConversations" xml:space="preserve">
     <value>現在將刪除：{0} 個對話</value>
     <comment>Would delete now: %lld conversations</comment>
@@ -5785,6 +6109,14 @@
   <data name="WriteAShortRecapOfThisMeetingForSomeoneWhoMissedItWhatWasDis" xml:space="preserve">
     <value>為錯過這次會議的人寫一份簡短的會議概要：討論了什麼、做出了哪些決定，以及他們需要做什麼。</value>
     <comment>Write a short recap of this meeting for someone who missed it: what was discussed, what was decided, and what they need to do.</comment>
+  </data>
+  <data name="WritesSummariesAndAnswersQuestionsAboutAMeeting" xml:space="preserve">
+    <value>產生摘要並回答關於某個會議的問題。</value>
+    <comment>Writes summaries and answers questions about a meeting.</comment>
+  </data>
+  <data name="WritesSummariesAndAnswersYourQuestionsAboutMeetings" xml:space="preserve">
+    <value>撰寫摘要，並回答你關於會議的問題。</value>
+    <comment>Writes summaries and answers your questions about meetings.</comment>
   </data>
   <data name="WritingTheCatchUp" xml:space="preserve">
     <value>正在撰寫回顧…</value>
@@ -5802,9 +6134,17 @@
     <value>昨天</value>
     <comment>Yesterday</comment>
   </data>
+  <data name="YouReAllSet" xml:space="preserve">
+    <value>一切就緒。</value>
+    <comment>You're all set.</comment>
+  </data>
   <data name="YouReUpToDate" xml:space="preserve">
     <value>已是最新版本！</value>
     <comment>You're up to date!</comment>
+  </data>
+  <data name="YourAnswersStartFromYourCurrentSettingsNothingChangesUnlessY" xml:space="preserve">
+    <value>你的回答以目前設定為起點。除非你更改並點按「繼續」，否則不會有任何變化。</value>
+    <comment>Your answers start from your current settings. Nothing changes unless you change it and press Continue.</comment>
   </data>
   <data name="YourConversationsAreNotIndexedYet" xml:space="preserve">
     <value>你的對話尚未建立索引。</value>

@@ -270,12 +270,37 @@ public sealed partial class AppViewModel
     public Task<bool> MoveFolderAsync(Guid id, Guid? parentId) =>
         ChangeOrganizeAsync($"move folder {id}", o => o.Folders.Move(id, parentId));
 
-    /// <summary>Its meetings become unfiled; its subfolders move up one level.</summary>
-    public Task DeleteFolderAsync(Guid id) => ChangeOrganizeAsync($"delete folder {id}", o => o.Folders.Delete(id));
+    /// <summary>
+    /// Its meetings become unfiled; its subfolders move up one level. The default folder setting is cleared when it was
+    /// this folder (only this one: its subfolders stay).
+    /// </summary>
+    public async Task DeleteFolderAsync(Guid id)
+    {
+        if (!await ChangeOrganizeAsync($"delete folder {id}", o =>
+        {
+            o.Folders.Delete(id);
+            return true;
+        })) return;
+        ApplySettings(Settings.ClearingDefaultFolder(new HashSet<Guid> { id }));
+    }
 
     /// <summary>Files the meetings in the folder (out of any other one); null unfiles them.</summary>
     public Task MoveConversationsAsync(IReadOnlyList<Guid> ids, Guid? folderId) =>
         ChangeOrganizeAsync("move conversations to a folder", o => o.Folders.MoveConversations(ids, folderId));
+
+    /// <summary>
+    /// A new meeting (a recording or an imported file) goes into the default folder (macOS <c>fileNewMeeting</c>), per
+    /// <see cref="LibraryFolders.FolderForNewMeeting"/>, decided on the store's current folders with the settings of now.
+    /// </summary>
+    private void FileNewMeeting(Guid id)
+    {
+        var settings = Settings;
+        _ = ChangeOrganizeAsync($"file new meeting {id}", organize =>
+        {
+            if (organize.Folders.FolderForNewMeeting(settings) is not { } folderId) return;
+            organize.Folders.MoveConversations([id], folderId);
+        });
+    }
 
     // Smart folders
 

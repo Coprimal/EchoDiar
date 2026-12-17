@@ -283,14 +283,14 @@ struct ConversationDrop: ViewModifier {
     }
 }
 
-/// "Folders" and "No Folder" over their parts of the Folders tab, a step above the date headers.
+/// "Folders" and "No Folder" over their parts of the Folders tab: larger and brighter than the date headers.
 struct FolderGroupHeader: View {
     let title: LocalizedStringKey
 
     var body: some View {
         Text(title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .font(.headline)
+            .foregroundStyle(.primary)
             .accessibilityAddTraits(.isHeader)
             .padding(.leading, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
