@@ -1,18 +1,18 @@
 {
-  "version": "1.10.0",
-  "build": 27,
-  "pub_date": "2026-12-16T03:31:53Z",
-  "notes_url": "https://github.com/Coprimal/EchoDiar/releases/tag/v1.10.0",
+  "version": "1.11.0",
+  "build": 28,
+  "pub_date": "2026-12-17T20:24:20Z",
+  "notes_url": "https://github.com/Coprimal/EchoDiar/releases/tag/v1.11.0",
   "assets": {
     "x86_64": {
-      "url": "https://github.com/Coprimal/EchoDiar/releases/download/v1.10.0/EchoDiar-1.10.0-x86_64.AppImage",
-      "sha256": "a3449717b85fc42030d932c2aa61d7023594af55ff63c2d7f9c7a7e43b8db189",
-      "size": 200255992
+      "url": "https://github.com/Coprimal/EchoDiar/releases/download/v1.11.0/EchoDiar-1.11.0-x86_64.AppImage",
+      "sha256": "ab8a4c99ba7448e0747ca84ad64beb1f78e5c7e97d3e8e59e4a63a6dfded82f3",
+      "size": 200456696
     },
     "aarch64": {
-      "url": "https://github.com/Coprimal/EchoDiar/releases/download/v1.10.0/EchoDiar-1.10.0-aarch64.AppImage",
-      "sha256": "c62a73bb6c6f7d66f72106e14c87236e469d6734eae2e9e503111f7a6feaa61c",
-      "size": 189540872
+      "url": "https://github.com/Coprimal/EchoDiar/releases/download/v1.11.0/EchoDiar-1.11.0-aarch64.AppImage",
+      "sha256": "fb7dbe1dab26198ff71ecded6b5af2a9406034936f0235043a01d5ba44147f73",
+      "size": 189737480
     }
   }
 }
