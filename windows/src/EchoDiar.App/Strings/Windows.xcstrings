@@ -2443,6 +2443,42 @@
         }
       }
     },
+    "Get a key" : {
+      "comment" : "Windows only: Views/Setup/SetupAISteps.cs (the setup wizard's key row).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtener una clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtenir une clé"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lấy khoá"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "获取密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得金鑰"
+          }
+        }
+      }
+    },
     "Greek" : {
       "comment" : "Windows only: Views/LanguagePicker.xaml.cs (an AI answer language).",
       "extractionState" : "manual",
