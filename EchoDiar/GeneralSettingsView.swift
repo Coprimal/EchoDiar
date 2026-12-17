@@ -4,7 +4,7 @@ import ServiceManagement
 import SwiftUI
 
 /// The General tab: login item, app language, Offline mode, floating indicator, delete confirmation, page size, Notes
-/// position, the consent message and the onboarding again.
+/// position, the consent message and the setup again.
 struct GeneralSettingsView: View {
     let model: AppModel
     @State private var loginItemNote: String?
@@ -89,7 +89,7 @@ struct GeneralSettingsView: View {
             }
             Section {
                 LabeledContent("Permissions and consent") {
-                    Button("Show onboarding again", action: model.showOnboarding)
+                    Button("Run setup again", action: model.showOnboarding)
                 }
             }
         }

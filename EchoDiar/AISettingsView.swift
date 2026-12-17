@@ -684,13 +684,13 @@ struct AIModelPicker: View {
     let caption: LocalizedStringKey
 
     /// A provider and one of its models ("" = a CLI's own default).
-    private struct Choice: Hashable {
+    struct Choice: Hashable {
         let providerID: String
         let model: String
     }
 
     /// A menu section: the in-app models (id "") or one provider's.
-    private struct ChoiceSection {
+    struct ChoiceSection {
         let id: String
         let title: String
         let items: [(choice: Choice, title: String)]
@@ -719,7 +719,7 @@ struct AIModelPicker: View {
     }
 
     /// The `.organize` menu's "None": no provider has an empty id.
-    private static let none = Choice(providerID: "", model: "")
+    static let none = Choice(providerID: "", model: "")
 
     /// What `purpose` runs with now; nil when no provider can run (for `.organize`, when none is picked or it cannot run).
     private var current: Choice? {
@@ -744,7 +744,7 @@ struct AIModelPicker: View {
 
     /// The usable providers in the menu's order, each with its models; `current` is added to its provider when it is
     /// not listed (a host without a model yet), so the picker always shows what runs.
-    private func groups(_ current: Choice) -> [ChoiceSection] {
+    func groups(_ current: Choice) -> [ChoiceSection] {
         let usable = model.aiProviders.filter { $0.unavailableReason == nil }
         let inApp = usable.filter { $0.kind == .inApp }
         let hosts = usable.filter { $0.kind != .inApp && !$0.leavesMac } + usable.filter(\.leavesMac)

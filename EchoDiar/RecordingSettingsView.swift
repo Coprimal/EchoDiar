@@ -534,7 +534,7 @@ struct NumberRow: View {
 }
 
 /// A Core Audio device with input channels.
-private struct InputDevice: Identifiable, Sendable {
+struct InputDevice: Identifiable, Sendable {
     /// The device UID, as stored in `AppSettings.micDeviceUID`.
     let id: String
     let name: String

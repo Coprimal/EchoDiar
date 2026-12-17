@@ -297,16 +297,20 @@ private struct AboutSettingsView: View {
             Text("EchoDiar").font(.title2.weight(.semibold))
             Text("Version \(AboutInfo.version)")
                 .foregroundStyle(.secondary)
+                .settingsAnchor("Version", model: model)
             // The menus' item: Check for Updates, Update to…, Install Update and Relaunch; off while recording, as
             // an install relaunches the app.
             Button(updater.menuTitle) { updater.checkForUpdates() }
                 .disabled(!updater.canCheck || model.isRecording || model.isStarting)
+                .settingsAnchor("Check for Updates…", model: model)
             Text(updateStatus)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text("Licensed under AGPL-3.0")
                 .foregroundStyle(.secondary)
+                .settingsAnchor("Licensed under AGPL-3.0", model: model)
             Link("github.com/Coprimal/EchoDiar", destination: AboutInfo.repository)
+                .settingsAnchor("github.com/Coprimal/EchoDiar", model: model)
             if let copyright = AboutInfo.copyright {
                 Text(copyright)
                     .font(.caption)
@@ -314,6 +318,7 @@ private struct AboutSettingsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scrollsToSettingsHighlight(model: model)
     }
 
     private var updateStatus: String {

@@ -12,6 +12,9 @@ struct SettingsSearchItem: Identifiable {
     var localAIGroup: LocalAIGroup?
     /// False for a row its section hides for now: never matched.
     var isShown = true
+    /// The key of the row to scroll to and highlight (`AppModel.settingsHighlight`), for a row that is not always built
+    /// (in a collapsed group); nil = the title's key.
+    var anchor: String?
 
     var id: String { "\(tab)/\(subTab ?? "-")/\(title.key)" }
 
@@ -61,7 +64,7 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Entries per page", keywords: ["page", "pagination", "sidebar", "list", "library"], tab: .general),
         .init(title: "Notes position", keywords: ["notes", "panel", "tab", "layout"], tab: .general),
         .init(title: "Copy consent message", keywords: ["consent", "privacy", "tell people"], tab: .general),
-        .init(title: "Show onboarding again", keywords: ["permissions", "welcome", "setup"], tab: .general),
+        .init(title: "Run setup again", keywords: ["permissions", "welcome", "setup", "wizard"], tab: .general),
 
         // Recording
         .init(title: "Microphone", keywords: ["input device", "mic", "audio input"], tab: .recording, subTab: "microphone"),
@@ -408,7 +411,7 @@ struct SettingsSearchResults: View {
     }
 
     private func open(_ item: SettingsSearchItem) {
-        model.openSettings(tab: item.tab, subTab: item.subTab)
+        model.openSettings(tab: item.tab, subTab: item.subTab, highlight: item.anchor ?? item.title.key)
         if let group = item.localAIGroup { model.settingsLocalAIGroup = group }
         query = ""
     }

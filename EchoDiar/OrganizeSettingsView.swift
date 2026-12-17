@@ -387,13 +387,13 @@ struct OrganizeSettingsView: View {
         }
     }
 
-    private static var duplicateTag: String { String(localized: "A tag with this name already exists.") }
+    static var duplicateTag: String { String(localized: "A tag with this name already exists.") }
 
     /// Not empty once stored ("#" or "," alone is).
-    private static func validTagName(_ name: String) -> Bool { LibraryTags.normalizedName(name) != nil }
+    static func validTagName(_ name: String) -> Bool { LibraryTags.normalizedName(name) != nil }
 
     /// Not empty once stored ("/" alone is); for smart folders too.
-    private static func validFolderName(_ name: String) -> Bool { LibraryFolders.normalizedName(name) != nil }
+    static func validFolderName(_ name: String) -> Bool { LibraryFolders.normalizedName(name) != nil }
 
     private var deletionTitle: String {
         switch deleting {
@@ -429,7 +429,7 @@ private struct MoreMenu: ViewModifier {
 
 /// A name and/or a description on solid inputs, as the template editor; Save is off while the name is not valid. `save`
 /// gets the trimmed texts and returns the error to show (the sheet stays open), nil when done.
-private struct OrganizeTextEditor: View {
+struct OrganizeTextEditor: View {
     let title: LocalizedStringKey
     /// Nil: no name field.
     let name: String?

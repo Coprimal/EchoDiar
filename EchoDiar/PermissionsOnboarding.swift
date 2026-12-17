@@ -4,13 +4,14 @@ import EchoAudio
 import EchoCore
 import SwiftUI
 
-/// The first-run window: consent notice, microphone access, system audio test. Created on each `show` and
-/// released on close, so "Show onboarding again" starts from the first step.
+/// The "Set up EchoDiar" window (`SetupWizardView`). Created on each `show` and released on close, so "Run setup again"
+/// starts from the first step.
 @MainActor
 final class OnboardingWindow: NSObject, NSWindowDelegate {
     static let shared = OnboardingWindow()
 
     private var window: NSWindow?
+    private var wizard: SetupWizardModel?
     private var test: SystemAudioTest?
     private var micMeter: MicMeter?
 
@@ -18,19 +19,17 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         if window == nil {
             let test = SystemAudioTest()
             let micMeter = MicMeter(deviceUID: model.settings.micDeviceUID)
-            let view = OnboardingView(test: test, micMeter: micMeter) { [weak self] in
-                model.updateSettings { $0.onboardingCompleted = true }
-                self?.window?.close()
-            }
+            let wizard = SetupWizardModel(app: model) { [weak self] in self?.window?.close() }
+            let view = SetupWizardView(wizard: wizard, test: test, micMeter: micMeter)
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-            window.title = String(localized: "Welcome to EchoDiar")
-            window.titleVisibility = .hidden
+            window.title = String(localized: "Set up EchoDiar")
             window.titlebarAppearsTransparent = true
             window.styleMask = [.titled, .closable, .fullSizeContentView]
             window.isReleasedWhenClosed = false
             window.center()
             window.delegate = self
             self.window = window
+            self.wizard = wizard
             self.test = test
             self.micMeter = micMeter
         }
@@ -42,12 +41,19 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         }
     }
 
+    /// The close button and ⌘W only (not `close()`, nor quitting): counts as "Skip setup".
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        wizard?.complete()
+        return true
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
         test?.cancel()
         micMeter?.stop()
         Task { @MainActor [weak self] in
             self?.window = nil
+            self?.wizard = nil
             self?.test = nil
             self?.micMeter = nil
             let otherWindowOpen = NSApp.windows.contains {
@@ -249,75 +255,13 @@ final class MicMeter {
 
 // MARK: - Views
 
-private struct OnboardingView: View {
-    let test: SystemAudioTest
-    let micMeter: MicMeter
-    let onDone: () -> Void
-
-    @State private var step = 0
-    private static let titles: [LocalizedStringResource] = ["Before you record", "Microphone", "System audio"]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(spacing: 4) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .frame(width: 64, height: 64)
-                Text(verbatim: "EchoDiar")
-                    .font(.title3.weight(.semibold))
-            }
-            .frame(maxWidth: .infinity)
-            // Up into the transparent title bar, closer to the window's top edge; centered, clear of the traffic lights.
-            .padding(.top, -20)
-            HStack {
-                Text(Self.titles[step])
-                    .font(.title2.weight(.semibold))
-                Spacer()
-                Text("Step \(step + 1) of \(Self.titles.count)")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Group {
-                switch step {
-                case 0: ConsentStep()
-                case 1: MicrophoneStep(meter: micMeter)
-                default: SystemAudioStep(test: test)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(20)
-            .modifier(GlassCard(cornerRadius: 20))
-            HStack {
-                if step > 0 {
-                    Button("Back") { step -= 1 }
-                }
-                Spacer()
-                if step < Self.titles.count - 1 {
-                    Button("Continue") { step += 1 }
-                        .keyboardShortcut(.defaultAction)
-                } else {
-                    Button("Done", action: onDone)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(test.phase == .running)
-                }
-            }
-        }
-        .padding(.horizontal, 24)
-        // Under the title bar's safe area: about as far below the traffic lights as Continue is above the bottom edge.
-        .padding(.top, 12)
-        .padding(.bottom, 20)
-        .frame(width: 520, height: 460)
-        .background(WindowGlass().ignoresSafeArea())
-    }
-}
-
 /// The message to send the people on a call; shown and copied by the consent step and the General settings.
 enum ConsentMessage {
     static let text = String(
         localized: "Heads up: I'm recording this call to take notes. The recording stays on my Mac.")
 }
 
-private struct ConsentStep: View {
+struct ConsentStep: View {
     @State private var copied = false
 
     var body: some View {
@@ -338,7 +282,7 @@ private struct ConsentStep: View {
     }
 }
 
-private struct MicrophoneStep: View {
+struct MicrophoneStep: View {
     let meter: MicMeter
 
     @State private var status = AVCaptureDevice.authorizationStatus(for: .audio)
@@ -413,7 +357,7 @@ private struct MicrophoneStep: View {
     }
 }
 
-private struct SystemAudioStep: View {
+struct SystemAudioStep: View {
     let test: SystemAudioTest
 
     var body: some View {

@@ -125,6 +125,9 @@ final class AppModel {
     /// A provider whose row Settings › AI Providers opens and scrolls to (RAG's Set Up, `showAPIKey(for:)`); its row
     /// clears it once expanded.
     var settingsExpandedProvider: String?
+    /// The Settings row to scroll to and highlight, by its anchor key. Set by `openSettings(tab:subTab:highlight:)`,
+    /// which clears it after `settingsHighlightDuration`; the row only draws it.
+    private(set) var settingsHighlight: SettingsHighlight?
     /// Running model downloads, by catalog id.
     private(set) var downloads: [String: ModelDownload] = [:]
     /// Last download error, by catalog id; cleared when a download of that id starts.
@@ -357,6 +360,14 @@ final class AppModel {
         static func isLoopback(baseURL: String) -> Bool {
             ProviderInput.isLoopback(baseURL: baseURL)
         }
+    }
+
+    /// One request to highlight a Settings row; asking for the same row again is a new one, so it pulses again.
+    struct SettingsHighlight: Equatable {
+        let key: String
+        private let id = UUID()
+
+        init(key: String) { self.key = key }
     }
 
     struct ModelDownload {
@@ -619,7 +630,12 @@ final class AppModel {
         DebugLibrarySeed.run()
         #endif
         guard ProcessInfo.processInfo.arguments.allSatisfy({ !Self.harnessArguments.contains($0) }) else { return }
-        if !settings.onboardingCompleted { OnboardingWindow.shared.show(model: self) }
+        #if DEBUG
+        let setupRequested = ProcessInfo.processInfo.arguments.contains("--show-setup")
+        #else
+        let setupRequested = false
+        #endif
+        if setupRequested || !settings.onboardingCompleted { OnboardingWindow.shared.show(model: self) }
         hotKey = GlobalHotKey(id: 1) { [weak self] in self?.toggleRecording() }
         pauseHotKey = GlobalHotKey(id: 2) { [weak self] in self?.togglePause() }
         markHotKey = GlobalHotKey(id: 3) { [weak self] in self?.markMoment() }
@@ -2070,6 +2086,23 @@ final class AppModel {
         return saved
     }
 
+    /// Reads the keys `hasSavedKey` does not know yet off the main thread.
+    func loadSavedKeys() async {
+        var version: Int
+        repeat {
+            version = keychainVersion
+            let ids = providerConfigs.map(\.id).filter { savedKeys[$0] == nil }
+            guard !ids.isEmpty else { return }
+            let saved = await Task.detached(priority: .userInitiated) {
+                ids.map { (id: $0, saved: (try? KeychainStore.hasAPIKey(forProvider: $0)) == true) }
+            }.value
+            // Read again when a key was saved or removed meanwhile.
+            if version == keychainVersion {
+                for key in saved where savedKeys[key.id] == nil { savedKeys[key.id] = key.saved }
+            }
+        } while version != keychainVersion
+    }
+
     /// "Deepgram (nova-3)"; the provider name alone when it picks the model.
     func cloudEngineName(_ config: ProviderConfig) -> String {
         let model = CloudTranscription.model(for: config)
@@ -2160,16 +2193,21 @@ final class AppModel {
     /// Reads the installed models, their total size and Apple Speech's reserved locales off the main thread.
     func refreshInstalledModels() {
         Task {
-            let (ids, bytes) = await Task.detached(priority: .utility) { [modelStore] in
-                let usable = ModelCatalog.all.filter { TranscriptionPipeline.isUsable($0, in: modelStore) }
-                return (Set(usable.map(\.id)), modelStore.totalSize())
-            }.value
-            installedModelIDs = ids
-            installedModelsBytes = bytes
+            await loadInstalledModels()
             if #available(macOS 26, *), PlatformFeatures.speechAnalyzer {
                 appleSpeechReservedLocales = await AppleSpeechEngine.reservedLocaleIdentifiers()
             }
         }
+    }
+
+    /// The installed models and their total size only; returns once they are set.
+    func loadInstalledModels() async {
+        let (ids, bytes) = await Task.detached(priority: .utility) { [modelStore] in
+            let usable = ModelCatalog.all.filter { TranscriptionPipeline.isUsable($0, in: modelStore) }
+            return (Set(usable.map(\.id)), modelStore.totalSize())
+        }.value
+        installedModelIDs = ids
+        installedModelsBytes = bytes
     }
 
     /// The ASR model new recordings are transcribed with: the one set in the Models tab (a catalog or cloud engine id),
@@ -2406,11 +2444,21 @@ final class AppModel {
         (NSApp.delegate as? AppDelegate)?.showMainWindow()
     }
 
-    /// `openSettings(tab:)` on the inner tab `subTab` of that section (a search result).
-    func openSettings(tab: SettingsTab?, subTab: String?) {
+    /// `openSettings(tab:)` on the inner tab `subTab` of that section, its row of anchor key `highlight` scrolled to and
+    /// highlighted (a search result, the setup's "More in Settings").
+    func openSettings(tab: SettingsTab?, subTab: String?, highlight: String? = nil) {
         openSettings(tab: tab)
         if let subTab { settingsSubTabs[settingsTab] = subTab }
+        guard let highlight else { return }
+        let request = SettingsHighlight(key: highlight)
+        settingsHighlight = request
+        Task {
+            try? await Task.sleep(for: Self.settingsHighlightDuration)
+            if settingsHighlight == request { settingsHighlight = nil }
+        }
     }
+
+    static let settingsHighlightDuration = Duration.seconds(2.5)
 
     /// Settings › AI Providers › Local AI on `group` (a "Download" link, RAG's Set Up for a local host).
     func openLocalAI(_ group: LocalAIGroup) {
@@ -2509,9 +2557,8 @@ final class AppModel {
         if ragChanged { syncLibraryIndex(restart: true) }
     }
 
-    /// "Show onboarding again" in General: the first-run window from its first step.
+    /// "Run setup again" in General: the setup window from its first step.
     func showOnboarding() {
-        updateSettings { $0.onboardingCompleted = false }
         OnboardingWindow.shared.show(model: self)
     }
 
