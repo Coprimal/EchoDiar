@@ -7,10 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-17
+
 ### Added
 
+- Folders: nested folders (up to 3 levels), each with an optional description, and smart folders that save a filter. A new Folders tab in the sidebar shows the folder tree with the meetings that are not in a folder below it, by date. Move meetings by drag and drop or from their context menu.
+- Tags: library-wide tags with a name, a description and a color, up to 5 per meeting, shown as colored badges on the cards and managed in Settings > Organize.
+- A filter next to the search button, by tags, source app, folder and whether a meeting has a summary. It combines with the search and can be saved as a smart folder.
+- Organize with AI: after a transcription, EchoDiar can name the meeting, tag it and put it in a folder, with a provider and model you pick in Settings > Organize. Each part has its own switch, all off by default, and "Organize with AI" in a meeting's menu does it on demand.
+- A default folder for new meetings, in Settings > Organize > Folders: new recordings and imported audio go into it, unless the AI files meetings for you.
+- AI apps connected through MCP can list tags and folders, and filter meetings by tag or folder.
+- A guided setup for new users, in its own window: what each AI feature does, on this computer, in the cloud or off, whether data leaves the computer and what it costs, then providers and keys, the built-in models to download and pick, language, recording, calendar, summaries and chat, and first tags and folders. Every step can be skipped, and Settings > General > "Run setup again" opens it later.
+- A short "What's new" tour after an update: the window dims around each new feature (folders and smart folders, the library filter, organizing with AI, the default folder, Settings search, the guided setup) with a note, and Back, Next and Skip. It shows once, and not after a fresh install.
 - The .deb adds the EchoDiar apt repository, so EchoDiar updates with Software Updater or `apt upgrade` (Linux).
-- A short "What's new" tour after an update: the window dims around each new feature (folders and smart folders, the library filter, organizing with AI, the default folder, Settings search, the guided setup) with a note, and Back, Next and Skip. It shows once, and not after a fresh install (macOS, Windows and Linux).
+
+### Changed
+
+- A Settings search result now scrolls to its row and highlights it (macOS); the highlight is stronger and works on every row (Windows and Linux).
+- The "Folders" and "No Folder" headers in the sidebar stand out from the date headers.
+- EchoDiar for Windows is now available only from the Microsoft Store; the self-signed installer and its update feed are retired (Windows).
 
 ## [1.10.0] - 2026-12-15
 
