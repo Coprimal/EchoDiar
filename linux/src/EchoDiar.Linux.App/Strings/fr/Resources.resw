@@ -1610,6 +1610,10 @@
     <value>EchoDiar {0} est disponible. Téléchargez le nouveau paquet .deb et installez-le.</value>
     <comment>EchoDiar %@ is available. Download the new .deb package and install it.</comment>
   </data>
+  <data name="EchoDiarIsAvailableInstallItWithSoftwareUpdaterOrRunSudoAptU" xml:space="preserve">
+    <value>EchoDiar {0} est disponible. Installez-le avec Mises à jour des logiciels, ou exécutez : sudo apt update &amp;&amp; sudo apt upgrade</value>
+    <comment>EchoDiar %@ is available. Install it with Software Updater, or run: sudo apt update &amp;&amp; sudo apt upgrade</comment>
+  </data>
   <data name="EchoDiarIsCurrentlyTheNewestVersionAvailable" xml:space="preserve">
     <value>EchoDiar {0} est actuellement la version la plus récente.</value>
     <comment>EchoDiar %@ is currently the newest version available.</comment>

@@ -2,27 +2,37 @@
 #
 # release.test.sh - Tests linux/scripts/release.sh --attach with stub tools, in a temp dir.
 #
-# Real: release.sh (a copy in a temp repository, pushing to a temp bare one), git, python3, and package files with just
-# the bytes the check reads. Stubs: gh (the release is a folder), sign-feed.sh (no key, no build), df, and git for
-# one answer, the URL of origin. Nothing real runs: no GitHub, no Keychain, no SSD. Guarded: an asset is never replaced, the
-# feed never goes back or gets a pulled version again, only the packages linux-leg.sh recorded are attached, and only a
-# signed feed of them is committed.
+# Real: release.sh, apt-publish.sh and apt_index.py (copies in a temp repository, pushing to a temp bare one), git,
+# python3, gpg and gpgv, and package files with just the bytes the check reads. Stubs: gh (the release is a folder),
+# sign-feed.sh (no key, no build), df, git for one answer, the URL of origin, cloudflare (the R2 bucket is a folder),
+# curl (serves that folder as https://apt.coprimal.dev/, and fails on any other URL or a probe of pool/), and
+# sign-apt.sh (signs with a throwaway key made for this run, whose public key the temp repository commits as its
+# keyring, so the real gpgv checks it). Nothing real runs: no GitHub, no Cloudflare, no network, no Keychain, no SSD.
+# Guarded: an asset is never replaced, the feed never goes back or gets a pulled version again, only the packages
+# linux-leg.sh recorded are attached, and only a signed feed of them is committed; apt gets the recorded .debs before
+# the feed, InRelease last, never over other bytes or a live index that does not verify.
 #
 # Usage:
-#   linux/scripts/release.test.sh      # prints "20 passed", exit 0
+#   linux/scripts/release.test.sh      # prints "28 passed", exit 0
 #
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FEED="linux/update-feed.json"
 SIG="$FEED.sig"
-V1=v0.0.1 V2=v0.0.2
+V1=v0.0.1 V2=v0.0.2 V3=v0.0.3
+POOL=echodiar/pool/main/e/echodiar
+STABLE=echodiar/dists/stable
 
+GPGHOME=""
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/release-test.XXXXXX")"
-trap 'rm -rf "${TMP:?}"' EXIT
+# The agent of the test keys only: never without GNUPGHOME, which would stop the user's own.
+trap '[ -z "$GPGHOME" ] || { GNUPGHOME="$GPGHOME" gpgconf --kill all >/dev/null 2>&1 || true; rm -rf "${GPGHOME:?}"; }
+  rm -rf "${TMP:?}"' EXIT
 ROOT="$TMP/root"
 BIN="$TMP/bin"
 mkdir -p "$BIN" "$TMP/home"
+mkdir -m 700 "$TMP/gpgv"
 
 # --- Stubs -------------------------------------------------------------------------------------------------------
 cat >"$BIN/git" <<'EOF'
@@ -76,26 +86,165 @@ echo "sign-feed.sh $*" >>"$STUB_LOG"
 [ ! -e "$STUB_STATE/sign-fails" ] || { echo partial >"$1.sig"; exit 1; }
 echo "signature of $(shasum -a 256 <"$1")" >"$1.sig"
 EOF
-chmod +x "$BIN"/* "$TMP/sign-feed.sh"
+cat >"$BIN/cloudflare" <<'EOF'
+#!/usr/bin/env bash
+# The bucket coprimal-apt is the folder $STUB_STATE/r2, the content type of each object in $STUB_STATE/r2-types. A list
+# page has at most 3 objects (the real CLI prints no cursor: apt-publish.sh pages with --start-after). put-fails: a put
+# of a key that holds its text fails; corrupt-put: R2 gets other bytes of a .deb. ghosts: "key size" lines the list
+# shows that are not there, whose delete answers [10007] as R2 does.
+set -euo pipefail
+echo "cloudflare $*" >>"$STUB_LOG"
+r2="$STUB_STATE/r2"
+[ "${1:-} ${2:-}" = "r2 objects" ] || exit 64
+cmd="$3"
+shift 3
+key="" bucket="" file="" type="" prefix="" per="" after="" force=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --bucket-name) bucket="$2"; shift ;;
+    --file) file="$2"; shift ;;
+    --content-type) type="$2"; shift ;;
+    --prefix) prefix="$2"; shift ;;
+    --per-page) per="$2"; shift ;;
+    --start-after) after="$2"; shift ;;
+    -f) force=1 ;;
+    -*) echo "cloudflare stub: unknown option $1" >&2; exit 64 ;;
+    *) [ -z "$key" ] || exit 64; key="$1" ;;
+  esac
+  shift
+done
+[ "$bucket" = coprimal-apt ] || { echo "cloudflare stub: bucket '$bucket'" >&2; exit 64; }
+case "$cmd" in
+  put)
+    [ -n "$key" ] && [ -f "$file" ] && [ -n "$type" ] || exit 64
+    if [ -e "$STUB_STATE/put-fails" ] && [[ "$key" == *"$(cat "$STUB_STATE/put-fails")"* ]]; then
+      echo "upload failed" >&2
+      exit 1
+    fi
+    mkdir -p "$(dirname "$r2/$key")" "$(dirname "$STUB_STATE/r2-types/$key")"
+    cp "$file" "$r2/$key"
+    [[ ! -e "$STUB_STATE/corrupt-put" || "$key" != *.deb ]] || echo cut >>"$r2/$key"
+    echo "$type" >"$STUB_STATE/r2-types/$key" ;;
+  list)
+    [ -z "$key" ] && [ -n "$per" ] || exit 64
+    mkdir -p "$r2"
+    python3 -I - "$r2" "$prefix" "$after" "$per" "$STUB_STATE/ghosts" <<'PY'
+import hashlib, json, os, sys
+root, prefix, after, per, ghosts = sys.argv[1:]
+objects = {}
+for folder, _, names in os.walk(root):
+    for name in names:
+        with open(os.path.join(folder, name), "rb") as file:
+            data = file.read()
+        objects[os.path.relpath(os.path.join(folder, name), root)] = (len(data), hashlib.md5(data).hexdigest())
+if os.path.exists(ghosts):
+    for line in open(ghosts):
+        key, size = line.split()
+        objects.setdefault(key, (int(size), "0" * 32))
+keys = sorted(key for key in objects if key.startswith(prefix) and key > after)[:min(int(per), 3)]
+json.dump([{"key": key, "size": objects[key][0], "etag": objects[key][1], "last_modified": "2026-12-16T00:00:00.000Z"}
+           for key in keys], sys.stdout, indent=2)
+PY
+    ;;
+  delete)
+    [ -n "$key" ] && [ -n "$force" ] || exit 64
+    if [ -f "$r2/$key" ]; then
+      rm -f "${r2:?}/${key:?}"
+    else
+      if [ -e "$STUB_STATE/ghosts" ]; then
+        grep -vF "$key " "$STUB_STATE/ghosts" >"$STUB_STATE/ghosts.new" || true
+        mv "$STUB_STATE/ghosts.new" "$STUB_STATE/ghosts"
+      fi
+      echo "✘ APIError [10007] The specified key does not exist." >&2
+      exit 1
+    fi ;;
+  *) exit 64 ;;
+esac
+EOF
+cat >"$BIN/curl" <<'EOF'
+#!/usr/bin/env bash
+# https://apt.coprimal.dev/<key> is the file $STUB_STATE/r2/<key>, 404 without one; http-fails: every answer is a 503.
+# Any other URL, a probe of pool/ (whose 404 the edge could cache) or of a by-hash file that is not there fails.
+set -euo pipefail
+echo "curl $*" >>"$STUB_LOG"
+out="" format="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift ;;
+    -w) format="$2"; shift ;;
+    https://*) url="$1" ;;
+  esac
+  shift
+done
+key="${url#https://apt.coprimal.dev/}"
+[[ "$url" == https://apt.coprimal.dev/* && "$key" != *..* && -n "$out" && "$format" == '%{http_code}' ]] ||
+  { echo "curl stub: unexpected call" >&2; exit 64; }
+[[ "$key" != */pool/* ]] || { echo "curl stub: probe of $key" >&2; exit 64; }
+if [ -e "$STUB_STATE/http-fails" ]; then
+  echo busy >"$out"
+  printf 503
+elif [ -f "$STUB_STATE/r2/$key" ]; then
+  cp "$STUB_STATE/r2/$key" "$out"
+  printf 200
+else
+  [[ "$key" != */by-hash/* ]] || { echo "curl stub: probe of $key" >&2; exit 64; }
+  echo "<Error>NoSuchKey</Error>" >"$out"
+  printf 404
+fi
+EOF
+cat >"$TMP/sign-apt.sh" <<'EOF'
+#!/usr/bin/env bash
+# The fake of sign-apt.sh: signs <dir>/Release with the test key (sign-apt-fails: fails). Refuses a checkout with
+# untracked files, as the real one does.
+set -euo pipefail
+echo "sign-apt.sh $*" >>"$STUB_LOG"
+[ ! -e "$STUB_STATE/sign-apt-fails" ] || exit 1
+[ -z "$(git -C "$(dirname "$0")/../.." status --porcelain --untracked-files=normal)" ] || { echo "dirty checkout" >&2; exit 1; }
+export GNUPGHOME="$TEST_GNUPGHOME"
+rm -f "$1/InRelease" "$1/Release.gpg"
+gpg --batch --yes --quiet --local-user "$TEST_KEY" --digest-algo SHA512 --clearsign --output "$1/InRelease" "$1/Release"
+gpg --batch --yes --quiet --local-user "$TEST_KEY" --digest-algo SHA512 --detach-sign --armor --output "$1/Release.gpg" \
+  "$1/Release"
+EOF
+chmod +x "$BIN"/* "$TMP/sign-feed.sh" "$TMP/sign-apt.sh"
+
+# The throwaway keys of this run: the test key (the temp repository's keyring) and another one. A short, owner-only home
+# on the internal disk: gpg-agent's socket path must stay under ~104 characters.
+GPGHOME="$(mktemp -d "$(getconf DARWIN_USER_TEMP_DIR)rt.XXXXXX")"
+chmod 700 "$GPGHOME"
+new_key() {
+  GNUPGHOME="$GPGHOME" gpg --batch --quiet --pinentry-mode loopback --passphrase '' \
+    --quick-gen-key "$1 <t@example.invalid>" ed25519 sign 1d 2>/dev/null
+  GNUPGHOME="$GPGHOME" gpg --batch --with-colons --list-secret-keys "$1" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }'
+}
+TEST_KEY="$(new_key "release test key")"
+OTHER_KEY="$(new_key "other key")"
+GNUPGHOME="$GPGHOME" gpg --batch --export "$TEST_KEY" >"$TMP/keyring.pgp"
+[ -s "$TMP/keyring.pgp" ] && [ -n "$OTHER_KEY" ] || { echo "cannot make the test keys" >&2; exit 1; }
+export TEST_GNUPGHOME="$GPGHOME" TEST_KEY
 
 REAL_GIT="$(type -P git)"
 export REAL_GIT HOME="$TMP/home" PATH="$BIN:$PATH" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$TMP/gitconfig"
 export STUB_LOG="$TMP/calls.log"
 printf '[user]\n  name = t\n  email = t@example.invalid\n' >"$TMP/gitconfig"
+for tool in curl cloudflare gh df git; do
+  [ "$(type -P "$tool")" = "$BIN/$tool" ] || { echo "the stub of $tool is not first on PATH" >&2; exit 1; }
+done
 
 # --- Helpers -----------------------------------------------------------------------------------------------------
-# packages <tag>: the five files in $OUT/release/<tag>, as small as release.sh --check accepts.
+# packages <tag> [<control line>]: the five files in $OUT/release/<tag>, as small as release.sh --check accepts (other
+# .debs with one more control line).
 packages() {
-  python3 -I - "$ECHODIAR_LINUX_LEG_OUT/release/$1" "${1#v}" <<'PY'
+  python3 -I - "$ECHODIAR_LINUX_LEG_OUT/release/$1" "${1#v}" "${2:-}" <<'PY'
 import hashlib, io, os, struct, sys, tarfile
-out, version = sys.argv[1:]
+out, version, extra = sys.argv[1:]
 os.makedirs(out)
 files = {}
 for machine, number in (("x86_64", 62), ("aarch64", 183)):
     files[f"EchoDiar-{version}-{machine}.AppImage"] = \
         b"\x7fELF\x02\x01\x01\x00AI\x02" + bytes(5) + struct.pack("<HH", 2, number) + version.encode()
 for arch in ("amd64", "arm64"):
-    control = f"Package: echodiar\nVersion: {version}\nArchitecture: {arch}\n".encode()
+    control = f"Package: echodiar\nVersion: {version}\nArchitecture: {arch}\n{extra}".encode()
     tar = io.BytesIO()
     with tarfile.open(fileobj=tar, mode="w") as archive:
         info = tarfile.TarInfo("./control")
@@ -154,8 +303,11 @@ reset_case() {
   git init -q --bare "$ORIGIN"
   git init -q -b main "$ROOT"
   git -C "$ROOT" remote add origin "$ORIGIN"
-  mkdir -p "$ROOT/linux/scripts"
-  cp "$HERE/release.sh" "$TMP/sign-feed.sh" "$ROOT/linux/scripts/"
+  mkdir -p "$ROOT/linux/scripts" "$ROOT/linux/packaging/deb"
+  # By name: never the real sign-apt.sh, which reads the Keychain.
+  cp "$HERE/release.sh" "$HERE/apt-publish.sh" "$HERE/apt_index.py" "$TMP/sign-feed.sh" "$TMP/sign-apt.sh" \
+    "$ROOT/linux/scripts/"
+  cp "$TMP/keyring.pgp" "$ROOT/linux/packaging/deb/echodiar-archive-keyring.pgp"
   echo release/ >"$ROOT/.gitignore"
   : >"$ROOT/linux/scripts/buildvm.sh" # release.sh: the tag has the Linux app
   release "$V1"
@@ -172,6 +324,7 @@ refused() {
   has "$1"
   [ "$(assets "$V1")" = 0 ] || fail "something was uploaded"
   ! called "sign-feed.sh" || fail "the feed was signed"
+  ! called "cloudflare r2 objects put" || fail "something was uploaded to apt"
   unchanged "$before"
 }
 
@@ -184,10 +337,32 @@ attach() {
   [ "$rc" = "$want" ] || fail "--attach $tag $* exited $rc, not $want: $OUTPUT"
 }
 
+# apt_publish <expected exit code> <argument>...: apt-publish.sh of the temp repository; sets OUTPUT.
+apt_publish() {
+  local want="$1" rc=0
+  shift
+  : >"$STUB_LOG"
+  OUTPUT="$("$ROOT/linux/scripts/apt-publish.sh" "$@" 2>&1)" || rc=$?
+  [ "$rc" = "$want" ] || fail "apt-publish.sh $* exited $rc, not $want: $OUTPUT"
+}
+
 head_of() { git -C "$ROOT" rev-parse "$1"; }
 has() { grep -qF -- "$1" <<<"$OUTPUT" || fail "no '$1' in: $OUTPUT"; }
 called() { grep -qF -- "$1" "$STUB_LOG"; }
 assets() { find "$STUB_STATE/$1" -type f | wc -l | tr -d ' '; }
+ssd() { echo "$ECHODIAR_LINUX_LEG_OUT/release/$1"; }
+r2() { echo "$STUB_STATE/r2/$1"; }
+# The keys put into the bucket, in order.
+puts() { sed -n 's/^cloudflare r2 objects put \([^ ]*\) .*/\1/p' "$STUB_LOG"; }
+# The versions the live Packages of <arch> lists, in order.
+versions() { sed -n 's/^Version: //p' "$(r2 "$STABLE/main/binary-$1/Packages")" | tr '\n' ' '; }
+# The live InRelease verifies with the test key, and its signed text is the live Release.
+live_ok() {
+  GNUPGHOME="$TMP/gpgv" gpgv --quiet --keyring "$TMP/keyring.pgp" --output - "$(r2 "$STABLE/InRelease")" 2>/dev/null |
+    cmp -s - "$(r2 "$STABLE/Release")" || fail "the live InRelease does not verify, or is not the live Release"
+}
+# The owner-only work folders of release.sh and apt-publish.sh on the internal disk.
+work_folders() { find "$(getconf DARWIN_USER_TEMP_DIR)" -maxdepth 1 \( -name 'linux-release.*' -o -name 'ap.*' \) | sort; }
 feed_is() {
   grep -qF "\"version\": \"${1#v}\"" <<<"$(git -C "$ORIGIN" show "main:$FEED")" || fail "origin's feed is not $1"
 }
@@ -206,7 +381,7 @@ pull_update() {
 
 # --- Cases -------------------------------------------------------------------------------------------------------
 case_attach() {
-  local before folder
+  local before folder folders
   reset_case
   before="$(head_of HEAD)"
   echo zip >"$STUB_STATE/$V1/EchoDiar-0.0.1.zip"
@@ -219,12 +394,16 @@ case_attach() {
   folder="$(sed -n 's/^upload folder: 700 //p' "$STUB_LOG")"
   [[ "$folder" == "$(getconf DARWIN_USER_TEMP_DIR)"* ]] || fail "not uploaded from a private folder: $(cat "$STUB_LOG")"
   [ ! -e "$folder" ] || fail "the copy $folder was left behind"
+  live_ok
   before="$(head_of HEAD)"
+  folders="$(work_folders)"
   attach 0 "$V1"
   unchanged "$before"
   ! called "gh release upload" || fail "the second run uploaded"
-  ! called "df " || fail "the second run copied the files"
   ! called "sign-feed.sh" || fail "the second run signed"
+  has "The live index already lists 0.0.1: nothing to upload"
+  ! called "cloudflare r2 objects put" || fail "the second run uploaded to apt"
+  [ "$(work_folders)" = "$folders" ] || fail "a private copy was left behind: $(work_folders)"
 }
 
 case_differing_asset() {
@@ -249,6 +428,9 @@ case_newer_feed() {
   attach 0 "$V1"
   [ "$(assets "$V1")" = 5 ] || fail "the older release has $(assets "$V1") assets, not 5"
   ! called "sign-feed.sh" || fail "an older feed was signed"
+  has "lists a version newer than 0.0.1: not publishing $V1 to apt"
+  ! called "cloudflare r2 objects put" || fail "an older version was uploaded to apt"
+  [ "$(versions amd64)" = "0.0.2 " ] || fail "the live amd64 index lists $(versions amd64)"
   unchanged "$before"
   feed_is "$V2"
 }
@@ -450,13 +632,274 @@ case_untracked_file() {
   [ "$(assets "$V1")" = 0 ] || fail "something was uploaded"
 }
 
+# The live index of <tag> matches the record: Packages stanzas, Release SHA256 lines, by-hash names, Packages.gz, pool.
+read -r -d '' INDEX_PY <<'PY' || true
+import gzip, hashlib, os, sys
+r2, record, version = sys.argv[1:]
+stable = os.path.join(r2, "echodiar/dists/stable")
+recorded = {name: (digest, int(size)) for digest, size, name in
+            (line.split() for line in open(record).read().splitlines()[1:])}
+lines = open(os.path.join(stable, "Release")).read().splitlines()
+signed = {name: (digest, int(size)) for digest, size, name in (line.split() for line in lines[lines.index("SHA256:") + 1:])}
+assert set(signed) == {f"main/binary-{arch}/{name}" for arch in ("amd64", "arm64") for name in ("Packages", "Packages.gz")}, signed
+for arch in ("amd64", "arm64"):
+    folder = os.path.join(stable, f"main/binary-{arch}")
+    packages = open(os.path.join(folder, "Packages"), "rb").read()
+    packed = open(os.path.join(folder, "Packages.gz"), "rb").read()
+    assert gzip.decompress(packed) == packages, f"Packages.gz of {arch} is not Packages"
+    for name, data in (("Packages", packages), ("Packages.gz", packed)):
+        digest = hashlib.sha256(data).hexdigest()
+        assert signed[f"main/binary-{arch}/{name}"] == (digest, len(data)), f"Release: {arch} {name}"
+        assert open(os.path.join(folder, "by-hash/SHA256", digest), "rb").read() == data, f"by-hash {arch} {name}"
+    name = f"echodiar_{version}_{arch}.deb"
+    stanza = packages.decode().split("\n\n")[0].split("\n")
+    for line in ("Package: echodiar", f"Version: {version}", f"Architecture: {arch}",
+                 f"Filename: pool/main/e/echodiar/{name}", f"Size: {recorded[name][1]}", f"SHA256: {recorded[name][0]}"):
+        assert line in stanza, f"{line!r} not in the {arch} stanza {stanza}"
+    deb = open(os.path.join(r2, "echodiar/pool/main/e/echodiar", name), "rb").read()
+    assert (hashlib.sha256(deb).hexdigest(), len(deb)) == recorded[name], f"the pool {name} is not the recorded one"
+PY
+
+# attach publishes apt before the feed: the .debs, by-hash, Packages, Release, Release.gpg, InRelease last.
+case_apt_publish() {
+  local key order want
+  reset_case
+  attach 0 "$V1"
+  order="$(puts)"
+  [ "$(sed -n 1,2p <<<"$order")" = "$POOL/echodiar_0.0.1_amd64.deb"$'\n'"$POOL/echodiar_0.0.1_arm64.deb" ] &&
+    [ "$(sed -n 3,6p <<<"$order" | grep -c "^$STABLE/main/binary-[a-z0-9]*/by-hash/SHA256/[0-9a-f]*\$")" = 4 ] &&
+    [ "$(sed -n '7,$p' <<<"$order")" = "$(printf '%s\n' "$STABLE/main/binary-amd64/Packages" \
+      "$STABLE/main/binary-amd64/Packages.gz" "$STABLE/main/binary-arm64/Packages" "$STABLE/main/binary-arm64/Packages.gz" \
+      "$STABLE/Release" "$STABLE/Release.gpg" "$STABLE/InRelease")" ] || fail "upload order: $order"
+  # The apt step is done before the feed is signed and committed.
+  [ "$(grep -n "objects put $STABLE/InRelease" "$STUB_LOG" | cut -d: -f1)" -lt "$(grep -n '^sign-feed.sh' "$STUB_LOG" |
+    cut -d: -f1)" ] || fail "InRelease is not uploaded before the feed is signed: $(cat "$STUB_LOG")"
+  feed_is "$V1"
+  python3 -I -c "$INDEX_PY" "$(r2 "")" "$ROOT/release/linux/$V1.packages" 0.0.1 || fail "the index is not the record's"
+  live_ok
+  while IFS= read -r key; do
+    case "$key" in
+      *.deb) want=application/vnd.debian.binary-package ;;
+      */by-hash/*) want=application/octet-stream ;;
+      *.gz) want=application/gzip ;;
+      *.gpg) want=application/pgp-signature ;;
+      *) want=text/plain ;;
+    esac
+    [ "$(cat "$STUB_STATE/r2-types/$key")" = "$want" ] || fail "$key has the type $(cat "$STUB_STATE/r2-types/$key")"
+  done <<<"$order"
+  ! grep -q 'curl.*/pool/' "$STUB_LOG" || fail "a pool URL was fetched"
+}
+
+# An apt failure leaves the feed as it is; a re-run finishes.
+case_apt_fails() {
+  local before
+  reset_case
+  before="$(head_of HEAD)"
+  echo InRelease >"$STUB_STATE/put-fails"
+  attach 1 "$V1"
+  has "the upload of $STABLE/InRelease failed"
+  has "the feed is untouched"
+  has "re-run linux/scripts/release.sh --attach $V1 --yes"
+  [ "$(assets "$V1")" = 5 ] || fail "the assets were not attached"
+  [ ! -e "$(r2 "$STABLE/InRelease")" ] || fail "InRelease was uploaded"
+  ! called "sign-feed.sh" || fail "the feed was signed"
+  unchanged "$before"
+  touch "$STUB_STATE/sign-apt-fails"
+  rm "$STUB_STATE/put-fails"
+  attach 1 "$V1"
+  has "sign-apt.sh did not sign the index"
+  ! called "cloudflare r2 objects put" || fail "an unsigned index was uploaded"
+  unchanged "$before"
+  rm "$STUB_STATE/sign-apt-fails"
+  attach 0 "$V1"
+  ! called "gh release upload" || fail "the re-run uploaded to GitHub"
+  has "$POOL/echodiar_0.0.1_amd64.deb (already there)"
+  feed_is "$V1"
+  live_ok
+}
+
+# The live index or the pool has other bytes of this version: nothing is uploaded.
+case_apt_differs() {
+  local dir
+  reset_case
+  dir="$(ssd "$V1")"
+  # Step 0: a .deb that is not the recorded one stops it before any network call.
+  cp -R "$dir" "$dir.swapped"
+  echo swapped >>"$dir.swapped/echodiar_0.0.1_arm64.deb"
+  apt_publish 1 "$V1" "$dir.swapped"
+  has "echodiar_0.0.1_arm64.deb is not the file that was built"
+  ! called cloudflare || fail "it went on: $(cat "$STUB_LOG")"
+  ! called curl || fail "it went on: $(cat "$STUB_LOG")"
+  mkdir -p "$(r2 "$POOL")"
+  echo other >"$(r2 "$POOL/echodiar_0.0.1_arm64.deb")"
+  apt_publish 1 "$V1" "$dir"
+  has "$POOL/echodiar_0.0.1_arm64.deb is already in the bucket with other bytes"
+  [ -z "$(puts)" ] || fail "something was uploaded: $(puts)"
+  rm -r "$(r2 echodiar)"
+  touch "$STUB_STATE/corrupt-put"
+  apt_publish 1 "$V1" "$dir"
+  has "is not the local file (its etag is not the MD5): the index was not uploaded"
+  ! grep -q dists/ <<<"$(puts)" || fail "an index file was uploaded: $(puts)"
+  rm -r "$(r2 echodiar)" "$STUB_STATE/corrupt-put"
+  # Another build of 0.0.1 is live.
+  mv "$dir" "$dir.real"
+  packages "$V1" "Description: another build"$'\n'
+  record "$V1"
+  apt_publish 0 "$V1" "$dir"
+  rm -r "$dir"
+  mv "$dir.real" "$dir"
+  record "$V1"
+  apt_publish 1 "$V1" "$dir"
+  has "the live index lists 0.0.1 with other bytes than the record: refused, nothing was uploaded"
+  [ -z "$(puts)" ] || fail "something was uploaded: $(puts)"
+  attach 1 "$V1"
+  has "the feed is untouched"
+  ! called "sign-feed.sh" || fail "the feed was signed"
+}
+
+# A live InRelease signed by another key, with text outside the signed block, or two blocks: refused.
+case_apt_bad_live() {
+  local live good packages
+  reset_case
+  attach 0 "$V1"
+  release "$V2"
+  live="$(r2 "$STABLE/InRelease")"
+  good="$STUB_STATE/InRelease.good"
+  cp "$live" "$good"
+  GNUPGHOME="$GPGHOME" gpg --batch --yes --quiet --local-user "$OTHER_KEY" --clearsign --output "$live" \
+    "$(r2 "$STABLE/Release")"
+  apt_publish 1 "$V2" "$(ssd "$V2")"
+  has "the live InRelease does not verify with linux/packaging/deb/echodiar-archive-keyring.pgp of HEAD: refused"
+  [ -z "$(puts)" ] || fail "something was uploaded: $(puts)"
+  apt_publish 1 --check-live
+  # The live Packages is not the one the signed Release lists.
+  cp "$good" "$live"
+  packages="$(r2 "$STABLE/main/binary-amd64/by-hash/SHA256/$(shasum -a 256 <"$(r2 "$STABLE/main/binary-amd64/Packages")" |
+    cut -d' ' -f1)")"
+  cp "$packages" "$STUB_STATE/Packages.good"
+  printf '\nPackage: echodiar\nVersion: 9.9.9\n' >>"$packages"
+  apt_publish 1 "$V2" "$(ssd "$V2")"
+  has "the live Packages of amd64 is not the one the live Release lists: refused"
+  [ -z "$(puts)" ] || fail "something was uploaded: $(puts)"
+  cp "$STUB_STATE/Packages.good" "$packages"
+  { cat "$good"; printf 'Origin: someone else\n'; } >"$live"
+  apt_publish 1 "$V2" "$(ssd "$V2")"
+  has "not exactly one clearsigned block"
+  [ -z "$(puts)" ] || fail "something was uploaded: $(puts)"
+  apt_publish 1 --check-live
+  { printf 'Package: echodiar\nVersion: 9.9.9\n\n'; cat "$good"; } >"$live"
+  apt_publish 1 "$V2" "$(ssd "$V2")"
+  has "not exactly one clearsigned block"
+  { cat "$good" "$good"; } >"$live"
+  apt_publish 1 "$V2" "$(ssd "$V2")"
+  has "not exactly one clearsigned block"
+  [ -z "$(puts)" ] || fail "something was uploaded: $(puts)"
+  touch "$STUB_STATE/http-fails"
+  cp "$good" "$live"
+  apt_publish 1 "$V2" "$(ssd "$V2")"
+  has "answered HTTP 503"
+  apt_publish 1 --check-live
+  rm "$STUB_STATE/http-fails"
+  apt_publish 0 --check-live
+  has "live OK"
+  attach 0 "$V2"
+  [ "$(versions arm64)" = "0.0.2 0.0.1 " ] || fail "the live arm64 index lists $(versions arm64)"
+  feed_is "$V2"
+}
+
+# A .deb that ships the apt source is never attached while the live repository is missing; seeded, it is.
+case_apt_sources_no_repo() {
+  local before
+  reset_case
+  printf 'Types: deb\n' >"$ROOT/linux/packaging/deb/echodiar.sources"
+  git -C "$ROOT" add -A
+  git -C "$ROOT" commit -qm "feat: apt source"
+  git -C "$ROOT" push -q origin main
+  before="$(head_of HEAD)"
+  attach 1 "$V1"
+  has "seed the apt repo first, docs/RELEASING.md §4.0"
+  [ "$(assets "$V1")" = 0 ] || fail "something was uploaded"
+  ! called "gh release upload" || fail "something was uploaded to GitHub"
+  ! called "cloudflare r2 objects put" || fail "something was uploaded to apt"
+  unchanged "$before"
+  apt_publish 0 "$V1" "$(ssd "$V1")" # the seed (docs/RELEASING.md §4.0)
+  live_ok
+  attach 0 "$V1"
+  ! called "cloudflare r2 objects put" || fail "the seeded version was uploaded again"
+  feed_is "$V1"
+}
+
+# The index keeps the newest 2 versions; the pool .debs it does not list are deleted, never a by-hash file.
+case_apt_keep_two() {
+  local hashes
+  reset_case
+  attach 0 "$V1"
+  release "$V2"
+  attach 0 "$V2"
+  release "$V3"
+  echo stray >"$(r2 "$POOL/echodiar_0.0.0_amd64.deb")"
+  echo note >"$(r2 "echodiar/pool/README")"
+  echo "$POOL/echodiar_0.0.0_arm64.deb 10" >"$STUB_STATE/ghosts"
+  hashes="$(find "$(r2 "$STABLE")" -path '*/by-hash/*' -type f | wc -l | tr -d ' ')"
+  attach 0 "$V3"
+  [ "$(versions amd64)" = "0.0.3 0.0.2 " ] || fail "the live amd64 index lists $(versions amd64)"
+  [ "$(versions arm64)" = "0.0.3 0.0.2 " ] || fail "the live arm64 index lists $(versions arm64)"
+  [ "$(find "$(r2 "$POOL")" -type f -exec basename {} \; | sort | tr '\n' ' ')" = "echodiar_0.0.2_amd64.deb echodiar_0.0.2_arm64.deb echodiar_0.0.3_amd64.deb echodiar_0.0.3_arm64.deb " ] ||
+    fail "the pool has $(ls "$(r2 "$POOL")")"
+  has "Pruning $POOL/echodiar_0.0.1_arm64.deb"
+  has "Pruning $POOL/echodiar_0.0.0_arm64.deb" # a ghost: [10007] counts as deleted
+  [ -e "$(r2 echodiar/pool/README)" ] || fail "a file that is not a pool .deb was deleted"
+  [ "$(find "$(r2 "$STABLE")" -path '*/by-hash/*' -type f | wc -l | tr -d ' ')" = $((hashes + 4)) ] ||
+    fail "by-hash files were deleted"
+  python3 -I -c "$INDEX_PY" "$(r2 "")" "$ROOT/release/linux/$V3.packages" 0.0.3 || fail "the index is not the record's"
+  live_ok
+}
+
+# --withdraw drops a version from the index, then deletes its .debs; a re-run only prunes; never the last version.
+case_apt_withdraw() {
+  reset_case
+  attach 0 "$V1"
+  release "$V2"
+  attach 0 "$V2"
+  apt_publish 0 --withdraw "$V2"
+  [ "$(versions amd64)" = "0.0.1 " ] || fail "the live amd64 index lists $(versions amd64)"
+  [ "$(versions arm64)" = "0.0.1 " ] || fail "the live arm64 index lists $(versions arm64)"
+  [ "$(puts | tail -n 1)" = "$STABLE/InRelease" ] || fail "InRelease was not uploaded last: $(puts)"
+  ! grep -q '\.deb$' <<<"$(puts)" || fail "a .deb was uploaded: $(puts)"
+  [ ! -e "$(r2 "$POOL/echodiar_0.0.2_amd64.deb")" ] && [ -e "$(r2 "$POOL/echodiar_0.0.1_amd64.deb")" ] ||
+    fail "the pool has $(ls "$(r2 "$POOL")")"
+  live_ok
+  cp "$(ssd "$V2")/echodiar_0.0.2_arm64.deb" "$(r2 "$POOL")/" # a prune that did not finish
+  apt_publish 0 --withdraw "$V2"
+  has "does not list 0.0.2: pruning only"
+  [ -z "$(puts)" ] || fail "something was uploaded: $(puts)"
+  [ ! -e "$(r2 "$POOL/echodiar_0.0.2_arm64.deb")" ] || fail "the withdrawn .deb is still in the pool"
+  apt_publish 1 --withdraw "$V1"
+  has "would leave no version"
+  [ -z "$(puts)" ] || fail "something was uploaded: $(puts)"
+}
+
+# The bucket would hold more than 1 GB: nothing is uploaded.
+case_apt_storage_cap() {
+  reset_case
+  echo "other-app/big.bin 999999000" >"$STUB_STATE/ghosts"
+  apt_publish 1 "$V1" "$(ssd "$V1")"
+  has "above the cap of 1000 MB"
+  [ -z "$(puts)" ] || fail "something was uploaded: $(puts)"
+  rm "$STUB_STATE/ghosts"
+  apt_publish 0 "$V1" "$(ssd "$V1")/" # a folder with a trailing slash (tab completion)
+  live_ok
+}
+
 # --- Run ---------------------------------------------------------------------------------------------------------
 passed=0
 failed=0
 for c in case_attach case_differing_asset case_newer_feed case_pulled case_superseded case_pulled_first case_sign_fails \
     case_digest_changed case_push_fails case_unpushed_feed_checked case_no_record case_swapped_file \
     case_record_of_other_commit case_swapped_before_copy case_swapped_on_upload case_no_room \
-    case_bad_upload_same_feed case_bad_upload_newer_feed case_check case_untracked_file; do
+    case_bad_upload_same_feed case_bad_upload_newer_feed case_check case_untracked_file case_apt_publish \
+    case_apt_fails case_apt_differs case_apt_bad_live case_apt_sources_no_repo case_apt_keep_two case_apt_withdraw \
+    case_apt_storage_cap; do
   if ( "$c" ); then
     echo "ok   ${c#case_}"
     passed=$((passed + 1))

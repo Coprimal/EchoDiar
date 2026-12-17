@@ -21,7 +21,11 @@ Arch names: `x86_64` / `aarch64` for the AppImage, `amd64` / `arm64` for the .de
 sudo apt install ./echodiar_<version>_<arch>.deb
 ```
 
-It uses the distro's ffmpeg and libVLC (as dependencies) and installs `/usr/bin/echodiar`, `/usr/bin/echodiar-mcp` and the GNOME extension in `/usr/share/gnome-shell/extensions/echodiar-helper@coprimal.dev`. To remove it, and the ffmpeg and libVLC packages it pulled in:
+It uses the distro's ffmpeg and libVLC (as dependencies) and installs `/usr/bin/echodiar`, `/usr/bin/echodiar-mcp` and the GNOME extension in `/usr/share/gnome-shell/extensions/echodiar-helper@coprimal.dev`.
+
+Install the .deb once. From EchoDiar 1.11.0 it also adds the signed apt repository `https://apt.coprimal.dev/echodiar` (`/etc/apt/sources.list.d/echodiar.sources` and its key `/etc/apt/keyrings/echodiar-archive-keyring.pgp`), so later versions come through Software Updater or `sudo apt update && sudo apt upgrade`. With 1.10.0, install the next .deb once by hand. To opt out, delete the sources file or add `Enabled: no` to it: upgrades keep that. The .deb and its apt source are for Ubuntu LTS (22.04, 24.04, 26.04); Debian is not supported.
+
+To remove it, its apt source and key, and the ffmpeg and libVLC packages it pulled in (`apt remove` keeps the source and key):
 
 ```sh
 sudo apt purge echodiar
@@ -40,9 +44,9 @@ It bundles a static FFmpeg (BtbN's GPL build) and Ubuntu 22.04's libVLC. On its 
 ## Updates
 
 - **AppImage:** it reads the signed feed `https://echodiar.coprimal.dev/linux/update-feed.json` (with its Ed25519 signature in `update-feed.json.sig`), downloads a newer AppImage in the background, checks its size and sha256 against the feed, and replaces its own file. The Update button then relaunches into the new version. The AppImage's folder must be writable.
-- **.deb:** it does not update itself. Its update dialog opens the GitHub releases page, where you download the new .deb.
+- **.deb:** from 1.11.0, apt updates it from `https://apt.coprimal.dev/echodiar` (Software Updater, or `sudo apt update && sudo apt upgrade`). While that source is present and enabled, its update dialog says so; otherwise it says to download the new .deb. Its Download button opens the GitHub releases page. 1.10.0 has no apt source: install the next .deb once by hand.
 
-The feed and its key are described in [Update feed and key](#update-feed-and-key).
+The feed and its key are described in [Update feed and key](#update-feed-and-key); the apt repository and its key in docs/RELEASING.md §4.
 
 ## GNOME helper
 
@@ -83,8 +87,9 @@ linux/
   tools/FeedSigner/             signs the update feed (keygen | sign; the key from the environment only)
   gnome-extension/echodiar-helper@coprimal.dev/
                                 the GNOME helper extension (shipped next to the app)
-  packaging/                    AppRun, the .desktop file, the AppStream metainfo, deb/ (control.in and
-                                the /usr/bin/echodiar wrapper)
+  packaging/                    AppRun, the .desktop file, the AppStream metainfo, deb/ (control.in,
+                                the /usr/bin/echodiar wrapper, the apt source echodiar.sources and
+                                its keyring echodiar-archive-keyring.pgp)
   ThirdParty/CommunityToolkit.SettingsControls/
                                 vendored MIT source of the SettingsControls package (its NuGet builds
                                 fail on Uno 7), same assembly name
@@ -93,7 +98,11 @@ linux/
   scripts/bundle-vlc.py         in a build VM: the libVLC bundle next to the published app
   scripts/vm-deploy.sh          from the Mac: copies a build into the Linux test VM, optionally launches it
   scripts/sign-feed.sh          on the release Mac: signs the update feed with the Keychain key
-  scripts/release.sh            on the release Mac: checks the packages, attaches them, commits the feed
+  scripts/apt-publish.sh        on the release Mac: publishes the .debs to the apt repository
+  scripts/apt_index.py          its index (Packages, Release)
+  scripts/sign-apt.sh           on the release Mac: signs the apt index with the Keychain key
+  scripts/release.sh            on the release Mac: checks the packages, attaches them, publishes the
+                                .debs to apt, commits the feed
                                 (release.test.sh tests it with stubs)
                                 (the repo's scripts/linux-leg.sh runs a release's build and this)
 ```
@@ -219,7 +228,7 @@ Portal tests (GlobalShortcuts, ScreenCast) launch the app from the GNOME launche
 `ECHODIAR_SESSION=<session> linux/scripts/buildvm.sh <arm64|amd64> package` publishes the app with the version of `project.yml` (the version macOS, Windows and Linux share), then makes both packages in the build VM and copies them to `$OUT/release/v<x.y.z>/`. `buildvm.sh all package` does arm64, then amd64, and writes `SHA256SUMS-linux.txt` over the four files. The package step stops when `EchoDiar.dll` or `echodiar-mcp.dll` does not carry `<x.y.z>.0`.
 
 - `EchoDiar-<version>-<x86_64|aarch64>.AppImage`: the app in `usr/lib/echodiar/` with the pinned static ffmpeg, the libVLC bundle and the GNOME extension next to it, and their licences and source pointers in `usr/share/doc/echodiar/` (`ffmpeg/`, `vlc/`). [packaging/AppRun](packaging/AppRun) starts the app, or with `--mcp` first the MCP helper. Made with pinned appimagetool and type2-runtime releases (sha256 per arch in `buildvm.sh`).
-- `echodiar_<version>_<amd64|arm64>.deb`: the app in `/usr/lib/echodiar/`, without ffmpeg or the libVLC bundle (they come from `Depends` in [packaging/deb/control.in](packaging/deb/control.in)); the wrapper [packaging/deb/echodiar](packaging/deb/echodiar) as `/usr/bin/echodiar`, the link `/usr/bin/echodiar-mcp`, and the extension in `/usr/share/gnome-shell/extensions/`. Every file is owned by root.
+- `echodiar_<version>_<amd64|arm64>.deb`: the app in `/usr/lib/echodiar/`, without ffmpeg or the libVLC bundle (they come from `Depends` in [packaging/deb/control.in](packaging/deb/control.in)); the wrapper [packaging/deb/echodiar](packaging/deb/echodiar) as `/usr/bin/echodiar`, the link `/usr/bin/echodiar-mcp`, the extension in `/usr/share/gnome-shell/extensions/`, and as conffiles (listed in `DEBIAN/conffiles`) the apt source [packaging/deb/echodiar.sources](packaging/deb/echodiar.sources) as `/etc/apt/sources.list.d/echodiar.sources` and the repository's public key [packaging/deb/echodiar-archive-keyring.pgp](packaging/deb/echodiar-archive-keyring.pgp) as `/etc/apt/keyrings/echodiar-archive-keyring.pgp`. dpkg keeps a user's edit or deletion of a conffile across upgrades; `apt purge` removes them. Every file is owned by root.
 - Both carry the .desktop file and the AppStream metainfo of [packaging/](packaging) (checked with `desktop-file-validate` and `appstreamcli validate`) and the 256 and 512 px icons.
 
 ## Releasing
@@ -227,7 +236,7 @@ Portal tests (GlobalShortcuts, ScreenCast) launch the app from the GNOME launche
 [scripts/linux-leg.sh](../scripts/linux-leg.sh) is the Linux part of a release (`scripts/ship.sh`). Its header lists every option and exit code; `scripts/linux-leg.test.sh` tests it with stubs.
 
 ```sh
-scripts/linux-leg.sh preflight [<tag>]                  # read-only: SSD, VMs, lock, Keychain item, FeedSigner builds
+scripts/linux-leg.sh preflight [<tag>]                  # read-only: SSD, VMs, lock, Keychain item, FeedSigner builds, apt key and repo
 scripts/linux-leg.sh start <tag> <sha>                  # take the lock, build the packages of <sha> in the background
 scripts/linux-leg.sh finish <tag> <sha> [--no-attach]   # wait for them, attach them, release the lock
 scripts/linux-leg.sh abort <tag>                        # end the build, release the lock
@@ -239,10 +248,12 @@ The build log is `$OUT/logs/<tag>.build.log`, the state `release/linux/<tag>.leg
 
 ```sh
 linux/scripts/release.sh --check vX.Y.Z [--dir <dir>]   # read-only check of the five files (against the record, if any)
-linux/scripts/release.sh --attach vX.Y.Z --yes          # upload what the release lacks, sign and push the feed
+linux/scripts/release.sh --attach vX.Y.Z --yes          # upload what the release lacks, publish to apt, sign and push the feed
 ```
 
 `--attach` needs `main`, equal to `origin/main`, without uncommitted or untracked files. It never replaces an asset. It needs the record of `linux-leg.sh` (so packages built with `buildvm.sh` alone can't be attached): the files must be the recorded ones, the commit the tag's, and the feed gets its hashes and sizes from the record. What the release lacks is copied to a private folder on the internal disk first, checked against the record there, and uploaded from there (it needs the room of those files, and the copy is deleted at the end). It refuses a version whose feed was on `main` and is not any more (a pulled update, or one a newer release replaced); `--republish` overrides that. After an upload, and right before signing, it checks that the feed's hashes and sizes and all five recorded hashes are those of the assets on the release. `linux/scripts/release.test.sh` tests it with stubs.
+
+After the GitHub upload and before the feed, `--attach` publishes both .debs to the apt repository `https://apt.coprimal.dev/echodiar` with [scripts/apt-publish.sh](scripts/apt-publish.sh): it builds the index with `apt_index.py` (the newest 2 versions per arch), signs it with [scripts/sign-apt.sh](scripts/sign-apt.sh) (the key is in the release Mac's login Keychain, item `coprimal-apt-signing-key`) and uploads it with the `cloudflare` CLI, InRelease last. When HEAD ships `linux/packaging/deb/echodiar.sources`, `--attach` refuses before any upload unless the live repo verifies (`apt-publish.sh --check-live`). After a failed apt step, run `--attach` again. The repository, its key, the seed and the rollback are in docs/RELEASING.md §4.
 
 ## Update feed and key
 
@@ -306,4 +317,4 @@ Always pass `--out` with `--extra`, or the Linux texts land in the Windows folde
 - **GNOME helper says "Log out and back in to finish.":** GNOME Shell loads a new extension only at log in. "not supported": the desktop is not GNOME Shell 50.
 - **`APPIMAGE_EXTRACT_AND_RUN=1`:** the AppImage runtime then deletes its extracted folder when one process ends, so a restart or a second process can lose files. The amd64 smoke run sets it only because that build VM has no FUSE.
 - **The AppImage does not update:** its folder must be writable, so the new file can replace it.
-- **The .deb does not update:** expected. Download the new .deb from the releases page and install it with `apt` again.
+- **`apt update` error about the EchoDiar source** (from 1.11.0): check that `/etc/apt/sources.list.d/echodiar.sources` and `/etc/apt/keyrings/echodiar-archive-keyring.pgp` are both there and unedited (the source names the keyring in `Signed-By`). A missing or edited file stays so across upgrades: reinstalling the .deb does not restore it. To get both back, `sudo apt purge echodiar` (your library stays) and install the .deb again; or opt out (delete the sources file, or add `Enabled: no` to it).

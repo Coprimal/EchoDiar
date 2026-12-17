@@ -5,8 +5,9 @@
 #                                               $OUT/release/<vX.Y.Z>; a relative <dir> is the caller's)
 #   release.sh --attach <vX.Y.Z> [--yes] [--republish]
 #                                               the Linux step of scripts/ship.sh, once the release is published:
-#                                               check the files, upload those the release lacks, then render, sign
-#                                               and commit the update feed on main and push it
+#                                               check the files, upload those the release lacks, publish the two
+#                                               .debs to the apt repository (apt-publish.sh), then render, sign and
+#                                               commit the update feed on main and push it
 #
 # The five files are those of "buildvm.sh all package": EchoDiar-X.Y.Z-{x86_64,aarch64}.AppImage,
 # echodiar_X.Y.Z_{amd64,arm64}.deb and SHA256SUMS-linux.txt. The check wants exactly them, the four hashes in
@@ -28,6 +29,12 @@
 # --attach refuses, before it uploads anything, a version whose feed was on main before and is not any more: it was
 # pulled (docs/RELEASING.md §4.2), or a newer release replaced it. --republish attaches it all the same.
 #
+# The apt step (linux/scripts/apt-publish.sh) runs after the GitHub upload and before the feed, from the same private
+# copy of the .debs, so the feed is committed only once apt has the version too; when it fails, the feed is untouched
+# and a re-run finishes. A .deb that ships the apt source (linux/packaging/deb/echodiar.sources at HEAD or at the tag)
+# is never attached while the live apt repository is missing or does not verify (apt-publish.sh --check-live): every
+# user's apt update would fail. --attach refuses it before it uploads anything (seed it first, docs/RELEASING.md §4.0).
+#
 # ECHODIAR_LINUX_LEG_OUT overrides $OUT (for the test, as in scripts/linux-leg.sh).
 #
 # Exit codes: 1 a check or a step failed (the reason is on stderr), 2 usage.
@@ -40,13 +47,15 @@ FEED="linux/update-feed.json"
 SIG="$FEED.sig"
 FEED_URI="https://echodiar.coprimal.dev/$FEED"
 SUMS="SHA256SUMS-linux.txt"
+APT_SOURCES="linux/packaging/deb/echodiar.sources" # the apt source the .deb ships
 PYTHON=/usr/bin/python3
 TAR=/usr/bin/tar # bsdtar: reads a .deb (ar) and its .tar.zst
 
 USAGE="usage: linux/scripts/release.sh --check vX.Y.Z [--dir DIR]
        linux/scripts/release.sh --attach vX.Y.Z [--yes] [--republish]
   --check   read-only check of the five Linux files of vX.Y.Z in DIR (default $OUT/release/vX.Y.Z)
-  --attach  check them, upload what the published release vX.Y.Z lacks, then sign, commit and push $FEED on main
+  --attach  check them, upload what the published release vX.Y.Z lacks, publish the .debs to the apt repository
+            (linux/scripts/apt-publish.sh), then sign, commit and push $FEED on main
   --yes     answer the prompt of --attach
   --republish  attach a version whose feed was pulled from main (or replaced by a newer one)
 exit codes: 1 a check or a step failed, 2 usage"
@@ -423,7 +432,7 @@ cleanup() {
 }
 
 attach() {
-  local dirty state published project build name assets missing upload=()
+  local dirty state published project build name assets missing upload=() copies=()
   RERUN="linux/scripts/release.sh --attach $TAG --yes"
   [[ "$REPUBLISH" == false ]] || RERUN="$RERUN --republish"
   COMMIT_SUBJECT="chore(release): linux feed $TAG"
@@ -467,12 +476,19 @@ attach() {
   echo "==> Checking the Linux files in $DIR against $RECORD"
   check_files "$DIR" || die "the files in $DIR are not the release files of $TAG (see above): nothing was uploaded.
        When they are not the ones that were built, build again: $REBUILD"
+  # A .deb with the apt source needs a live repository, or every user's apt update fails.
+  if git cat-file -e "HEAD:$APT_SOURCES" 2>/dev/null || git cat-file -e "$SHA:$APT_SOURCES" 2>/dev/null; then
+    echo "==> Checking the live apt repository (the .deb ships $APT_SOURCES)"
+    linux/scripts/apt-publish.sh --check-live \
+      || die "the live apt repository is missing or does not verify (see above), and the .deb of $TAG ships its source:
+       seed the apt repo first, docs/RELEASING.md §4.0. Nothing was uploaded"
+  fi
 
   echo "About to attach the Linux app to the release $TAG:"
   echo "  commit  : $SHA (on main)"
   echo "  version : $VERSION (build $build)"
   echo "  files   : $DIR"
-  echo "  then    : upload the missing assets, sign $FEED, commit it on main and push"
+  echo "  then    : upload the missing assets, publish the .debs to apt, sign $FEED, commit it on main and push"
   echo
   confirm "Attach?" || { echo "aborted."; exit 1; }
 
@@ -485,13 +501,23 @@ attach() {
   trap cleanup EXIT
   # A signal ends the script through the EXIT trap, once the running command is done.
   trap 'exit 1' HUP INT TERM
+  # One private copy of what goes up: the missing assets and the two .debs, which apt always needs.
+  copies=("${upload[@]+"${upload[@]}"}")
+  for name in "${FILES[2]}" "${FILES[3]}"; do
+    [[ " ${upload[*]+"${upload[*]}"} " == *" $name "* ]] || copies+=("$name")
+  done
+  copy_files "${copies[@]}"
   if (( ${#upload[@]} > 0 )); then
-    copy_files "${upload[@]}"
     echo "==> Uploading to $TAG: ${missing//$'\n'/, }"
     gh release upload "$TAG" "${upload[@]/#/$COPY/}" --repo "$GH_REPO" || die "gh release upload failed; re-run $RERUN"
   else
     echo "==> The release $TAG already has the five Linux assets"
   fi
+
+  # The apt repository, before the feed: a failure leaves the feed as it is.
+  echo "==> Publishing the .debs of $TAG to the apt repository"
+  linux/scripts/apt-publish.sh "$TAG" "$COPY" \
+    || die "the .debs are not published to the apt repository (see above); the assets are attached and the feed is untouched: fix the cause, then re-run $RERUN"
 
   # The feed on main (pages.yml serves it at $FEED_URI).
   check_main

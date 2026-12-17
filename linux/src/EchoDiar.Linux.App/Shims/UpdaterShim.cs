@@ -4,7 +4,8 @@
 //   file, in the background, so recordings go on (DownloadPercent, not IsInstalling). Only then is UpdateAvailable true:
 //   "install" is a restart. The download is part of the check: the check's gate runs one at a time, and StopForOffline
 //   and Dispose cancel it as they do a check. In a folder it can't write to, the update is a ManualDownload instead.
-// - .deb: a newer version sets UpdateAvailable and ManualDownload; the toolbar's dialog opens the release's page.
+// - .deb: a newer version sets UpdateAvailable and ManualDownload: with the .deb's apt source on (AptSource), the toolbar's
+//   dialog says to update with Software Updater or apt; without it, to download the new .deb. Both open the release's page.
 // - None (a dev run, a publish folder): never checks.
 using EchoDiar.Core.Diagnostics;
 using EchoDiar.Linux.Core.Update;
@@ -34,6 +35,9 @@ internal sealed partial class Updater
     /// <summary>The newer version this copy can't put in its own place (UI thread only).</summary>
     private UpdateFeedOffer? _manualOffer;
 
+    /// <summary>Whether the .deb's apt source is installed and enabled, as of the last check (UI thread only).</summary>
+    private bool _aptEnabled;
+
     /// <summary>
     /// While <see cref="UpdateAvailable"/>: what to tell the user, and the page to open, when they have to download the
     /// update themselves (a .deb, or an AppImage in a folder EchoDiar can't write to); else null.
@@ -41,7 +45,10 @@ internal sealed partial class Updater
     public (string Text, Uri Page)? ManualDownload => _manualOffer is not { } offer
         ? null
         : (Source == UpdateSource.Deb
-                ? Loc.Format("EchoDiar %@ is available. Download the new .deb package and install it.", offer.Version)
+                ? _aptEnabled
+                    ? Loc.Format("EchoDiar %@ is available. Install it with Software Updater, or run: sudo apt update && sudo apt upgrade",
+                        offer.Version)
+                    : Loc.Format("EchoDiar %@ is available. Download the new .deb package and install it.", offer.Version)
                 : Loc.Format("EchoDiar %@ is available, but EchoDiar cannot write to the folder of its AppImage. Download the new AppImage.",
                     offer.Version),
             offer.NotesUrl ?? LatestRelease);
@@ -75,9 +82,11 @@ internal sealed partial class Updater
         if (offer is null) AppLog.Info("update", "update check: no update found");
         if (Source == UpdateSource.Deb)
         {
+            var aptEnabled = AptSource.IsEnabled(ReadAptSources());
             Post(() =>
             {
                 _manualOffer = offer ?? _manualOffer;
+                _aptEnabled = aptEnabled;
                 Checked(available: offer is not null, token);
             });
             return new UpdateReport(offer is null ? UpdateReportKind.UpToDate : UpdateReportKind.Available);
@@ -87,6 +96,19 @@ internal sealed partial class Updater
         Post(() => Checked(inPlace || offer is not null && UpdateAvailable, token));
         if (offer is not null) return await DownloadAsync(linux, offer, token);
         return new UpdateReport(inPlace ? UpdateReportKind.Available : UpdateReportKind.UpToDate);
+    }
+
+    /// <summary>The .deb's apt sources file; null when it can't be read (missing, or no permission).</summary>
+    private static string? ReadAptSources()
+    {
+        try
+        {
+            return File.ReadAllText(AptSource.SourcesPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Puts the offer in the AppImage's place, or makes it a <see cref="ManualDownload"/> when the folder takes no
