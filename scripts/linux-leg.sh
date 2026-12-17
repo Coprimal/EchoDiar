@@ -13,7 +13,9 @@
 #
 # preflight  read-only: the SSD, the registry's three VMs known to VMPal, the Keychain key (that it exists, never its
 #            value), the lock not held by another session (<tag>: its own lock is fine), no Linux VM running without
-#            the lock, and sign-feed.sh --preflight (clean checkout, FeedSigner builds). Takes and starts nothing.
+#            the lock, sign-feed.sh --preflight (clean checkout, FeedSigner builds), the Cloudflare CLI logged in,
+#            sign-apt.sh --preflight (the apt key) and, when HEAD ships linux/packaging/deb/echodiar.sources,
+#            apt-publish.sh --check-live (the live apt repo answers). Takes and starts nothing.
 # start      takes the Linux lock as session ship-<tag>, runs the preflight, starts the arm64 build VM, then runs
 #            buildvm.sh all package --ref <sha> detached in its own process group (stdin /dev/null, output to
 #            $OUT/logs/<tag>.build.log). Right after a good build it records the packages in <tag>.packages (below);
@@ -26,7 +28,7 @@
 #            built, or when the tag on origin is another commit. The packages stay in $OUT/release/<tag>, so it can run again after --no-attach or a
 #            failed attach. A signal while the build still runs leaves the build and the lock: run finish or abort.
 #            The last stdout line is
-#              Linux: attached (AppImage + .deb, x64 + arm64) | Linux: built, not attached (<folder>)
+#              Linux: attached (AppImage + .deb, x64 + arm64), apt published | Linux: built, not attached (<folder>)
 # abort      ends the build (its process group) and releases the lock, which stops the build VMs. Safe to run again,
 #            and when nothing was started; never touches another session's lock.
 #
@@ -45,7 +47,8 @@
 #                               at most 1800 s)
 #   ECHODIAR_LINUX_LEG_POLL     finish's poll interval, seconds (default 5)
 #   ECHODIAR_LINUX_LEG_ROOT     the repository, with release/linux/ (default: this checkout)
-#   ECHODIAR_LINUX_LEG_TOOLS    the folder of buildvm.sh, vmlock.sh, release.sh and sign-feed.sh (default linux/scripts)
+#   ECHODIAR_LINUX_LEG_TOOLS    the folder of buildvm.sh, vmlock.sh, release.sh, sign-feed.sh, sign-apt.sh and
+#                               apt-publish.sh (default linux/scripts)
 #   ECHODIAR_LINUX_LEG_OUT      buildvm.sh's $OUT (default /Volumes/Thi2TB/vmpal-build/EchoDiar)
 #   ECHODIAR_LINUX_VMS_CONF     the VM registry, as for buildvm.sh
 #
@@ -196,6 +199,16 @@ preflight() {
   security find-generic-password -s echodiar-linux-update-key -a echodiar >/dev/null 2>&1 ||
     die "no Keychain item echodiar-linux-update-key (account echodiar), or the Keychain is locked"
   "$TOOLS/sign-feed.sh" --preflight >&2 || die "sign-feed.sh --preflight failed (see above)"
+  # release.sh --attach publishes the .deb to the apt repo (apt-publish.sh) with the official Cloudflare CLI.
+  command -v cloudflare >/dev/null 2>&1 ||
+    die "cloudflare not found: install the official Cloudflare CLI as 'cloudflare', or put it on the PATH"
+  cloudflare auth whoami >/dev/null || die "the Cloudflare CLI is not logged in: run ! cloudflare auth login"
+  "$TOOLS/sign-apt.sh" --preflight >&2 || die "sign-apt.sh --preflight failed (see above)"
+  # A release that ships the apt source needs the repo live (release.sh --attach refuses it too).
+  if git cat-file -e HEAD:linux/packaging/deb/echodiar.sources 2>/dev/null; then
+    "$TOOLS/apt-publish.sh" --check-live >&2 ||
+      die "the live apt repo does not answer or verify: seed the apt repo first, docs/RELEASING.md §4.0"
+  fi
 }
 
 # --- _build (internal: the detached build start runs) ------------------------------------------------------------
@@ -346,7 +359,7 @@ cmd_finish() {
   release_lock || true
   RELEASED=true
   if [ "$ATTACH" = true ]; then
-    echo "Linux: attached (AppImage + .deb, x64 + arm64)"
+    echo "Linux: attached (AppImage + .deb, x64 + arm64), apt published"
   else
     echo "Linux: built, not attached ($PACKAGES)"
   fi

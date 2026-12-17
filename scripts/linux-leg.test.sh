@@ -3,13 +3,13 @@
 # linux-leg.test.sh - Tests scripts/linux-leg.sh with stub tools, in a temp dir.
 #
 # Real: linux-leg.sh and linux/scripts/vmlock.sh, with HOME in the temp dir, so the lock is never this Mac's. Stubs,
-# which log their calls: vmpal and security (first on the PATH), buildvm.sh, release.sh and sign-feed.sh. The
-# repository is a temp one whose origin is itself. Nothing real runs: no VM, no build, no GitHub (gh is a stub that
-# fails), no Keychain. Guarded: no build beside another session's lock or VM, no lock or build left behind, and
+# which log their calls: vmpal, security and cloudflare (first on the PATH), buildvm.sh, release.sh, sign-feed.sh,
+# sign-apt.sh and apt-publish.sh. The repository is a temp one whose origin is itself. Nothing real runs: no VM, no
+# build, no GitHub (gh is a stub that fails), no Keychain, no Cloudflare. Guarded: no build beside another session's lock or VM, no lock or build left behind, and
 # packages of one commit only.
 #
 # Usage:
-#   scripts/linux-leg.test.sh      # prints "17 passed", exit 0
+#   scripts/linux-leg.test.sh      # prints "18 passed", exit 0
 #
 set -euo pipefail
 
@@ -40,11 +40,12 @@ trap cleanup EXIT
 
 ROOT="$TMP/root"
 BIN="$TMP/bin"
+CFBIN="$TMP/cfbin" # cloudflare alone: a case drops this folder from the PATH
 TOOLS="$TMP/tools"
 OUT="$TMP/ssd/EchoDiar"
 LOCK="$TMP/home/.vmpal-locks/linux.lock"
 LEG="$ROOT/release/linux/$TAG.leg"
-mkdir -p "$ROOT" "$BIN" "$TOOLS" "$TMP/ssd" "$TMP/home"
+mkdir -p "$ROOT" "$BIN" "$CFBIN" "$TOOLS" "$TMP/ssd" "$TMP/home"
 cp "$VMLOCK_SH" "$TOOLS/vmlock.sh"
 printf 'build-arm64=%s\nbuild-amd64=%s\ntest=%s\n' "$ARM" "$AMD" "$GUI" >"$TMP/vms.conf"
 
@@ -73,6 +74,24 @@ cat >"$BIN/gh" <<'EOF'
 #!/usr/bin/env bash
 echo "gh $*" >>"$STUB_LOG"
 exit 1
+EOF
+cat >"$CFBIN/cloudflare" <<'EOF'
+#!/usr/bin/env bash
+echo "cloudflare $*" >>"$STUB_LOG"
+[ "$*" = "auth whoami" ] && exit "${STUB_CF_RC:-0}"
+exit 64
+EOF
+cat >"$TOOLS/sign-apt.sh" <<'EOF'
+#!/usr/bin/env bash
+echo "sign-apt.sh $*" >>"$STUB_LOG"
+[ "$*" = --preflight ] && exit "${STUB_APT_SIGN_RC:-0}"
+exit 64
+EOF
+cat >"$TOOLS/apt-publish.sh" <<'EOF'
+#!/usr/bin/env bash
+echo "apt-publish.sh $*" >>"$STUB_LOG"
+[ "$*" = --check-live ] && exit "${STUB_LIVE_RC:-0}"
+exit 64
 EOF
 cat >"$TOOLS/sign-feed.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -107,9 +126,9 @@ done
 [ -z "${STUB_LOSE:-}" ] || rm "$STUB_LOSE"
 echo "build-done" >>"$STUB_LOG"
 EOF
-chmod +x "$BIN"/* "$TOOLS"/*
+chmod +x "$BIN"/* "$CFBIN"/* "$TOOLS"/*
 
-export HOME="$TMP/home" PATH="$BIN:$PATH" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export HOME="$TMP/home" PATH="$CFBIN:$BIN:$PATH" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export ECHODIAR_LINUX_LEG_ROOT="$ROOT" ECHODIAR_LINUX_LEG_TOOLS="$TOOLS" ECHODIAR_LINUX_LEG_OUT="$OUT"
 export ECHODIAR_LINUX_VMS_CONF="$TMP/vms.conf" ECHODIAR_LINUX_LEG_POLL=0.2 ECHODIAR_LINUX_LEG_TIMEOUT=30
 export STUB_LOG="$TMP/calls.log" STUB_STATE="$TMP/vms" STUB_TAG="$TAG"
@@ -156,6 +175,14 @@ all_stopped() { [ "$(sort -u "$STUB_STATE"/*)" = stopped ] || fail "a VM still r
 no_lock() { [ ! -e "$LOCK" ] || fail "the lock is still there: $(cat "$LOCK")"; }
 group_gone() { ! kill -0 -- "-$(cat "$TMP/pgid")" 2>/dev/null || fail "the build's process group is still alive"; }
 clean_end() { no_lock; all_stopped; group_gone; }
+# The PATH without any folder that holds a cloudflare.
+no_cloudflare_path() {
+  local d out="" IFS=:
+  for d in $PATH; do
+    [ -x "$d/cloudflare" ] || out="${out:+$out:}$d"
+  done
+  echo "$out"
+}
 other_lock() {
   mkdir -p "$(dirname "$LOCK")"
   printf 'project=Other\nsession=o1\nstarted=2026-01-02T03:04:05Z\npurpose=x\nvm=\n' >"$LOCK"
@@ -194,6 +221,15 @@ case_preflight_fails() {
   no_lock
   STUB_SIGN_RC=1 leg 1 start "$TAG" "$SHA"
   no_lock
+  STUB_CF_RC=1 leg 1 start "$TAG" "$SHA"
+  has "run ! cloudflare auth login"
+  no_lock
+  STUB_APT_SIGN_RC=1 leg 1 start "$TAG" "$SHA"
+  has "sign-apt.sh --preflight failed"
+  no_lock
+  # No cloudflare anywhere on the PATH (neither the stub's folder nor one that holds a real one).
+  PATH="$(no_cloudflare_path)" leg 1 preflight
+  has "install the official Cloudflare CLI as 'cloudflare'"
   mv "$STUB_STATE/$AMD" "$STUB_STATE/unknown"
   leg 1 start "$TAG" "$SHA"
   has "VMPal does not know the build-amd64 VM"
@@ -212,9 +248,32 @@ case_preflight_ok() {
   leg 0 preflight
   [ "$(last_line)" = "==> Linux: ready" ] || fail "last line: $(last_line)"
   called "sign-feed.sh --preflight" || fail "no trial build"
+  called "cloudflare auth whoami" || fail "the Cloudflare login was not checked"
+  called "sign-apt.sh --preflight" || fail "the apt key was not checked"
+  ! called "apt-publish.sh" || fail "the live apt repo was checked without the sources file at HEAD"
   not_built
   no_lock
   ! grep -qE '^vmpal (start|stop)' "$STUB_LOG" || fail "a VM was started or stopped"
+}
+
+# HEAD ships the apt source: the live repo has to answer, or no release starts.
+case_preflight_apt_live() {
+  reset_case
+  trap 'git -C "$ROOT" reset -q --hard "$LATER"' EXIT
+  mkdir -p "$ROOT/linux/packaging/deb"
+  echo "Types: deb" >"$ROOT/linux/packaging/deb/echodiar.sources"
+  git -C "$ROOT" add linux/packaging/deb/echodiar.sources
+  commit -m sources
+  STUB_LIVE_RC=1 leg 1 preflight
+  has "seed the apt repo first, docs/RELEASING.md §4.0"
+  called "apt-publish.sh --check-live" || fail "the live apt repo was not checked"
+  STUB_LIVE_RC=1 leg 1 start "$TAG" "$SHA"
+  not_built
+  no_lock
+  : >"$STUB_LOG"
+  leg 0 preflight
+  [ "$(last_line)" = "==> Linux: ready" ] || fail "last line: $(last_line)"
+  called "apt-publish.sh --check-live" || fail "the live apt repo was not checked"
 }
 
 case_start_abort() {
@@ -267,7 +326,7 @@ case_finish_attach() {
   [ "$(grep -nF build-done "$STUB_LOG" | cut -d: -f1)" -lt "$(grep -nF "release.sh --attach" "$STUB_LOG" | cut -d: -f1)" ] ||
     fail "attached before the build ended"
   called "release.sh --attach $TAG --yes" || fail "not attached: $(cat "$STUB_LOG")"
-  [ "$(last_line)" = "Linux: attached (AppImage + .deb, x64 + arm64)" ] || fail "last line: $(last_line)"
+  [ "$(last_line)" = "Linux: attached (AppImage + .deb, x64 + arm64), apt published" ] || fail "last line: $(last_line)"
   clean_end
 }
 
@@ -402,7 +461,8 @@ case_finish_interrupted() {
 # --- Run ---------------------------------------------------------------------------------------------------------
 passed=0
 failed=0
-for c in case_held_lock case_foreign_vm case_preflight_fails case_preflight_ok case_start_abort case_finish_no_attach \
+for c in case_held_lock case_foreign_vm case_preflight_fails case_preflight_ok case_preflight_apt_live \
+    case_start_abort case_finish_no_attach \
     case_finish_attach case_tag_as_ref case_attach_fails case_build_fails case_build_times_out case_sha_mismatch \
     case_tag_mismatch case_record case_record_fails case_bad_ref case_finish_interrupted; do
   if ( "$c" ); then

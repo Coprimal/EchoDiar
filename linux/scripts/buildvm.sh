@@ -390,6 +390,7 @@ package_in_vm() {
   local tool="$ROOT/cache/appimagetool-${APPIMAGETOOL_RELEASE##*/}-$APPIMAGE_ARCH"
   local runtime="$ROOT/cache/appimage-runtime-${APPIMAGE_RUNTIME_RELEASE##*/}-$APPIMAGE_ARCH"
   local appdir="$work/AppDir" deb="$work/deb" app tree doc f list
+  local conffiles=(/etc/apt/sources.list.d/echodiar.sources /etc/apt/keyrings/echodiar-archive-keyring.pgp)
   app="$appdir/usr/lib/echodiar"
   rm -rf "$work"
   mkdir -p "$appdir/usr/lib" "$deb/usr/lib" "$deb/usr/bin" "$deb/usr/share/gnome-shell/extensions" "$deb/DEBIAN"
@@ -425,6 +426,10 @@ print(data[at:at + 60].decode("utf-16-le").strip("\0").split("\0")[0])' "$ROOT/p
   ln -s "../../$(dpkg-architecture -qDEB_HOST_MULTIARCH)/libvlc.so.5" "$deb/usr/lib/echodiar/vlc/libvlc.so"
   install "$src/linux/packaging/deb/echodiar" "$deb/usr/bin/echodiar"
   ln -s ../lib/echodiar/echodiar-mcp "$deb/usr/bin/echodiar-mcp"
+  # Its apt source and keyring as conffiles: dpkg keeps a user's edit, "Enabled: no" or deletion; a purge removes them.
+  install -D -m 644 "$src/linux/packaging/deb/echodiar.sources" "$deb/etc/apt/sources.list.d/echodiar.sources"
+  install -D -m 644 "$src/linux/packaging/deb/echodiar-archive-keyring.pgp" "$deb/etc/apt/keyrings/echodiar-archive-keyring.pgp"
+  printf '%s\n' "${conffiles[@]}" >"$deb/DEBIAN/conffiles"
   sed -e "s/@VERSION@/$VERSION/" -e "s/@ARCH@/$ARCH/" -e "s/@INSTALLED_SIZE@/$(du -sk "$deb/usr" | cut -f1)/" \
     "$src/linux/packaging/deb/control.in" >"$deb/DEBIAN/control"
 
@@ -469,6 +474,12 @@ print(data[at:at + 60].decode("utf-16-le").strip("\0").split("\0")[0])' "$ROOT/p
   list="$(dpkg-deb -c "$DEB")"
   [[ "$(awk '{ print $2 }' <<<"$list" | sort -u)" == root/root ]] || { echo "package: $DEB has files not owned by root" >&2; exit 1; }
   if grep '/ffmpeg$' <<<"$list"; then echo "package: $DEB has an ffmpeg" >&2; exit 1; fi
+  [[ "$(dpkg-deb -I "$DEB" conffiles)" == "$(printf '%s\n' "${conffiles[@]}")" ]] ||
+    { echo "package: $DEB conffiles are not ${conffiles[*]}" >&2; exit 1; }
+  for f in "${conffiles[@]}"; do
+    awk -v f=".$f" '$1 == "-rw-r--r--" && $2 == "root/root" && $6 == f { found = 1 } END { exit !found }' <<<"$list" ||
+      { echo "package: $DEB lacks $f as -rw-r--r-- root/root" >&2; exit 1; }
+  done
 
   fetch_pinned "$APPIMAGETOOL_SHA256" "$APPIMAGETOOL_RELEASE/appimagetool-$APPIMAGE_ARCH.AppImage" "$tool"
   fetch_pinned "$APPIMAGE_RUNTIME_SHA256" "$APPIMAGE_RUNTIME_RELEASE/runtime-$APPIMAGE_ARCH" "$runtime"
