@@ -98,6 +98,10 @@
     <value>AI App</value>
     <comment>AI apps</comment>
   </data>
+  <data name="AICanNameYourMeetingsTagThemAndPutThemInFoldersPickAModelHer" xml:space="preserve">
+    <value>AI 可以為會議命名、加上標籤並放入資料夾。請在這裡選擇一個模型，然後打開要讓它做的事。</value>
+    <comment>AI can name your meetings, tag them and put them in folders. Pick a model here, then turn on what it should do.</comment>
+  </data>
   <data name="AIChoices" xml:space="preserve">
     <value>AI 選項</value>
     <comment>AI choices</comment>
@@ -1918,6 +1922,10 @@
     <value>篩選模型</value>
     <comment>Filter models</comment>
   </data>
+  <data name="FilterYourMeetings" xml:space="preserve">
+    <value>篩選會議</value>
+    <comment>Filter your meetings</comment>
+  </data>
   <data name="Finish" xml:space="preserve">
     <value>完成</value>
     <comment>Finish</comment>
@@ -1941,6 +1949,10 @@
   <data name="Folders" xml:space="preserve">
     <value>資料夾</value>
     <comment>Folders</comment>
+  </data>
+  <data name="FoldersAndSmartFolders" xml:space="preserve">
+    <value>資料夾和智慧型資料夾</value>
+    <comment>Folders and smart folders</comment>
   </data>
   <data name="FollowUpEmail" xml:space="preserve">
     <value>後續郵件</value>
@@ -2037,6 +2049,10 @@
   <data name="Greek" xml:space="preserve">
     <value>希臘文</value>
     <comment>Greek</comment>
+  </data>
+  <data name="GuidedSetup" xml:space="preserve">
+    <value>引導式設定</value>
+    <comment>Guided setup</comment>
   </data>
   <data name="HasNoRealtimeTranscriptionYouCanShowALiveTranscriptWithALoca" xml:space="preserve">
     <value>{0} 不提供即時串流轉錄。你可以在「設定」中使用本機模型顯示即時轉錄。</value>
@@ -3002,6 +3018,10 @@
     <value>新術語</value>
     <comment>New term</comment>
   </data>
+  <data name="Next" xml:space="preserve">
+    <value>下一步</value>
+    <comment>Next</comment>
+  </data>
   <data name="NextMatch" xml:space="preserve">
     <value>下一個結果</value>
     <comment>Next match</comment>
@@ -3646,6 +3666,10 @@
     <value>在側邊欄中選擇一個對話。</value>
     <comment>Pick a conversation in the sidebar.</comment>
   </data>
+  <data name="PickAFolderForNewRecordingsAndImportedFilesIfAIPutsYourMeeti" xml:space="preserve">
+    <value>為新錄音和匯入的檔案選擇一個資料夾。如果由 AI 將會議放入資料夾，則改由 AI 選擇資料夾。</value>
+    <comment>Pick a folder for new recordings and imported files. If AI puts your meetings in folders, it picks the folder instead.</comment>
+  </data>
   <data name="PickAProviderInSettingsAISettingsLibraryChat" xml:space="preserve">
     <value>在「設定 › AI 設定 › 資料庫聊天」中選擇供應商</value>
     <comment>Pick a provider in Settings › AI Settings › Library chat</comment>
@@ -3773,6 +3797,10 @@
   <data name="PutMeetingsInAFolderAfterTranscription" xml:space="preserve">
     <value>轉錄後將會議放入資料夾</value>
     <comment>Put meetings in a folder after transcription</comment>
+  </data>
+  <data name="PutYourMeetingsInFoldersASmartFolderFillsItselfWithTheMeetin" xml:space="preserve">
+    <value>把會議放進資料夾。智慧型資料夾會自動收納符合其篩選條件的會議。</value>
+    <comment>Put your meetings in folders. A smart folder fills itself with the meetings that match its filter.</comment>
   </data>
   <data name="Quality" xml:space="preserve">
     <value>品質</value>
@@ -4421,6 +4449,10 @@
   <data name="ShowOnboardingAgain" xml:space="preserve">
     <value>再次顯示導覽</value>
     <comment>Show onboarding again</comment>
+  </data>
+  <data name="ShowOnlyTheMeetingsWithCertainTagsFromAnAppInAFolderOrWithAS" xml:space="preserve">
+    <value>只顯示帶有特定標籤、來自某個 App、位於某個資料夾或有摘要的會議。將篩選條件儲存為智慧型資料夾即可保留它。</value>
+    <comment>Show only the meetings with certain tags, from an app, in a folder or with a summary. Save a filter as a smart folder to keep it.</comment>
   </data>
   <data name="ShowSidebar" xml:space="preserve">
     <value>顯示側邊欄</value>
@@ -5162,6 +5194,10 @@
     <value>用於錄製你聲音的麥克風。</value>
     <comment>The microphone that records your voice.</comment>
   </data>
+  <data name="TheNewSetupHelpsYouChooseAndDownloadAIModelsAndSetYourPrefer" xml:space="preserve">
+    <value>新的設定流程可協助你選擇並下載 AI 模型，並設定你的偏好。你可以隨時在這裡重新執行。</value>
+    <comment>The new setup helps you choose and download AI models and set your preferences. Run it again here at any time.</comment>
+  </data>
   <data name="TheNextRecordingAlsoRecords" xml:space="preserve">
     <value>下次錄音也會錄製 {0}</value>
     <comment>The next recording also records %@</comment>
@@ -5725,6 +5761,10 @@
   <data name="TypeAModelIdAndPressReturnOrLoadTheModelsToPickFrom" xml:space="preserve">
     <value>輸入模型 ID 並按下 Return 鍵，或載入模型以從中選擇。</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
+  </data>
+  <data name="TypeWhatYouAreLookingForThenClickAResultToJumpToThatSetting" xml:space="preserve">
+    <value>輸入要尋找的內容，然後點按一個結果即可跳到該設定。</value>
+    <comment>Type what you are looking for, then click a result to jump to that setting.</comment>
   </data>
   <data name="URLCommands" xml:space="preserve">
     <value>URL 命令</value>

@@ -575,7 +575,7 @@ public sealed class SettingsTests : IDisposable
           "globalPauseHotKeyWindows": {"virtualKey": 80, "modifiers": 3}, "globalPauseHotKeyEnabled": true,
           "globalMarkHotKeyWindows": {"virtualKey": 75, "modifiers": 3}, "globalMarkHotKeyEnabled": true,
           "autoExcludedProviderIDs": [], "providerAvailabilityMigrated": false, "aiSettingsMigrated": false,
-          "cloudLiveSource": "off", "realtimeAsFinal": false, "libraryPageSize": 100,
+          "whatsNewSeen": 0, "cloudLiveSource": "off", "realtimeAsFinal": false, "libraryPageSize": 100,
           "stackedPanes": false, "notesPosition": "panel", "notesPanelShown": false, "notesPanelFraction": 0.6,
           "screenFPS": 15, "screenQuality": 0.75, "screenShowsCursor": true,
           "screenShowsClicks": false, "screenTranscribes": true, "transcriptVideoLayout": "stacked",

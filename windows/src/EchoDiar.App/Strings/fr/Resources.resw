@@ -94,6 +94,10 @@
     <value>Apps d’IA</value>
     <comment>AI apps</comment>
   </data>
+  <data name="AICanNameYourMeetingsTagThemAndPutThemInFoldersPickAModelHer" xml:space="preserve">
+    <value>L’IA peut nommer vos réunions, leur attribuer des tags et les placer dans des dossiers. Choisissez un modèle ici, puis activez ce qu’elle doit faire.</value>
+    <comment>AI can name your meetings, tag them and put them in folders. Pick a model here, then turn on what it should do.</comment>
+  </data>
   <data name="AIChoices" xml:space="preserve">
     <value>Options d’IA</value>
     <comment>AI choices</comment>
@@ -1918,6 +1922,10 @@
     <value>Filtrer les modèles</value>
     <comment>Filter models</comment>
   </data>
+  <data name="FilterYourMeetings" xml:space="preserve">
+    <value>Filtrez vos réunions</value>
+    <comment>Filter your meetings</comment>
+  </data>
   <data name="Finish" xml:space="preserve">
     <value>Terminer</value>
     <comment>Finish</comment>
@@ -1941,6 +1949,10 @@
   <data name="Folders" xml:space="preserve">
     <value>Dossiers</value>
     <comment>Folders</comment>
+  </data>
+  <data name="FoldersAndSmartFolders" xml:space="preserve">
+    <value>Dossiers et dossiers intelligents</value>
+    <comment>Folders and smart folders</comment>
   </data>
   <data name="FollowUpEmail" xml:space="preserve">
     <value>E-mail de suivi</value>
@@ -2029,6 +2041,10 @@
   <data name="Greek" xml:space="preserve">
     <value>Grec</value>
     <comment>Greek</comment>
+  </data>
+  <data name="GuidedSetup" xml:space="preserve">
+    <value>Configuration guidée</value>
+    <comment>Guided setup</comment>
   </data>
   <data name="HasNoRealtimeTranscriptionYouCanShowALiveTranscriptWithALoca" xml:space="preserve">
     <value>{0} n’a pas de transcription en temps réel. Vous pouvez afficher une transcription en direct avec un modèle local dans Réglages.</value>
@@ -3038,6 +3054,10 @@
     <value>Nouveau terme</value>
     <comment>New term</comment>
   </data>
+  <data name="Next" xml:space="preserve">
+    <value>Suivant</value>
+    <comment>Next</comment>
+  </data>
   <data name="NextMatch" xml:space="preserve">
     <value>Résultat suivant</value>
     <comment>Next match</comment>
@@ -3686,6 +3706,10 @@
     <value>Choisissez une conversation dans la barre latérale.</value>
     <comment>Pick a conversation in the sidebar.</comment>
   </data>
+  <data name="PickAFolderForNewRecordingsAndImportedFilesIfAIPutsYourMeeti" xml:space="preserve">
+    <value>Choisissez un dossier pour les nouveaux enregistrements et les fichiers importés. Si l’IA place vos réunions dans des dossiers, c’est elle qui choisit le dossier.</value>
+    <comment>Pick a folder for new recordings and imported files. If AI puts your meetings in folders, it picks the folder instead.</comment>
+  </data>
   <data name="PickAProviderInSettingsAISettingsLibraryChat" xml:space="preserve">
     <value>Choisissez un fournisseur dans Réglages › Réglages de l’IA › Discussion avec la bibliothèque</value>
     <comment>Pick a provider in Settings › AI Settings › Library chat</comment>
@@ -3813,6 +3837,10 @@
   <data name="PutMeetingsInAFolderAfterTranscription" xml:space="preserve">
     <value>Placer les réunions dans un dossier après la transcription</value>
     <comment>Put meetings in a folder after transcription</comment>
+  </data>
+  <data name="PutYourMeetingsInFoldersASmartFolderFillsItselfWithTheMeetin" xml:space="preserve">
+    <value>Rangez vos réunions dans des dossiers. Un dossier intelligent se remplit tout seul avec les réunions qui correspondent à son filtre.</value>
+    <comment>Put your meetings in folders. A smart folder fills itself with the meetings that match its filter.</comment>
   </data>
   <data name="Quality" xml:space="preserve">
     <value>Qualité</value>
@@ -4461,6 +4489,10 @@
   <data name="ShowOnboardingAgain" xml:space="preserve">
     <value>Afficher à nouveau la prise en main</value>
     <comment>Show onboarding again</comment>
+  </data>
+  <data name="ShowOnlyTheMeetingsWithCertainTagsFromAnAppInAFolderOrWithAS" xml:space="preserve">
+    <value>Affichez uniquement les réunions avec certains tags, d’une app, dans un dossier ou avec un résumé. Enregistrez un filtre comme dossier intelligent pour le garder.</value>
+    <comment>Show only the meetings with certain tags, from an app, in a folder or with a summary. Save a filter as a smart folder to keep it.</comment>
   </data>
   <data name="ShowSidebar" xml:space="preserve">
     <value>Afficher la barre latérale</value>
@@ -5230,6 +5262,10 @@
     <value>Le microphone qui enregistre votre voix.</value>
     <comment>The microphone that records your voice.</comment>
   </data>
+  <data name="TheNewSetupHelpsYouChooseAndDownloadAIModelsAndSetYourPrefer" xml:space="preserve">
+    <value>La nouvelle configuration vous aide à choisir et télécharger des modèles d’IA et à définir vos préférences. Relancez-la ici à tout moment.</value>
+    <comment>The new setup helps you choose and download AI models and set your preferences. Run it again here at any time.</comment>
+  </data>
   <data name="TheNextRecordingAlsoRecords" xml:space="preserve">
     <value>Le prochain enregistrement enregistre aussi {0}</value>
     <comment>The next recording also records %@</comment>
@@ -5809,6 +5845,10 @@
   <data name="TypeAModelIdAndPressReturnOrLoadTheModelsToPickFrom" xml:space="preserve">
     <value>Saisissez un identifiant de modèle et appuyez sur Retour, ou chargez les modèles pour en choisir un.</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
+  </data>
+  <data name="TypeWhatYouAreLookingForThenClickAResultToJumpToThatSetting" xml:space="preserve">
+    <value>Saisissez ce que vous cherchez, puis cliquez sur un résultat pour accéder à ce réglage.</value>
+    <comment>Type what you are looking for, then click a result to jump to that setting.</comment>
   </data>
   <data name="URLCommands" xml:space="preserve">
     <value>Commandes URL</value>

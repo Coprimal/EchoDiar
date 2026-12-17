@@ -100,7 +100,7 @@ final class WhatsNewTour {
         watchPlace()
         go(to: Array(stops.indices)) {
             AppLog.warning("app", "What's new: no stop is on screen, not shown")
-            self.end()
+            self.endAndRestore()
         }
     }
 
@@ -113,7 +113,7 @@ final class WhatsNewTour {
     func back() {
         guard move == nil, index > 0 else { return }
         // Ends on the current stop, whose page the earlier ones replaced.
-        go(to: stops.indices.prefix(index + 1).reversed().dropFirst() + [index], otherwise: end)
+        go(to: stops.indices.prefix(index + 1).reversed().dropFirst() + [index], otherwise: endAndRestore)
     }
 
     /// Skip and Done: the tour is seen, and the window goes back to where it was.
@@ -122,6 +122,15 @@ final class WhatsNewTour {
         end()
         guard !left, let start else { return }
         if marksSeen { model.updateSettings { $0.whatsNewSeen = WhatsNew.revision } }
+        model.restore(start)
+    }
+
+    /// No stop settled: the tour ends unwritten, and the window leaves the page the last failed prepare opened, back to
+    /// where it was, unless the user or the app took it elsewhere.
+    private func endAndRestore() {
+        let left = hasLeftStop
+        end()
+        guard !left, let start else { return }
         model.restore(start)
     }
 

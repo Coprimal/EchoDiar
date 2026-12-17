@@ -94,6 +94,10 @@
     <value>Ứng dụng AI</value>
     <comment>AI apps</comment>
   </data>
+  <data name="AICanNameYourMeetingsTagThemAndPutThemInFoldersPickAModelHer" xml:space="preserve">
+    <value>AI có thể đặt tên, gắn thẻ và đưa các cuộc họp của bạn vào thư mục. Hãy chọn một mô hình ở đây, rồi bật những việc AI cần làm.</value>
+    <comment>AI can name your meetings, tag them and put them in folders. Pick a model here, then turn on what it should do.</comment>
+  </data>
   <data name="AIChoices" xml:space="preserve">
     <value>Lựa chọn AI</value>
     <comment>AI choices</comment>
@@ -1866,6 +1870,10 @@
     <value>Lọc mô hình</value>
     <comment>Filter models</comment>
   </data>
+  <data name="FilterYourMeetings" xml:space="preserve">
+    <value>Lọc các cuộc họp của bạn</value>
+    <comment>Filter your meetings</comment>
+  </data>
   <data name="Finish" xml:space="preserve">
     <value>Hoàn tất</value>
     <comment>Finish</comment>
@@ -1889,6 +1897,10 @@
   <data name="Folders" xml:space="preserve">
     <value>Thư mục</value>
     <comment>Folders</comment>
+  </data>
+  <data name="FoldersAndSmartFolders" xml:space="preserve">
+    <value>Thư mục và thư mục thông minh</value>
+    <comment>Folders and smart folders</comment>
   </data>
   <data name="FollowUpEmail" xml:space="preserve">
     <value>Email sau cuộc họp</value>
@@ -1977,6 +1989,10 @@
   <data name="Greek" xml:space="preserve">
     <value>Tiếng Hy Lạp</value>
     <comment>Greek</comment>
+  </data>
+  <data name="GuidedSetup" xml:space="preserve">
+    <value>Thiết lập có hướng dẫn</value>
+    <comment>Guided setup</comment>
   </data>
   <data name="HasNoRealtimeTranscriptionYouCanShowALiveTranscriptWithALoca" xml:space="preserve">
     <value>{0} không có chép lời thời gian thực. Bạn có thể hiển thị bản chép lời trực tiếp bằng một mô hình cục bộ trong Cài đặt.</value>
@@ -2934,6 +2950,10 @@
     <value>Thuật ngữ mới</value>
     <comment>New term</comment>
   </data>
+  <data name="Next" xml:space="preserve">
+    <value>Tiếp</value>
+    <comment>Next</comment>
+  </data>
   <data name="NextMatch" xml:space="preserve">
     <value>Kết quả tiếp theo</value>
     <comment>Next match</comment>
@@ -3578,6 +3598,10 @@
     <value>Hãy chọn một cuộc hội thoại trong thanh bên.</value>
     <comment>Pick a conversation in the sidebar.</comment>
   </data>
+  <data name="PickAFolderForNewRecordingsAndImportedFilesIfAIPutsYourMeeti" xml:space="preserve">
+    <value>Hãy chọn một thư mục cho bản ghi mới và tệp được nhập. Nếu AI đưa các cuộc họp của bạn vào thư mục, AI sẽ tự chọn thư mục.</value>
+    <comment>Pick a folder for new recordings and imported files. If AI puts your meetings in folders, it picks the folder instead.</comment>
+  </data>
   <data name="PickAProviderInSettingsAISettingsLibraryChat" xml:space="preserve">
     <value>Hãy chọn một nhà cung cấp trong Cài đặt › Cài đặt AI › Trò chuyện thư viện</value>
     <comment>Pick a provider in Settings › AI Settings › Library chat</comment>
@@ -3705,6 +3729,10 @@
   <data name="PutMeetingsInAFolderAfterTranscription" xml:space="preserve">
     <value>Đưa cuộc họp vào thư mục sau khi chép lời</value>
     <comment>Put meetings in a folder after transcription</comment>
+  </data>
+  <data name="PutYourMeetingsInFoldersASmartFolderFillsItselfWithTheMeetin" xml:space="preserve">
+    <value>Đưa các cuộc họp của bạn vào thư mục. Thư mục thông minh tự động gom các cuộc họp khớp với bộ lọc của nó.</value>
+    <comment>Put your meetings in folders. A smart folder fills itself with the meetings that match its filter.</comment>
   </data>
   <data name="Quality" xml:space="preserve">
     <value>Chất lượng</value>
@@ -4353,6 +4381,10 @@
   <data name="ShowOnboardingAgain" xml:space="preserve">
     <value>Xem lại phần giới thiệu ban đầu</value>
     <comment>Show onboarding again</comment>
+  </data>
+  <data name="ShowOnlyTheMeetingsWithCertainTagsFromAnAppInAFolderOrWithAS" xml:space="preserve">
+    <value>Chỉ hiển thị các cuộc họp có một số thẻ nhất định, từ một ứng dụng, trong một thư mục hoặc có bản tóm tắt. Hãy lưu bộ lọc thành thư mục thông minh để giữ lại.</value>
+    <comment>Show only the meetings with certain tags, from an app, in a folder or with a summary. Save a filter as a smart folder to keep it.</comment>
   </data>
   <data name="ShowSidebar" xml:space="preserve">
     <value>Hiện thanh bên</value>
@@ -5086,6 +5118,10 @@
     <value>Micrô dùng để ghi giọng nói của bạn.</value>
     <comment>The microphone that records your voice.</comment>
   </data>
+  <data name="TheNewSetupHelpsYouChooseAndDownloadAIModelsAndSetYourPrefer" xml:space="preserve">
+    <value>Phần thiết lập mới giúp bạn chọn và tải về mô hình AI và đặt các tuỳ chọn của bạn. Bạn có thể chạy lại ở đây bất cứ lúc nào.</value>
+    <comment>The new setup helps you choose and download AI models and set your preferences. Run it again here at any time.</comment>
+  </data>
   <data name="TheNextRecordingAlsoRecords" xml:space="preserve">
     <value>Bản ghi âm tiếp theo cũng ghi {0}</value>
     <comment>The next recording also records %@</comment>
@@ -5637,6 +5673,10 @@
   <data name="TypeAModelIdAndPressReturnOrLoadTheModelsToPickFrom" xml:space="preserve">
     <value>Nhập ID mô hình rồi nhấn Return, hoặc tải danh sách mô hình để chọn.</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
+  </data>
+  <data name="TypeWhatYouAreLookingForThenClickAResultToJumpToThatSetting" xml:space="preserve">
+    <value>Nhập nội dung bạn cần tìm, rồi bấm vào một kết quả để chuyển đến cài đặt đó.</value>
+    <comment>Type what you are looking for, then click a result to jump to that setting.</comment>
   </data>
   <data name="URLCommands" xml:space="preserve">
     <value>Lệnh URL</value>

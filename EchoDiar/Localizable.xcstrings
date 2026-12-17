@@ -3876,6 +3876,40 @@
         }
       }
     },
+    "AI can name your meetings, tag them and put them in folders. Pick a model here, then turn on what it should do." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA puede poner nombre a tus reuniones, etiquetarlas y colocarlas en carpetas. Elige un modelo aquí y luego activa lo que debe hacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA peut nommer vos réunions, leur attribuer des tags et les placer dans des dossiers. Choisissez un modèle ici, puis activez ce qu’elle doit faire."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI có thể đặt tên, gắn thẻ và đưa các cuộc họp của bạn vào thư mục. Hãy chọn một mô hình ở đây, rồi bật những việc AI cần làm."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 可以为会议命名、添加标签并放入文件夹。请在这里选择一个模型，然后打开要让它做的事。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 可以為會議命名、加上標籤並放入資料夾。請在這裡選擇一個模型，然後打開要讓它做的事。"
+          }
+        }
+      }
+    },
     "AI choices" : {
       "localizations" : {
         "es" : {
@@ -16563,6 +16597,40 @@
         }
       }
     },
+    "Filter your meetings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtra tus reuniones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrez vos réunions"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lọc các cuộc họp của bạn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "过滤会议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "篩選會議"
+          }
+        }
+      }
+    },
     "Finish" : {
       "localizations" : {
         "es" : {
@@ -16731,6 +16799,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "資料夾"
+          }
+        }
+      }
+    },
+    "Folders and smart folders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpetas y carpetas inteligentes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers et dossiers intelligents"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục và thư mục thông minh"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹和智能文件夹"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料夾和智慧型資料夾"
           }
         }
       }
@@ -17322,6 +17424,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "授予「輔助使用」權限…"
+          }
+        }
+      }
+    },
+    "Guided setup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuración guiada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuration guidée"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thiết lập có hướng dẫn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引导式设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引導式設定"
           }
         }
       }
@@ -23546,6 +23682,40 @@
         }
       }
     },
+    "Next" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivant"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一步"
+          }
+        }
+      }
+    },
     "Next match" : {
       "localizations" : {
         "es" : {
@@ -28523,6 +28693,40 @@
         }
       }
     },
+    "Pick a folder for new recordings and imported files. If AI puts your meetings in folders, it picks the folder instead." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una carpeta para las grabaciones nuevas y los archivos importados. Si la IA coloca tus reuniones en carpetas, es ella quien elige la carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un dossier pour les nouveaux enregistrements et les fichiers importés. Si l’IA place vos réunions dans des dossiers, c’est elle qui choisit le dossier."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy chọn một thư mục cho bản ghi mới và tệp được nhập. Nếu AI đưa các cuộc họp của bạn vào thư mục, AI sẽ tự chọn thư mục."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为新录音和导入的文件选择一个文件夹。如果由 AI 将会议放入文件夹，则改由 AI 选择文件夹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為新錄音和匯入的檔案選擇一個資料夾。如果由 AI 將會議放入資料夾，則改由 AI 選擇資料夾。"
+          }
+        }
+      }
+    },
     "Pick a provider in Settings › AI Settings › Library chat" : {
       "localizations" : {
         "es" : {
@@ -29483,6 +29687,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "轉錄後將會議放入資料夾"
+          }
+        }
+      }
+    },
+    "Put your meetings in folders. A smart folder fills itself with the meetings that match its filter." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pon tus reuniones en carpetas. Una carpeta inteligente se llena sola con las reuniones que coinciden con su filtro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangez vos réunions dans des dossiers. Un dossier intelligent se remplit tout seul avec les réunions qui correspondent à son filtre."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đưa các cuộc họp của bạn vào thư mục. Thư mục thông minh tự động gom các cuộc họp khớp với bộ lọc của nó."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把会议放进文件夹。智能文件夹会自动收纳与其过滤条件匹配的会议。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把會議放進資料夾。智慧型資料夾會自動收納符合其篩選條件的會議。"
           }
         }
       }
@@ -34449,6 +34687,40 @@
         }
       }
     },
+    "Show only the meetings with certain tags, from an app, in a folder or with a summary. Save a filter as a smart folder to keep it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra solo las reuniones con ciertas etiquetas, de una app, en una carpeta o con resumen. Guarda un filtro como carpeta inteligente para conservarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affichez uniquement les réunions avec certains tags, d’une app, dans un dossier ou avec un résumé. Enregistrez un filtre comme dossier intelligent pour le garder."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ hiển thị các cuộc họp có một số thẻ nhất định, từ một ứng dụng, trong một thư mục hoặc có bản tóm tắt. Hãy lưu bộ lọc thành thư mục thông minh để giữ lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只显示带有特定标签、来自某个应用、位于某个文件夹或有摘要的会议。将过滤条件存储为智能文件夹即可保留它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只顯示帶有特定標籤、來自某個 App、位於某個資料夾或有摘要的會議。將篩選條件儲存為智慧型資料夾即可保留它。"
+          }
+        }
+      }
+    },
     "Show Sidebar" : {
       "localizations" : {
         "es" : {
@@ -36267,7 +36539,6 @@
     },
     "Step %lld of %lld" : {
       "comment" : "A step counter that shows the current step number and total number of steps.",
-      "extractionState" : "stale",
       "isCommentAutoGenerated" : true,
       "localizations" : {
         "en" : {
@@ -40300,6 +40571,40 @@
         }
       }
     },
+    "The new setup helps you choose and download AI models and set your preferences. Run it again here at any time." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nueva configuración te ayuda a elegir y descargar modelos de IA y a definir tus preferencias. Vuelve a ejecutarla aquí cuando quieras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nouvelle configuration vous aide à choisir et télécharger des modèles d’IA et à définir vos préférences. Relancez-la ici à tout moment."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phần thiết lập mới giúp bạn chọn và tải về mô hình AI và đặt các tuỳ chọn của bạn. Bạn có thể chạy lại ở đây bất cứ lúc nào."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的设置流程可帮助你选择并下载 AI 模型，并设置你的偏好。你可以随时在这里重新运行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新的設定流程可協助你選擇並下載 AI 模型，並設定你的偏好。你可以隨時在這裡重新執行。"
+          }
+        }
+      }
+    },
     "The next recording also records %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -43970,6 +44275,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入模型 ID 並按下 Return 鍵，或載入模型以從中選擇。"
+          }
+        }
+      }
+    },
+    "Type what you are looking for, then click a result to jump to that setting." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe lo que buscas y haz clic en un resultado para ir a ese ajuste."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez ce que vous cherchez, puis cliquez sur un résultat pour accéder à ce réglage."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập nội dung bạn cần tìm, rồi bấm vào một kết quả để chuyển đến cài đặt đó."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入要查找的内容，然后点按一个结果即可跳到该设置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入要尋找的內容，然後點按一個結果即可跳到該設定。"
           }
         }
       }

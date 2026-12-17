@@ -395,6 +395,38 @@ public sealed partial class SettingsPage : UserControl
         return null;
     }
 
+    /// <summary>The search box, which the "What's new" tour points at.</summary>
+    internal Control SearchField => SearchBox;
+
+    /// <summary>
+    /// The "What's new" tour's row: the shown element of the section's page whose Tag is the source text of
+    /// <paramref name="title"/> (localized, as <see cref="FindRow"/>); null while the page is not loaded yet or the search
+    /// lists results instead.
+    /// </summary>
+    internal FrameworkElement? TourRow(string title) =>
+        !_model.IsClosing && SectionHost.Visibility == Visibility.Visible
+        && SectionHost.Content is FrameworkElement { IsLoaded: true } page ? FindRow(page, title) : null;
+
+    /// <summary>
+    /// Brings the tour's <paramref name="row"/> to about 30 % from the top at once, without the highlight's pulse.
+    /// <paramref name="byScroller"/>: through its scroll viewer's offset instead, when the first way left it out of view.
+    /// </summary>
+    internal void RevealTourRow(FrameworkElement row, bool byScroller)
+    {
+        if (!byScroller)
+        {
+            row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = 0.3 });
+            return;
+        }
+        for (var element = VisualTreeHelper.GetParent(row); element is not null; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element is not ScrollViewer scroller) continue;
+            var top = row.TransformToVisual(scroller).TransformPoint(default).Y + scroller.VerticalOffset;
+            scroller.ChangeView(null, Math.Max(top - 0.3 * scroller.ViewportHeight, 0), null, disableAnimation: true);
+            return;
+        }
+    }
+
     /// <summary>
     /// Clears the search and opens the section, then updates once: updating between the two would select the old
     /// section, or none, while the sidebar is applying the pick.

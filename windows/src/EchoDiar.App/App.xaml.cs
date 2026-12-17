@@ -161,6 +161,8 @@ public partial class App : Application
         _window.AppWindow.Closing += OnMainWindowClosing;
         // An automatic recording start selects the recording only in a shown window (AppViewModel.StartRecordingAsync).
         _model.MainWindowOpen = () => _window?.AppWindow.IsVisible == true;
+        // The "What's new" tour waits for the setup window to close.
+        _model.SetupWindowOpen = () => _onboarding is not null;
         // A shortcut recorder in Settings › Shortcuts stops taking keys once the window is not in front (macOS
         // didResignKey); the global shortcuts come back.
         _window.Activated += (_, e) =>

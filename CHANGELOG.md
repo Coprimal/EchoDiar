@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A short "What's new" tour after an update: the window dims around each new feature (folders and smart folders, the library filter, organizing with AI, the default folder, Settings search, the guided setup) with a note, and Back, Next and Skip. It shows once, and not after a fresh install (macOS, Windows and Linux).
+
 ## [1.10.0] - 2026-12-15
 
 ### Added

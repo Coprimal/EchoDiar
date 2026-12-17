@@ -98,6 +98,10 @@
     <value>AI apps</value>
     <comment>AI apps</comment>
   </data>
+  <data name="AICanNameYourMeetingsTagThemAndPutThemInFoldersPickAModelHer" xml:space="preserve">
+    <value>AI can name your meetings, tag them and put them in folders. Pick a model here, then turn on what it should do.</value>
+    <comment>AI can name your meetings, tag them and put them in folders. Pick a model here, then turn on what it should do.</comment>
+  </data>
   <data name="AIChoices" xml:space="preserve">
     <value>AI choices</value>
     <comment>AI choices</comment>
@@ -1970,6 +1974,10 @@
     <value>Filter models</value>
     <comment>Filter models</comment>
   </data>
+  <data name="FilterYourMeetings" xml:space="preserve">
+    <value>Filter your meetings</value>
+    <comment>Filter your meetings</comment>
+  </data>
   <data name="Finish" xml:space="preserve">
     <value>Finish</value>
     <comment>Finish</comment>
@@ -1993,6 +2001,10 @@
   <data name="Folders" xml:space="preserve">
     <value>Folders</value>
     <comment>Folders</comment>
+  </data>
+  <data name="FoldersAndSmartFolders" xml:space="preserve">
+    <value>Folders and smart folders</value>
+    <comment>Folders and smart folders</comment>
   </data>
   <data name="FollowUpEmail" xml:space="preserve">
     <value>Follow-up email</value>
@@ -2089,6 +2101,10 @@
   <data name="Greek" xml:space="preserve">
     <value>Greek</value>
     <comment>Greek</comment>
+  </data>
+  <data name="GuidedSetup" xml:space="preserve">
+    <value>Guided setup</value>
+    <comment>Guided setup</comment>
   </data>
   <data name="HasNoRealtimeTranscriptionYouCanShowALiveTranscriptWithALoca" xml:space="preserve">
     <value>{0} has no realtime transcription. You can show a live transcript with a local model in Settings.</value>
@@ -3106,6 +3122,10 @@
     <value>New term</value>
     <comment>New term</comment>
   </data>
+  <data name="Next" xml:space="preserve">
+    <value>Next</value>
+    <comment>Next</comment>
+  </data>
   <data name="NextMatch" xml:space="preserve">
     <value>Next match</value>
     <comment>Next match</comment>
@@ -3754,6 +3774,10 @@
     <value>Pick a conversation in the sidebar.</value>
     <comment>Pick a conversation in the sidebar.</comment>
   </data>
+  <data name="PickAFolderForNewRecordingsAndImportedFilesIfAIPutsYourMeeti" xml:space="preserve">
+    <value>Pick a folder for new recordings and imported files. If AI puts your meetings in folders, it picks the folder instead.</value>
+    <comment>Pick a folder for new recordings and imported files. If AI puts your meetings in folders, it picks the folder instead.</comment>
+  </data>
   <data name="PickAProviderInSettingsAISettingsLibraryChat" xml:space="preserve">
     <value>Pick a provider in Settings › AI Settings › Library chat</value>
     <comment>Pick a provider in Settings › AI Settings › Library chat</comment>
@@ -3881,6 +3905,10 @@
   <data name="PutMeetingsInAFolderAfterTranscription" xml:space="preserve">
     <value>Put meetings in a folder after transcription</value>
     <comment>Put meetings in a folder after transcription</comment>
+  </data>
+  <data name="PutYourMeetingsInFoldersASmartFolderFillsItselfWithTheMeetin" xml:space="preserve">
+    <value>Put your meetings in folders. A smart folder fills itself with the meetings that match its filter.</value>
+    <comment>Put your meetings in folders. A smart folder fills itself with the meetings that match its filter.</comment>
   </data>
   <data name="Quality" xml:space="preserve">
     <value>Quality</value>
@@ -4537,6 +4565,10 @@
   <data name="ShowOnboardingAgain" xml:space="preserve">
     <value>Show onboarding again</value>
     <comment>Show onboarding again</comment>
+  </data>
+  <data name="ShowOnlyTheMeetingsWithCertainTagsFromAnAppInAFolderOrWithAS" xml:space="preserve">
+    <value>Show only the meetings with certain tags, from an app, in a folder or with a summary. Save a filter as a smart folder to keep it.</value>
+    <comment>Show only the meetings with certain tags, from an app, in a folder or with a summary. Save a filter as a smart folder to keep it.</comment>
   </data>
   <data name="ShowSidebar" xml:space="preserve">
     <value>Show Sidebar</value>
@@ -5314,6 +5346,10 @@
     <value>The microphone that records your voice.</value>
     <comment>The microphone that records your voice.</comment>
   </data>
+  <data name="TheNewSetupHelpsYouChooseAndDownloadAIModelsAndSetYourPrefer" xml:space="preserve">
+    <value>The new setup helps you choose and download AI models and set your preferences. Run it again here at any time.</value>
+    <comment>The new setup helps you choose and download AI models and set your preferences. Run it again here at any time.</comment>
+  </data>
   <data name="TheNextRecordingAlsoRecords" xml:space="preserve">
     <value>The next recording also records {0}</value>
     <comment>The next recording also records %@</comment>
@@ -5905,6 +5941,10 @@
   <data name="TypeAModelIdAndPressReturnOrLoadTheModelsToPickFrom" xml:space="preserve">
     <value>Type a model id and press Return, or load the models to pick from.</value>
     <comment>Type a model id and press Return, or load the models to pick from.</comment>
+  </data>
+  <data name="TypeWhatYouAreLookingForThenClickAResultToJumpToThatSetting" xml:space="preserve">
+    <value>Type what you are looking for, then click a result to jump to that setting.</value>
+    <comment>Type what you are looking for, then click a result to jump to that setting.</comment>
   </data>
   <data name="URLCommands" xml:space="preserve">
     <value>URL commands</value>

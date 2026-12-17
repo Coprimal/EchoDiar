@@ -176,6 +176,11 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     /// build (key missing) reads as false.
     /// </summary>
     [JsonPropertyName("aiSettingsMigrated")] public bool AISettingsMigrated { get; set; } = true;
+    /// <summary>
+    /// The <see cref="WhatsNew.Revision"/> last seen (the tour was finished or skipped). A fresh install
+    /// (<c>new AppSettings()</c>) has nothing to see; a file from an older build (key missing) reads as 0.
+    /// </summary>
+    [JsonPropertyName("whatsNewSeen")] public int WhatsNewSeen { get; set; } = WhatsNew.Revision;
     /// <summary>What the live transcript shows while recording when the default transcription engine is a cloud one.</summary>
     [JsonPropertyName("cloudLiveSource")] public CloudLiveSource CloudLiveSource { get; set; } = CloudLiveSource.Off;
     /// <summary>Catalog id of the local model for <see cref="CloudLiveSource.Local"/> (display only); null = the catalog default.</summary>
@@ -254,6 +259,7 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     {
         ProviderAvailabilityMigrated = false;
         AISettingsMigrated = false;
+        WhatsNewSeen = 0;
     }
 
     /// <summary>
@@ -321,6 +327,16 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
         }
         return settings;
     }
+
+    /// <summary>
+    /// The settings once the setup wizard ends (macOS <c>completingOnboarding()</c>). Only the first time marks the
+    /// "What's new" tour as seen: running setup again leaves a pending tour pending.
+    /// </summary>
+    public AppSettings CompletingOnboarding() => this with
+    {
+        OnboardingCompleted = true,
+        WhatsNewSeen = OnboardingCompleted ? WhatsNewSeen : WhatsNew.Revision,
+    };
 
     /// <summary>
     /// The settings once these folders are deleted (macOS <c>clearingDefaultFolder(ifIn:)</c>):
