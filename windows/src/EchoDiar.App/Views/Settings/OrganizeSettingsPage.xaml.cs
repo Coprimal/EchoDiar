@@ -76,6 +76,7 @@ public sealed partial class OrganizeSettingsPage : UserControl
         new("Put meetings in a folder after transcription", OrganizeWords, AITab),
         new("Tags", [.. OrganizeWords, "color", "description"], TagsTab),
         new("Folders", [.. OrganizeWords, "subfolder", "description"], FoldersTab),
+        new("Default folder", [.. OrganizeWords, "default", "new", "recording", "import"], FoldersTab),
         new("Smart folders", [.. OrganizeWords, "filter", "saved filter"], FoldersTab),
     ];
 
@@ -101,6 +102,9 @@ public sealed partial class OrganizeSettingsPage : UserControl
     /// <summary>What the folder tree shows (id, name, description, parent), rebuilt only when it changes.</summary>
     private List<(Guid Id, string Name, string Description, Guid? Parent)> _folderRows = [];
 
+    /// <summary>The default folder picker's choices (null = "None", then folder ids) and their texts, rebuilt only when these change.</summary>
+    private List<(Guid? Id, string Text)> _defaultFolderItems = [];
+
     /// <summary>The smart folders the rows show, rebuilt only when these change.</summary>
     private List<(Guid Id, string Name)> _smartRows = [];
 
@@ -121,6 +125,14 @@ public sealed partial class OrganizeSettingsPage : UserControl
         TitleDateToggle.Toggled += (_, _) => Set(TitleDateToggle, s => s.OrganizeTitleDate, (s, on) => s with { OrganizeTitleDate = on });
         TagsToggle.Toggled += (_, _) => Set(TagsToggle, s => s.OrganizeTagsMeetings, (s, on) => s with { OrganizeTagsMeetings = on });
         FilesToggle.Toggled += (_, _) => Set(FilesToggle, s => s.OrganizeFilesMeetings, (s, on) => s with { OrganizeFilesMeetings = on });
+        DefaultFolderCombo.SelectionChanged += (_, _) =>
+        {
+            var index = DefaultFolderCombo.SelectedIndex;
+            if (_syncing || index < 0 || index >= _defaultFolderItems.Count) return;
+            var id = _defaultFolderItems[index].Id;
+            if (id == ShownDefaultFolderId()) return;
+            _model.SettingsModel.Update(s => s with { DefaultFolderID = id });
+        };
 
         AddTagButton.Click += (_, _) => _ = AddTagAsync();
         AddFolderButton.Click += (_, _) => _ = AddFolderAsync(null);
@@ -224,6 +236,7 @@ public sealed partial class OrganizeSettingsPage : UserControl
     private void RefreshLists()
     {
         RefreshTags();
+        RefreshDefaultFolder();
         RefreshFolders();
         RefreshSmartFolders();
     }
@@ -387,6 +400,45 @@ public sealed partial class OrganizeSettingsPage : UserControl
     private static bool ValidTagName(string name) => LibraryTags.NormalizedName(name) is not null;
 
     // Folders
+
+    /// <summary>
+    /// The default folder picker (macOS <c>defaultFolderPicker</c>): "None", then every folder by path. A stored id that
+    /// is no longer a folder shows "None". Still editable while the AI files meetings, which
+    /// <see cref="LibraryFolders.FolderForNewMeeting"/> then ignores; its description says so.
+    /// </summary>
+    private void RefreshDefaultFolder()
+    {
+        var folders = _model.Organize.Folders;
+        List<(Guid? Id, string Text)> items = [(null, Loc.T("None"))];
+        items.AddRange(folders.Folders
+            .Select(f => (Id: (Guid?)f.Id, Path: folders.Path(f.Id)))
+            .Where(f => f.Path is not null)
+            .Select(f => (f.Id, Text: f.Path!))
+            .OrderBy(f => f.Text, NameOrder));
+        DefaultFolderCard.Description = _model.Settings.OrganizeFilesMeetings
+            ? Loc.T("The AI picks the folder while \"Put meetings in a folder after transcription\" is on.")
+            : Loc.T("New recordings and imported files go into this folder.");
+        _syncing = true;
+        try
+        {
+            if (!items.SequenceEqual(_defaultFolderItems))
+            {
+                _defaultFolderItems = items;
+                DefaultFolderCombo.Items.Clear();
+                foreach (var (_, text) in items) DefaultFolderCombo.Items.Add(text);
+            }
+            var shown = ShownDefaultFolderId();
+            DefaultFolderCombo.SelectedIndex = Math.Max(0, _defaultFolderItems.FindIndex(i => i.Id == shown));
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
+    /// <summary>The stored default folder, null ("None") when it is unset or no longer a folder.</summary>
+    private Guid? ShownDefaultFolderId() =>
+        _model.Settings.DefaultFolderID is { } id && _model.Organize.Folders.Folders.Any(f => f.Id == id) ? id : null;
 
     private void RefreshFolders()
     {

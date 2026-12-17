@@ -5,8 +5,9 @@
       transcription: the four toggles, off while no model is picked.
     - Tags: the tag manager, one row per tag sorted by name (made in code): its color, badge, description, count and
       a "…" menu (Rename, Edit Description, Delete), then Add Tag.
-    - Folders: the folder tree (made in code) with a "…" menu per folder (Add Subfolder, Rename, Edit Description,
-      Move to, Delete), then Add Folder; then the smart folders with Rename and Delete.
+    - Folders: the default folder for new meetings, the folder tree (made in code) with a "…" menu per folder (Add
+      Subfolder, Rename, Edit Description, Move to, Delete), then Add Folder; then the smart folders with Rename and
+      Delete.
     Each searchable element's Tag is its search entry's title (SearchEntries), so a search result can bring it into
     view.
 -->
@@ -173,6 +174,17 @@
                         <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{local:T Text='Folders'}" />
                         <TextBlock Style="{StaticResource SectionDescriptionStyle}" Text="{local:T Text='Up to 3 levels. A meeting is in one folder at most.'}" />
                     </StackPanel>
+                    <!-- "None", then every folder by path; the description switches with the AI folder switch (set in code). -->
+                    <controls:SettingsCard
+                        x:Name="DefaultFolderCard"
+                        Header="{local:T Text='Default folder'}"
+                        Tag="Default folder">
+                        <ComboBox
+                            x:Name="DefaultFolderCombo"
+                            MinWidth="260"
+                            MaxWidth="420"
+                            AutomationProperties.Name="{local:T Text='Default folder'}" />
+                    </controls:SettingsCard>
                     <TextBlock
                         x:Name="NoFoldersText"
                         Margin="1,4,0,4"

@@ -188,4 +188,38 @@ struct LibraryOrganizeTests {
         let unknownTags = LibraryFilter(tagIDs: [UUID()])
         #expect(!unknownTags.matches(inChild, in: organize))
     }
+
+    /// A new meeting goes into the default folder: none when it is unset, when it is no longer a folder, or while the
+    /// AI files meetings after transcription.
+    @Test func newMeetingGoesIntoTheDefaultFolderUnlessTheAIFilesIt() throws {
+        var library = LibraryFolders()
+        let created = library.create(name: "Work", parentID: nil)
+        let work = try #require(created)
+
+        #expect(library.folderForNewMeeting(settings: AppSettings()) == nil)
+        #expect(library.folderForNewMeeting(settings: AppSettings(defaultFolderID: work.id)) == work.id)
+        let aiFiles = AppSettings(organizeFilesMeetings: true, defaultFolderID: work.id)
+        #expect(library.folderForNewMeeting(settings: aiFiles) == nil)
+        #expect(library.folderForNewMeeting(settings: AppSettings(defaultFolderID: UUID())) == nil)
+    }
+
+    /// Deleting the default folder clears the setting; deleting its parent keeps it, as the folder moves up one level.
+    @Test func deletingTheDefaultFolderClearsItButDeletingItsParentKeepsIt() throws {
+        var library = LibraryFolders()
+        let createdParent = library.create(name: "Clients", parentID: nil)
+        let parent = try #require(createdParent)
+        let createdChild = library.create(name: "Acme", parentID: parent.id)
+        let child = try #require(createdChild)
+        let settings = AppSettings(defaultFolderID: child.id)
+
+        library.delete(parent.id)
+        let afterParent = settings.clearingDefaultFolder(ifIn: [parent.id])
+        #expect(afterParent.defaultFolderID == child.id)
+        #expect(library.folderForNewMeeting(settings: afterParent) == child.id)
+
+        library.delete(child.id)
+        let afterChild = afterParent.clearingDefaultFolder(ifIn: [child.id])
+        #expect(afterChild.defaultFolderID == nil)
+        #expect(afterChild == AppSettings())
+    }
 }

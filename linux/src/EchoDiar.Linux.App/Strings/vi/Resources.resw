@@ -1250,6 +1250,10 @@
     <value>Mô hình phân biệt người nói mặc định</value>
     <comment>Default diarization model</comment>
   </data>
+  <data name="DefaultFolder" xml:space="preserve">
+    <value>Thư mục mặc định</value>
+    <comment>Default folder</comment>
+  </data>
   <data name="DefaultLanguage" xml:space="preserve">
     <value>Ngôn ngữ mặc định</value>
     <comment>Default language</comment>
@@ -2977,6 +2981,10 @@
   <data name="NewPrompt" xml:space="preserve">
     <value>Lời nhắc mới</value>
     <comment>New Prompt</comment>
+  </data>
+  <data name="NewRecordingsAndImportedFilesGoIntoThisFolder" xml:space="preserve">
+    <value>Bản ghi mới và tệp được nhập sẽ vào thư mục này.</value>
+    <comment>New recordings and imported files go into this folder.</comment>
   </data>
   <data name="NewSubfolder" xml:space="preserve">
     <value>Thư mục con mới…</value>
@@ -4949,6 +4957,10 @@
   <data name="Thai" xml:space="preserve">
     <value>Tiếng Thái</value>
     <comment>Thai</comment>
+  </data>
+  <data name="TheAIPicksTheFolderWhilePutMeetingsInAFolderAfterTranscripti" xml:space="preserve">
+    <value>AI sẽ chọn thư mục khi "Đưa cuộc họp vào thư mục sau khi chép lời" đang bật.</value>
+    <comment>The AI picks the folder while "Put meetings in a folder after transcription" is on.</comment>
   </data>
   <data name="TheAITabSModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>Mô hình của tab AI. Chọn một nhà cung cấp ở trên để chọn mô hình khác.</value>

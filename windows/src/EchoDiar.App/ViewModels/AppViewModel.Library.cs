@@ -640,6 +640,7 @@ public sealed partial class AppViewModel
             }
             item.State = AudioImportState.Imported;
             item.ConversationId = conversation.Id;
+            FileNewMeeting(conversation.Id);
             OnPropertyChanged(nameof(AudioImports));
             // A refresh meanwhile (another import's compression) may already list it.
             AdoptImportedConversations();

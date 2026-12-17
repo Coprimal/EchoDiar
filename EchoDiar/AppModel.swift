@@ -788,18 +788,20 @@ final class AppModel {
                 recordingCaptions = nil
             }
             do {
-                let (folder, resolved) = try await Task.detached(priority: .userInitiated) {
+                let (folder, resolved, sessionID) = try await Task.detached(priority: .userInitiated) {
                     [engine, uid = settings.micDeviceUID, title = event?.title, attendees = event?.attendees ?? []] in
                     let resolved = Self.resolved(target)
-                    return (
-                        try engine.start(
-                            target: resolved, language: language, micDeviceUID: uid,
-                            root: harnessRoot ?? RecordingSession.conversationsRoot, probe: harnessRoot != nil,
-                            title: title, attendees: attendees, skipsTranscription: skipsTranscription,
-                            systemAudio: systemAudio),
-                        resolved)
+                    let folder = try engine.start(
+                        target: resolved, language: language, micDeviceUID: uid,
+                        root: harnessRoot ?? RecordingSession.conversationsRoot, probe: harnessRoot != nil,
+                        title: title, attendees: attendees, skipsTranscription: skipsTranscription,
+                        systemAudio: systemAudio)
+                    // The conversation's id, for the default folder (its `session.json` was just written).
+                    return (folder, resolved, (try? RecordingSession.read(from: folder))?.id)
                 }.value
                 activeFolder = folder
+                // A harness probe is never a library meeting.
+                if harnessRoot == nil, let sessionID { fileNewMeeting(sessionID) }
                 // Notes typed while it started, now that their folder exists.
                 if !recordingNotes.isEmpty {
                     editNotes(recordingNotes, in: folder)

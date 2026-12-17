@@ -962,12 +962,15 @@ public sealed partial class AppViewModel : ObservableObject
                 await AttachRecordingTranscriberAsync(language);
             }
             var target = CaptureTarget.Global;
+            Guid? sessionId = null;
             _startTask = Task.Run<string?>(() =>
             {
                 if (_closing) return null;
                 target = Resolved(app);
                 var folder = _services.Engine.Start(
                     target, language, micEndpointId, root, eventTitle, systemAudio, skipsTranscription, eventAttendees);
+                // The conversation's id, for the default folder (its session.json was just written).
+                sessionId = ReadSession(folder)?.Id;
                 if (!_closing) return folder;
                 // The window closed while the devices opened: nothing else would stop this recording.
                 _services.Engine.Stop();
@@ -979,6 +982,7 @@ public sealed partial class AppViewModel : ObservableObject
             _activeFolder = folder;
             SyncLiveSize();
             if (_activeFolder is null) return;
+            if (sessionId is { } id) FileNewMeeting(id);
             // Notes typed while it started, now that their folder exists.
             if (RecordingNotes.Length > 0)
             {

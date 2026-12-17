@@ -2,6 +2,7 @@ using System.Text;
 using EchoDiar.Core;
 using EchoDiar.Core.Json;
 using EchoDiar.Core.Model;
+using EchoDiar.Core.Settings;
 
 namespace EchoDiar.Tests.Core;
 
@@ -185,5 +186,40 @@ public sealed class LibraryOrganizeTests
 
         var unknownTags = new LibraryFilter { TagIDs = [Guid.NewGuid()] };
         Assert.False(unknownTags.Matches(inChild, organize));
+    }
+
+    // A new meeting goes into the default folder: none when it is unset, when it is no longer a folder, or while the AI
+    // files meetings after transcription.
+    [Fact]
+    public void NewMeetingGoesIntoTheDefaultFolderUnlessTheAIFilesIt()
+    {
+        var library = new LibraryFolders();
+        var work = library.Create("Work")!;
+
+        Assert.Null(library.FolderForNewMeeting(new AppSettings()));
+        Assert.Equal(work.Id, library.FolderForNewMeeting(new AppSettings { DefaultFolderID = work.Id }));
+        var aiFiles = new AppSettings { OrganizeFilesMeetings = true, DefaultFolderID = work.Id };
+        Assert.Null(library.FolderForNewMeeting(aiFiles));
+        Assert.Null(library.FolderForNewMeeting(new AppSettings { DefaultFolderID = Guid.NewGuid() }));
+    }
+
+    // Deleting the default folder clears the setting; deleting its parent keeps it, as the folder moves up one level.
+    [Fact]
+    public void DeletingTheDefaultFolderClearsItButDeletingItsParentKeepsIt()
+    {
+        var library = new LibraryFolders();
+        var parent = library.Create("Clients")!;
+        var child = library.Create("Acme", parent.Id)!;
+        var settings = new AppSettings { DefaultFolderID = child.Id };
+
+        library.Delete(parent.Id);
+        var afterParent = settings.ClearingDefaultFolder(new HashSet<Guid> { parent.Id });
+        Assert.Same(settings, afterParent);
+        Assert.Equal(child.Id, library.FolderForNewMeeting(afterParent));
+
+        library.Delete(child.Id);
+        var afterChild = afterParent.ClearingDefaultFolder(new HashSet<Guid> { child.Id });
+        Assert.Null(afterChild.DefaultFolderID);
+        Assert.Equal(child.Id, settings.DefaultFolderID);
     }
 }

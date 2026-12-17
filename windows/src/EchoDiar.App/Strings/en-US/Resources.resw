@@ -1250,6 +1250,10 @@
     <value>Default diarization model</value>
     <comment>Default diarization model</comment>
   </data>
+  <data name="DefaultFolder" xml:space="preserve">
+    <value>Default folder</value>
+    <comment>Default folder</comment>
+  </data>
   <data name="DefaultLanguage" xml:space="preserve">
     <value>Default language</value>
     <comment>Default language</comment>
@@ -3013,6 +3017,10 @@
   <data name="NewPrompt" xml:space="preserve">
     <value>New Prompt</value>
     <comment>New Prompt</comment>
+  </data>
+  <data name="NewRecordingsAndImportedFilesGoIntoThisFolder" xml:space="preserve">
+    <value>New recordings and imported files go into this folder.</value>
+    <comment>New recordings and imported files go into this folder.</comment>
   </data>
   <data name="NewSubfolder" xml:space="preserve">
     <value>New Subfolder…</value>
@@ -4993,6 +5001,10 @@
   <data name="Thai" xml:space="preserve">
     <value>Thai</value>
     <comment>Thai</comment>
+  </data>
+  <data name="TheAIPicksTheFolderWhilePutMeetingsInAFolderAfterTranscripti" xml:space="preserve">
+    <value>The AI picks the folder while "Put meetings in a folder after transcription" is on.</value>
+    <comment>The AI picks the folder while "Put meetings in a folder after transcription" is on.</comment>
   </data>
   <data name="TheAITabSModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>The AI tab's model. Pick a provider above to choose another.</value>

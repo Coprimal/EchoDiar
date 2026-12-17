@@ -61,6 +61,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var organizeTagsMeetings: Bool
     /// After transcription, the Organize model files the meeting in a folder.
     public var organizeFilesMeetings: Bool
+    /// The folder every new meeting (recording or imported file) goes into; nil = none (unfiled). Ignored while
+    /// `organizeFilesMeetings` is on. See `LibraryFolders.folderForNewMeeting(settings:)`.
+    public var defaultFolderID: UUID?
     /// Catch-up provider while recording: a `ProviderConfig` id outside the app (never an in-app model); empty =
     /// automatic (the AI tab provider when it is not in-app, else the first configured one).
     public var catchUpProviderID: String
@@ -249,6 +252,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         organizeTitleDate: Bool = false,
         organizeTagsMeetings: Bool = false,
         organizeFilesMeetings: Bool = false,
+        defaultFolderID: UUID? = nil,
         catchUpProviderID: String = "",
         catchUpModel: String = "",
         catchUpFromStart: Bool = false,
@@ -351,6 +355,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.organizeTitleDate = organizeTitleDate
         self.organizeTagsMeetings = organizeTagsMeetings
         self.organizeFilesMeetings = organizeFilesMeetings
+        self.defaultFolderID = defaultFolderID
         self.catchUpProviderID = catchUpProviderID
         self.catchUpModel = catchUpModel
         self.catchUpFromStart = catchUpFromStart
@@ -448,7 +453,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case cloudSTTConfirmed, defaultAIProviderID, defaultAIModel, summaryLanguage, chatContextMessages
         case summaryAIProviderID, summaryAIModel, chatAIProviderID, chatAIModel
         case organizeAIProviderID, organizeAIModel, organizeNamesMeetings, organizeTitleDate, organizeTagsMeetings
-        case organizeFilesMeetings
+        case organizeFilesMeetings, defaultFolderID
         case catchUpProviderID, catchUpModel, catchUpFromStart, summaryLength, chatLength, catchUpLength
         case summaryTemplates, defaultSummaryTemplateID, savedPrompts, customPrompts
         case ragEnabled, embeddingModelID, embeddingAPIModel, cloudEmbeddingConfirmed
@@ -504,6 +509,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         organizeTitleDate = try container.decodeIfPresent(Bool.self, forKey: .organizeTitleDate) ?? false
         organizeTagsMeetings = try container.decodeIfPresent(Bool.self, forKey: .organizeTagsMeetings) ?? false
         organizeFilesMeetings = try container.decodeIfPresent(Bool.self, forKey: .organizeFilesMeetings) ?? false
+        defaultFolderID = try container.decodeIfPresent(UUID.self, forKey: .defaultFolderID)
         catchUpProviderID = try container.decodeIfPresent(String.self, forKey: .catchUpProviderID) ?? ""
         catchUpModel = try container.decodeIfPresent(String.self, forKey: .catchUpModel) ?? ""
         catchUpFromStart = try container.decodeIfPresent(Bool.self, forKey: .catchUpFromStart) ?? false
@@ -656,6 +662,16 @@ public struct AppSettings: Codable, Equatable, Sendable {
             }
         }
         settings.aiSettingsMigrated = true
+        return settings
+    }
+
+    /// The settings once these folders are deleted: `defaultFolderID` back to nil when it is one of them, else
+    /// unchanged. Folders and settings live in different stores, so the app calls it after a successful folder delete,
+    /// with the deleted folder's id only: `LibraryFolders.delete(_:)` moves the subfolders up, they stay valid.
+    public func clearingDefaultFolder(ifIn deletedIDs: Set<UUID>) -> AppSettings {
+        guard let defaultFolderID, deletedIDs.contains(defaultFolderID) else { return self }
+        var settings = self
+        settings.defaultFolderID = nil
         return settings
     }
 

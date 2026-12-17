@@ -283,6 +283,8 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Tags", keywords: organizeWords + ["color", "description"], tab: .organize, subTab: "tags"),
         .init(title: "Folders", keywords: organizeWords + ["subfolder", "description"],
               tab: .organize, subTab: "folders"),
+        .init(title: "Default folder", keywords: organizeWords + ["default", "new", "recording", "import"],
+              tab: .organize, subTab: "folders"),
         .init(title: "Smart folders", keywords: organizeWords + ["filter", "saved filter"],
               tab: .organize, subTab: "folders"),
 

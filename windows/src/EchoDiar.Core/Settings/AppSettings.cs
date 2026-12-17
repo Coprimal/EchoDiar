@@ -84,6 +84,11 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     [JsonPropertyName("organizeTagsMeetings")] public bool OrganizeTagsMeetings { get; set; }
     /// <summary>After transcription, the Organize model files the meeting in a folder.</summary>
     [JsonPropertyName("organizeFilesMeetings")] public bool OrganizeFilesMeetings { get; set; }
+    /// <summary>
+    /// The folder every new meeting (recording or imported file) goes into; null = none (unfiled). Ignored while
+    /// <see cref="OrganizeFilesMeetings"/> is on. See <see cref="Model.LibraryFolders.FolderForNewMeeting"/>.
+    /// </summary>
+    [JsonPropertyName("defaultFolderID")] public Guid? DefaultFolderID { get; set; }
     /// <summary>Catch-up provider while recording: a provider config id outside the app (never an in-app model); empty =
     /// automatic (the AI tab provider when it is not in-app, else the first configured one).</summary>
     [JsonPropertyName("catchUpProviderID")] public string CatchUpProviderID { get; set; } = "";
@@ -316,6 +321,15 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
         }
         return settings;
     }
+
+    /// <summary>
+    /// The settings once these folders are deleted (macOS <c>clearingDefaultFolder(ifIn:)</c>):
+    /// <see cref="DefaultFolderID"/> back to null when it is one of them, else unchanged (this same value). Folders and
+    /// settings live in different stores, so the app calls it after a successful folder delete, with the deleted
+    /// folder's id only: <see cref="Model.LibraryFolders.Delete"/> moves the subfolders up, they stay valid.
+    /// </summary>
+    public AppSettings ClearingDefaultFolder(IReadOnlySet<Guid> deletedIDs) =>
+        DefaultFolderID is { } id && deletedIDs.Contains(id) ? this with { DefaultFolderID = null } : this;
 
     private static bool Same(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 

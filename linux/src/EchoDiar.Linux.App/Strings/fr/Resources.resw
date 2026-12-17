@@ -1278,6 +1278,10 @@
     <value>Modèle de diarisation par défaut</value>
     <comment>Default diarization model</comment>
   </data>
+  <data name="DefaultFolder" xml:space="preserve">
+    <value>Dossier par défaut</value>
+    <comment>Default folder</comment>
+  </data>
   <data name="DefaultLanguage" xml:space="preserve">
     <value>Langue par défaut</value>
     <comment>Default language</comment>
@@ -3081,6 +3085,10 @@
   <data name="NewPrompt" xml:space="preserve">
     <value>Nouveau prompt</value>
     <comment>New Prompt</comment>
+  </data>
+  <data name="NewRecordingsAndImportedFilesGoIntoThisFolder" xml:space="preserve">
+    <value>Les nouveaux enregistrements et les fichiers importés vont dans ce dossier.</value>
+    <comment>New recordings and imported files go into this folder.</comment>
   </data>
   <data name="NewSubfolder" xml:space="preserve">
     <value>Nouveau sous-dossier…</value>
@@ -5057,6 +5065,10 @@
   <data name="Thai" xml:space="preserve">
     <value>Thaï</value>
     <comment>Thai</comment>
+  </data>
+  <data name="TheAIPicksTheFolderWhilePutMeetingsInAFolderAfterTranscripti" xml:space="preserve">
+    <value>L'IA choisit le dossier tant que "Placer les réunions dans un dossier après la transcription" est activé.</value>
+    <comment>The AI picks the folder while "Put meetings in a folder after transcription" is on.</comment>
   </data>
   <data name="TheAITabSModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>Le modèle de l'onglet IA. Choisissez un fournisseur ci-dessus pour en choisir un autre.</value>

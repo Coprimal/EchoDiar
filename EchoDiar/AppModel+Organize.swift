@@ -102,15 +102,31 @@ extension AppModel {
         await changeOrganize("move folder \(id)") { $0.folders.move(id, under: parentID) } ?? false
     }
 
-    /// Its meetings become unfiled; its subfolders move up one level.
+    /// Its meetings become unfiled; its subfolders move up one level. The default folder setting is cleared when it was
+    /// this folder (only this one: its subfolders stay).
     func deleteFolder(_ id: UUID) {
-        Task { await changeOrganize("delete folder \(id)") { $0.folders.delete(id) } }
+        Task {
+            guard await changeOrganize("delete folder \(id)", { $0.folders.delete(id) }) != nil else { return }
+            updateSettings { $0 = $0.clearingDefaultFolder(ifIn: [id]) }
+        }
     }
 
     /// Files the meetings in the folder (out of any other one); nil unfiles them.
     func moveConversations(_ ids: [UUID], toFolder folderID: UUID?) {
         Task {
             await changeOrganize("move conversations to a folder") { $0.folders.moveConversations(ids, to: folderID) }
+        }
+    }
+
+    /// A new meeting (a recording or an imported file) goes into the default folder, per
+    /// `LibraryFolders.folderForNewMeeting`, decided on the store's current folders with the settings of now.
+    func fileNewMeeting(_ id: UUID) {
+        let settings = settings
+        Task {
+            await changeOrganize("file new meeting \(id)") { organize in
+                guard let folderID = organize.folders.folderForNewMeeting(settings: settings) else { return }
+                organize.folders.moveConversations([id], to: folderID)
+            }
         }
     }
 

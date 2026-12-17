@@ -188,6 +188,7 @@ struct OrganizeSettingsView: View {
         let folders = model.organize.folders
         let rows = visibleFolders(folders)
         return Section {
+            defaultFolderPicker(folders)
             if rows.isEmpty {
                 Text("No folders yet.").foregroundStyle(.secondary)
             }
@@ -202,6 +203,29 @@ struct OrganizeSettingsView: View {
                 description: "Up to 3 levels. A meeting is in one folder at most.")
                 .settingsAnchor("Folders", model: model)
         }
+    }
+
+    /// The folder new meetings go into: None, then every folder by path. A stored id that is no longer a folder shows
+    /// None. Still editable while the AI files meetings, which `LibraryFolders.folderForNewMeeting` then ignores.
+    private func defaultFolderPicker(_ folders: LibraryFolders) -> some View {
+        let options = folders.folders
+            .compactMap { folder in folders.path(of: folder.id).map { (id: folder.id, path: $0) } }
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        let selection = Binding<UUID?>(
+            get: { model.settings.defaultFolderID.flatMap { id in options.contains { $0.id == id } ? id : nil } },
+            set: { value in model.updateSettings { $0.defaultFolderID = value } })
+        return Picker(selection: selection) {
+            Text("None").tag(UUID?.none)
+            ForEach(options, id: \.id) { Text(verbatim: $0.path).tag(UUID?.some($0.id)) }
+        } label: {
+            Text("Default folder")
+            if model.settings.organizeFilesMeetings {
+                Text("The AI picks the folder while \"Put meetings in a folder after transcription\" is on.")
+            } else {
+                Text("New recordings and imported files go into this folder.")
+            }
+        }
+        .settingsAnchor("Default folder", model: model)
     }
 
     private func folderRow(_ folder: LibraryFolder, depth: Int, hasChildren: Bool, in folders: LibraryFolders)

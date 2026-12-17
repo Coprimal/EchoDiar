@@ -1222,6 +1222,10 @@
     <value>預設說話者分離模型</value>
     <comment>Default diarization model</comment>
   </data>
+  <data name="DefaultFolder" xml:space="preserve">
+    <value>預設資料夾</value>
+    <comment>Default folder</comment>
+  </data>
   <data name="DefaultLanguage" xml:space="preserve">
     <value>預設語言</value>
     <comment>Default language</comment>
@@ -2909,6 +2913,10 @@
   <data name="NewPrompt" xml:space="preserve">
     <value>新增提示詞</value>
     <comment>New Prompt</comment>
+  </data>
+  <data name="NewRecordingsAndImportedFilesGoIntoThisFolder" xml:space="preserve">
+    <value>新錄音和匯入的檔案會放入此資料夾。</value>
+    <comment>New recordings and imported files go into this folder.</comment>
   </data>
   <data name="NewSubfolder" xml:space="preserve">
     <value>新增子資料夾…</value>
@@ -4877,6 +4885,10 @@
   <data name="Thai" xml:space="preserve">
     <value>泰文</value>
     <comment>Thai</comment>
+  </data>
+  <data name="TheAIPicksTheFolderWhilePutMeetingsInAFolderAfterTranscripti" xml:space="preserve">
+    <value>開啟"轉錄後將會議放入資料夾"時，由 AI 選擇資料夾。</value>
+    <comment>The AI picks the folder while "Put meetings in a folder after transcription" is on.</comment>
   </data>
   <data name="TheAITabSModelPickAProviderAboveToChooseAnother" xml:space="preserve">
     <value>AI 分頁的模型。在上方選擇一個供應商即可選擇其他模型。</value>

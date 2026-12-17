@@ -284,6 +284,15 @@ public struct LibraryFolders: Codable, Equatable, Sendable {
         folders.first { $0.conversationIDs.contains(conversationID) }?.id
     }
 
+    /// The folder a new meeting (recording or imported file) is filed in: the settings' `defaultFolderID`. Nil when it
+    /// is unset or no longer a folder here, and while `organizeFilesMeetings` is on (the AI files the meeting after
+    /// transcription).
+    public func folderForNewMeeting(settings: AppSettings) -> UUID? {
+        guard !settings.organizeFilesMeetings, let id = settings.defaultFolderID, index(of: id) != nil
+        else { return nil }
+        return id
+    }
+
     /// The meetings in the folder and its subfolders among `conversationIDs` only, so stale ids never inflate a count.
     /// Empty for an unknown folder.
     public func conversationIDs(in folderID: UUID, among conversationIDs: Set<UUID>) -> Set<UUID> {
