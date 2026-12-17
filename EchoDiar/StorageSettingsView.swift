@@ -43,6 +43,7 @@ struct StorageSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollsToSettingsHighlight(model: model)
         // Measured again after a deletion or a new conversation, and only while the tab is shown (it stays alive) on
         // the Settings page of the main window on screen.
         .task(id: UsageKey(visible: shown, library: libraryKey, models: model.installedModelsBytes)) {
@@ -118,6 +119,7 @@ struct StorageSettingsView: View {
                         Color.clear.frame(width: Self.trashWidth, height: 1)
                     }
                 }
+                .settingsAnchor("Total", model: model)
                 if !usage.conversations.isEmpty {
                     DisclosureGroup("Largest conversations") {
                         let largest = usage.conversations.prefix(Self.largestCount)
@@ -132,6 +134,7 @@ struct StorageSettingsView: View {
                         .padding(.top, 6)
                     }
                     .disclosureGroupStyle(TitleChevronDisclosureStyle())
+                    .settingsAnchor("Largest conversations", model: model)
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity)
@@ -187,6 +190,7 @@ struct StorageSettingsView: View {
                     }
                 }
             }
+            .settingsAnchor("Data folder", model: model)
             Text("Uninstalling EchoDiar keeps this folder and the rest of its data. To remove everything, delete the EchoDiar folder that contains it.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -205,6 +209,7 @@ struct StorageSettingsView: View {
                 Text("Free space")
                 Text("Transcripts, summaries and chats stay; playback and re-transcribing are no longer possible.")
             }
+            .settingsAnchor("Free space", model: model)
             LabeledContent {
                 Button("Delete all video…") { bulkDeletion = .video }
                     .disabled(videoCandidates.isEmpty || deleting)
@@ -216,16 +221,19 @@ struct StorageSettingsView: View {
                 Text("Delete audio after transcription")
                 Text("Moves the audio to the Trash once a transcription succeeds.")
             }
+            .settingsAnchor("Delete audio after transcription", model: model)
             Picker("Compression bitrate", selection: model.setting(\.compressionBitrateKbps)) {
                 ForEach(Self.bitrates, id: \.self) { Text("\($0) kbps").tag($0) }
                 if !Self.bitrates.contains(model.settings.compressionBitrateKbps) {
                     Text("\(model.settings.compressionBitrateKbps) kbps").tag(model.settings.compressionBitrateKbps)
                 }
             }
+            .settingsAnchor("Compression bitrate", model: model)
             Toggle(isOn: model.setting(\.keepUncompressedAudio)) {
                 Text("Keep uncompressed audio")
                 Text("Keeps the original CAF next to the compressed file (about 10 times larger).")
             }
+            .settingsAnchor("Keep uncompressed audio", model: model)
             Picker(selection: model.setting(\.playbackChannels)) {
                 Text("Both voices in both ears").tag(PlaybackChannels.mixed)
                 Text("My voice left, others right").tag(PlaybackChannels.split)
@@ -233,6 +241,7 @@ struct StorageSettingsView: View {
                 Text("Playback")
                 Text("How the transcript plays your microphone and the meeting's sound.")
             }
+            .settingsAnchor("Playback", model: model)
         }
     }
 
@@ -350,6 +359,7 @@ struct StorageSettingsView: View {
                 Text("Auto-delete old conversations")
                 Text("Once a day, moves transcribed conversations older than the age below to the Trash.")
             }
+            .settingsAnchor("Auto-delete old conversations", model: model)
             NumberRow(
                 title: "Older than", unit: String(localized: "days"), value: autoDeleteDays,
                 range: AppSettings.autoDeleteDaysRange)

@@ -35,6 +35,7 @@ struct AISettingsView: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollsToSettingsHighlight(model: model)
             // On the Form, not a row: a lazily built row may not exist when Edit is clicked.
             .sheet(item: $editingPrompt) { prompt in
                 SavedPromptEditor(prompt: prompt, isNew: !model.settings.savedPrompts.contains { $0.id == prompt.id },
@@ -50,6 +51,7 @@ struct AISettingsView: View {
             AIModelPicker(
                 model: model, purpose: .chat, title: "Chat model",
                 caption: "Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.")
+                .settingsAnchor("Chat model", model: model)
             providersLink
             // How many earlier messages each chat question carries, for every provider.
             LabeledContent {
@@ -63,12 +65,14 @@ struct AISettingsView: View {
                 Text("Chat context")
                 Text("Earlier messages sent with each question.")
             }
+            .settingsAnchor("Chat context", model: model)
             Picker(selection: model.setting(\.chatLength)) {
                 lengthOptions
             } label: {
                 Text("Answer length")
                 Text("Concise: one to three sentences or a few short bullets.")
             }
+            .settingsAnchor("Answer length", model: model)
             languagePicker
         }
         savedPromptsSection
@@ -77,7 +81,8 @@ struct AISettingsView: View {
             description: "Your own instructions for questions in the Chat tab, in place of EchoDiar's.",
             warning: "Your prompt replaces EchoDiar's meeting chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.",
             dataTags: chatDataTags,
-            note: "While your prompt is on, Answer length and AI answer language do not apply to meeting chat."
+            note: "While your prompt is on, Answer length and AI answer language do not apply to meeting chat.",
+            anchor: { $0.settingsAnchor("Custom prompt", model: model) }
         ) {
             let settings = model.settings
             return PromptBuilder.questionSystemPrompt(
@@ -90,6 +95,7 @@ struct AISettingsView: View {
             AIModelPicker(
                 model: model, purpose: .summary, title: "Summary model",
                 caption: "Used for new summaries. The model menu in the Summary tab changes it too.")
+                .settingsAnchor("Summary model", model: model)
             providersLink
             Picker(selection: model.setting(\.summaryLength)) {
                 Text("Brief").tag(AnswerLength.brief)
@@ -99,8 +105,10 @@ struct AISettingsView: View {
                 Text("Brief: only the conclusions and action items. Concise: the main points, with every decision and action item.")
             }
             .disabled(customSummaryPromptActive)
+            .settingsAnchor("Summary length", model: model)
             defaultTemplatePicker
                 .disabled(customSummaryPromptActive)
+                .settingsAnchor("Default template", model: model)
             languagePicker
         }
         userTemplatesSection
@@ -109,7 +117,8 @@ struct AISettingsView: View {
             description: "Your own instructions for new summaries, in place of EchoDiar's.",
             warning: "Your prompt replaces EchoDiar's summary prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.",
             dataTags: summaryDataTags,
-            note: "While your prompt is on, Summary length and Default template are turned off, and AI answer language does not apply to summaries."
+            note: "While your prompt is on, Summary length and Default template are turned off, and AI answer language does not apply to summaries.",
+            anchor: { $0.settingsAnchor("Custom prompt", model: model) }
         ) {
             let settings = model.settings
             return PromptBuilder.summarySystemPrompt(
@@ -165,7 +174,8 @@ struct AISettingsView: View {
             description: "Your own instructions for catch-ups, in place of EchoDiar's.",
             warning: "Your prompt replaces EchoDiar's catch-up prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.",
             dataTags: catchUpDataTags,
-            note: "While your prompt is on, Catch-up length and AI answer language do not apply to catch-ups."
+            note: "While your prompt is on, Catch-up length and AI answer language do not apply to catch-ups.",
+            anchor: { $0.settingsAnchor("Custom catch-up prompt", model: model) }
         ) {
             let settings = model.settings
             return PromptBuilder.catchUpSystemPrompt(
@@ -181,7 +191,8 @@ struct AISettingsView: View {
             description: "Your own instructions for questions in the Chat tab while recording, in place of EchoDiar's.",
             warning: "Your prompt replaces EchoDiar's live chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.",
             dataTags: liveChatDataTags,
-            note: "While your prompt is on, Catch-up length and AI answer language do not apply to questions while recording."
+            note: "While your prompt is on, Catch-up length and AI answer language do not apply to questions while recording.",
+            anchor: { $0.settingsAnchor("Custom live chat prompt", model: model) }
         ) {
             let settings = model.settings
             return PromptBuilder.liveQuestionSystemPrompt(
@@ -290,6 +301,7 @@ struct AISettingsView: View {
             SectionHeader(
                 title: "Your templates",
                 description: "A template shapes the sections of new summaries. The output format rules always apply.")
+                .settingsAnchor("Your templates", model: model)
         }
     }
 
@@ -330,6 +342,7 @@ struct AISettingsView: View {
         Picker("AI answer language", selection: AILanguageMenu.languageBinding(model)) {
             AILanguageMenu.options(model.settings.summaryLanguage)
         }
+        .settingsAnchor("AI answer language", model: model)
     }
 
     // MARK: - Catch-up
@@ -356,11 +369,13 @@ struct AISettingsView: View {
                 Text("Also answers the Chat tab while recording.")
             }
             .disabled(external.isEmpty)
+            .settingsAnchor("Catch-up provider", model: model)
             if let picked {
                 Picker("Catch-up model", selection: catchUpModelBinding) {
                     Text("Automatic").tag("")
                     ForEach(catchUpModels(picked), id: \.self) { id in Text(id).tag(id) }
                 }
+                .settingsAnchor("Catch-up model", model: model)
                 if picked.kind == .cloud, let config = model.providerConfigs.first(where: { $0.id == picked.id }) {
                     LabeledContent(picked.name) { APIKeyStatus(config: config, model: model) }
                 }
@@ -372,6 +387,7 @@ struct AISettingsView: View {
                     Text("Catch-up model")
                     Text("The Summary model. Pick a provider above to choose another.")
                 }
+                .settingsAnchor("Catch-up model", model: model)
             }
             providersLink
             // As the AI pane's data notes, for the provider a catch-up runs on.
@@ -393,15 +409,18 @@ struct AISettingsView: View {
                 Text("Catch-up length")
                 Text("Also for answers in the Chat tab while recording. Concise: a few short bullets.")
             }
+            .settingsAnchor("Catch-up length", model: model)
             Toggle(isOn: model.setting(\.catchUpFromStart)) {
                 Text("Re-summarize from the start each time")
                 Text("Off: each catch-up adds what was said since the previous one. On: each one reads the whole recording again.")
             }
+            .settingsAnchor("Re-summarize from the start each time", model: model)
             Label("In-app models are not offered: the live transcript holds the model during a recording.",
                   systemImage: "info.circle")
                 .foregroundStyle(.secondary)
         } header: {
             SectionHeader(title: "Catch-up", description: "Quick summaries of the meeting so far, asked for while recording.")
+                .settingsAnchor("Catch-up", model: model)
         }
     }
 
@@ -563,13 +582,16 @@ private struct SavedPromptEditor: View {
 /// One AI feature's custom system prompt (`CustomPrompt`): the switch, a preview of its first line, "Edit…" (opens
 /// `CustomPromptEditor`), then the warning, where the data arrives, the output formats and the settings that stop
 /// applying. `dataTags` is a localized sentence with the literal tags as arguments, shown verbatim (no Markdown).
-struct CustomPromptSection: View {
+struct CustomPromptSection<AnchoredHeader: View>: View {
     @Binding var prompt: CustomPrompt
     let title: LocalizedStringKey
     let description: LocalizedStringKey
     let warning: LocalizedStringKey
     let dataTags: String
     let note: LocalizedStringKey
+    /// The header with its `settingsAnchor`, added by the caller: the key is its page's, and the header is a row of
+    /// its own.
+    let anchor: (SectionHeader) -> AnchoredHeader
     /// EchoDiar's own prompt for the feature, built from the current settings.
     let starter: () -> String
 
@@ -600,7 +622,7 @@ struct CustomPromptSection: View {
             Text(note)
                 .foregroundStyle(.secondary)
         } header: {
-            SectionHeader(title: title, description: description)
+            anchor(SectionHeader(title: title, description: description))
         }
     }
 

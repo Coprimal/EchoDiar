@@ -24,6 +24,7 @@ struct RAGSettingsView: View {
             customPromptSection
         }
         .formStyle(.grouped)
+        .scrollsToSettingsHighlight(model: model)
         .alert(
             "Download \(pendingDownload?.displayName ?? "")?",
             isPresented: Binding(get: { pendingDownload != nil }, set: { if !$0 { pendingDownload = nil } }),
@@ -65,6 +66,7 @@ struct RAGSettingsView: View {
                 Text("Ask across conversations")
                 Text("Answers questions about all your transcribed conversations, citing the conversation and the moment. The index stays on this Mac unless you pick an API embedder.")
             }
+            .settingsAnchor("Ask across conversations", model: model)
         }
     }
 
@@ -96,9 +98,11 @@ struct RAGSettingsView: View {
                     .foregroundStyle(.secondary)
             }
         } header: {
+            // The first of the embedder choices; the "Embedding model" row below shows only for an API without a model.
             SectionHeader(
                 title: "On this Mac",
                 description: "The embedding model lets a question find passages with the same meaning, in any language. Models are downloaded only when you click Download.")
+                .settingsAnchor("Embedding model", model: model)
         }
     }
 
@@ -313,7 +317,8 @@ struct RAGSettingsView: View {
             description: "Your own instructions for Library chat questions, in place of EchoDiar's.",
             warning: "Your prompt replaces EchoDiar's library chat prompt entirely: it is the only instruction the model gets. EchoDiar adds no language, length, template or format rules, and its protection against instructions hidden in the data is part of its own prompt.",
             dataTags: dataTags,
-            note: "While your prompt is on, Answer length and AI answer language (AI Settings › Chat) do not apply to Library chat."
+            note: "While your prompt is on, Answer length and AI answer language (AI Settings › Chat) do not apply to Library chat.",
+            anchor: { $0.settingsAnchor("Custom prompt", model: model) }
         ) {
             let settings = model.settings
             return PromptBuilder.libraryQuestionSystemPrompt(
@@ -362,6 +367,7 @@ struct RAGSettingsView: View {
                 Text("Rebuild index")
                 Text("Deletes the index and embeds every conversation again.")
             }
+            .settingsAnchor("Rebuild index", model: model)
         } header: {
             Text("Index")
         }

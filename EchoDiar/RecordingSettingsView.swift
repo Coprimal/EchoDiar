@@ -44,6 +44,7 @@ struct RecordingSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollsToSettingsHighlight(model: model)
         .task {
             for await _ in InputDevice.changes() {
                 microphones = await Task.detached(priority: .utility) { InputDevice.all() }.value
@@ -69,6 +70,7 @@ struct RecordingSettingsView: View {
                     Text("Unavailable device").tag(String?.some(uid))
                 }
             }
+            .settingsAnchor("Microphone", model: model)
             Picker(selection: model.setting(\.routeChangeBehavior)) {
                 Text("Ask to stop").tag(RouteChangeBehavior.ask)
                 Text("Keep recording").tag(RouteChangeBehavior.continue)
@@ -81,6 +83,7 @@ struct RecordingSettingsView: View {
                 case .stop: Text("Recording stops at once.")
                 }
             }
+            .settingsAnchor("When the microphone disconnects", model: model)
         }
         Section {
             Picker("Menu bar while recording", selection: model.setting(\.menuBarRecordingInfo)) {
@@ -88,6 +91,7 @@ struct RecordingSettingsView: View {
                 Text("Elapsed time").tag(MenuBarRecordingInfo.elapsedTime)
                 Text("File size").tag(MenuBarRecordingInfo.fileSize)
             }
+            .settingsAnchor("Menu bar while recording", model: model)
         }
     }
 
@@ -97,6 +101,7 @@ struct RecordingSettingsView: View {
                 Text("Attach the indicator to the meeting window")
                 Text("Keeps it at the window's top-right corner. Needs Accessibility access.")
             }
+            .settingsAnchor("Attach the indicator to the meeting window", model: model)
             if model.settings.attachPillToWindow && !accessibilityTrusted {
                 LabeledContent("EchoDiar has no Accessibility access.") {
                     Button("Grant Accessibility…", action: WindowAnchor.openAccessibilitySettings)
@@ -109,6 +114,7 @@ struct RecordingSettingsView: View {
                 Text("Detect meetings")
                 Text("Offers to record when a meeting app starts using the microphone.")
             }
+            .settingsAnchor("Detect meetings", model: model)
             ForEach(Self.meetingApps, id: \.appBundleID) { app in
                 Picker(app.name, selection: behavior(app.appBundleID)) {
                     Text("Ask").tag(MeetingBehavior.ask)
@@ -126,6 +132,7 @@ struct RecordingSettingsView: View {
                     Text("Name speakers from Zoom, Teams and Meet")
                     Text("While recording, EchoDiar reads the call app's participant list on this Mac, through Accessibility, to name the other speakers.")
                 }
+                .settingsAnchor("Name speakers from Zoom, Teams and Meet", model: model)
             }
         }
     }
@@ -153,6 +160,7 @@ struct RecordingSettingsView: View {
             SectionHeader(
                 title: "Web meetings in a browser",
                 description: "\"Always record\" applies only when the title of the browser's front window shows a meeting of that service. It reads that window, not the tab that uses the microphone, so EchoDiar asks otherwise.")
+                .settingsAnchor("Web meetings in a browser", model: model)
         }
         // Granted while another page was shown; back from System Settings is `didBecomeActiveNotification`.
         .onAppear { accessibilityTrusted = WindowAnchor.isTrusted }
@@ -164,18 +172,22 @@ struct RecordingSettingsView: View {
                 title: "Stop when the app is quiet for", unit: "s",
                 value: model.setting(\.endMonitor.sourceInactiveSeconds),
                 range: MeetingEndMonitor.Configuration.sourceInactiveRange)
+                .settingsAnchor("Stop when the app is quiet for", model: model)
             NumberRow(
                 title: "Stop when the call seems over for", unit: "s",
                 value: model.setting(\.endMonitor.callEndedSeconds),
                 range: MeetingEndMonitor.Configuration.callEndedRange)
+                .settingsAnchor("Stop when the call seems over for", model: model)
             NumberRow(
                 title: "Stop after silence of", unit: String(localized: "min"),
                 value: model.setting(\.endMonitor.silenceMinutes),
                 range: MeetingEndMonitor.Configuration.silenceRange)
+                .settingsAnchor("Stop after silence of", model: model)
             NumberRow(
                 title: "Stop after a recording length of", unit: String(localized: "min"),
                 value: model.setting(\.endMonitor.maxDurationMinutes),
                 range: MeetingEndMonitor.Configuration.maxDurationRange)
+                .settingsAnchor("Stop after a recording length of", model: model)
         } header: {
             SectionHeader(
                 description: "The indicator asks before stopping, with a 15 s countdown. Reaching the length limit stops at once.")
@@ -185,6 +197,7 @@ struct RecordingSettingsView: View {
                 Text("Notify when a meeting seems to end")
                 Text("While EchoDiar is in the background, a notification asks too, with Stop now and Keep recording.")
             }
+            .settingsAnchor("Notify when a meeting seems to end", model: model)
             if model.notificationStatus == .denied {
                 LabeledContent("Notifications are off for EchoDiar in System Settings.") {
                     Button("Open Notification Settings") { PrivacySettings.openNotifications() }
@@ -197,12 +210,18 @@ struct RecordingSettingsView: View {
     private var afterRecordingSection: some View {
         Section {
             Toggle("Transcribe automatically", isOn: model.setting(\.autoTranscribe))
+                .settingsAnchor("Transcribe automatically", model: model)
             SpeakerSeparationToggle(model: model)
-            if model.settings.diarization { SpeakerCountPicker(model: model) }
+                .settingsAnchor("Tell speakers apart", model: model)
+            if model.settings.diarization {
+                SpeakerCountPicker(model: model)
+                    .settingsAnchor("Number of other speakers", model: model)
+            }
             Toggle(isOn: model.setting(\.deferTranscriptionWhenConstrained)) {
                 Text("Wait when the Mac is hot or in Low Power Mode")
                 Text("Transcription starts once the Mac is ready.")
             }
+            .settingsAnchor("Wait when the Mac is hot or in Low Power Mode", model: model)
         }
     }
 
@@ -217,6 +236,7 @@ struct RecordingSettingsView: View {
             } message: {
                 Text("Files can be several times larger. In a meeting-like test, a window recording took about \(ScreenSize.fps60) MB per minute at 60 fps, against \(ScreenSize.fps15) MB per minute at 15 fps.")
             }
+            .settingsAnchor("Frame rate", model: model)
             Picker(selection: quality) {
                 ForEach(ScreenQuality.presets, id: \.value) { preset in
                     Text("\(String(localized: preset.title)) (~\(preset.megabytesPerMinute) MB/min)").tag(preset.value)
@@ -225,22 +245,27 @@ struct RecordingSettingsView: View {
                 Text("Quality")
                 Text("Sizes measured in a meeting-like window recording at 15 fps. More motion or a higher frame rate makes larger files.")
             }
+            .settingsAnchor("Quality", model: model)
         }
         Section {
             Toggle(isOn: model.setting(\.screenTranscribes)) {
                 Text("Transcribe screen recordings")
                 Text("Off: screen and sound only. No transcript, summary or chat until you transcribe it later.")
             }
+            .settingsAnchor("Transcribe screen recordings", model: model)
         }
         Section {
             Toggle("Show the cursor", isOn: model.setting(\.screenShowsCursor))
+                .settingsAnchor("Show the cursor", model: model)
             Toggle("Highlight clicks", isOn: model.setting(\.screenShowsClicks))
+                .settingsAnchor("Highlight clicks", model: model)
         }
         Section {
             Toggle(isOn: Binding(get: { model.settings.screenCamera }, set: { setCamera($0) })) {
                 Text("Camera bubble")
                 Text("Shows your camera in a round bubble on screen.")
             }
+            .settingsAnchor("Camera bubble", model: model)
             Toggle(isOn: Binding(
                 get: { model.settings.screenCameraBlur },
                 set: { on in
@@ -254,10 +279,12 @@ struct RecordingSettingsView: View {
             .disabled(!model.settings.screenCamera)
             // The row style does not dim a disabled row by itself; make it visibly inactive.
             .opacity(model.settings.screenCamera ? 1 : 0.45)
+            .settingsAnchor("Blur background", model: model)
             Toggle(isOn: Binding(get: { model.settings.screenKeyStrokes }, set: { setKeyStrokes($0) })) {
                 Text("Key presses")
                 Text("Shows shortcuts such as ⌘K at the bottom of the screen.")
             }
+            .settingsAnchor("Key presses", model: model)
             Toggle(isOn: Binding(
                 get: { model.settings.screenAllKeys },
                 set: { on in
@@ -271,6 +298,7 @@ struct RecordingSettingsView: View {
             .disabled(!model.settings.screenKeyStrokes)
             // The row style does not dim a disabled row by itself; make it visibly inactive.
             .opacity(model.settings.screenKeyStrokes ? 1 : 0.45)
+            .settingsAnchor("Show all keys", model: model)
         }
         permissionsSection
     }
@@ -289,6 +317,7 @@ struct RecordingSettingsView: View {
                 Button("Allow…") { requestScreen() }
                 Button("Open System Settings") { PrivacySettings.openScreenRecording() }
             }
+            .settingsAnchor("Screen Recording", model: model)
             if model.settings.screenCamera {
                 PermissionRow(title: "Camera", note: "Shows the camera bubble.", granted: cameraStatus == .authorized) {
                     if cameraStatus == .notDetermined {
@@ -297,6 +326,7 @@ struct RecordingSettingsView: View {
                         Button("Open System Settings") { PrivacySettings.openCamera() }
                     }
                 }
+                .settingsAnchor("Camera", model: model)
             }
             if model.settings.screenKeyStrokes {
                 PermissionRow(
@@ -310,6 +340,7 @@ struct RecordingSettingsView: View {
                         Button("Open System Settings") { PrivacySettings.openInputMonitoring() }
                     }
                 }
+                .settingsAnchor("Input Monitoring", model: model)
             }
         }
         // Also changed from the record capsule's menu while this page was not shown.

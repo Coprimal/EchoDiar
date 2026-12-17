@@ -40,6 +40,7 @@ struct ProvidersSettingsView: View {
     @State private var cliStatus: [CLIPreset: CLIStatus] = [:]
     /// Bumped by "Check Again" so the Foundation Models row reads its availability again.
     @State private var foundationModelsCheck = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Ids in `SettingsTab.providers.subTabs`; picked in the toolbar.
     private enum Tab: String {
@@ -71,6 +72,16 @@ struct ProvidersSettingsView: View {
                         Task {
                             await Task.yield()
                             withAnimation { proxy.scrollTo(id, anchor: .top) }
+                        }
+                    }
+                    // `scrollsToSettingsHighlight`, on this reader rather than a second one around the form.
+                    .onChange(of: model.settingsHighlight, initial: true) { _, request in
+                        guard let key = request?.key else { return }
+                        Task {
+                            await Task.yield()
+                            withAnimation(reduceMotion ? nil : .default) {
+                                proxy.scrollTo(key, anchor: UnitPoint(x: 0.5, y: 0.3))
+                            }
                         }
                     }
             }
@@ -131,8 +142,10 @@ struct ProvidersSettingsView: View {
 
     private var dataLeavesNotice: some View {
         Section {
+            // CLIs has no header of its own: this first row of its tab stands for it.
             Label("Data sent to cloud providers or CLIs leaves this Mac.", systemImage: "info.circle")
                 .foregroundStyle(.secondary)
+                .settingsAnchor("CLIs", model: model)
             if model.settings.offlineMode {
                 Label("Cloud and CLI providers are unavailable in offline mode.", systemImage: "wifi.slash")
                     .foregroundStyle(.secondary)
@@ -167,6 +180,7 @@ struct ProvidersSettingsView: View {
             } header: {
                 SectionHeader(
                     title: "Language models", description: "Models that run on this Mac, for summaries and chat.")
+                    .settingsAnchor("Language models", model: model)
             }
         }
     }
@@ -181,6 +195,7 @@ struct ProvidersSettingsView: View {
                 .foregroundStyle(.secondary)
         } header: {
             Text("Transcription models")
+                .settingsAnchor("Transcription models", model: model)
         }
         ModelTierSections(kind: .asr, model: model)
     }
@@ -193,6 +208,7 @@ struct ProvidersSettingsView: View {
                 .foregroundStyle(.secondary)
         } header: {
             Text("Diarization models")
+                .settingsAnchor("Diarization models", model: model)
         }
         ModelTierSections(kind: .diarization, model: model)
     }
@@ -205,6 +221,7 @@ struct ProvidersSettingsView: View {
             SectionHeader(
                 title: "Embedding models",
                 description: "The embedding model lets a question find passages with the same meaning, in any language. Models are downloaded only when you click Download.")
+                .settingsAnchor("Embedding models", model: model)
         }
     }
 
@@ -252,6 +269,7 @@ struct ProvidersSettingsView: View {
                     .controlSize(.small)
                     .disabled(scanning)
             }
+            .settingsAnchor("Local hosts", model: model)
         }
     }
 

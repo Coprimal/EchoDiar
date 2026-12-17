@@ -10,6 +10,7 @@ struct CalendarSettingsView: View {
     var body: some View {
         Form { CalendarSettingsSections(model: model) }
             .formStyle(.grouped)
+            .scrollsToSettingsHighlight(model: model)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 // Back from System Settings.
                 model.refreshCalendarAccess()
@@ -35,6 +36,7 @@ struct CalendarSettingsSections: View {
                     Text("Detect meetings is off, so EchoDiar asks instead.")
                 }
             }
+            .settingsAnchor("When a meeting starts", model: model)
             if !model.settings.launchAtLogin {
                 LabeledContent("EchoDiar reacts to meetings only while it runs. Turn on Launch at login in General.") {
                     Button("Open General") { model.openSettings(tab: .general) }
@@ -64,6 +66,7 @@ struct CalendarSettingsSections: View {
                 }
             } header: {
                 SectionHeader(title: "Watched calendars", description: "New calendars are watched too.")
+                    .settingsAnchor("Watched calendars", model: model)
             }
         }
         Section {
@@ -71,12 +74,14 @@ struct CalendarSettingsSections: View {
                 Text("Only events with a meeting link")
                 Text("Zoom, Google Meet, Microsoft Teams, Webex, Tencent Meeting, Feishu, Lark or DingTalk link in the event.")
             }
+            .settingsAnchor("Only events with a meeting link", model: model)
         }
         Section {
             Toggle(isOn: model.setting(\.calendar.stopAtEventEnd)) {
                 Text("Stop when the event ends")
                 Text("The indicator asks before stopping, with a 15 s countdown, like the other auto-stops.")
             }
+            .settingsAnchor("Stop when the event ends", model: model)
             NumberRow(
                 title: "Minutes after the end", unit: String(localized: "min"),
                 value: model.setting(\.calendar.stopAfterEndMinutes),
@@ -95,11 +100,13 @@ struct CalendarSettingsSections: View {
                 Button("Grant Access") { model.requestCalendarAccess() }
             }
             .foregroundStyle(.secondary)
+            .settingsAnchor("Calendar", model: model)
         default:
             LabeledContent("Calendar access is off. Turn on EchoDiar in Privacy & Security › Calendars.") {
                 Button("Open Privacy Settings") { PrivacySettings.openCalendars() }
             }
             .foregroundStyle(.secondary)
+            .settingsAnchor("Calendar", model: model)
         }
     }
 

@@ -174,7 +174,7 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Live with \("…") realtime",
               keywords: ["live transcript", "cloud live", "realtime", "real-time", "streaming", "while recording",
                          "WebSocket"] + realtimeNames,
-              tab: .transcription),
+              tab: .transcription, anchor: "Live with realtime"),
         .init(title: "Realtime model", keywords: ["realtime", "streaming", "live model", "while recording"]
               + realtimeNames, tab: .transcription),
         .init(title: "Use the realtime result as the transcript",
@@ -210,11 +210,11 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Speech-to-text APIs", keywords: ["API key", "key", "Keychain", "cloud transcription"]
               + speechToTextNames, tab: .providers, subTab: "cloud"),
         .init(title: "Cloud transcription engines", keywords: ["upload", "API", "default engine", "xAI"]
-              + speechToTextNames, tab: .providers, subTab: "cloud"),
+              + speechToTextNames, tab: .providers, subTab: "cloud", anchor: "Speech-to-text APIs"),
         .init(title: "Cloud diarization",
               keywords: ["OpenAI", "ElevenLabs", "Deepgram", "AssemblyAI", "Gemini", "xAI", "Speechmatics", "Soniox",
                          "Gladia", "speakers", "cloud"],
-              tab: .providers, subTab: "cloud"),
+              tab: .providers, subTab: "cloud", anchor: "Speech-to-text APIs"),
         .init(title: "Custom OpenAI-compatible endpoints",
               keywords: ["API key", "key", "custom endpoint", "add endpoint", "base URL", "authentication",
                          "headers", "model"],

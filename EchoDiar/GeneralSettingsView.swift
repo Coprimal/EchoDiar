@@ -15,6 +15,7 @@ struct GeneralSettingsView: View {
         Form {
             Section {
                 Toggle("Launch at login", isOn: launchAtLogin)
+                    .settingsAnchor("Launch at login", model: model)
                 if let loginItemNote {
                     Text(loginItemNote)
                         .font(.caption)
@@ -26,6 +27,7 @@ struct GeneralSettingsView: View {
                     ForEach(AppLanguage.allCases) { Text(verbatim: $0.name).tag($0) }
                 }
                 .onChange(of: language) { _, language in language.save() }
+                .settingsAnchor("App language", model: model)
                 if language != AppLanguage.atLaunch {
                     LabeledContent("Restart EchoDiar to apply.") {
                         // Checked again on click: a recording may have started since the view rendered.
@@ -40,14 +42,17 @@ struct GeneralSettingsView: View {
                     Text("Offline mode")
                     Text("Stops model downloads, update checks, and cloud and CLI providers. On-device models and local servers on this Mac keep working.")
                 }
+                .settingsAnchor("Offline mode", model: model)
             }
             Section("Floating indicator") {
                 Toggle(isOn: model.setting(\.showPill)) {
                     Text("Show floating indicator while recording")
                     Text("Meeting prompts show either way.")
                 }
+                .settingsAnchor("Show floating indicator while recording", model: model)
                 Toggle("Hide it while an EchoDiar window is in front", isOn: model.setting(\.hidePillWhenAppActive))
                     .disabled(!model.settings.showPill)
+                    .settingsAnchor("Hide it while an EchoDiar window is in front", model: model)
                 Toggle(isOn: model.setting(\.showPillInScreenCaptures)) {
                     Text("Show it in screenshots and screen recordings")
                     Text("Screen sharing in meeting apps shows it too.")
@@ -57,15 +62,18 @@ struct GeneralSettingsView: View {
                     Text("Medium").tag(PillSize.medium)
                     Text("Large").tag(PillSize.large)
                 }
+                .settingsAnchor("Indicator size", model: model)
             }
             Section("Library") {
                 Toggle(isOn: model.setting(\.deleteWithoutConfirmation)) {
                     Text("Delete conversations without confirmation")
                     Text("They still go to the Trash.")
                 }
+                .settingsAnchor("Delete conversations without confirmation", model: model)
                 Picker("Entries per page", selection: model.setting(\.libraryPageSize)) {
                     ForEach(LibraryPaging.sizeOptions, id: \.self) { Text(verbatim: String($0)).tag($0) }
                 }
+                .settingsAnchor("Entries per page", model: model)
                 Picker(selection: Binding(get: { model.settings.notesPosition }, set: { model.setNotesPosition($0) })) {
                     Text("Panel").tag(NotesPosition.panel)
                     Text("Tab").tag(NotesPosition.tab)
@@ -73,6 +81,7 @@ struct GeneralSettingsView: View {
                     Text("Notes position")
                     Text("Panel shows Notes beside Summary and Chat, with a button; Tab shows Notes as a tab.")
                 }
+                .settingsAnchor("Notes position", model: model)
             }
             Section("Consent") {
                 VStack(alignment: .leading, spacing: 8) {
@@ -86,14 +95,17 @@ struct GeneralSettingsView: View {
                         copied = true
                     }
                 }
+                .settingsAnchor("Copy consent message", model: model)
             }
             Section {
                 LabeledContent("Permissions and consent") {
                     Button("Run setup again", action: model.showOnboarding)
                 }
+                .settingsAnchor("Run setup again", model: model)
             }
         }
         .formStyle(.grouped)
+        .scrollsToSettingsHighlight(model: model)
         .onAppear(perform: syncLaunchAtLogin)
     }
 

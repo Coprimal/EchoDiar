@@ -16,6 +16,7 @@ struct ProviderCardSections: View {
             }
         } header: {
             Text("Language models")
+                .settingsAnchor("Language models", model: model)
         }
         Section {
             ForEach(configs { $0.kind == .speechToText }) { config in
@@ -23,6 +24,7 @@ struct ProviderCardSections: View {
             }
         } header: {
             Text("Speech-to-text APIs")
+                .settingsAnchor("Speech-to-text APIs", model: model)
         }
         Section {
             ForEach(configs { $0.preset == nil && $0.kind == .openAICompatible }) { config in
@@ -34,6 +36,7 @@ struct ProviderCardSections: View {
             .controlSize(.small)
         } header: {
             Text("Custom OpenAI-compatible endpoints")
+                .settingsAnchor("Custom OpenAI-compatible endpoints", model: model)
         }
     }
 

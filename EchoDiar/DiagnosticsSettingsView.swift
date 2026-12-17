@@ -35,6 +35,7 @@ struct DiagnosticsSettingsView: View {
                 }
             } header: {
                 Text("Environment")
+                    .settingsAnchor("Environment", model: model)
             }
             Section {
                 HStack {
@@ -45,9 +46,12 @@ struct DiagnosticsSettingsView: View {
                         }
                     }
                     .disabled(exporting)
+                    .settingsAnchor("Export logs…", model: model)
                     Button("Show logs folder", action: showLogsFolder)
+                        .settingsAnchor("Show logs folder", model: model)
                     Button("Report an issue on GitHub", action: reportIssue)
                         .disabled(info == nil)
+                        .settingsAnchor("Report an issue on GitHub", model: model)
                 }
                 Text("Logs stay on this computer. They never include your recordings, transcripts, titles or API keys. Look at the zip before you attach it to a public issue.")
                     .font(.caption)
@@ -55,6 +59,7 @@ struct DiagnosticsSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollsToSettingsHighlight(model: model)
         // Again after a settings change: the pane stays alive, and the provider lines go into the issue link.
         .task(id: model.settings) {
             let settings = model.settings

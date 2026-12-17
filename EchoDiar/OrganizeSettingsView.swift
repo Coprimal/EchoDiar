@@ -52,6 +52,7 @@ struct OrganizeSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollsToSettingsHighlight(model: model)
         // On the Form, not a row: a lazily built row may not exist when its menu item is clicked.
         .sheet(item: $editing) { edit in editor(edit) }
         .alert(
@@ -71,6 +72,7 @@ struct OrganizeSettingsView: View {
             AIModelPicker(
                 model: model, purpose: .organize, title: "Organize model",
                 caption: "Used to name, tag and file meetings. With None, meetings are not organized with AI.")
+                .settingsAnchor("Organize model", model: model)
             AIProvidersLinkRow(model: model, caption: "Add or change the providers whose models are listed here.")
             if let note = model.organizeProvider?.leavesMacNote {
                 Label(note, systemImage: "info.circle")
@@ -88,13 +90,17 @@ struct OrganizeSettingsView: View {
         return Section {
             Toggle("Name meetings after transcription", isOn: model.setting(\.organizeNamesMeetings))
                 .disabled(noModel)
+                .settingsAnchor("Name meetings after transcription", model: model)
             Toggle("Add the date to the title", isOn: model.setting(\.organizeTitleDate))
                 .padding(.leading, TitleChevronDisclosureStyle.indent)
                 .disabled(noModel || !model.settings.organizeNamesMeetings)
+                .settingsAnchor("Add the date to the title", model: model)
             Toggle("Tag meetings after transcription", isOn: model.setting(\.organizeTagsMeetings))
                 .disabled(noModel)
+                .settingsAnchor("Tag meetings after transcription", model: model)
             Toggle("Put meetings in a folder after transcription", isOn: model.setting(\.organizeFilesMeetings))
                 .disabled(noModel)
+                .settingsAnchor("Put meetings in a folder after transcription", model: model)
             if noModel {
                 Text("Choose a model to organize meetings with AI.")
                     .foregroundStyle(.secondary)
@@ -144,6 +150,7 @@ struct OrganizeSettingsView: View {
             SectionHeader(
                 title: "Tags",
                 description: "A meeting has up to 5 tags. The AI reads each tag's description to choose them.")
+                .settingsAnchor("Tags", model: model)
         }
     }
 
@@ -193,6 +200,7 @@ struct OrganizeSettingsView: View {
             SectionHeader(
                 title: "Folders",
                 description: "Up to 3 levels. A meeting is in one folder at most.")
+                .settingsAnchor("Folders", model: model)
         }
     }
 
@@ -318,6 +326,7 @@ struct OrganizeSettingsView: View {
             }
         } header: {
             SectionHeader(title: "Smart folders", description: "Saved filters. Their meetings stay where they are.")
+                .settingsAnchor("Smart folders", model: model)
         }
     }
 
