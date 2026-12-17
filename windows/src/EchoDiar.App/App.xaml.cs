@@ -194,8 +194,9 @@ public partial class App : Application
             _pill = null;
             try
             {
-                // An open onboarding window would keep the app running too; closing it lets go of its mic and loopback.
-                _onboarding?.Close();
+                // An open setup window would keep the app running too; closing it lets go of its mic and loopback.
+                // Quitting does not complete the setup (its close button does): it shows again at the next launch.
+                _onboarding?.CloseForShutdown();
             }
             catch (Exception e)
             {

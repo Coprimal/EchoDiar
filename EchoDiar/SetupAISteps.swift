@@ -462,6 +462,15 @@ private struct CloudProviderCard: View {
     private var takesKey: Bool { CloudTranscription.needsKey(config) }
     private var roles: [SetupFeature] { SetupFeature.allCases.filter { wizard.cloudProvider(of: $0) == config.id } }
 
+    /// The host the saved or typed key would go to unencrypted (as Settings' `clearKeyHost`), nil when it would not.
+    private var clearKeyHost: String? {
+        // Saving or removing a key bumps it; `hasSavedKey` reads a cache it clears.
+        _ = wizard.app.keychainVersion
+        let hasKey = wizard.app.hasSavedKey(config.id) || !(wizard.typedKeys[config.id] ?? "").isEmpty
+        guard ProviderInput.sendsKeyInClear(config, hasKey: hasKey) else { return nil }
+        return URL(string: config.baseURL.trimmingCharacters(in: .whitespacesAndNewlines))?.host()
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
@@ -484,6 +493,14 @@ private struct CloudProviderCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 if takesKey {
                     APIKeyField(providerID: config.id, model: wizard.app, key: wizard.typedKey(config.id))
+                    if let host = clearKeyHost {
+                        Label("The API key is sent unencrypted over http to \(host). Use https, or a host on this Mac.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.yellow)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .inputColumn()
+                    }
                 }
                 if takesKey { testButton.inputColumn() } else { testButton }
             }

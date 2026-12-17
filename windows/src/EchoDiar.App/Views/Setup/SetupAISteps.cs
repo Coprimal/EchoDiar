@@ -1,0 +1,944 @@
+using System.ComponentModel;
+using System.Globalization;
+using EchoDiar.AI;
+using EchoDiar.AI.Cloud;
+using EchoDiar.App.Services;
+using EchoDiar.App.ViewModels;
+using EchoDiar.Core.Models;
+using EchoDiar.Core.Settings;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using static EchoDiar.App.Views.ProviderModelFields;
+
+namespace EchoDiar.App.Views;
+
+/// <summary>
+/// The base of the AI steps of the "Set up EchoDiar" window (macOS SetupAISteps.swift), built in code as
+/// <see cref="ProviderCardList"/>: made once when the step shows, then updated in place on every change of the wizard,
+/// so a field the user types in is never made again. It follows the wizard only while it is in the window (Loaded to
+/// Unloaded): the wizard and the app's view models outlive it. The styles come from the window's resources
+/// (OnboardingWindow.xaml): SetupCardStyle, NoteStyle, CautionNoteStyle, CriticalNoteStyle, SuccessNoteStyle,
+/// SuccessIconStyle, CautionIconStyle and PriceBadgeStyle.
+/// </summary>
+internal abstract class SetupStepView
+{
+    private bool _attached;
+
+    protected SetupStepView(SetupWizardViewModel wizard, ResourceDictionary resources)
+    {
+        Wizard = wizard;
+        Resources = resources;
+        Root.Loaded += (_, _) => Attach();
+        Root.Unloaded += (_, _) => Detach();
+    }
+
+    public UIElement Element => Root;
+
+    protected StackPanel Root { get; } = new() { Spacing = 10 };
+
+    internal SetupWizardViewModel Wizard { get; }
+
+    internal ResourceDictionary Resources { get; }
+
+    /// <summary>The controls are being set from the wizard: their change events are not the user's.</summary>
+    internal bool Syncing { get; private set; }
+
+    /// <summary>The window closed (or the app quits): nothing is shown or changed any more.</summary>
+    internal bool Closing => Wizard.IsCompleted || Wizard.App.IsClosing;
+
+    private void Attach()
+    {
+        if (_attached) return;
+        _attached = true;
+        Wizard.PropertyChanged += OnWizardChanged;
+        OnAttached();
+        Refresh();
+    }
+
+    private void Detach()
+    {
+        if (!_attached) return;
+        _attached = false;
+        Wizard.PropertyChanged -= OnWizardChanged;
+        OnDetached();
+    }
+
+    private void OnWizardChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
+
+    /// <summary>Shows the wizard's state; the controls' change events are ignored meanwhile.</summary>
+    protected void Refresh()
+    {
+        // A window closed without Unloaded lets go here.
+        if (Closing)
+        {
+            Detach();
+            return;
+        }
+        Syncing = true;
+        try
+        {
+            Update();
+        }
+        finally
+        {
+            Syncing = false;
+        }
+    }
+
+    protected abstract void Update();
+
+    /// <summary>Subscribes to what the step follows besides the wizard.</summary>
+    protected virtual void OnAttached()
+    {
+    }
+
+    /// <summary>Lets go of it, and stops what runs (a key test).</summary>
+    protected virtual void OnDetached()
+    {
+    }
+
+    /// <summary>A row or group on the step's card (macOS <c>SetupCard</c>).</summary>
+    internal Border Card(UIElement content) => new() { Style = (Style)Resources["SetupCardStyle"], Child = content };
+
+    internal static TextBlock Heading(string text) => new()
+    {
+        Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+        Text = text,
+        TextWrapping = TextWrapping.Wrap,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    internal TextBlock Note(string style, string text = "") => ProviderModelFields.Note(Resources, style, text);
+
+    /// <summary>A grid with a wide first column and a column as wide as its content.</summary>
+    internal static Grid TwoColumns(UIElement first, UIElement second)
+    {
+        var grid = new Grid { ColumnSpacing = 12 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(first);
+        Grid.SetColumn((FrameworkElement)second, 1);
+        grid.Children.Add(second);
+        return grid;
+    }
+
+    /// <summary>Puts <paramref name="items"/> in <paramref name="combo"/> unless it already lists them.</summary>
+    internal static void SetItems(ComboBox combo, IReadOnlyList<string> items)
+    {
+        if (combo.Items.Cast<string>().SequenceEqual(items)) return;
+        combo.Items.Clear();
+        foreach (var item in items) combo.Items.Add(item);
+    }
+}
+
+/// <summary>
+/// AI choices (macOS <c>AIChoicesStep</c>): the two shortcuts, then one row per AI feature with where it runs, what it
+/// does, and what the picked mode means for the data and the bill.
+/// </summary>
+internal sealed class AIChoicesStep : SetupStepView
+{
+    /// <summary>A feature's row: its modes menu (the modes it lists) and its facts line.</summary>
+    private sealed class Row(SetupFeature feature, ComboBox modes, TextBlock facts)
+    {
+        public SetupFeature Feature { get; } = feature;
+        public ComboBox Modes { get; } = modes;
+        public TextBlock Facts { get; } = facts;
+        public IReadOnlyList<SetupMode> Shown { get; set; } = [];
+    }
+
+    private readonly List<Row> _rows = [];
+
+    public AIChoicesStep(SetupWizardViewModel wizard, ResourceDictionary resources) : base(wizard, resources)
+    {
+        // Side by side, each as wide as half the card: a long translation wraps inside its button.
+        var shortcuts = new Grid { ColumnSpacing = 8 };
+        shortcuts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        shortcuts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var local = Shortcut(Loc.T("Everything on this computer"), wizard.PickEverythingLocal);
+        var cloud = Shortcut(Loc.T("Cloud where it helps"), wizard.PickCloudWhereItHelps);
+        Grid.SetColumn(cloud, 1);
+        shortcuts.Children.Add(local);
+        shortcuts.Children.Add(cloud);
+        Root.Children.Add(shortcuts);
+        foreach (var feature in Enum.GetValues<SetupFeature>()) Root.Children.Add(CreateRow(feature));
+        Refresh();
+    }
+
+    private static Button Shortcut(string text, Action click)
+    {
+        var button = new Button
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
+        };
+        AutomationProperties.SetName(button, text);
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    private Border CreateRow(SetupFeature feature)
+    {
+        var title = SetupWizardViewModel.Title(feature);
+        // A menu: three or four modes do not fit side by side.
+        var modes = new ComboBox { MinWidth = 170, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(modes, title);
+        var facts = Note("NoteStyle");
+        var row = new Row(feature, modes, facts);
+        modes.SelectionChanged += (_, _) =>
+        {
+            var index = modes.SelectedIndex;
+            if (Syncing || Closing || index < 0 || index >= row.Shown.Count) return;
+            Wizard.Pick(row.Shown[index], feature);
+        };
+        _rows.Add(row);
+        var panel = new StackPanel { Spacing = 4 };
+        panel.Children.Add(TwoColumns(Heading(title), modes));
+        panel.Children.Add(new TextBlock { Text = Summary(feature), TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(facts);
+        AutomationProperties.SetName(panel, title);
+        return Card(panel);
+    }
+
+    private static string Summary(SetupFeature feature) => feature switch
+    {
+        SetupFeature.Transcription => Loc.T("Turns the recording into text."),
+        SetupFeature.Diarization => Loc.T("Labels who said what in the meeting audio."),
+        SetupFeature.LiveTranscript => Loc.T("Shows the words while you record."),
+        SetupFeature.SummaryChat => Loc.T("Writes summaries and answers questions about a meeting."),
+        _ => Loc.T("Answers questions across all your meetings, using a search index of your transcripts."),
+    };
+
+    protected override void Update()
+    {
+        foreach (var row in _rows)
+        {
+            var modes = Wizard.Modes(row.Feature);
+            if (!modes.SequenceEqual(row.Shown))
+            {
+                row.Shown = modes;
+                SetItems(row.Modes, [.. modes.Select(SetupWizardViewModel.Title)]);
+            }
+            row.Modes.SelectedIndex = modes.ToList().IndexOf(Wizard.Choices[row.Feature].Mode);
+            var facts = Facts(row.Feature);
+            row.Facts.Text = facts ?? "";
+            row.Facts.Visibility = Show(facts is not null);
+        }
+    }
+
+    /// <summary>What the picked mode really does; nothing for a kept setup, which this row cannot tell.</summary>
+    private string? Facts(SetupFeature feature)
+    {
+        var localText = Loc.T("Runs on this computer. Free, and nothing leaves this computer.");
+        switch (Wizard.Choices[feature].Mode)
+        {
+            case SetupMode.Off:
+                return Loc.T("Not used.");
+            case SetupMode.Cloud:
+                var config = Wizard.Config(Wizard.CloudProvider(feature));
+                if (config?.Kind == ProviderKind.Cli) return Loc.T("Text is sent to the command-line tool's service and counts against your plan.");
+                if (config is not null && ProviderInput.IsLoopback(config.BaseURL)) return localText;
+                return feature is SetupFeature.SummaryChat or SetupFeature.LibraryChat
+                    ? Loc.T("Transcript text is sent to the provider and uses tokens, which the provider bills.")
+                    : Loc.T("Audio is uploaded to the provider, which bills per audio hour.");
+            case SetupMode.Local:
+                // A local host may be another computer on the network.
+                if (LocalHost(feature) is { } host && !ProviderInput.IsLoopback(host.BaseURL))
+                    return Loc.Format("Data sent to %@ leaves this PC.", Wizard.Name(host.Id));
+                // Its answers come from the chat model, which gets the passages the index found.
+                if (feature == SetupFeature.LibraryChat && Wizard.Choices.SummaryChat.Mode != SetupMode.Local)
+                    return Loc.T("The index stays on this computer. Answers come from the model of Summaries and chat.");
+                return localText;
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>The local host a Local row runs on.</summary>
+    private ProviderConfig? LocalHost(SetupFeature feature)
+    {
+        switch (feature)
+        {
+            case SetupFeature.SummaryChat:
+                return Wizard.Config(Wizard.LanguageModelID);
+            case SetupFeature.LibraryChat:
+                var embedder = Wizard.Choices.LibraryChat.ModelID;
+                return Wizard.App.ProvidersModel.ProviderConfigs.FirstOrDefault(c =>
+                    string.Equals(ModelCatalog.ApiEmbedderPrefix + c.Id, embedder, StringComparison.OrdinalIgnoreCase));
+            default:
+                return null;
+        }
+    }
+}
+
+/// <summary>
+/// Cloud providers (macOS <c>CloudProvidersStep</c>): the provider of each Cloud row, then a card per provider in use with
+/// its key (saved to the credential store only, through <see cref="SetupWizardViewModel.SaveTypedKeyAsync"/>), its Test
+/// and the name of a model it has no default for.
+/// </summary>
+internal sealed class CloudProvidersStep : SetupStepView
+{
+    private readonly TextBlock _offline;
+    private readonly StackPanel _rowsPanel = new() { Spacing = 8 };
+    private readonly Border _rowsCard;
+    private readonly StackPanel _cardsPanel = new() { Spacing = 10 };
+    private readonly TextBlock _storeNote;
+    private readonly Dictionary<SetupFeature, ProviderRow> _rows = [];
+    private readonly Dictionary<string, ProviderCard> _cards = new(StringComparer.OrdinalIgnoreCase);
+    private List<SetupFeature> _shownRows = [];
+    private List<string> _shownCards = [];
+
+    public CloudProvidersStep(SetupWizardViewModel wizard, ResourceDictionary resources) : base(wizard, resources)
+    {
+        _offline = Note("NoteStyle", Loc.T("Cloud and CLI providers are unavailable in offline mode."));
+        Root.Children.Add(_offline);
+        _rowsCard = Card(_rowsPanel);
+        Root.Children.Add(_rowsCard);
+        Root.Children.Add(_cardsPanel);
+        _storeNote = Note("NoteStyle", Loc.T("The key is stored in your system's secure credential store, never in the settings file."));
+        Root.Children.Add(_storeNote);
+        // Settings › AI Providers › Cloud, on "Language models" (macOS).
+        var more = new Button { Content = Loc.T("More in Settings") };
+        more.Click += (_, _) =>
+        {
+            if (!Closing) Wizard.App.ShowSettings(SettingsSearch.Providers, ProvidersSettingsPage.CloudTab, "Language models");
+        };
+        Root.Children.Add(more);
+        Refresh();
+    }
+
+    protected override void OnDetached()
+    {
+        // macOS: a test stops when its card goes away.
+        foreach (var card in _cards.Values) card.Cancel();
+    }
+
+    protected override void Update()
+    {
+        _offline.Visibility = Show(Wizard.App.Settings.OfflineMode);
+
+        var features = Enum.GetValues<SetupFeature>().Where(IsShown).ToList();
+        if (!features.SequenceEqual(_shownRows))
+        {
+            _shownRows = features;
+            _rowsPanel.Children.Clear();
+            foreach (var feature in features)
+            {
+                if (!_rows.TryGetValue(feature, out var row)) _rows[feature] = row = new ProviderRow(this, feature);
+                _rowsPanel.Children.Add(row.Element);
+            }
+        }
+        _rowsCard.Visibility = Show(features.Count > 0);
+        foreach (var feature in features) _rows[feature].Update();
+
+        var configs = Wizard.CloudProviderIDs.Select(Wizard.Config).OfType<ProviderConfig>().ToList();
+        List<string> ids = [.. configs.Select(c => c.Id)];
+        if (!ids.SequenceEqual(_shownCards, StringComparer.OrdinalIgnoreCase))
+        {
+            _shownCards = ids;
+            foreach (var id in _cards.Keys.Where(id => !ids.Contains(id, StringComparer.OrdinalIgnoreCase)).ToList())
+            {
+                _cards[id].Cancel();
+                _cards.Remove(id);
+            }
+            _cardsPanel.Children.Clear();
+            foreach (var id in ids)
+            {
+                if (!_cards.TryGetValue(id, out var card)) _cards[id] = card = new ProviderCard(this, id);
+                _cardsPanel.Children.Add(card.Element);
+            }
+        }
+        foreach (var config in configs) _cards[config.Id].Update(config);
+        _storeNote.Visibility = Show(configs.Any(CloudTranscription.NeedsKey));
+    }
+
+    /// <summary>Live shows under a cloud transcription also when it is Local: another provider may have just moved it there.</summary>
+    private bool IsShown(SetupFeature feature) => Wizard.Choices[feature].Mode switch
+    {
+        SetupMode.Cloud => true,
+        SetupMode.Local => feature == SetupFeature.LiveTranscript && Wizard.Choices.Transcription.Mode == SetupMode.Cloud,
+        _ => false,
+    };
+
+    /// <summary>A Cloud row's provider menu; Live names the transcription's provider, which it streams to.</summary>
+    private sealed class ProviderRow
+    {
+        private readonly CloudProvidersStep _step;
+        private readonly SetupFeature _feature;
+        private readonly ComboBox? _providers;
+        private readonly TextBlock? _streamsTo;
+        private List<string> _ids = [];
+
+        public ProviderRow(CloudProvidersStep step, SetupFeature feature)
+        {
+            _step = step;
+            _feature = feature;
+            var title = SetupWizardViewModel.Title(feature);
+            var label = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            if (feature == SetupFeature.LiveTranscript)
+            {
+                _streamsTo = step.Note("NoteStyle");
+                _streamsTo.VerticalAlignment = VerticalAlignment.Center;
+                Element = TwoColumns(label, _streamsTo);
+                return;
+            }
+            var providers = new ComboBox { MinWidth = 170, VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(providers, title);
+            providers.SelectionChanged += (_, _) =>
+            {
+                var index = providers.SelectedIndex;
+                if (_step.Syncing || _step.Closing || index < 0 || index >= _ids.Count) return;
+                _step.Wizard.PickProvider(_ids[index], _feature);
+            };
+            _providers = providers;
+            Element = TwoColumns(label, providers);
+        }
+
+        public Grid Element { get; }
+
+        public void Update()
+        {
+            var wizard = _step.Wizard;
+            var picked = wizard.CloudProvider(_feature);
+            if (_streamsTo is not null)
+            {
+                _streamsTo.Text = picked is null ? SetupWizardViewModel.Title(SetupMode.Local) : wizard.Name(picked);
+                return;
+            }
+            if (_providers is null) return;
+            // A provider that is gone or can no longer do it stays listed while picked.
+            List<string> ids = [.. wizard.ProvidersFor(_feature).Select(c => c.Id)];
+            if (picked is not null && !ids.Contains(picked, StringComparer.OrdinalIgnoreCase)) ids.Add(picked);
+            _ids = ids;
+            SetItems(_providers, [.. ids.Select(wizard.Name)]);
+            _providers.SelectedIndex = picked is null ? -1 : ids.FindIndex(id => string.Equals(id, picked, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    /// <summary>
+    /// A provider in use (macOS <c>CloudProviderCard</c>): what it does, the price of its speech roles, the name of a model
+    /// it has no default for, its key with Save (the full <c>ApiKeyCard</c> is Settings' own), and Test.
+    /// </summary>
+    private sealed class ProviderCard
+    {
+        private readonly CloudProvidersStep _step;
+        private readonly string _id;
+        private readonly TextBlock _name;
+        private readonly TextBlock _roles;
+        private readonly Border _price;
+        private readonly TextBlock _priceText;
+        private readonly StackPanel _textModel;
+        private readonly TextBox _textModelBox = new();
+        private readonly StackPanel _embeddingModel;
+        private readonly TextBox _embeddingModelBox = new();
+        private readonly StackPanel _keyPanel = new() { Spacing = 4 };
+        private readonly PasswordBox _keyBox = new();
+        private readonly Button _saveButton = new();
+        private readonly StackPanel _savedLabel = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        private readonly HyperlinkButton? _getKeyLink;
+        private readonly TextBlock _keyError;
+        private readonly TextBlock _httpWarning;
+        private readonly Button _testButton = new();
+        private readonly ProgressRing _ring = SmallRing();
+        private readonly TextBlock _ok;
+        private readonly TextBlock _testError;
+        private readonly TextBlock _noKey;
+        private CancellationTokenSource? _testing;
+        private ProviderConfig? _config;
+
+        public ProviderCard(CloudProvidersStep step, string id)
+        {
+            _step = step;
+            _id = id;
+            var wizard = step.Wizard;
+            var links = ApiKeysSettingsPage.ProviderLinks.TryGetValue(id, out var found) ? found : ((string Keys, string Models)?)null;
+
+            _name = Heading("");
+            _roles = step.Note("NoteStyle");
+            var names = new StackPanel { Spacing = 2 };
+            names.Children.Add(_name);
+            names.Children.Add(_roles);
+            _priceText = new TextBlock { Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] };
+            _price = new Border { Style = (Style)step.Resources["PriceBadgeStyle"], Child = _priceText };
+
+            _textModel = ModelField(
+                Loc.T("Text generation model"), _textModelBox,
+                id == "azure" ? Loc.T("Deployment name") : Loc.T("Model id"), links?.Models, SetupFeature.SummaryChat);
+            _embeddingModel = ModelField(
+                Loc.T("Embedding model"), _embeddingModelBox, Loc.T("Embedding model id"), null, SetupFeature.LibraryChat);
+
+            // The key (macOS APIKeyField): kept typed in the wizard, saved on Enter, on leaving the field, by Save, by
+            // Test and by Continue; only "Saved" shows.
+            AutomationProperties.SetName(_keyBox, Loc.T("API key"));
+            _keyBox.Password = wizard.TypedKeys.GetValueOrDefault(id, "");
+            _keyBox.PasswordChanged += (_, _) =>
+            {
+                if (_keyBox.Password.Length == 0) wizard.TypedKeys.Remove(_id);
+                else wizard.TypedKeys[_id] = _keyBox.Password;
+                UpdateSave();
+                UpdateHttpWarning();
+            };
+            _keyBox.KeyDown += (_, e) =>
+            {
+                if (!IsEnter(e)) return;
+                e.Handled = true;
+                _ = SaveKeyAsync();
+            };
+            _keyBox.LostFocus += (_, _) => _ = SaveKeyAsync();
+            _saveButton.Content = Loc.T("Save");
+            _saveButton.Click += (_, _) => _ = SaveKeyAsync();
+            _savedLabel.Children.Add(new FontIcon { Style = (Style)step.Resources["SuccessIconStyle"], Glyph = "\uE73E" });
+            _savedLabel.Children.Add(step.Note("SuccessNoteStyle", Loc.T("Saved")));
+            if (links is { } keyLinks) _getKeyLink = Link("Get a key", keyLinks.Keys);
+            var status = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            status.Children.Add(_savedLabel);
+            if (_getKeyLink is not null) status.Children.Add(_getKeyLink);
+            _keyError = step.Note("CriticalNoteStyle");
+            _keyError.Visibility = Visibility.Collapsed;
+            _httpWarning = step.Note("CautionNoteStyle");
+            _httpWarning.Visibility = Visibility.Collapsed;
+            _keyPanel.Children.Add(step.Note("NoteStyle", Loc.T("API key")));
+            _keyPanel.Children.Add(TwoColumns(_keyBox, _saveButton));
+            _keyPanel.Children.Add(status);
+            _keyPanel.Children.Add(_keyError);
+            _keyPanel.Children.Add(_httpWarning);
+
+            // Test (macOS TestButton): OK beside it or a short error below; Cancel while it runs.
+            _testButton.Click += (_, _) => _ = TestAsync();
+            _ok = step.Note("SuccessNoteStyle", Loc.T("OK"));
+            _ok.Visibility = Visibility.Collapsed;
+            _testError = step.Note("CriticalNoteStyle");
+            _testError.Visibility = Visibility.Collapsed;
+            _testError.MaxLines = 3;
+            var test = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            test.Children.Add(_testButton);
+            test.Children.Add(_ring);
+            test.Children.Add(_ok);
+
+            _noKey = step.Note("NoteStyle", Loc.T("No key yet: add one here or later in Settings › AI Providers."));
+
+            var panel = new StackPanel { Spacing = 8 };
+            panel.Children.Add(TwoColumns(names, _price));
+            panel.Children.Add(_textModel);
+            panel.Children.Add(_embeddingModel);
+            panel.Children.Add(_keyPanel);
+            panel.Children.Add(test);
+            panel.Children.Add(_testError);
+            panel.Children.Add(_noKey);
+            Element = step.Card(panel);
+        }
+
+        public Border Element { get; }
+
+        private SetupWizardViewModel Wizard => _step.Wizard;
+
+        /// <summary>Whether the provider sends a key (macOS <c>CloudTranscription.needsKey</c>): its key field shows.</summary>
+        private bool TakesKey => _config is { } config && CloudTranscription.NeedsKey(config);
+
+        private List<SetupFeature> Roles =>
+            [.. Enum.GetValues<SetupFeature>().Where(f => string.Equals(Wizard.CloudProvider(f), _id, StringComparison.OrdinalIgnoreCase))];
+
+        /// <summary>A model name field, its label above it: in a label column, a long one would squeeze the field.</summary>
+        private StackPanel ModelField(string label, TextBox box, string placeholder, string? modelsURL, SetupFeature feature)
+        {
+            box.PlaceholderText = placeholder;
+            AutomationProperties.SetName(box, label);
+            box.TextChanged += (_, _) =>
+            {
+                if (_step.Syncing || _step.Closing) return;
+                Wizard.SetModelName(feature, box.Text);
+            };
+            var field = new StackPanel { Spacing = 4 };
+            field.Children.Add(_step.Note("NoteStyle", label));
+            field.Children.Add(modelsURL is null ? box : TwoColumns(box, Link("Browse models", modelsURL)));
+            return field;
+        }
+
+        public void Update(ProviderConfig config)
+        {
+            _config = config;
+            var name = Wizard.Name(config.Id);
+            _name.Text = name;
+            AutomationProperties.SetName(Element, name);
+            var roles = Roles;
+            _roles.Text = string.Join(", ", roles.Select(SetupWizardViewModel.Title));
+
+            // The price of the speech roles (as the Settings card shows it).
+            var price = config.Preset is { } preset ? TranscriptionSettingsPage.Prices.GetValueOrDefault(preset) : null;
+            var speech = roles.Contains(SetupFeature.Transcription) || roles.Contains(SetupFeature.Diarization);
+            // Gemini also bills its output.
+            _priceText.Text = price is null ? "" : Loc.Format(config.Preset == "gemini" ? "%@ + output (approx.)" : "%@ (approx.)", price);
+            _price.Visibility = Show(speech && price is not null);
+
+            var textModel = roles.Contains(SetupFeature.SummaryChat) && Wizard.NeedsModelName(SetupFeature.SummaryChat);
+            _textModel.Visibility = Show(textModel);
+            if (textModel) ShowModelName(_textModelBox, SetupFeature.SummaryChat);
+            var embeddingModel = roles.Contains(SetupFeature.LibraryChat) && Wizard.NeedsModelName(SetupFeature.LibraryChat);
+            _embeddingModel.Visibility = Show(embeddingModel);
+            if (embeddingModel) ShowModelName(_embeddingModelBox, SetupFeature.LibraryChat);
+
+            _keyPanel.Visibility = Show(TakesKey);
+            var saved = Wizard.App.ProvidersModel.HasApiKey(_id);
+            _savedLabel.Visibility = Show(saved);
+            if (_getKeyLink is not null) _getKeyLink.Visibility = Show(!saved);
+            _keyBox.PlaceholderText = saved ? Loc.T("Enter a new key to replace it") : Loc.T("Paste the key, then Save");
+            UpdateSave();
+            UpdateHttpWarning();
+            if (_testing is null) _testButton.Content = TestTitle;
+            _noKey.Visibility = Show(TakesKey && !Wizard.Context.IsUsable(_id) && !Wizard.App.Settings.OfflineMode);
+        }
+
+        /// <summary>The model name the wizard holds; a field the user is typing in keeps its own text.</summary>
+        private void ShowModelName(TextBox box, SetupFeature feature)
+        {
+            if (box.FocusState == FocusState.Unfocused) SetText(box, Wizard.Choices[feature].ModelID ?? "");
+        }
+
+        private string TestTitle => _config?.Kind == ProviderKind.Cli ? Loc.T("Test (uses your subscription)") : Loc.T("Test");
+
+        /// <summary>Save is on while a key is typed and no test runs.</summary>
+        private void UpdateSave() => _saveButton.IsEnabled = _testing is null && !string.IsNullOrWhiteSpace(_keyBox.Password);
+
+        /// <summary>The key would go unencrypted to another machine (as Settings' <c>UpdateHttpWarning</c>): say so under it.</summary>
+        private void UpdateHttpWarning()
+        {
+            if (_config is not { } config) return;
+            var sendsKey = Wizard.App.ProvidersModel.HasApiKey(_id) || _keyBox.Password.Length > 0;
+            var clear = ProviderInput.SendsKeyInClear(config, sendsKey);
+            _httpWarning.Visibility = Show(clear);
+            if (clear && Uri.TryCreate(config.BaseURL.Trim(), UriKind.Absolute, out var url))
+            {
+                _httpWarning.Text = Loc.Format("The API key is sent unencrypted over http to %@. Use https, or a host on this PC.", url.Host);
+            }
+        }
+
+        /// <summary>Stops the test, its ring with it.</summary>
+        public void Cancel()
+        {
+            _testing?.Cancel();
+            _ring.IsActive = false;
+            _ring.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>Saves the typed key (nothing when blank) and clears the field; false, with the error shown, when refused.</summary>
+        private async Task<bool> SaveKeyAsync()
+        {
+            var text = _keyBox.Password;
+            if (string.IsNullOrWhiteSpace(text)) return true;
+            var error = await Wizard.SaveTypedKeyAsync(_id);
+            if (_step.Closing) return false;
+            if (error is null && _keyBox.Password == text) _keyBox.Password = "";
+            _keyError.Text = error ?? "";
+            _keyError.Visibility = Show(error is not null);
+            UpdateSave();
+            UpdateHttpWarning();
+            return error is null;
+        }
+
+        /// <summary>
+        /// Test (macOS <c>CloudProviderCard.testButton</c>): a typed key is saved first and is the one tested. A
+        /// speech-to-text API checks its key with a free GET that uploads no audio; the other APIs list their models; a
+        /// CLI answers a one-word prompt with the model typed here. Cancel while it runs.
+        /// </summary>
+        private async Task TestAsync()
+        {
+            if (_testing is { } running)
+            {
+                running.Cancel();
+                return;
+            }
+            _ok.Visibility = _testError.Visibility = Visibility.Collapsed;
+            if (TakesKey && !await SaveKeyAsync()) return;
+            if (_step.Closing || Wizard.Config(_id) is not { } config) return;
+            if (Roles.Contains(SetupFeature.SummaryChat) && Wizard.Choices.SummaryChat.ModelID is { } model)
+            {
+                config = ProvidersViewModel.Copy(config);
+                config.DefaultModel = model;
+            }
+            var providers = Wizard.App.ProvidersModel;
+            using var cancellation = _testing = new CancellationTokenSource();
+            SetTesting(true);
+            string? error = null;
+            var ok = false;
+            try
+            {
+                if (config.Kind == ProviderKind.SpeechToText) await providers.TestSpeechKeyAsync(config, cancellation.Token);
+                else await providers.TestAsync(config, cancellation.Token);
+                ok = true;
+            }
+            catch (Exception e) when (!cancellation.IsCancellationRequested)
+            {
+                error = ErrorMessage(e, config);
+            }
+            catch (Exception)
+            {
+                // Cancelled: no result.
+            }
+            _testing = null;
+            if (_step.Closing) return;
+            SetTesting(false);
+            _ok.Visibility = Show(ok);
+            _testError.Text = error ?? "";
+            _testError.Visibility = Show(error is not null);
+        }
+
+        private void SetTesting(bool testing)
+        {
+            _testButton.Content = testing ? Loc.T("Cancel") : TestTitle;
+            _ring.IsActive = testing;
+            _ring.Visibility = Show(testing);
+            UpdateSave();
+        }
+    }
+}
+
+/// <summary>
+/// Built-in models (macOS <c>BuiltInModelsStep</c>): the model of each Local row, installed or with its size, Download
+/// with its progress and Cancel. Nothing downloads by itself, and Continue never waits for a download. Its rows follow the
+/// downloads themselves (<see cref="ProvidersViewModel.LocalModelStatesChanged"/>, <see cref="ModelsViewModel.StatesChanged"/>),
+/// not through the wizard.
+/// </summary>
+internal sealed class BuiltInModelsStep : SetupStepView
+{
+    private readonly StackPanel _rowsPanel = new() { Spacing = 10 };
+    private readonly TextBlock _downloadsNote;
+    private readonly Dictionary<SetupFeature, ModelRow> _rows = [];
+    private List<SetupFeature> _shown = [];
+
+    public BuiltInModelsStep(SetupWizardViewModel wizard, ResourceDictionary resources) : base(wizard, resources)
+    {
+        Root.Children.Add(_rowsPanel);
+        _downloadsNote = Note("NoteStyle", Loc.T("Downloads continue in the background. You can go on now."));
+        Root.Children.Add(_downloadsNote);
+        Refresh();
+    }
+
+    protected override void OnAttached()
+    {
+        Wizard.App.ProvidersModel.LocalModelStatesChanged += Refresh;
+        Wizard.App.ModelsModel.StatesChanged += Refresh;
+    }
+
+    protected override void OnDetached()
+    {
+        Wizard.App.ProvidersModel.LocalModelStatesChanged -= Refresh;
+        Wizard.App.ModelsModel.StatesChanged -= Refresh;
+    }
+
+    protected override void Update()
+    {
+        var features = Enum.GetValues<SetupFeature>().Where(IsShown).ToList();
+        var changed = !features.SequenceEqual(_shown);
+        foreach (var feature in features)
+        {
+            var key = ModelRow.KeyOf(Wizard, feature);
+            if (_rows.TryGetValue(feature, out var row) && row.Key == key) continue;
+            _rows[feature] = new ModelRow(this, feature, key);
+            changed = true;
+        }
+        if (changed)
+        {
+            _shown = features;
+            _rowsPanel.Children.Clear();
+            foreach (var feature in features) _rowsPanel.Children.Add(_rows[feature].Element);
+        }
+        foreach (var feature in features) _rows[feature].Update();
+        var downloads = Wizard.App.Downloads;
+        _downloadsNote.Visibility = Show(Enum.GetValues<SetupFeature>()
+            .Any(f => Wizard.LocalModel(f) is { } entry && downloads.ContainsKey(entry.Id)));
+    }
+
+    /// <summary>"Summaries and chat" also without a model: then it runs on a local host, or has none.</summary>
+    private bool IsShown(SetupFeature feature) =>
+        Wizard.LocalModel(feature) is not null
+        || feature == SetupFeature.SummaryChat && Wizard.Choices.SummaryChat.Mode == SetupMode.Local;
+
+    /// <summary>
+    /// A Local row's model (macOS <c>BuiltInModelRow</c>): not Settings' model row, whose Set default and Delete change
+    /// the settings and the disk behind the answer. Made again when its model or its language model list changes.
+    /// </summary>
+    private sealed class ModelRow
+    {
+        private readonly BuiltInModelsStep _step;
+        private readonly SetupFeature _feature;
+        private readonly ModelEntry? _entry;
+        private readonly List<string> _choices;
+        private readonly ComboBox? _picker;
+        private readonly ProgressBar _progress = new() { Width = 90, Maximum = 1, VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock? _percent;
+        private readonly Button _cancel = new();
+        private readonly TextBlock? _status;
+        private readonly StackPanel _installed = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        private readonly Button _download = new();
+        private readonly TextBlock? _error;
+
+        public ModelRow(BuiltInModelsStep step, SetupFeature feature, string key)
+        {
+            _step = step;
+            _feature = feature;
+            Key = key;
+            var wizard = step.Wizard;
+            _entry = wizard.LocalModel(feature);
+            _choices = feature == SetupFeature.SummaryChat ? [.. wizard.LanguageModelChoices] : [];
+            var title = SetupWizardViewModel.Title(feature);
+            var panel = new StackPanel { Spacing = 6 };
+            AutomationProperties.SetName(panel, title);
+            // "More in Settings": Settings › AI Providers › Local AI, on the models of this row.
+            var more = new Button { Content = Loc.T("More in Settings"), VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(more, Loc.Format("%@: %@", title, Loc.T("More in Settings")));
+            more.Click += (_, _) =>
+            {
+                if (!_step.Closing) _step.Wizard.OpenLocalModels(_feature);
+            };
+            panel.Children.Add(TwoColumns(Heading(title), more));
+            if (_choices.Count > 1)
+            {
+                var picker = new ComboBox { MinWidth = 200 };
+                AutomationProperties.SetName(picker, title);
+                foreach (var id in _choices) picker.Items.Add(wizard.Name(id));
+                picker.SelectionChanged += (_, _) =>
+                {
+                    var index = picker.SelectedIndex;
+                    if (_step.Syncing || _step.Closing || index < 0 || index >= _choices.Count) return;
+                    _step.Wizard.PickLanguageModel(_choices[index]);
+                };
+                _picker = picker;
+                panel.Children.Add(picker);
+            }
+            if (_entry is { } entry)
+            {
+                if (entry.Repo is null) _status = step.Note("NoteStyle");
+                else _percent = step.Note("NoteStyle");
+                panel.Children.Add(new TextBlock { Text = entry.DisplayName, TextWrapping = TextWrapping.Wrap });
+                var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                if (entry.Repo is not null)
+                {
+                    badges.Children.Add(new Border
+                    {
+                        Style = (Style)step.Resources["PriceBadgeStyle"],
+                        Child = new TextBlock
+                        {
+                            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                            Text = ModelsViewModel.SizeText(entry.DiskMB),
+                        },
+                    });
+                }
+                panel.Children.Add(TwoColumns(badges, State(entry, title)));
+                if (ModelsViewModel.NeedsMuchMemory(entry))
+                {
+                    var warning = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+                    warning.Children.Add(new FontIcon { Style = (Style)step.Resources["CautionIconStyle"], Glyph = "\uE7BA" });
+                    warning.Children.Add(step.Note("CautionNoteStyle", Loc.T("Needs more than half of this PC's memory.")));
+                    panel.Children.Add(warning);
+                }
+                _error = step.Note("CriticalNoteStyle");
+                _error.MaxLines = 3;
+                panel.Children.Add(_error);
+            }
+            else if (_choices.Count == 0)
+            {
+                panel.Children.Add(step.Note("NoteStyle", Loc.T("No AI model")));
+            }
+            else if (_choices.Count == 1 && wizard.LanguageModelID is { } host)
+            {
+                panel.Children.Add(new TextBlock { Text = wizard.Name(host), TextWrapping = TextWrapping.Wrap });
+            }
+            Element = step.Card(panel);
+        }
+
+        /// <summary>What the row is made from: its model, its language models and the one picked when it lists only one.</summary>
+        public string Key { get; }
+
+        public Border Element { get; }
+
+        public static string KeyOf(SetupWizardViewModel wizard, SetupFeature feature)
+        {
+            var key = wizard.LocalModel(feature)?.Id ?? "";
+            if (feature != SetupFeature.SummaryChat) return key;
+            var choices = wizard.LanguageModelChoices;
+            return $"{key}|{string.Join("|", choices)}|{(choices.Count == 1 ? wizard.LanguageModelID : null)}";
+        }
+
+        /// <summary>
+        /// Its state on the right (macOS <c>BuiltInModelRow.state</c>): the download's progress with Cancel; a system
+        /// model's status; Installed; or Download. Each button is named with its row ("Transcription: Download").
+        /// </summary>
+        private StackPanel State(ModelEntry entry, string title)
+        {
+            var state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            if (_status is not null)
+            {
+                state.Children.Add(_status);
+                return state;
+            }
+            var speech = entry.Kind is ModelKind.Asr or ModelKind.Diarization;
+            var providers = _step.Wizard.App.ProvidersModel;
+            var models = _step.Wizard.App.ModelsModel;
+            AutomationProperties.SetName(_progress, title);
+            _cancel.Content = Loc.T("Cancel");
+            AutomationProperties.SetName(_cancel, Loc.Format("%@: %@", title, Loc.T("Cancel")));
+            _cancel.Click += (_, _) =>
+            {
+                if (speech) models.CancelDownload(entry);
+                else providers.CancelLocalModelDownload(entry);
+            };
+            _installed.Children.Add(new FontIcon { Style = (Style)_step.Resources["SuccessIconStyle"], Glyph = "\uE73E" });
+            _installed.Children.Add(_step.Note("SuccessNoteStyle", Loc.T("Installed")));
+            _download.Content = Loc.T("Download");
+            AutomationProperties.SetName(_download, Loc.Format("%@: %@", title, Loc.T("Download")));
+            _download.Click += (_, _) =>
+            {
+                if (speech) models.Download(entry);
+                else providers.DownloadLocalModel(entry);
+            };
+            state.Children.Add(_progress);
+            if (_percent is not null) state.Children.Add(_percent);
+            state.Children.Add(_cancel);
+            state.Children.Add(_installed);
+            state.Children.Add(_download);
+            return state;
+        }
+
+        public void Update()
+        {
+            var wizard = _step.Wizard;
+            if (_picker is not null && wizard.LanguageModelID is { } picked) _picker.SelectedIndex = _choices.IndexOf(picked);
+            if (_entry is not { } entry) return;
+            if (_status is not null)
+            {
+                // A system model (Phi Silica): no download.
+                string? why = null;
+#if !HAS_UNO
+                why = wizard.App.ProvidersModel.WindowsAI?.Reason;
+#endif
+                _status.Text = why is not null ? Loc.T(why)
+                    : wizard.Context.InstalledModelIDs.Contains(entry.Id) ? Loc.T("Built in")
+                    : Loc.T("Available");
+                return;
+            }
+            var state = entry.Kind is ModelKind.Asr or ModelKind.Diarization
+                ? wizard.App.ModelsModel.State(entry)
+                : wizard.App.ProvidersModel.LocalModelState(entry);
+            var downloading = state.Download is not null;
+            _progress.Visibility = _cancel.Visibility = Show(downloading);
+            if (_percent is not null)
+            {
+                _percent.Visibility = Show(downloading);
+                if (state.Download is { } fraction)
+                {
+                    _progress.Value = fraction;
+                    _percent.Text = fraction.ToString("P0", CultureInfo.CurrentCulture);
+                }
+            }
+            _installed.Visibility = Show(!downloading && state.IsInstalled);
+            _download.Visibility = Show(!downloading && !state.IsInstalled);
+            _download.IsEnabled = state.CanDownload;
+            if (_error is not null)
+            {
+                _error.Text = state.Error ?? "";
+                _error.Visibility = Show(state.Error is not null);
+            }
+        }
+    }
+}

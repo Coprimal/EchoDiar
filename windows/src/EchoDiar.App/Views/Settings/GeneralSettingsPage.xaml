@@ -2,7 +2,7 @@
 <!--
     Settings › General (macOS GeneralSettingsView.swift): launch at login, the app language, Offline mode, the floating
     indicator, deleting without confirmation, the library's entries per page, the Notes position, the consent message
-    and "Show onboarding again", as Windows 11 Settings cards under section headers.
+    and "Run setup again", as Windows 11 Settings cards under section headers.
     Each searchable card's Tag is its search entry's title (SearchEntries), so a search result can bring it into view.
 -->
 <UserControl
@@ -190,8 +190,8 @@
                 <controls:SettingsCard
                     Margin="0,24,0,0"
                     Header="{local:T Text='Permissions and consent'}"
-                    Tag="Show onboarding again">
-                    <Button x:Name="ShowOnboardingButton" Content="{local:T Text='Show onboarding again'}" />
+                    Tag="Run setup again">
+                    <Button x:Name="RunSetupButton" Content="{local:T Text='Run setup again'}" />
                 </controls:SettingsCard>
             </StackPanel>
         </Grid>

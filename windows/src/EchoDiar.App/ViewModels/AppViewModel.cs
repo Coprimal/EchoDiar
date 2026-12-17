@@ -751,20 +751,25 @@ public sealed partial class AppViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The onboarding window should show, from its first step (macOS <c>OnboardingWindow.shared.show</c>): at launch
-    /// until it is completed, and from "Show onboarding again". Raised on the UI thread.
+    /// The setup window should show, from its first step (macOS <c>OnboardingWindow.shared.show</c>): at launch until
+    /// it is completed, and from "Run setup again". Raised on the UI thread.
     /// </summary>
     public event Action? OnboardingRequested;
 
-    /// <summary>"Show onboarding again" in General: not completed until Done again (macOS AppModel <c>showOnboarding</c>).</summary>
+    /// <summary>
+    /// "Run setup again" in General: leaves the flag as it is, so an existing user never sees the setup at launch again
+    /// (macOS AppModel <c>showOnboarding</c>).
+    /// </summary>
     public void ShowOnboarding()
     {
         if (_closing) return;
-        ApplySettings(Settings with { OnboardingCompleted = false });
         OnboardingRequested?.Invoke();
     }
 
-    /// <summary>The onboarding's Done: saved through the settings queue like every settings change.</summary>
+    /// <summary>
+    /// The setup's Skip setup, Finish, or a close the user started (not quitting): saved through the settings queue like
+    /// every settings change.
+    /// </summary>
     public void CompleteOnboarding() => ApplySettings(Settings with { OnboardingCompleted = true });
 
     /// <summary>

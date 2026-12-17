@@ -47,7 +47,7 @@ public sealed partial class GeneralSettingsPage : UserControl
 #if HAS_UNO
         new("GNOME helper", ["extension", "GNOME Shell", "window titles", "clicks"]),
 #endif
-        new("Show onboarding again", ["permissions", "welcome", "setup"]),
+        new("Run setup again", ["permissions", "welcome", "setup", "wizard"]),
     ];
 
     private readonly AppViewModel _model;
@@ -95,7 +95,7 @@ public sealed partial class GeneralSettingsPage : UserControl
             if (!_syncing && NotesPositionCombo.SelectedIndex >= 0) _model.SetNotesPosition((NotesPosition)NotesPositionCombo.SelectedIndex);
         };
         CopyConsentButton.Click += (_, _) => CopyConsent();
-        ShowOnboardingButton.Click += (_, _) => _model.ShowOnboarding();
+        RunSetupButton.Click += (_, _) => _model.ShowOnboarding();
 #if HAS_UNO
         GnomeHelperButton.Click += (_, _) => _ = InstallGnomeHelperAsync();
 #endif

@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The first-run window (macOS PermissionsOnboarding.swift, OnboardingView): three steps, "Step N of 3". Before you
-    record (the consent notice), Microphone (access, a live level meter, Windows' microphone settings) and System audio
-    (a short tone measured through endpoint loopback). Back, Continue and Done under the step's card.
+    The "Set up EchoDiar" window (macOS SetupWizard.swift SetupWizardView): the steps in a list on the left, the current
+    one in a card on the right, "Skip setup" and Back, "Skip this step" and Continue under both. Welcome, Before you record
+    (the consent notice), Microphone (access, a live level meter, Windows' microphone settings) and System audio (a short
+    tone measured through endpoint loopback) are panels here; the other steps come from SetupWizardViewModel.
 -->
 <Window
     x:Class="EchoDiar.App.Views.OnboardingWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:EchoDiar.App"
-    Title="Welcome to EchoDiar">
+    Title="Set up EchoDiar">
 
     <!-- The theme's solid background where no system backdrop is set; cleared in code under Mica or Acrylic. -->
     <Grid
         x:Name="RootGrid"
-        Padding="24,12,24,20"
+        Padding="16,12,16,16"
         Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
         RowSpacing="12">
         <Grid.Resources>
@@ -35,231 +36,344 @@
                 <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBrush}" />
                 <Setter Property="CornerRadius" Value="4" />
             </Style>
+            <!-- The step list's mark: a check once answered, else a ring. -->
+            <Style x:Key="StepAnsweredIconStyle" TargetType="FontIcon">
+                <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="Glyph" Value="&#xEC61;" />
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+            </Style>
+            <Style x:Key="StepOpenIconStyle" TargetType="FontIcon">
+                <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="Glyph" Value="&#xEA3A;" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <!-- The steps built in code (SetupWizardViewModel.CreateStepContent): as ProvidersSettingsPage.xaml's. -->
+            <Style x:Key="SetupCardStyle" TargetType="Border">
+                <Setter Property="Padding" Value="12" />
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+            </Style>
+            <Style
+                x:Key="NoteStyle"
+                BasedOn="{StaticResource CaptionTextBlockStyle}"
+                TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style
+                x:Key="CautionNoteStyle"
+                BasedOn="{StaticResource NoteStyle}"
+                TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+            </Style>
+            <Style
+                x:Key="CriticalNoteStyle"
+                BasedOn="{StaticResource NoteStyle}"
+                TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            </Style>
+            <Style
+                x:Key="SuccessNoteStyle"
+                BasedOn="{StaticResource NoteStyle}"
+                TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="SuccessIconStyle" TargetType="FontIcon">
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+            </Style>
+            <Style x:Key="CautionIconStyle" TargetType="FontIcon">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+            </Style>
+            <Style x:Key="PriceBadgeStyle" TargetType="Border">
+                <Setter Property="Padding" Value="6,1,6,2" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+                <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
         </Grid.Resources>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel HorizontalAlignment="Center" Spacing="4">
-            <Image
-                Width="48"
-                Height="48"
-                AutomationProperties.AccessibilityView="Raw"
-                Source="ms-appx:///Assets/Square44x44Logo.png" />
-            <TextBlock
-                HorizontalAlignment="Center"
-                Style="{StaticResource SubtitleTextBlockStyle}"
-                Text="EchoDiar" />
-        </StackPanel>
-
-        <Grid Grid.Row="1" ColumnSpacing="12">
+        <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock
-                x:Name="StepTitleText"
-                Style="{StaticResource SubtitleTextBlockStyle}"
-                TextTrimming="CharacterEllipsis" />
-            <TextBlock
-                x:Name="StepCountText"
+
+            <!-- The steps: the current one selected, a visited one opens again on a click (macOS stepList). -->
+            <Border
+                Padding="0,4"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource OverlayCornerRadius}">
+                <ListView
+                    x:Name="StepList"
+                    AutomationProperties.Name="{local:T Text='Set up EchoDiar'}"
+                    SelectionMode="Single" />
+            </Border>
+
+            <Border
                 Grid.Column="1"
-                VerticalAlignment="Center"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        </Grid>
-
-        <Border
-            Grid.Row="2"
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1"
-            CornerRadius="{ThemeResource OverlayCornerRadius}">
-            <ScrollViewer Padding="20">
-                <Grid>
-                    <!-- Step 1: Before you record (macOS ConsentStep). -->
-                    <StackPanel x:Name="ConsentPanel" Spacing="12">
-                        <Grid ColumnSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE716;" Style="{StaticResource StepIconStyle}" />
-                            <TextBlock
-                                Grid.Column="1"
-                                Text="{local:T Text='Recording laws differ from place to place. Many require everyone on the call to agree.'}"
-                                TextWrapping="Wrap" />
-                        </Grid>
-                        <Grid ColumnSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE8D7;" Style="{StaticResource StepIconStyle}" />
-                            <TextBlock
-                                Grid.Column="1"
-                                Text="{local:T Text='Tell the people you record. You are responsible for their consent.'}"
-                                TextWrapping="Wrap" />
-                        </Grid>
-                        <Grid ColumnSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE72E;" Style="{StaticResource StepIconStyle}" />
-                            <TextBlock
-                                Grid.Column="1"
-                                Text="{local:T Text='Audio and transcripts stay on this PC.'}"
-                                TextWrapping="Wrap" />
-                        </Grid>
-                        <TextBlock
-                            x:Name="ConsentText"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            IsTextSelectionEnabled="True"
-                            TextWrapping="Wrap" />
-                        <Button x:Name="CopyConsentButton">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon
-                                    x:Name="CopyConsentIcon"
-                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                    FontSize="14"
-                                    Glyph="&#xE8C8;" />
-                                <TextBlock x:Name="CopyConsentText" Text="{local:T Text='Copy consent message'}" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-
-                    <!-- Step 2: Microphone (macOS MicrophoneStep), with a live level meter. -->
-                    <StackPanel
-                        x:Name="MicrophonePanel"
-                        Spacing="12"
-                        Visibility="Collapsed">
-                        <TextBlock Text="{local:T Text='EchoDiar records your voice on its own channel, so the transcript knows what you said.'}" TextWrapping="Wrap" />
-                        <!-- One of the three icons, then the text, which wraps. -->
-                        <Grid ColumnSpacing="6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon
-                                x:Name="MicOnIcon"
-                                Margin="0"
-                                Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                                Glyph="&#xEC61;"
-                                Style="{StaticResource StepIconStyle}"
-                                VerticalAlignment="Center" />
-                            <FontIcon
-                                x:Name="MicOffIcon"
-                                Margin="0"
-                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                Glyph="&#xEB90;"
-                                Style="{StaticResource StepIconStyle}"
-                                VerticalAlignment="Center" />
-                            <FontIcon
-                                x:Name="MicUnknownIcon"
-                                Margin="0"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Glyph="&#xE9CE;"
-                                Style="{StaticResource StepIconStyle}"
-                                VerticalAlignment="Center" />
-                            <TextBlock
-                                x:Name="MicStatusText"
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                TextWrapping="Wrap" />
-                        </Grid>
-                        <Border
-                            x:Name="MicTrack"
-                            AutomationProperties.Name="{local:T Text='Microphone level'}"
-                            Style="{StaticResource MeterTrackStyle}">
-                            <Border x:Name="MicFill" Style="{StaticResource MeterFillStyle}" />
-                        </Border>
-                        <TextBlock
-                            x:Name="MicDeniedText"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            TextWrapping="Wrap" />
-                        <Button x:Name="OpenMicSettingsButton" Content="{local:T Text='Open Windows microphone settings'}" />
-                        <Button x:Name="AllowMicButton" Content="{local:T Text='Allow Microphone'}" />
-                    </StackPanel>
-
-                    <!-- Step 3: System audio (macOS SystemAudioStep). -->
-                    <StackPanel
-                        x:Name="SystemAudioPanel"
-                        Spacing="12"
-                        Visibility="Collapsed">
-                        <TextBlock x:Name="SystemAudioText" TextWrapping="Wrap" />
-                        <Button x:Name="TestButton">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon
-                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                    FontSize="14"
-                                    Glyph="&#xE767;" />
-                                <TextBlock Text="{local:T Text='Test System Audio'}" />
-                            </StackPanel>
-                        </Button>
-                        <StackPanel x:Name="ListeningPanel" Spacing="8">
-                            <Border
-                                x:Name="SystemTrack"
-                                AutomationProperties.Name="{local:T Text='System audio level'}"
-                                Style="{StaticResource MeterTrackStyle}">
-                                <Border x:Name="SystemFill" Style="{StaticResource MeterFillStyle}" />
-                            </Border>
-                            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{local:T Text='Listening…'}" />
-                        </StackPanel>
-                        <StackPanel x:Name="ResultPanel" Spacing="8">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon
-                                    x:Name="HeardIcon"
-                                    Margin="0"
-                                    Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                                    Glyph="&#xEC61;"
-                                    Style="{StaticResource StepIconStyle}"
-                                    VerticalAlignment="Center" />
-                                <FontIcon
-                                    x:Name="SilentIcon"
-                                    Margin="0"
-                                    Foreground="{ThemeResource SystemFillColorCautionBrush}"
-                                    Glyph="&#xE74F;"
-                                    Style="{StaticResource StepIconStyle}"
-                                    VerticalAlignment="Center" />
-                                <FontIcon
-                                    x:Name="FailedIcon"
-                                    Margin="0"
-                                    Foreground="{ThemeResource SystemFillColorCautionBrush}"
-                                    Glyph="&#xE7BA;"
-                                    Style="{StaticResource StepIconStyle}"
-                                    VerticalAlignment="Center" />
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource OverlayCornerRadius}">
+                <Grid Padding="0,16,0,0" RowSpacing="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock
+                        x:Name="StepTitleText"
+                        Margin="20,0"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        TextTrimming="CharacterEllipsis" />
+                    <ScrollViewer
+                        x:Name="StepScroller"
+                        Grid.Row="1"
+                        Padding="20,0,20,20">
+                        <Grid>
+                            <!-- Welcome (macOS WelcomeStep). -->
+                            <StackPanel x:Name="WelcomePanel" Spacing="12">
+                                <Image
+                                    Width="64"
+                                    Height="64"
+                                    HorizontalAlignment="Left"
+                                    AutomationProperties.AccessibilityView="Raw"
+                                    Source="ms-appx:///Assets/Square44x44Logo.png" />
+                                <TextBlock Text="{local:T Text='EchoDiar records your calls, transcribes them and writes summaries you can ask questions about.'}" TextWrapping="Wrap" />
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE72E;" Style="{StaticResource StepIconStyle}" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{local:T Text='Recordings and transcripts are saved on this computer. Nothing is sent unless you pick a cloud provider.'}"
+                                        TextWrapping="Wrap" />
+                                </Grid>
+                                <TextBlock Text="{local:T Text='A few questions to get you started. Every step can be skipped, and you can change everything later in Settings.'}" TextWrapping="Wrap" />
                                 <TextBlock
-                                    x:Name="ResultText"
-                                    VerticalAlignment="Center"
+                                    x:Name="RerunText"
+                                    Text="{local:T Text='Your answers start from your current settings. Nothing changes unless you change it and press Continue.'}"
+                                    TextWrapping="Wrap"
+                                    Visibility="Collapsed" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{local:T Text='Already use EchoDiar? Skip setup. You can run it again from Settings › General.'}"
                                     TextWrapping="Wrap" />
                             </StackPanel>
-                            <TextBlock
-                                x:Name="ResultDetailText"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                MaxLines="2"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="Wrap" />
-                            <Button x:Name="TestAgainButton" Content="{local:T Text='Test Again'}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Grid>
-            </ScrollViewer>
-        </Border>
 
-        <Grid Grid.Row="3">
-            <Button x:Name="BackButton" Content="{local:T Text='Back'}" />
-            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                <Button
-                    x:Name="ContinueButton"
-                    Content="{local:T Text='Continue'}"
-                    Style="{StaticResource AccentButtonStyle}" />
-                <Button
-                    x:Name="DoneButton"
-                    Content="{local:T Text='Done'}"
-                    Style="{StaticResource AccentButtonStyle}" />
+                            <!-- Before you record (macOS ConsentStep). -->
+                            <StackPanel
+                                x:Name="ConsentPanel"
+                                Spacing="12"
+                                Visibility="Collapsed">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE716;" Style="{StaticResource StepIconStyle}" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{local:T Text='Recording laws differ from place to place. Many require everyone on the call to agree.'}"
+                                        TextWrapping="Wrap" />
+                                </Grid>
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE8D7;" Style="{StaticResource StepIconStyle}" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{local:T Text='Tell the people you record. You are responsible for their consent.'}"
+                                        TextWrapping="Wrap" />
+                                </Grid>
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE72E;" Style="{StaticResource StepIconStyle}" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{local:T Text='Audio and transcripts stay on this PC.'}"
+                                        TextWrapping="Wrap" />
+                                </Grid>
+                                <TextBlock
+                                    x:Name="ConsentText"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    IsTextSelectionEnabled="True"
+                                    TextWrapping="Wrap" />
+                                <Button x:Name="CopyConsentButton">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon
+                                            x:Name="CopyConsentIcon"
+                                            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                            FontSize="14"
+                                            Glyph="&#xE8C8;" />
+                                        <TextBlock x:Name="CopyConsentText" Text="{local:T Text='Copy consent message'}" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- Microphone (macOS MicrophoneStep), with a live level meter. -->
+                            <StackPanel
+                                x:Name="MicrophonePanel"
+                                Spacing="12"
+                                Visibility="Collapsed">
+                                <TextBlock Text="{local:T Text='EchoDiar records your voice on its own channel, so the transcript knows what you said.'}" TextWrapping="Wrap" />
+                                <!-- One of the three icons, then the text, which wraps. -->
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon
+                                        x:Name="MicOnIcon"
+                                        Margin="0"
+                                        Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                        Glyph="&#xEC61;"
+                                        Style="{StaticResource StepIconStyle}"
+                                        VerticalAlignment="Center" />
+                                    <FontIcon
+                                        x:Name="MicOffIcon"
+                                        Margin="0"
+                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                        Glyph="&#xEB90;"
+                                        Style="{StaticResource StepIconStyle}"
+                                        VerticalAlignment="Center" />
+                                    <FontIcon
+                                        x:Name="MicUnknownIcon"
+                                        Margin="0"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Glyph="&#xE9CE;"
+                                        Style="{StaticResource StepIconStyle}"
+                                        VerticalAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="MicStatusText"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        TextWrapping="Wrap" />
+                                </Grid>
+                                <Border
+                                    x:Name="MicTrack"
+                                    AutomationProperties.Name="{local:T Text='Microphone level'}"
+                                    Style="{StaticResource MeterTrackStyle}">
+                                    <Border x:Name="MicFill" Style="{StaticResource MeterFillStyle}" />
+                                </Border>
+                                <TextBlock
+                                    x:Name="MicDeniedText"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextWrapping="Wrap" />
+                                <Button x:Name="OpenMicSettingsButton" Content="{local:T Text='Open Windows microphone settings'}" />
+                                <Button x:Name="AllowMicButton" Content="{local:T Text='Allow Microphone'}" />
+                            </StackPanel>
+
+                            <!-- System audio (macOS SystemAudioStep). -->
+                            <StackPanel
+                                x:Name="SystemAudioPanel"
+                                Spacing="12"
+                                Visibility="Collapsed">
+                                <TextBlock x:Name="SystemAudioText" TextWrapping="Wrap" />
+                                <Button x:Name="TestButton">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon
+                                            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                            FontSize="14"
+                                            Glyph="&#xE767;" />
+                                        <TextBlock Text="{local:T Text='Test System Audio'}" />
+                                    </StackPanel>
+                                </Button>
+                                <StackPanel x:Name="ListeningPanel" Spacing="8">
+                                    <Border
+                                        x:Name="SystemTrack"
+                                        AutomationProperties.Name="{local:T Text='System audio level'}"
+                                        Style="{StaticResource MeterTrackStyle}">
+                                        <Border x:Name="SystemFill" Style="{StaticResource MeterFillStyle}" />
+                                    </Border>
+                                    <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{local:T Text='Listening…'}" />
+                                </StackPanel>
+                                <StackPanel x:Name="ResultPanel" Spacing="8">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon
+                                            x:Name="HeardIcon"
+                                            Margin="0"
+                                            Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                            Glyph="&#xEC61;"
+                                            Style="{StaticResource StepIconStyle}"
+                                            VerticalAlignment="Center" />
+                                        <FontIcon
+                                            x:Name="SilentIcon"
+                                            Margin="0"
+                                            Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                            Glyph="&#xE74F;"
+                                            Style="{StaticResource StepIconStyle}"
+                                            VerticalAlignment="Center" />
+                                        <FontIcon
+                                            x:Name="FailedIcon"
+                                            Margin="0"
+                                            Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                            Glyph="&#xE7BA;"
+                                            Style="{StaticResource StepIconStyle}"
+                                            VerticalAlignment="Center" />
+                                        <TextBlock
+                                            x:Name="ResultText"
+                                            VerticalAlignment="Center"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <TextBlock
+                                        x:Name="ResultDetailText"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        MaxLines="2"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="Wrap" />
+                                    <Button x:Name="TestAgainButton" Content="{local:T Text='Test Again'}" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- AI choices … Done (SetupWizardViewModel.CreateStepContent). -->
+                            <Border x:Name="StepHost" />
+                        </Grid>
+                    </ScrollViewer>
+                    <!-- While the AI steps read the models and the keys; fades in after 150 ms. -->
+                    <ProgressRing
+                        x:Name="LoadingRing"
+                        Grid.Row="1"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IsActive="False"
+                        Visibility="Collapsed" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Button x:Name="SkipSetupButton" Content="{local:T Text='Skip setup'}" />
+            <StackPanel
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button x:Name="BackButton" Content="{local:T Text='Back'}" />
+                <Button x:Name="SkipStepButton" Content="{local:T Text='Skip this step'}" />
+                <Button x:Name="ContinueButton" Style="{StaticResource AccentButtonStyle}" />
             </StackPanel>
         </Grid>
     </Grid>

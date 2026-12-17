@@ -14,6 +14,7 @@ using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
@@ -22,20 +23,22 @@ using Windows.Security.Authorization.AppCapabilityAccess;
 namespace EchoDiar.App.Views;
 
 /// <summary>
-/// The first-run window (macOS PermissionsOnboarding.swift <c>OnboardingWindow</c> and <c>OnboardingView</c>): the
-/// consent notice, microphone access with a live level meter, and a system audio test. A new one is made for each show
-/// and closed when done, so "Show onboarding again" starts from the first step; the main window stays usable meanwhile
-/// (macOS). After <see cref="Window.Closed"/> nothing touches its controls; the meter's mic, the loopback and the tone
-/// are let go off the UI thread.
+/// The "Set up EchoDiar" window (macOS PermissionsOnboarding.swift <c>OnboardingWindow</c> and SetupWizard.swift
+/// <c>SetupWizardView</c>): the steps of <see cref="SetupWizardViewModel"/>, which holds every rule; here the Welcome
+/// step, the consent notice, microphone access with a live level meter, and a system audio test. A new one is made for
+/// each show and closed when done, so "Run setup again" starts from the first step; the main window stays usable
+/// meanwhile (macOS). Its close button and Alt+F4 count as "Skip setup"; <see cref="CloseForShutdown"/> (quitting) does
+/// not. After <see cref="Window.Closed"/> nothing touches its controls; the meter's mic, the loopback and the tone are let
+/// go off the UI thread.
 /// </summary>
 public sealed partial class OnboardingWindow : Window
 {
-    /// <summary>
-    /// The client area in DIPs (macOS 520 × 460): taller, as Windows' text and buttons are, so step 1's card fits
-    /// without scrolling.
-    /// </summary>
-    private const double ClientWidth = 520;
-    private const double ClientHeight = 540;
+    /// <summary>The client area in DIPs (macOS 760 × 560 pt): taller, as Windows' text and buttons are.</summary>
+    private const double ClientWidth = 800;
+    private const double ClientHeight = 600;
+
+    /// <summary>The loading ring shows only when the AI steps take longer than this, so fast loads do not flash it.</summary>
+    private static readonly TimeSpan LoadingDelay = TimeSpan.FromMilliseconds(150);
 
     private const string CopyGlyph = "";
     private const string CopiedGlyph = "";
@@ -48,15 +51,29 @@ public sealed partial class OnboardingWindow : Window
     private const int ToneTick = 4;
     private const float SilenceThreshold = 0.001f;
 
-    private static readonly string[] Titles = ["Before you record", "Microphone", "System audio"];
-
     private readonly AppViewModel _model;
+    private readonly SetupWizardViewModel _wizard;
     private readonly AppCapability _microphone = AppCapability.Create("microphone");
     private readonly DispatcherQueueTimer _micTimer;
-    private int _step;
+    private readonly DispatcherQueueTimer _loadingTimer;
+
+    /// <summary>The step whose panel or content shows; null before the first <see cref="Render"/>.</summary>
+    private SetupStep? _shownStep;
+
+    /// <summary><see cref="StepHost"/>'s content was built for a loaded wizard.</summary>
+    private bool _builtLoaded;
+
+    /// <summary>The steps <see cref="StepList"/> lists, in order.</summary>
+    private IReadOnlyList<SetupStep> _listedSteps = [];
+
+    /// <summary>The step list's selection is being set from the wizard: its change is not the user's.</summary>
+    private bool _syncing;
 
     /// <summary>Set first in <see cref="Window.Closed"/>: no handler touches a control after it.</summary>
     private bool _closing;
+
+    /// <summary>Set by <see cref="CloseForShutdown"/>: the app quits, and the setup is not completed.</summary>
+    private bool _shuttingDown;
 
     private AppCapabilityAccessStatus _micStatus = AppCapabilityAccessStatus.UserPromptRequired;
 
@@ -85,8 +102,9 @@ public sealed partial class OnboardingWindow : Window
     public OnboardingWindow(AppViewModel model, WindowId near)
     {
         _model = model;
+        _wizard = new SetupWizardViewModel(model, Close);
         InitializeComponent();
-        Title = Loc.T("Welcome to EchoDiar");
+        Title = Loc.T("Set up EchoDiar");
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "EchoDiar.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
         // Standard Mica, else Desktop Acrylic; with neither, RootGrid keeps the theme's solid background (as MainWindow).
@@ -116,20 +134,42 @@ public sealed partial class OnboardingWindow : Window
         _micTimer = DispatcherQueue.CreateTimer();
         _micTimer.Interval = TickInterval;
         _micTimer.Tick += (_, _) => ShowMicLevel();
+        _loadingTimer = DispatcherQueue.CreateTimer();
+        _loadingTimer.Interval = LoadingDelay;
+        _loadingTimer.IsRepeating = false;
+        _loadingTimer.Tick += (_, _) =>
+        {
+            if (!_closing) LoadingRing.Opacity = 1;
+        };
+        RerunText.Visibility = _wizard.IsRerun ? Visibility.Visible : Visibility.Collapsed;
 
         CopyConsentButton.Click += (_, _) => CopyConsent();
         OpenMicSettingsButton.Click += (_, _) => SystemSettingsLinks.OpenMicrophonePrivacy();
         AllowMicButton.Click += (_, _) => _ = AllowMicrophoneAsync();
         TestButton.Click += (_, _) => _ = RunTestAsync();
         TestAgainButton.Click += (_, _) => _ = RunTestAsync();
-        BackButton.Click += (_, _) => ShowStep(_step - 1);
-        ContinueButton.Click += (_, _) => ShowStep(_step + 1);
-        DoneButton.Click += (_, _) => Finish();
+        SkipSetupButton.Click += (_, _) => _wizard.SkipSetup();
+        BackButton.Click += (_, _) => _wizard.Back();
+        SkipStepButton.Click += (_, _) => _wizard.SkipStep();
+        ContinueButton.Click += (_, _) => _wizard.ContinueStep();
+        StepList.SelectionChanged += (_, _) => OnStepPicked();
 
         Activated += OnActivated;
         Closed += OnClosed;
-        ShowStep(0);
+        _wizard.PropertyChanged += (_, _) => Render();
+        Render();
         ShowTest();
+        _ = _wizard.LoadAsync();
+    }
+
+    /// <summary>
+    /// Closes the window as the app quits: unlike its close button, this leaves the setup to show again at the next
+    /// launch (macOS: quitting never runs <c>windowShouldClose</c>).
+    /// </summary>
+    public void CloseForShutdown()
+    {
+        _shuttingDown = true;
+        Close();
     }
 
     /// <summary>Centered on <paramref name="near"/>'s display, at its scale.</summary>
@@ -155,43 +195,121 @@ public sealed partial class OnboardingWindow : Window
 
     // Steps
 
-    private void ShowStep(int step)
+    /// <summary>Shows the wizard's state: the step list, the current step's panel or content, and the buttons.</summary>
+    private void Render()
     {
         if (_closing) return;
-        _step = Math.Clamp(step, 0, Titles.Length - 1);
-        StepTitleText.Text = Loc.T(Titles[_step]);
-        StepCountText.Text = Loc.Format("Step %lld of %lld", _step + 1, Titles.Length);
-        ConsentPanel.Visibility = _step == 0 ? Visibility.Visible : Visibility.Collapsed;
-        MicrophonePanel.Visibility = _step == 1 ? Visibility.Visible : Visibility.Collapsed;
-        SystemAudioPanel.Visibility = _step == 2 ? Visibility.Visible : Visibility.Collapsed;
-        BackButton.Visibility = _step > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var last = _step == Titles.Length - 1;
-        ContinueButton.Visibility = last ? Visibility.Collapsed : Visibility.Visible;
-        DoneButton.Visibility = last ? Visibility.Visible : Visibility.Collapsed;
-        if (_step == 1) RefreshMicrophone();
+        var step = _wizard.Current;
+        RenderStepList();
+        StepTitleText.Text = SetupWizardViewModel.Title(step);
+        WelcomePanel.Visibility = step == SetupStep.Welcome ? Visibility.Visible : Visibility.Collapsed;
+        ConsentPanel.Visibility = step == SetupStep.Consent ? Visibility.Visible : Visibility.Collapsed;
+        MicrophonePanel.Visibility = step == SetupStep.Microphone ? Visibility.Visible : Visibility.Collapsed;
+        SystemAudioPanel.Visibility = step == SetupStep.SystemAudio ? Visibility.Visible : Visibility.Collapsed;
+        ShowLoading(!_wizard.CanContinue);
+        if (step != _shownStep || _wizard.IsLoaded != _builtLoaded)
+        {
+            StepHost.Child = _wizard.CanContinue ? _wizard.CreateStepContent(step, RootGrid.Resources) : null;
+            _builtLoaded = _wizard.IsLoaded;
+        }
+        SkipSetupButton.Visibility = step != SetupStep.Done ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Visibility = step != SetupStep.Welcome ? Visibility.Visible : Visibility.Collapsed;
+        SkipStepButton.Visibility = step is not (SetupStep.Welcome or SetupStep.Done) ? Visibility.Visible : Visibility.Collapsed;
+        SkipStepButton.IsEnabled = _wizard.CanContinue;
+        ContinueButton.IsEnabled = _wizard.CanContinue;
+        ContinueButton.Content = step switch
+        {
+            SetupStep.Welcome => Loc.T("Set up"),
+            SetupStep.Done => Loc.T("Finish"),
+            _ => Loc.T("Continue"),
+        };
+        if (step == _shownStep) return;
+        _shownStep = step;
+        // Each step opens at its top.
+        StepScroller.ChangeView(null, 0, null, true);
+        if (step == SetupStep.Microphone) RefreshMicrophone();
         else SyncMicMeter();
     }
 
-    /// <summary>Done: the onboarding is completed (saved through the settings queue), and the window closes.</summary>
-    private void Finish()
+    /// <summary>
+    /// One row per step to show: a check once answered, the current one selected, the ones not visited yet off (macOS
+    /// <c>StepRow</c>). The rows are made again only when the steps change, so the list keeps its focus.
+    /// </summary>
+    private void RenderStepList()
     {
-        if (_closing || _testPhase == TestPhase.Running) return;
-        _model.CompleteOnboarding();
-        Close();
+        _syncing = true;
+        var steps = _wizard.Steps;
+        if (!steps.SequenceEqual(_listedSteps))
+        {
+            _listedSteps = steps;
+            StepList.Items.Clear();
+            foreach (var step in steps) StepList.Items.Add(new ListViewItem { Tag = step });
+        }
+        var answeredStyle = (Style)RootGrid.Resources["StepAnsweredIconStyle"];
+        var openStyle = (Style)RootGrid.Resources["StepOpenIconStyle"];
+        foreach (var item in StepList.Items.OfType<ListViewItem>())
+        {
+            var step = (SetupStep)item.Tag;
+            var answered = _wizard.Answered.Contains(step);
+            var title = SetupWizardViewModel.Title(step);
+            // A Grid, not a StackPanel, so a long title is trimmed to the column (macOS lineLimit(1)).
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.Children.Add(new FontIcon { Style = answered ? answeredStyle : openStyle, VerticalAlignment = VerticalAlignment.Center });
+            var text = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            item.Content = row;
+            item.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            item.IsEnabled = _wizard.Visited.Contains(step);
+            AutomationProperties.SetName(item, title);
+            AutomationProperties.SetItemStatus(item, answered ? Loc.T("Done") : "");
+        }
+        StepList.SelectedIndex = steps.ToList().IndexOf(_wizard.Current);
+        _syncing = false;
+    }
+
+    /// <summary>A click (or the arrow keys) in the step list: opens that step when it was visited; only navigates.</summary>
+    private void OnStepPicked()
+    {
+        if (_syncing || _closing) return;
+        if (StepList.SelectedItem is ListViewItem { Tag: SetupStep step }) _wizard.GoTo(step);
+        // A step not visited yet keeps the current one selected.
+        Render();
+    }
+
+    /// <summary>The AI steps wait for the models and the keys; the ring runs only while it shows (Uno hidden-ring CPU).</summary>
+    private void ShowLoading(bool loading)
+    {
+        if (loading == LoadingRing.IsActive) return;
+        LoadingRing.IsActive = loading;
+        LoadingRing.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
+        LoadingRing.Opacity = 0;
+        if (loading) _loadingTimer.Start();
+        else _loadingTimer.Stop();
     }
 
     /// <summary>The window comes back to the front (from Windows' settings, the consent dialog): access is read again (macOS didBecomeActive).</summary>
     private void OnActivated(object sender, WindowActivatedEventArgs args)
     {
         if (_closing || args.WindowActivationState == WindowActivationState.Deactivated) return;
-        if (_step == 1) RefreshMicrophone();
+        if (_wizard.Current == SetupStep.Microphone) RefreshMicrophone();
     }
 
+    /// <summary>
+    /// The close button and Alt+F4 count as "Skip setup" (the pending AI answer is written and the setup completed), once
+    /// only: not after Skip setup or Finish, nor when the app quits.
+    /// </summary>
     private void OnClosed(object sender, WindowEventArgs args)
     {
         _closing = true;
         Activated -= OnActivated;
+        _wizard.Detach();
+        if (!_shuttingDown) _wizard.Complete();
         _micTimer.Stop();
+        _loadingTimer.Stop();
+        LoadingRing.IsActive = false;
         _testCancel?.Cancel();
         _micWanted = false;
         _micWork = _micWork.ContinueWith(_ => StopMic(), TaskScheduler.Default);
@@ -286,7 +404,7 @@ public sealed partial class OnboardingWindow : Window
     /// <summary>The meter runs on the Microphone step while access is on and the window is open.</summary>
     private void SyncMicMeter()
     {
-        var wanted = !_closing && _step == 1 && _micStatus == AppCapabilityAccessStatus.Allowed;
+        var wanted = !_closing && _wizard.Current == SetupStep.Microphone && _micStatus == AppCapabilityAccessStatus.Allowed;
         if (wanted == _micWanted) return;
         _micWanted = wanted;
         if (wanted)
@@ -534,8 +652,6 @@ public sealed partial class OnboardingWindow : Window
         };
         ResultDetailText.Visibility = ResultDetailText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (phase != TestPhase.Running) SystemFill.Width = 0;
-        // macOS: Done waits for a test under way.
-        DoneButton.IsEnabled = phase != TestPhase.Running;
     }
 
     // Levels
