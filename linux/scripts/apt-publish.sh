@@ -8,7 +8,9 @@
 #                                        versions per arch, and the pool .debs it no longer lists are deleted
 #   apt-publish.sh --withdraw <vX.Y.Z>   drop vX.Y.Z from the index and delete its .debs (apt never downgrades
 #                                        the copies already installed)
-#   apt-publish.sh --check-live          exit 0 only when the live InRelease answers 200 and verifies with HEAD's keyring
+#   apt-publish.sh --check-live          exit 0 only when the live InRelease answers 200 and verifies with HEAD's keyring,
+#                                        and echodiar/echodiar-archive-keyring.pgp and echodiar/echodiar.sources (the
+#                                        3-command install of docs.html) are HEAD's linux/packaging/deb/ files
 #
 # A publish:
 #   0. hashes the two .debs in <dir> against the record (SHA256 and size; RECORD_PY's rules of release.sh);
@@ -52,7 +54,8 @@ USAGE="usage: linux/scripts/apt-publish.sh vX.Y.Z DIR
        linux/scripts/apt-publish.sh --check-live
   vX.Y.Z DIR    publish the two .debs of DIR (the files of release/linux/vX.Y.Z.packages) to $BASE_URL
   --withdraw    drop vX.Y.Z from the index and delete its .debs
-  --check-live  exit 0 only when the live InRelease answers 200 and verifies with HEAD's keyring
+  --check-live  exit 0 only when the live InRelease answers 200 and verifies with HEAD's keyring, and the served
+                keyring and sources file are HEAD's
 exit codes: 0 done or skipped, 1 refused or failed, 2 usage"
 
 usage() { echo "$USAGE" >&2; exit 2; }
@@ -460,10 +463,26 @@ withdraw() {
   echo "Done. $TAG is withdrawn from the apt repository $BASE_URL"
 }
 
+# The files the 3-command install fetches (docs.html#install-linux) must be byte for byte HEAD's, or dpkg asks about
+# the conffile when a .deb that ships them is installed over them: the keyring always, the sources file when HEAD has it.
+check_install_files() {
+  local name head
+  for name in echodiar-archive-keyring.pgp echodiar.sources; do
+    head="$WORK/head-$name"
+    git -C "$REPO_ROOT" show "HEAD:linux/packaging/deb/$name" >"$head" 2>/dev/null || continue
+    fetch "$BASE_URL/$name" "$WORK/live/$name"
+    [[ $HTTP_CODE == 200 ]] ||
+      fail "$BASE_URL/$name is missing (HTTP 404): upload it, docs/RELEASING.md §4.0 (Direct apt install files)"
+    cmp -s "$head" "$WORK/live/$name" ||
+      fail "$BASE_URL/$name is not linux/packaging/deb/$name of HEAD: upload it, docs/RELEASING.md §4.0 (Direct apt install files)"
+  done
+}
+
 check_live() {
   verify_inrelease
   [[ $LIVE == ok ]] || fail "there is no live apt repository at $BASE_URL (InRelease: 404): seed it first (docs/RELEASING.md §4.0)"
-  echo "live OK: $BASE_URL/dists/stable/InRelease verifies with $KEYRING of HEAD"
+  check_install_files
+  echo "live OK: $BASE_URL/dists/stable/InRelease verifies with $KEYRING of HEAD, and the install files are HEAD's"
 }
 
 cd "$REPO_ROOT"

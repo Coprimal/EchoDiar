@@ -221,6 +221,10 @@ scripts/linux-leg.sh preflight; echo "linux preflight: exit $?"
       HEAD's keyring) → "seed the apt repo (docs/RELEASING.md §4.0, Seed the apt repository) or turn
       its domain back on (§4.2), then run /cf-ship again, or /cf-ship --no-linux". Never seed, publish
       to or change the apt repository or its domain yourself.
+      With a line above it `https://apt.coprimal.dev/echodiar/<file> is missing (HTTP 404)` or `… is not
+      linux/packaging/deb/<file> of HEAD` (the keyring or sources file of the 3-command install on the
+      docs page differs from HEAD's, e.g. after a key rotation) → "upload HEAD's copy (docs/RELEASING.md
+      §4.0, Direct apt install files), then run /cf-ship again". Ask before uploading it yourself.
 
 ### Resume (check right after B0)
 

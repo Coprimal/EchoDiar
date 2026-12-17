@@ -352,6 +352,13 @@ called() { grep -qF -- "$1" "$STUB_LOG"; }
 assets() { find "$STUB_STATE/$1" -type f | wc -l | tr -d ' '; }
 ssd() { echo "$ECHODIAR_LINUX_LEG_OUT/release/$1"; }
 r2() { echo "$STUB_STATE/r2/$1"; }
+# Serves HEAD's keyring and, when HEAD has it, sources file, as the 3-command install fetches them (docs.html).
+install_files() {
+  local name
+  for name in echodiar-archive-keyring.pgp echodiar.sources; do
+    git -C "$ROOT" show "HEAD:linux/packaging/deb/$name" >"$(r2 "echodiar/$name")" 2>/dev/null || rm -f "$(r2 "echodiar/$name")"
+  done
+}
 # The keys put into the bucket, in order.
 puts() { sed -n 's/^cloudflare r2 objects put \([^ ]*\) .*/\1/p' "$STUB_LOG"; }
 # The versions the live Packages of <arch> lists, in order.
@@ -800,6 +807,7 @@ case_apt_bad_live() {
   has "answered HTTP 503"
   apt_publish 1 --check-live
   rm "$STUB_STATE/http-fails"
+  install_files
   apt_publish 0 --check-live
   has "live OK"
   attach 0 "$V2"
@@ -824,6 +832,7 @@ case_apt_sources_no_repo() {
   unchanged "$before"
   apt_publish 0 "$V1" "$(ssd "$V1")" # the seed (docs/RELEASING.md §4.0)
   live_ok
+  install_files
   attach 0 "$V1"
   ! called "cloudflare r2 objects put" || fail "the seeded version was uploaded again"
   feed_is "$V1"
@@ -891,6 +900,34 @@ case_apt_storage_cap() {
   live_ok
 }
 
+# The keyring and sources file of the 3-command install must be HEAD's, or --check-live (and so attach) refuses.
+case_apt_install_files() {
+  local key="echodiar/echodiar-archive-keyring.pgp" sources="echodiar/echodiar.sources"
+  reset_case
+  printf 'Types: deb\n' >"$ROOT/linux/packaging/deb/echodiar.sources"
+  git -C "$ROOT" add -A
+  git -C "$ROOT" commit -qm "feat: apt source"
+  git -C "$ROOT" push -q origin main
+  apt_publish 0 "$V1" "$(ssd "$V1")"
+  apt_publish 1 --check-live
+  has "https://apt.coprimal.dev/$key is missing (HTTP 404)"
+  install_files
+  apt_publish 0 --check-live
+  has "live OK"
+  echo changed >>"$(r2 "$key")"
+  apt_publish 1 --check-live
+  has "https://apt.coprimal.dev/$key is not linux/packaging/deb/echodiar-archive-keyring.pgp of HEAD"
+  attach 1 "$V1"
+  [ "$(assets "$V1")" = 0 ] || fail "something was uploaded"
+  install_files
+  rm "$(r2 "$sources")"
+  apt_publish 1 --check-live
+  has "https://apt.coprimal.dev/$sources is missing (HTTP 404)"
+  install_files
+  attach 0 "$V1"
+  feed_is "$V1"
+}
+
 # --- Run ---------------------------------------------------------------------------------------------------------
 passed=0
 failed=0
@@ -899,7 +936,7 @@ for c in case_attach case_differing_asset case_newer_feed case_pulled case_super
     case_record_of_other_commit case_swapped_before_copy case_swapped_on_upload case_no_room \
     case_bad_upload_same_feed case_bad_upload_newer_feed case_check case_untracked_file case_apt_publish \
     case_apt_fails case_apt_differs case_apt_bad_live case_apt_sources_no_repo case_apt_keep_two case_apt_withdraw \
-    case_apt_storage_cap; do
+    case_apt_storage_cap case_apt_install_files; do
   if ( "$c" ); then
     echo "ok   ${c#case_}"
     passed=$((passed + 1))
