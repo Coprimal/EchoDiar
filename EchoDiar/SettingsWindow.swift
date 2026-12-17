@@ -188,6 +188,7 @@ struct SettingsView: View {
         .padding(.horizontal, 10)
         .frame(height: 30)
         .modifier(InputCapsule())
+        .spotlightTarget(.settingsSearch, tour: model.whatsNewTour)
     }
 
     /// Every section, or while searching only those with a matching setting.

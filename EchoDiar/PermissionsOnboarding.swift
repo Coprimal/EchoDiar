@@ -15,6 +15,8 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
     private var test: SystemAudioTest?
     private var micMeter: MicMeter?
 
+    var isOpen: Bool { window != nil }
+
     func show(model: AppModel) {
         if window == nil {
             let test = SystemAudioTest()

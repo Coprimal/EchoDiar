@@ -130,6 +130,10 @@ struct MainView: View {
             guard presented, !searchExpanded else { return }
             withAnimation(reduceMotion ? nil : Self.paneAnimation) { searchExpanded = true }
         }
+        .onChange(of: model.searchResets) {
+            collapseSearch()
+            settingsQuery = ""
+        }
         // The Chat tab, whoever selects it (its tab, a citation), shows no search field.
         .onChange(of: model.globalChatOpen) { _, open in
             if open { collapseSearch() }
@@ -827,9 +831,11 @@ struct MainView: View {
                                 drawsTrack: true, trackFill: Palette.inputSurface,
                                 itemHeight: Self.headerControlHeight, help: { Text(Self.sidebarTabTitle($0)) })
                         .fixedSize()
+                        .spotlightTarget(.sidebarTabs, tour: model.whatsNewTour)
                     Spacer(minLength: 8)
                     if model.sidebarTab != .chat {
                         LibraryFilterButton(model: model, filter: $libraryFilter)
+                            .spotlightTarget(.sidebarFilter, tour: model.whatsNewTour)
                     }
                     // From the Chat tab it shows Conversations first: the search filters the cards.
                     Button(action: model.showSearch) {

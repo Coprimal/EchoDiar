@@ -2,12 +2,14 @@ import SwiftUI
 
 extension View {
     /// A Settings row a search result or the setup points at (`AppModel.openSettings(tab:subTab:highlight:)`): its id
-    /// for `scrollsToSettingsHighlight`, and the highlight while `model.settingsHighlight` asks for `key`.
+    /// for `scrollsToSettingsHighlight`, and the highlight while `model.settingsHighlight` asks for `key`. While
+    /// `model.settingsReveal` is `key`, the "What's new" tour can read its frame.
     func settingsAnchor(_ key: String, model: AppModel) -> some View {
         modifier(SettingsAnchor(key: key, model: model))
     }
 
-    /// A Settings page: scrolls its row of `model.settingsHighlight`'s key to about 30 % from the top.
+    /// A Settings page: scrolls its row of `model.settingsHighlight`'s key, or of `model.settingsReveal`, to about 30 %
+    /// from the top.
     func scrollsToSettingsHighlight(model: AppModel) -> some View {
         modifier(SettingsHighlightScroll(model: model))
     }
@@ -38,6 +40,11 @@ private struct SettingsAnchor: ViewModifier {
                     .opacity(shown ? 1 : 0)
                     .allowsHitTesting(false)
             }
+            .background {
+                if model.settingsReveal == key {
+                    Color.clear.spotlightTarget(.settingsRow(key), tour: model.whatsNewTour)
+                }
+            }
             .id(key)
             .onChange(of: model.settingsHighlight, initial: true) { _, request in
                 if request?.key == key {
@@ -55,6 +62,7 @@ private struct SettingsAnchor: ViewModifier {
 private struct SettingsHighlightScroll: ViewModifier {
     let model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let anchor = UnitPoint(x: 0.5, y: 0.3)
 
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
@@ -64,8 +72,16 @@ private struct SettingsHighlightScroll: ViewModifier {
                     Task {
                         await Task.yield()
                         withAnimation(reduceMotion ? nil : .default) {
-                            proxy.scrollTo(key, anchor: UnitPoint(x: 0.5, y: 0.3))
+                            proxy.scrollTo(key, anchor: Self.anchor)
                         }
+                    }
+                }
+                // At once: the tour waits for the row to stop moving.
+                .onChange(of: model.settingsReveal, initial: true) { _, key in
+                    guard let key else { return }
+                    Task {
+                        await Task.yield()
+                        proxy.scrollTo(key, anchor: Self.anchor)
                     }
                 }
         }

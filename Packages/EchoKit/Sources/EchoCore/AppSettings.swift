@@ -163,6 +163,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// `migratingAISettings()` ran. A fresh install (the init's default) has nothing to migrate; a file from an older
     /// build (key missing) decodes as false.
     public var aiSettingsMigrated: Bool
+    /// The `WhatsNew.revision` last seen (the tour was finished or skipped). A fresh install (the init's default) has
+    /// nothing to see; a file from an older build (key missing) decodes as 0.
+    public var whatsNewSeen: Int
     /// What the live transcript shows while recording when the default transcription engine is a cloud one.
     public var cloudLiveSource: CloudLiveSource
     /// Catalog id of the local model for `cloudLiveSource == .local` (display only); nil = the catalog default.
@@ -302,6 +305,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         autoExcludedProviderIDs: Set<String> = [],
         providerAvailabilityMigrated: Bool = true,
         aiSettingsMigrated: Bool = true,
+        whatsNewSeen: Int = WhatsNew.revision,
         cloudLiveSource: CloudLiveSource = .off,
         cloudLiveModelID: String? = nil,
         realtimeAsFinal: Bool = false,
@@ -405,6 +409,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.autoExcludedProviderIDs = autoExcludedProviderIDs
         self.providerAvailabilityMigrated = providerAvailabilityMigrated
         self.aiSettingsMigrated = aiSettingsMigrated
+        self.whatsNewSeen = whatsNewSeen
         self.cloudLiveSource = cloudLiveSource
         self.cloudLiveModelID = cloudLiveModelID
         self.realtimeAsFinal = realtimeAsFinal
@@ -464,7 +469,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case autoDeleteEnabled, autoDeleteAfterDays, autoDeleteMode, deleteAudioAfterTranscription
         case deleteWithoutConfirmation, globalHotKey, globalHotKeyEnabled, globalPauseHotKey, globalPauseHotKeyEnabled
         case globalMarkHotKey, globalMarkHotKeyEnabled
-        case autoExcludedProviderIDs, providerAvailabilityMigrated, aiSettingsMigrated
+        case autoExcludedProviderIDs, providerAvailabilityMigrated, aiSettingsMigrated, whatsNewSeen
         case cloudLiveSource, cloudLiveModelID, realtimeAsFinal
         case libraryPageSize, stackedPanes
         case notesPosition, notesPanelShown, notesPanelFraction
@@ -573,6 +578,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         providerAvailabilityMigrated = try container.decodeIfPresent(
             Bool.self, forKey: .providerAvailabilityMigrated) ?? false
         aiSettingsMigrated = try container.decodeIfPresent(Bool.self, forKey: .aiSettingsMigrated) ?? false
+        whatsNewSeen = try container.decodeIfPresent(Int.self, forKey: .whatsNewSeen) ?? 0
         cloudLiveSource = try container.decodeIfPresent(CloudLiveSource.self, forKey: .cloudLiveSource) ?? .off
         cloudLiveModelID = try container.decodeIfPresent(String.self, forKey: .cloudLiveModelID)
         realtimeAsFinal = try container.decodeIfPresent(Bool.self, forKey: .realtimeAsFinal) ?? false
@@ -662,6 +668,15 @@ public struct AppSettings: Codable, Equatable, Sendable {
             }
         }
         settings.aiSettingsMigrated = true
+        return settings
+    }
+
+    /// The settings once the setup wizard ends. Only the first time marks the "What's new" tour as seen: running setup
+    /// again leaves a pending tour pending.
+    public func completingOnboarding() -> AppSettings {
+        var settings = self
+        if !onboardingCompleted { settings.whatsNewSeen = WhatsNew.revision }
+        settings.onboardingCompleted = true
         return settings
     }
 

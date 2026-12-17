@@ -35,8 +35,10 @@ struct SettingsStoreTests {
     func fileMissingNewerKeysDecodesWithDefaults(json: String) throws {
         try withTemporaryStore { store in
             try Data(json.utf8).write(to: store.fileURL)
-            // A file from an older build still has the availability and AI migrations to run; a fresh install does not.
-            #expect(store.load() == AppSettings(providerAvailabilityMigrated: false, aiSettingsMigrated: false))
+            // A file from an older build still has the availability and AI migrations to run, and the "What's new" tour
+            // to show; a fresh install does not.
+            #expect(store.load() == AppSettings(
+                providerAvailabilityMigrated: false, aiSettingsMigrated: false, whatsNewSeen: 0))
             #expect(store.load().chatContextMessages == 10)
             #expect(store.load().ragEnabled == false)
             #expect(store.load().embeddingModelID == "mlx-qwen3-embedding-0.6b")

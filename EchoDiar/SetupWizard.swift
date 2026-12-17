@@ -142,7 +142,7 @@ final class SetupWizardModel {
     /// The end of every way out but quitting; also called for the window's close button and ⌘W, before it closes.
     func complete() {
         writePendingAIChoices()
-        app.updateSettings { $0.onboardingCompleted = true }
+        app.updateSettings { $0 = $0.completingOnboarding() }
         // The pasted keys not saved are not kept in memory once the wizard ends.
         typedKeys = [:]
     }
