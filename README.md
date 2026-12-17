@@ -34,8 +34,18 @@ More in the [docs](https://echodiar.coprimal.dev/docs.html).
 ## Install
 
 - **macOS 15+ (Apple Silicon or Intel):** download the `.dmg` from [Releases](https://github.com/Coprimal/EchoDiar/releases/latest) and drag EchoDiar to `/Applications`, or run `brew install --cask coprimal/tap/echodiar` ([Homebrew](https://brew.sh)).
-- **Windows 11 (x64, Arm64):** get it from the [Microsoft Store](https://apps.microsoft.com/detail/9N5X564S1F2D?mode=direct). Installed it earlier with `EchoDiar.cer`? [Move to the Store](https://echodiar.coprimal.dev/docs.html#windows-warnings): your recordings and keys stay.
-- **Linux (x86_64, arm64):** download from [Releases](https://github.com/Coprimal/EchoDiar/releases/latest) either the AppImage (`EchoDiar-<version>-<x86_64|aarch64>.AppImage`: `chmod +x` it and run it; it updates itself) or the .deb (`sudo apt install ./echodiar_<version>_<amd64|arm64>.deb`; from EchoDiar 1.11.0 it adds the EchoDiar apt repository, so updates come through Software Updater or `sudo apt update && sudo apt upgrade`). Tested on Ubuntu 26.04 LTS with GNOME (arm64). The optional GNOME helper extension (Settings › General › GNOME helper; log out and back in after enabling it) lets EchoDiar read meeting window titles and show clicks in screen recordings. See the [Linux install docs](https://echodiar.coprimal.dev/docs.html#install-linux) and [linux/README.md](linux/README.md).
+- **Windows 11 (x64, Arm64):** get it from the [Microsoft Store](https://apps.microsoft.com/detail/9N5X564S1F2D?mode=direct).
+- **Linux (Ubuntu 22.04+, x86_64 or arm64):** install with apt, then EchoDiar updates through Software Updater:
+
+  ```sh
+  sudo wget -qO /etc/apt/keyrings/echodiar-archive-keyring.pgp \
+    https://apt.coprimal.dev/echodiar/echodiar-archive-keyring.pgp
+  sudo wget -qO /etc/apt/sources.list.d/echodiar.sources \
+    https://apt.coprimal.dev/echodiar/echodiar.sources
+  sudo apt update && sudo apt install echodiar
+  ```
+
+  Another distro? Get the AppImage from [Releases](https://github.com/Coprimal/EchoDiar/releases/latest) (`chmod +x` it and run it; it updates itself). See the [Linux install docs](https://echodiar.coprimal.dev/docs.html#install-linux) and [linux/README.md](linux/README.md).
 
 ## Privacy
 

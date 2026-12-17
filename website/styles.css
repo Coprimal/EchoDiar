@@ -2551,6 +2551,13 @@ kbd {
   font-weight: 500;
 }
 
+/* h3 entries: indented under their h2 in the sidebar (chips on narrow screens stay flat). */
+@media (min-width: 62rem) {
+  .toc a.toc__sub {
+    padding-left: calc(var(--space-sm) + 0.9rem);
+  }
+}
+
 @media (max-width: 61.99rem) {
   .toc ul {
     display: flex;

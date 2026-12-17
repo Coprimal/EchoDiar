@@ -43,7 +43,6 @@
           >
         </div>
         <nav aria-label="Primary navigation">
-          <a class="nav-link nav-link--text hide-sm" href="./#live">Catch-up</a>
           <a class="nav-link nav-link--text hide-sm" href="./#features">Features</a>
           <a class="nav-link nav-link--text" href="docs.html" aria-current="page">Docs</a>
           <a class="nav-link nav-link--text hide-sm" href="privacy.html">Privacy</a>
@@ -83,11 +82,13 @@
           <nav class="toc" aria-label="Documentation">
             <ul>
               <li><a href="#install">Install</a></li>
-              <li><a href="#install-linux">Install on Linux</a></li>
-              <li><a href="#windows-warnings">Moving to the Store</a></li>
+              <li><a class="toc__sub" href="#install-macos">macOS</a></li>
+              <li><a class="toc__sub" href="#install-windows">Windows</a></li>
+              <li><a class="toc__sub" href="#install-linux">Linux</a></li>
               <li><a href="#permissions">Permissions</a></li>
               <li><a href="#recording">Recording</a></li>
               <li><a href="#screen-recording">Screen recording</a></li>
+              <li><a class="toc__sub" href="#screen-recording-windows">Windows (Beta)</a></li>
               <li><a href="#meetings">Meeting detection</a></li>
               <li><a href="#calendar">Calendar</a></li>
               <li><a href="#transcription">Transcription</a></li>
@@ -105,7 +106,7 @@
           <div class="docs-content">
           <section id="install" class="doc">
             <h2>Install</h2>
-            <h3>macOS</h3>
+            <h3 id="install-macos">macOS</h3>
 <ul class="list">
             <li>Download the signed and notarized DMG from <a href="https://github.com/Coprimal/EchoDiar/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>, drag EchoDiar to Applications.</li>
             <li><strong>Homebrew:</strong> <code>brew install --cask coprimal/tap/echodiar</code> (from the <a href="https://github.com/Coprimal/homebrew-tap" target="_blank" rel="noopener noreferrer">Coprimal tap</a>).</li>
@@ -116,100 +117,89 @@
             <section id="install-windows" class="doc">
               <h3>Windows</h3>
 <ul class="list">
-              <li>Get EchoDiar from the <a href="https://apps.microsoft.com/detail/9N5X564S1F2D?mode=direct" target="_blank" rel="noopener noreferrer">Microsoft Store</a>: the Store installs it in one click. There is no certificate to import.</li>
+              <li>Get EchoDiar from the <a href="https://apps.microsoft.com/detail/9N5X564S1F2D?mode=direct" target="_blank" rel="noopener noreferrer">Microsoft Store</a>: the Store installs it in one click.</li>
               <li>Needs Windows 11 on x64 or Arm64.</li>
               <li>Updates through the Microsoft Store: the title bar shows <strong>Update</strong> when a new version is out, and tray icon &gt; <strong>Check for updates…</strong> checks now.</li>
-              <li>Installed EchoDiar earlier with its certificate (<strong>EchoDiar.cer</strong>)? <a href="#windows-warnings">Move to the Microsoft Store</a>.</li>
 </ul>
             </section>
             <section id="install-linux" class="doc">
               <h3>Linux</h3>
 <ul class="list">
-              <li>Download an AppImage or a .deb from <a href="https://github.com/Coprimal/EchoDiar/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>, for x64 or Arm64.</li>
-              <li>Tested on Ubuntu 26.04 LTS with GNOME, on Arm64. The x64 builds pass an automated check only. Builds need glibc 2.35 or later; other distros and desktops are untested.</li>
-              <li><strong>AppImage</strong> (<code>EchoDiar-&lt;version&gt;-x86_64.AppImage</code> or <code>EchoDiar-&lt;version&gt;-aarch64.AppImage</code>): make it executable (<code>chmod +x</code>, or <strong>Allow executing file as program</strong> in the file manager's properties) and run it. On its first run it adds itself to the app grid. It updates itself: it downloads a signed update in the background, and the <strong>Update</strong> button relaunches into the new version. Keep it in a folder you can write to.</li>
-              <li><strong>.deb</strong> (<code>echodiar_&lt;version&gt;_amd64.deb</code> or <code>echodiar_&lt;version&gt;_arm64.deb</code>): <code>sudo apt install ./echodiar_&lt;version&gt;_&lt;arch&gt;.deb</code>. From EchoDiar 1.11.0, the .deb also adds the signed EchoDiar apt repository (<code>https://apt.coprimal.dev/echodiar</code>), so EchoDiar updates with the rest of your system: through <strong>Software Updater</strong>, or with <code>sudo apt update &amp;&amp; sudo apt upgrade</code>. The repository is for Ubuntu LTS releases. On 1.10.0 or older, install the 1.11.0 (or later) .deb once; updates come through apt after that. An older .deb, or one with the repository turned off, does not update itself: when a new version is out, EchoDiar opens the releases page, where you download the new .deb. To remove it: <code>sudo apt purge echodiar</code>, then <code>sudo apt autoremove --purge</code>.</li>
-              <li><strong>Turning off apt updates:</strong> delete <code>/etc/apt/sources.list.d/echodiar.sources</code>, or add the line <code>Enabled: no</code> to it. Upgrades of the .deb keep your change.</li>
-              <li><strong>Check your download:</strong> each release has <code>SHA256SUMS-linux.txt</code>. Download it next to the AppImage or .deb and run <code>sha256sum -c SHA256SUMS-linux.txt --ignore-missing</code> in that folder: your file should say <strong>OK</strong>.</li>
-              <li><strong>GNOME helper</strong> (optional): a GNOME Shell extension that lets EchoDiar read browser meeting titles, keep the floating indicator on the meeting window, highlight the window you pick to record, and show clicks in screen recordings. Install or enable it in <strong>Settings &gt; General &gt; GNOME helper</strong>, then log out and back in: GNOME loads a new extension only at log in. It works with GNOME Shell 50; on other versions or desktops the row says it is not supported.</li>
-              <li><strong>Switching from the AppImage to the .deb:</strong> if EchoDiar's dock icon is blank or the app grid can't find it, log out and back in once. If you already deleted the AppImage, its app-grid entry can still hide the .deb's: run <code>echodiar</code> once in a terminal (it removes the old entry), then log out and back in.</li>
-              <li><strong>Share</strong> is not available on Linux. Export the conversation instead.</li>
+              <li>For Ubuntu 22.04, 24.04 or 26.04 (x64 or Arm64). In a terminal, run:</li>
+</ul>
+<pre class="diagram">sudo wget -qO /etc/apt/keyrings/echodiar-archive-keyring.pgp \
+  https://apt.coprimal.dev/echodiar/echodiar-archive-keyring.pgp
+sudo wget -qO /etc/apt/sources.list.d/echodiar.sources \
+  https://apt.coprimal.dev/echodiar/echodiar.sources
+sudo apt update &amp;&amp; sudo apt install echodiar</pre>
+<ul class="list">
+              <li>Updates come through <strong>Software Updater</strong>, or <code>sudo apt update &amp;&amp; sudo apt upgrade</code>.</li>
+              <li>To remove it:</li>
+</ul>
+<pre class="diagram">sudo apt purge echodiar
+sudo rm -f /etc/apt/sources.list.d/echodiar.sources
+sudo rm -f /etc/apt/keyrings/echodiar-archive-keyring.pgp</pre>
+<ul class="list">
+              <li>Another distro? Download the AppImage from <a href="https://github.com/Coprimal/EchoDiar/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>, make it executable (<code>chmod +x</code>) and run it. It updates itself.</li>
 </ul>
             </section>
-          </section>
-
-          <section id="windows-warnings" class="doc">
-            <h2>Moving to the Microsoft Store</h2>
-            <p>Earlier versions of EchoDiar for Windows were installed with EchoDiar's own certificate (<strong>EchoDiar.cer</strong> and <strong>EchoDiar.appinstaller</strong>). That copy is not signed by a public certificate authority, which is why Windows warned during the install and why Smart App Control may block it. The Microsoft Store copy is signed by Microsoft. To move, once per PC:</p>
-<ol class="steps">
-              <li>Uninstall EchoDiar in <strong>Settings &gt; Apps &gt; Installed apps</strong>. Your recordings and settings in <code>%LOCALAPPDATA%\EchoDiar</code> stay, and so do your API keys in Credential Manager.</li>
-              <li>Install EchoDiar from the <a href="https://apps.microsoft.com/detail/9N5X564S1F2D?mode=direct" target="_blank" rel="noopener noreferrer">Microsoft Store</a>. It opens your recordings as before.</li>
-              <li>Remove EchoDiar's certificate: Start, search "computer certificates", open <strong>Manage computer certificates</strong> (click <strong>Yes</strong> when Windows asks for permission), go to <strong>Trusted People &gt; Certificates</strong>, right-click the certificate issued to <strong>Anh-Thi Dinh</strong>, click <strong>Delete</strong>, then <strong>Yes</strong>.</li>
-</ol>
           </section>
 
           <section id="permissions" class="doc">
             <h2>Permissions</h2>
 <ul class="list">
-            <li><strong>Microphone:</strong> records your voice. On Windows, if it is off, turn on EchoDiar in <strong>Windows Settings &gt; Privacy &amp; security &gt; Microphone</strong>.</li>
-            <li><strong>System Audio Recording</strong> (on Mac): records the meeting's audio. The first-run onboarding tests it and opens the right Privacy &amp; Security pane. On Windows, the onboarding's <strong>Test System Audio</strong> checks that EchoDiar hears it.</li>
-            <li><strong>Accessibility</strong> (optional, on Mac): only to keep the floating indicator on the meeting window. Windows needs no permission for that.</li>
-            <li><strong>Screen Recording</strong>, <strong>Camera</strong> and <strong>Input Monitoring</strong> (optional, on Mac): only for <a href="#screen-recording">screen recording</a>. Screen Recording is asked the first time you turn on <strong>Record the screen too</strong>, Camera and Input Monitoring only when you turn on the camera bubble or key presses. <strong>Settings &gt; Recording &gt; Screen &gt; Permissions</strong> shows the state of each. On Windows, screen recording needs no permission; if camera access is off, turn on EchoDiar in <strong>Windows Settings &gt; Privacy &amp; security &gt; Camera</strong>.</li>
-            <li><strong>Calendars</strong> (optional): reads your meetings to offer recording when they start and to name the recording, and adds the events you create to an "EchoDiar" calendar. EchoDiar writes to no other calendar. On Mac, it reads macOS Calendar, and the "EchoDiar" calendar is On My Mac when available, otherwise in your default account, e.g. iCloud, which syncs it. On Windows, click <strong>Grant Access</strong> in <strong>Settings &gt; Calendar</strong>; if access is off, turn on EchoDiar in <strong>Windows Settings &gt; Privacy &amp; security &gt; Calendar</strong>.</li>
-            <li>Tell the people you record. Onboarding and Settings &gt; General have a <strong>Copy consent message</strong> button.</li>
+            <li><strong>Microphone:</strong> your voice. On Windows, turn it on in <strong>Windows Settings &gt; Privacy &amp; security &gt; Microphone</strong>.</li>
+            <li><strong>System Audio Recording</strong> (Mac): the meeting's audio. Onboarding tests it and opens the right pane. On Windows, onboarding's <strong>Test System Audio</strong> checks it.</li>
+            <li><strong>Accessibility</strong> (optional, Mac): keeps the floating indicator on the meeting window.</li>
+            <li><strong>Screen Recording</strong>, <strong>Camera</strong>, <strong>Input Monitoring</strong> (optional, Mac): only for <a href="#screen-recording">screen recording</a>, asked when you turn each on. State in <strong>Settings &gt; Recording &gt; Screen &gt; Permissions</strong>. Windows asks for none; camera access is in <strong>Windows Settings &gt; Privacy &amp; security &gt; Camera</strong>.</li>
+            <li><strong>Calendars</strong> (optional): offers to record meetings and names recordings. EchoDiar writes only to its own "EchoDiar" calendar. On Windows, click <strong>Grant Access</strong> in <strong>Settings &gt; Calendar</strong>.</li>
+            <li>Tell the people you record: <strong>Copy consent message</strong> is in onboarding and <strong>Settings &gt; General</strong>.</li>
 </ul>
           </section>
 
           <section id="recording" class="doc">
             <h2>Recording</h2>
 <ul class="list">
-            <li>Record one app's audio or all system audio, plus your mic. Mic and system audio go to separate channels of one file.</li>
-            <li>When an app's audio cannot be isolated, EchoDiar records all system audio and says so.</li>
-            <li>On Mac, start or stop with <kbd>Cmd+R</kbd> in the app, or <kbd>Cmd+Option+R</kbd> from any app. Pause with <kbd>Cmd+Shift+P</kbd> in the app, or <kbd>Cmd+Option+P</kbd> from any app.</li>
-            <li>On Windows, start or stop with <kbd>Ctrl+R</kbd> in the app, or <kbd>Ctrl+Alt+R</kbd> from any app. Pause with <kbd>Ctrl+Shift+P</kbd> in the app, or <kbd>Ctrl+Alt+P</kbd> from any app.</li>
-            <li>Live level meters while recording, and live captions with <strong>Transcribe while recording</strong>. The menu bar icon on Mac shows idle, recording, paused and processing. On Windows, the notification area icon shows a red dot while recording and an orange badge while paused; a left click opens EchoDiar.</li>
-            <li>Pick the microphone, and what happens when it disconnects, in <strong>Settings &gt; Recording &gt; Microphone</strong>.</li>
-            <li>Each recording is compressed to AAC (64 kbps by default) once it is transcribed. A recording cut short by a crash is recovered and transcribed at next launch.</li>
+            <li>Records one app's audio or all system audio, plus your mic, as two channels of one file.</li>
+            <li>When an app's audio can't be isolated, EchoDiar records all system audio and says so.</li>
+            <li><strong>Start or stop:</strong> <kbd>Cmd+R</kbd> in the app, <kbd>Cmd+Option+R</kbd> anywhere (Mac); <kbd>Ctrl+R</kbd>, <kbd>Ctrl+Alt+R</kbd> (Windows).</li>
+            <li><strong>Pause:</strong> <kbd>Cmd+Shift+P</kbd> in the app, <kbd>Cmd+Option+P</kbd> anywhere (Mac); <kbd>Ctrl+Shift+P</kbd>, <kbd>Ctrl+Alt+P</kbd> (Windows).</li>
+            <li>Live level meters, and live captions with <strong>Transcribe while recording</strong>.</li>
+            <li>The menu bar icon (Mac) or notification area icon (Windows) shows the recording state.</li>
+            <li>Microphone and what happens when it disconnects: <strong>Settings &gt; Recording &gt; Microphone</strong>.</li>
+            <li>Audio is compressed to AAC (64 kbps by default) once transcribed. A recording cut short by a crash is recovered at next launch.</li>
 </ul>
           </section>
 
           <section id="screen-recording" class="doc">
             <h2>Screen recording</h2>
 <ul class="list">
-            <li>On Mac, a recording can also record the screen: a whole display, one window or a portion of the screen. The video is saved next to the audio in the conversation's folder (<code>video.mp4</code>) and plays in sync with it. Sound is recorded as usual. On Windows, screen recording is in Beta: see <a href="#screen-recording-windows">Windows (Beta)</a> below.</li>
-            <li><strong>Turn it on</strong> in the menu next to <strong>Record</strong> (the chevron): switch on <strong>Record the screen too</strong>. The menu stays open while you change options and closes on a click outside it or <kbd>Esc</kbd>. It has three parts: <strong>Screen</strong> (<strong>Record the screen too</strong>, and below it <strong>Transcribe this recording</strong>, <strong>Camera bubble</strong> and <strong>Key presses</strong>, which are always listed and can be changed only while the screen is on), <strong>System audio</strong> (<strong>All system audio</strong>, <strong>No system audio</strong> when the screen is on, or <strong>Only</strong> one app) and <strong>Language</strong>.</li>
-            <li><strong>Choose what to record:</strong> with the screen on, <strong>Record</strong> (<kbd>Cmd+R</kbd>) first asks: <strong>Entire screen</strong>, <strong>Window</strong> or <strong>Portion of the screen</strong>. With several displays, the entire screen and a window are picked right on the screen: the pointer becomes a camera, the display or window under it is highlighted, and a click picks it. For a portion, drag a rectangle on any screen; its size shows. <kbd>Esc</kbd> cancels. The recording starts as soon as you pick. An outline marks what is recorded; it follows a recorded window, also to another display.</li>
-            <li>Recordings started from the calendar or a meeting prompt start without the screen; it is recorded only if you turn it on during the recording.</li>
-            <li><strong>Screen only:</strong> with the screen on, turn off <strong>Transcribe this recording</strong> to record the screen and the sound without a transcript. No transcript, summary or chat is made until you click <strong>Transcribe</strong> on the conversation later. <strong>Transcribe this recording</strong> is the same switch as <strong>Settings &gt; Recording &gt; Screen &gt; Transcribe screen recordings</strong>: it stays off for later screen recordings until you turn it back on. Recordings without a transcript are never deleted automatically.</li>
-            <li><strong>Frame rate:</strong> 15 fps by default, or 20, 30 or 60, in <strong>Settings &gt; Recording &gt; Screen</strong>. 60 asks first: its files can be several times larger.</li>
-            <li><strong>Quality:</strong> <strong>Smaller</strong>, <strong>Balanced</strong> (the default) or <strong>Sharper</strong>, about 2.4, 4.9 and 8.4 MB per minute, measured on a Mac recording a meeting-like window at 15 fps. At 60 fps the same window takes about 13 MB per minute. More motion makes larger files: scrolling text takes about 16 MB per minute at 15 fps.</li>
-            <li><strong>Show the cursor</strong> (on by default) and <strong>Highlight clicks</strong> (off by default) are in <strong>Settings &gt; Recording &gt; Screen</strong>.</li>
-            <li><strong>Camera bubble</strong> shows your camera in a round bubble on the screen; drag it where you want. <strong>Blur background</strong> (on by default, in <strong>Settings &gt; Recording &gt; Screen</strong>) blurs everything behind you; it is done on your Mac, and no camera picture is stored or logged. <strong>Key presses</strong> shows shortcuts such as <kbd>Cmd+K</kbd> at the bottom left of the screen. Both are drawn into the picture, in window recordings too. Turn them on in the menu next to <strong>Record</strong> or in <strong>Settings &gt; Recording &gt; Screen</strong>.</li>
-            <li>Key presses show only shortcuts held with <kbd>Cmd</kbd> or <kbd>Control</kbd>, and <kbd>Option</kbd> with a special key (arrows, <kbd>Delete</kbd>, <kbd>Return</kbd>, <kbd>Tab</kbd>, <kbd>Esc</kbd>, function keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd>). Plain typing never shows. <strong>Show all keys</strong> shows everything you type, including passwords typed outside password fields.</li>
-            <li>While recording, the capsule has <strong>Stop</strong>, a screen button (filled red while the screen is recorded), a camera bubble button (enabled while the screen is recorded), <strong>Pause</strong> and microphone mute. <strong>Pause</strong> pauses the video too, and <strong>Resume</strong> continues it. The screen can't be turned on while paused.</li>
-            <li>The screen button turns screen recording on and off as often as you like, while the sound keeps recording. Turning it on asks what to record again. The floating indicator and the menu bar menu can turn the screen on and off too. A recording has one video file on the audio's time line, covering the whole recording: where the screen was off, it shows a black <strong>Screen recording off</strong> picture.</li>
-            <li>When the recorded window closes, or less than 1 GB of disk space is left, the video stops and the sound keeps recording.</li>
-            <li><strong>Watch:</strong> in the Transcript tab, the video plays beside the transcript. Click the video to play or pause; a line's timestamp jumps both picture and sound. The layout menu in the bottom bar puts the video on the left, on top, or hides it, and you can drag the split between video and transcript. Older videos that started late or stopped early show "No screen recording at this point" where the screen was not recorded.</li>
-            <li><strong>In the library:</strong> a conversation with a video has a video badge on its card. The size on the card's second row is tinted: under 50 MB plain, 50 to 200 MB yellow, 200 MB to 1 GB orange, 1 GB or more red. A running recording shows its live size on its card and in its header.</li>
-            <li><strong>Menu bar:</strong> <strong>Settings &gt; Recording &gt; Microphone &gt; Menu bar while recording</strong> shows the icon only, the elapsed time or the file size (the default) next to the menu bar icon during a recording, tinted by size like the library.</li>
-            <li><strong>Export video…</strong> in the Transcript tab saves one <code>.mp4</code> file with the sound you choose: both, the microphone, the system audio, or no audio. The picture is copied as is, not encoded again.</li>
-            <li><strong>Delete video</strong> is in the conversation's menu, the menu for several selected conversations and the Transcript tab; <strong>Settings &gt; Storage</strong> has <strong>Delete all video…</strong>. Deleting the audio or the transcripts keeps the video.</li>
-            <li>Auto-delete in <strong>Settings &gt; Storage</strong> has three modes: <strong>Video only</strong> (keeps audio, transcript, summary and chat), <strong>Audio and video</strong> (keeps transcript, summary and chat) and <strong>Whole conversation</strong>.</li>
+            <li>Records a display, a window or a portion of the screen, as <code>video.mp4</code> next to the audio, in sync with it.</li>
+            <li><strong>Turn on:</strong> menu next to <strong>Record</strong> &gt; <strong>Record the screen too</strong>.</li>
+            <li><strong>Pick:</strong> <strong>Record</strong> asks <strong>Entire screen</strong>, <strong>Window</strong> or <strong>Portion of the screen</strong>. <kbd>Esc</kbd> cancels. An outline marks what is recorded.</li>
+            <li><strong>Screen only:</strong> turn off <strong>Transcribe this recording</strong>. Click <strong>Transcribe</strong> later if you need a transcript.</li>
+            <li><strong>Frame rate:</strong> 15 fps (default), 20, 30 or 60.</li>
+            <li><strong>Quality:</strong> <strong>Smaller</strong>, <strong>Balanced</strong> (default) or <strong>Sharper</strong>: about 2.4, 4.9 and 8.4 MB per minute at 15 fps.</li>
+            <li><strong>Show the cursor</strong> (on) and <strong>Highlight clicks</strong> (off).</li>
+            <li><strong>Camera bubble:</strong> your camera in a round, draggable bubble. <strong>Blur background</strong> (on) runs on your Mac.</li>
+            <li><strong>Key presses:</strong> shows shortcuts such as <kbd>Cmd+K</kbd>, never plain typing. <strong>Show all keys</strong> shows everything, including passwords typed outside password fields.</li>
+            <li><strong>While recording:</strong> the screen button turns the screen on and off as often as you like; the sound keeps recording. <strong>Pause</strong> pauses the video too.</li>
+            <li>The video stops, and the sound goes on, when the recorded window closes or less than 1 GB of disk is left.</li>
+            <li><strong>Watch:</strong> the Transcript tab plays the video beside the transcript. A timestamp jumps both.</li>
+            <li><strong>Export video…</strong> saves one <code>.mp4</code> with the sound you choose. <strong>Delete video</strong> keeps the audio and transcript.</li>
+            <li>Library cards show a video badge and a size tint: yellow from 50 MB, orange from 200 MB, red from 1 GB.</li>
+            <li><strong>Settings &gt; Storage</strong>: <strong>Delete all video…</strong>, and auto-delete of <strong>Video only</strong>, <strong>Audio and video</strong> or the <strong>Whole conversation</strong>.</li>
 </ul>
             <section id="screen-recording-windows" class="doc">
               <h3>Windows (Beta)</h3>
 <ul class="list">
-              <li>Screen recording on Windows is in Beta and off by default. Screen only recordings, the frame rate and quality presets (without the Mac's size figures), pause and resume, turning the screen on and off as often as you like, the <strong>Screen recording off</strong> picture, recordings started from the calendar or a meeting prompt, and auto-delete work as on Mac. The differences:</li>
-              <li><strong>Turn it on</strong> in the menu next to <strong>Record</strong>: switch on <strong>Record the screen too (Beta)</strong>. <strong>Transcribe this recording</strong>, <strong>Camera bubble</strong>, <strong>Highlight clicks</strong> and, under <strong>System audio</strong>, <strong>No system audio</strong> can be changed while it is on.</li>
-              <li><strong>Choose what to record:</strong> <strong>Record</strong> (<kbd>Ctrl+R</kbd>) first asks, right on the screen, with a bar to switch between <strong>Entire screen</strong>, <strong>Window</strong> and <strong>Portion of the screen</strong>: click a display or a window, or drag a rectangle. <kbd>Esc</kbd> cancels. Windows draws its yellow border around what is captured (for a portion, around its whole display), and an outline marks a portion.</li>
-              <li>While recording, the toolbar has a screen button (red while the screen is recorded) and a camera bubble button (enabled while the screen is recorded). The floating indicator and the notification area icon's menu (<strong>Record Screen</strong>, <strong>Stop Recording Screen</strong>) turn the screen on and off too.</li>
-              <li><strong>Camera bubble:</strong> a round bubble with your camera at the bottom right of the recorded display; drag it where you want. It is drawn into the video and hidden from other apps' screen captures and screen shares. <strong>Blur background</strong> (on by default) is done on your PC with a bundled person segmentation model (PP-HumanSeg); nothing leaves the device. If blur is not available, the bubble shows no picture rather than the unblurred camera.</li>
-              <li><strong>Highlight clicks</strong> draws a ring where you click a mouse button. <strong>Key presses</strong> are not available on Windows.</li>
-              <li><strong>Settings &gt; Recording &gt; Screen</strong> has the frame rate, the quality, <strong>Show the cursor</strong>, <strong>Highlight clicks</strong>, <strong>Camera bubble</strong>, <strong>Blur background</strong> and <strong>Transcribe screen recordings</strong>. <strong>Settings &gt; Recording &gt; Microphone &gt; Tray icon while recording</strong> shows the icon only, the elapsed time or the file size (the default) as the notification area icon's tooltip and the first line of its menu, without a tint.</li>
-              <li>The video is HEVC when your PC can record and play it, otherwise H.264. An HEVC video, such as one made on a Mac, needs <strong>HEVC Video Extensions</strong> from the Microsoft Store on a PC that can't play HEVC.</li>
-              <li><strong>Watch:</strong> in the Transcript tab, the video plays beside the transcript, in sync with the sound: on the left of the transcript when the panes are stacked (the toolbar's <strong>Stack Panes</strong>), above it when they are side by side. <strong>Hide video</strong> and <strong>Show video</strong> in the transcript's bar hide and show it.</li>
-              <li><strong>Export video…</strong> (both, the microphone, the system audio, or no audio) is in the transcript's bar. <strong>Delete video…</strong> is there too, and in the conversation's menu and the menu for several selected conversations; <strong>Settings &gt; Storage</strong> shows the size of the videos and has <strong>Delete all video…</strong>. Library cards show the video badge and the size tint, and a running recording shows its live size and a "screen recorded" mark.</li>
-              <li>When the recorded window closes, less than 1 GB of disk space is left or the video can't be written, the video stops, the sound keeps recording and the recording says why. It also says when camera access is off or blur is not available.</li>
+              <li>Off by default. Works as on Mac, except:</li>
+              <li><strong>Turn on:</strong> <strong>Record the screen too (Beta)</strong>.</li>
+              <li><strong>Pick:</strong> right on the screen, with a bar for <strong>Entire screen</strong>, <strong>Window</strong> and <strong>Portion of the screen</strong>. Windows draws a yellow border around what is captured.</li>
+              <li><strong>Camera bubble:</strong> hidden from other apps' screen shares. Blur runs on your PC; without blur, the bubble shows no picture.</li>
+              <li><strong>Highlight clicks</strong> draws a ring. No key presses.</li>
+              <li>Video is HEVC when your PC supports it, otherwise H.264. To play HEVC, a PC may need <strong>HEVC Video Extensions</strong> from the Microsoft Store.</li>
+              <li><strong>Hide video</strong> and <strong>Show video</strong> are in the transcript's bar.</li>
 </ul>
             </section>
           </section>
@@ -217,53 +207,49 @@
           <section id="meetings" class="doc">
             <h2>Meeting detection</h2>
 <ul class="list">
-            <li>Offers to record when a meeting app starts using the mic: Zoom, Teams, Slack, Webex, Discord, Skype, FaceTime on Mac, Tencent Meeting (and VooV Meeting), WeCom, Feishu / Lark, DingTalk, and browsers for web calls such as Meet.</li>
+            <li>Offers to record when a meeting app uses the mic: Zoom, Teams, Slack, Webex, Discord, Skype, FaceTime (Mac), Tencent Meeting, VooV Meeting, WeCom, Feishu / Lark, DingTalk, and browsers (Meet and other web calls).</li>
             <li>Per app: <strong>Ask</strong>, <strong>Always record</strong> or <strong>Ignore</strong> (browsers: Ask or Ignore).</li>
-            <li>A floating indicator shows while recording. Drag it, hide it while EchoDiar is in front, or attach it to the meeting window.</li>
-            <li>Auto-stop: when the meeting app quits, the call goes quiet or the screen locks, the indicator asks before stopping, with a 15 s countdown.</li>
+            <li>A floating indicator shows while recording. Drag it, or attach it to the meeting window.</li>
+            <li><strong>Auto-stop:</strong> when the app quits, the call goes quiet or the screen locks, it asks first, with a 15 s countdown.</li>
 </ul>
           </section>
 
           <section id="calendar" class="doc">
             <h2>Calendar</h2>
 <ul class="list">
-            <li>On Mac, works with any account added to macOS Calendar: iCloud, Google, Outlook/Exchange, CalDAV. On Windows, reads the calendars Windows shares with apps. Set it up in <strong>Settings &gt; Calendar</strong>, with the optional Calendars permission.</li>
-            <li><strong>When a meeting starts:</strong> <strong>Off</strong>, <strong>Ask</strong> (the default: the floating indicator offers <strong>Record</strong>, <strong>Join</strong> or <strong>Not now</strong>), <strong>Wait for the call</strong> (records the meeting app as soon as the call starts) or <strong>Record at start</strong> (records all system audio and the mic at the start time).</li>
-            <li>The automatic modes start without asking only for events you organize, accepted or answered Maybe to, and events without invitees in the EchoDiar calendar (or, on Mac, a calendar On My Mac). Other events ask.</li>
-            <li>Choose the calendars to watch, and keep only events with a meeting link (Zoom, Google Meet, Microsoft Teams, Webex, Tencent Meeting, VooV Meeting, Feishu, Lark, DingTalk).</li>
-            <li><strong>Stop when the event ends</strong>, plus a few minutes (10 by default). Once the recording has also been silent for 1 min, the indicator asks before stopping, with a 15 s countdown, so a meeting that runs over keeps recording.</li>
-            <li>A recording started from an event is named after it.</li>
-            <li>A recording started from or linked to an event keeps the display names of the invitees (never email addresses, at most 20). On Mac your own name is left out. On Windows the calendar does not say which invitee you are, so your own name may appear. Summaries and the conversation's chat (also Copy as prompt) get an "Invited:" line, so the names reach the AI provider you choose, also a cloud provider.</li>
-            <li>The <strong>Calendar</strong> page (toolbar button next to Settings) lists the meetings of the next 7 days (updated automatically) with <strong>Join</strong>, <strong>Record</strong> and <strong>Skip</strong>. The menu bar menu on Mac, and the notification area icon's menu on Windows, list upcoming meetings.</li>
-            <li><strong>New Event…</strong> on the Calendar page creates a meeting: title, date, start and end, and an optional meeting link (https). It goes to an "EchoDiar" calendar: on Mac, On My Mac when available, otherwise your default account, e.g. iCloud, which syncs those events like any other; on Windows, EchoDiar's own calendar, which no other app can add events to.</li>
-            <li><strong>Repeat:</strong> <strong>None</strong>, <strong>Daily</strong>, <strong>Weekdays</strong>, <strong>Weekly</strong> or <strong>Monthly</strong>, with <strong>End Repeat</strong> never or on a date.</li>
-            <li><strong>Edit…</strong> on events in the EchoDiar calendar changes them, and <strong>Delete Event…</strong> is in the editor. For a repeating event, choose <strong>This Event Only</strong> or <strong>This and Future Events</strong>; when <strong>Repeat</strong> or <strong>End Repeat</strong> changed, Save offers only <strong>This and Future Events</strong>.</li>
-            <li>Events in the EchoDiar calendar count even without a meeting link, and follow the same <strong>When a meeting starts</strong> mode. On Mac, don't share the EchoDiar calendar: anyone who can add events to it could start a recording.</li>
-            <li>Works while EchoDiar runs, so turn on <strong>Launch at login</strong> in <strong>Settings &gt; General</strong>.</li>
+            <li>Mac: any account in macOS Calendar (iCloud, Google, Exchange, CalDAV). Windows: the calendars Windows shares with apps. Set up in <strong>Settings &gt; Calendar</strong>.</li>
+            <li><strong>When a meeting starts:</strong> <strong>Off</strong>, <strong>Ask</strong> (default), <strong>Wait for the call</strong> or <strong>Record at start</strong>.</li>
+            <li>Automatic modes skip the question only for events you organize or accepted; others still ask.</li>
+            <li>Choose the calendars to watch, and optionally only events with a meeting link.</li>
+            <li><strong>Stop when the event ends</strong>, plus 10 min by default. It asks first, with a 15 s countdown.</li>
+            <li>A recording is named after its event and keeps up to 20 invitee names (never emails). They go into AI prompts.</li>
+            <li><strong>Calendar page:</strong> the next 7 days, with <strong>Join</strong>, <strong>Record</strong> and <strong>Skip</strong>.</li>
+            <li><strong>New Event…</strong>: title, time, optional meeting link and repeat, saved in the "EchoDiar" calendar. Edit or delete it there.</li>
+            <li>On Mac, don't share the EchoDiar calendar: anyone who can add events to it could start a recording.</li>
+            <li>Works while EchoDiar runs: turn on <strong>Launch at login</strong>.</li>
 </ul>
           </section>
 
           <section id="transcription" class="doc">
             <h2>Transcription</h2>
 <ul class="list">
-            <li>Starts on its own: while you record with <strong>Transcribe while recording</strong>, otherwise after Stop. Turn it off with <strong>Transcribe automatically</strong> in <strong>Settings &gt; Recording &gt; After recording</strong>.</li>
-            <li>Engines on Mac: WhisperKit, Parakeet, Qwen3-ASR on Apple Silicon, and Apple Speech on macOS 26.</li>
-            <li>Engines on Windows: Whisper (whisper.cpp: Large v3 Turbo by default, Small, Base, Large v3, and PhoWhisper Medium, Vietnamese only) and Parakeet TDT 0.6B v3.</li>
-            <li>Models are downloaded only when you click <strong>Download</strong> in <strong>Settings &gt; AI Providers &gt; Local AI</strong>. On Mac, macOS installs Apple Speech language assets the first time you use a language.</li>
-            <li>Speakers: your mic is <strong>Me</strong>. Turn on <strong>Tell speakers apart</strong> in <strong>Settings &gt; Recording &gt; After recording</strong> (or <strong>Settings &gt; Transcription</strong>) to label each voice in the meeting audio: Speaker 1, Speaker 2… Set the number of other speakers there as a hint. Off (the default), the meeting audio is one speaker, Speaker 1, and cloud transcription is asked for no speaker labels.</li>
-            <li><strong>Transcribe while recording</strong> (on by default, Whisper and Parakeet): transcribes during the recording and shows live captions, so the transcript is ready seconds after Stop. Uses more CPU and memory while recording. Turn it off in <strong>Settings &gt; Transcription</strong>. See <a href="#how-it-works">How it works</a>. With a cloud engine, see <a href="#cloud-transcription">Cloud transcription</a>.</li>
-            <li>Re-transcribe a conversation with another engine or language.</li>
-            <li>On Mac, can wait while the Mac is hot or in Low Power Mode: what is left after Stop is done once the Mac cools down or leaves Low Power Mode.</li>
-            <li>On Windows, can wait while energy saver is on, with <strong>Wait while energy saver is on</strong> (on by default) in <strong>Settings &gt; Recording &gt; After recording</strong>: what is left after Stop is done once energy saver is off.</li>
+            <li>Starts on its own. Turn it off with <strong>Transcribe automatically</strong> in <strong>Settings &gt; Recording &gt; After recording</strong>.</li>
+            <li><strong>Mac:</strong> WhisperKit, Parakeet, Qwen3-ASR (Apple Silicon), Apple Speech (macOS 26).</li>
+            <li><strong>Windows:</strong> Whisper (Large v3 Turbo by default, Small, Base, Large v3, PhoWhisper Medium for Vietnamese) and Parakeet TDT 0.6B v3.</li>
+            <li>Models download only when you click <strong>Download</strong> in <strong>Settings &gt; AI Providers &gt; Local AI</strong>.</li>
+            <li><strong>Speakers:</strong> your mic is <strong>Me</strong>. <strong>Tell speakers apart</strong> (off by default) labels the others Speaker 1, Speaker 2…</li>
+            <li><strong>Transcribe while recording</strong> (on, Whisper and Parakeet): live captions, and the transcript is ready seconds after Stop.</li>
+            <li>Re-transcribe with another engine or language.</li>
+            <li>Waits while the Mac is hot or in Low Power Mode, or while Windows energy saver is on.</li>
 </ul>
           </section>
 
           <section id="how-it-works" class="doc">
             <h2>How it works</h2>
 <ul class="list">
-            <li>With <strong>Transcribe while recording</strong> on (the default), the recording is transcribed while it happens. Each channel, your mic and the meeting audio, is cut into chunks at pauses in speech, at most 12 s; with no pause, the cut falls on the quietest moment. Each chunk becomes one line of the live transcript. While a chunk is still open, its text so far shows in grey and is refreshed every few seconds; the chunk's line replaces it. When decoding falls behind, on a slower computer, the status says how many seconds behind it is.</li>
-            <li>Chunks wait in a queue that keeps up to about 10 minutes of audio, and one speech model, loaded once for the recording, transcribes them. Its lines are the live captions, <strong>Me</strong> and <strong>Others</strong>, and they become the saved transcript. Whisper and Parakeet only.</li>
-            <li>Nothing is lost: chunks beyond the queue and chunks that fail become gaps, transcribed from the recording after Stop. On Mac, chunks held while the Mac is hot or in Low Power Mode (with <strong>Wait when the Mac is hot or in Low Power Mode</strong> on) stay in the queue and are transcribed once the Mac recovers; chunks still held at Stop become gaps too.</li>
+            <li>Each channel is cut at pauses into chunks of at most 12 s.</li>
+            <li>One model, loaded once, transcribes the chunks from a queue of up to 10 minutes. Its lines are the live captions.</li>
+            <li>Chunks that don't fit or fail become gaps, transcribed from the recording after Stop. Nothing is lost.</li>
 </ul>
 <pre class="diagram">+-----------+   +------------------------+   +-------------------------+
 | Recording |--&gt;| channel writer, 16 kHz |--&gt;| audio.caf               |
@@ -277,11 +263,11 @@
                             |
                             v
              +-----------------------------+
-             | chunk queue, 10 min max     |--&gt; queue full, still held
-             +-----------------------------+    at Stop (Mac hot), or a
-                            |                   chunk failed: gap,
-                            v                   transcribed from
-             +-----------------------------+    audio.caf after Stop
+             | chunk queue, 10 min max     |--&gt; full or failed: gap,
+             +-----------------------------+    transcribed after Stop
+                            |
+                            v
+             +-----------------------------+
              | speech model, loaded once   |
              | Whisper or Parakeet         |
              +-----------------------------+
@@ -289,108 +275,24 @@
                             v
              segments --&gt; live captions (Me, Others)</pre>
 <ul class="list">
-            <li>At Stop, the same model transcribes the last chunk and what is left in the queue, then fills the gaps. The transcript is written before the audio is compressed.</li>
-            <li>Speakers: with <strong>Tell speakers apart</strong> off (the default), the meeting audio is Speaker 1 and the transcript is ready about 1 s after Stop (measured on a Mac): 0.8 s for a 15-minute meeting, against about 95 s when the whole recording is transcribed after Stop. On, the speaker model runs after Stop and labels Speaker 1, Speaker 2…: about 10 s for the same meeting.</li>
-            <li>The transcript is made from the uncompressed audio, which is slightly more accurate: 0.0 % word error rate on the same meeting, against about 1 % from the compressed file.</li>
+            <li><strong>At Stop:</strong> the last chunks, then the gaps, then speakers (if on). The transcript is written, then the audio is compressed to <code>audio.m4a</code>.</li>
+            <li>A 15-minute meeting is ready about 1 s after Stop (95 s without live transcription), or about 10 s with speakers on.</li>
+            <li>Cost while recording: about 190 MB of memory and 2 % of one core (MacBook Pro, M4 Pro).</li>
+            <li><strong>Whole recording after Stop</strong> instead: live transcription off, Qwen3-ASR or Apple Speech, a changed engine or language, a model that fails to load, crash recovery, or re-transcribe.</li>
+            <li>Local AI waits until Stop while a recording uses the speech model.</li>
 </ul>
-<pre class="diagram"> Stop
-   |
-   v
- +------------------------------------------------+
- | last chunk + queue, with the same model        |
- +------------------------------------------------+
-   |
-   v
- +------------------------------------------------+
- | gaps, transcribed from audio.caf               |
- +------------------------------------------------+
-   |
-   v
- +------------------------------------------------+
- | speakers, only if "Tell speakers apart" is on  |
- +------------------------------------------------+
-   |
-   v
- +------------------------------------------------+
- | merge: mic = Me, system = Speaker 1            |
- |        (Speaker 1, 2, ... with speakers on)    |
- +------------------------------------------------+
-   |
-   v
- +------------------------------------------------+
- | transcript.json                                |&lt;-- transcript ready
- +------------------------------------------------+
-   |
-   v
- +------------------------------------------------+
- | compress to audio.m4a, audio.caf deleted       |
- | (moved to the Trash, or the Recycle Bin on     |
- | Windows, not compressed, with "Delete audio    |
- | after transcription")                          |
- +------------------------------------------------+</pre>
-<ul class="list">
-            <li>Extra cost while recording, on top of recording alone, measured on a Mac: about 190 MB more memory for EchoDiar and about 20 s more CPU time per 15 minutes, about 2 % more of one core (debug build, averaged over a 15-minute meeting, MacBook Pro, M4 Pro). In a macOS virtual machine, which has no Neural Engine, the transcript is ready 3.1 s after Stop instead of 282 s.</li>
-            <li>While a recording stays paused longer than <strong>Free unused models after</strong>, its model is freed; it loads again when you resume. A local chat model stays loaded that long between the questions of a conversation, unless another job needs it.</li>
-            <li>Local AI (summaries, chat and semantic search on this computer) waits until Stop while a recording holds the speech model.</li>
-            <li>Other cases take the slower path:</li>
-</ul>
-<pre class="diagram"> Fallbacks
-  |
-  +-- "Transcribe automatically" off
-  |     --&gt; compress only
-  |
-  +-- "Transcribe while recording" off
-  |     --&gt; whole recording after Stop, still before compression
-  |
-  +-- cloud engine, its destination already confirmed
-  |     --&gt; transcribe from audio.caf, then compress
-  |
-  +-- cloud engine or cloud speaker model waiting for your OK
-  |     --&gt; compress, ask, then upload
-  |
-  +-- Qwen3-ASR or Apple Speech (Mac)
-  |     --&gt; whole recording after Stop
-  |
-  +-- engine changed, a language the engine cannot transcribe,
-  |   or the model failed to load
-  |     --&gt; whole recording after Stop
-  |         (switching between supported languages keeps the fast
-  |         path: each chunk carries its own language)
-  |
-  +-- Mac hot or in Low Power Mode, with "Wait when the Mac
-  |   is hot or in Low Power Mode" on (on Windows: energy
-  |   saver on, with "Wait while energy saver is on" on)
-  |     |
-  |     +-- no gaps, speakers off
-  |     |     --&gt; transcript built while recording saved at once,
-  |     |         then compressed
-  |     |
-  |     +-- gaps from chunks held while hot, speakers on,
-  |           or no transcript built while recording
-  |           --&gt; compress first; gaps, speakers and the transcript
-  |               wait until the Mac cools down or leaves Low
-  |               Power Mode (on Windows: until energy saver
-  |               is off)
-  |
-  +-- crash
-  |     --&gt; the recovered audio.caf is compressed, then the
-  |         whole file is transcribed at next launch
-  |
-  +-- re-transcribe
-        --&gt; whole file with the chosen engine</pre>
           </section>
 
           <section id="cloud-transcription" class="doc">
             <h2>Cloud transcription</h2>
 <ul class="list">
             <li>Optional: OpenAI, Groq, Mistral, Gemini, xAI, ElevenLabs, Deepgram, AssemblyAI, Speechmatics, Soniox, Gladia or a custom OpenAI-compatible endpoint.</li>
-            <li>Save each key in <strong>Settings &gt; AI Providers &gt; Cloud</strong>, with <strong>Test</strong> and a link to get a key; custom endpoints are set up there too. A provider is available once its key is saved. Pick the model in <strong>Settings &gt; Transcription</strong>: a checkmark marks each provider with a saved key, and <strong>API key</strong> opens its card in AI Providers &gt; Cloud.</li>
-            <li>The first run for each provider and address asks before any audio leaves your computer. A changed URL asks again.</li>
-            <li>The mic and system channels are uploaded, and billed, separately. Speakers keep their labels when a long recording is uploaded in parts.</li>
-            <li><strong>Live transcript</strong> while recording (with <strong>Transcribe automatically</strong> and <strong>Transcribe while recording</strong> on), in the <strong>While recording</strong> section of <strong>Settings &gt; Transcription</strong>. <strong>Live with a local model</strong> shows it with a model on your computer, free; it is display only, and the saved transcript still comes from the cloud provider after Stop.</li>
-            <li><strong>Live with … realtime</strong> streams to the default provider instead: ElevenLabs, Deepgram, AssemblyAI, OpenAI, xAI, Speechmatics, Soniox or Gladia (Mistral, Gemini, Groq and custom endpoints have no realtime). It costs money: two live connections, mic and system audio, for the whole recording, on top of the normal transcription after Stop. It asks first for a host you have not confirmed yet, naming it.</li>
-            <li><strong>Use the realtime result as the transcript</strong> skips the upload after Stop: only the parts missed while disconnected, and around pauses, are sent then. Realtime models can be less accurate.</li>
-            <li>API keys are stored in the Keychain on Mac, in Credential Manager on Windows.</li>
+            <li>Keys go in <strong>Settings &gt; AI Providers &gt; Cloud</strong> (Keychain on Mac, Credential Manager on Windows). Pick the model in <strong>Settings &gt; Transcription</strong>.</li>
+            <li>Asks before the first upload to each provider and address.</li>
+            <li>Mic and system audio are uploaded, and billed, separately.</li>
+            <li><strong>Live with a local model:</strong> free live captions; the transcript still comes from the cloud after Stop.</li>
+            <li><strong>Live with … realtime:</strong> streams to ElevenLabs, Deepgram, AssemblyAI, OpenAI, xAI, Speechmatics, Soniox or Gladia. Costs two live connections for the whole recording.</li>
+            <li><strong>Use the realtime result as the transcript</strong> skips most of the upload after Stop.</li>
 </ul>
           </section>
 
@@ -398,77 +300,90 @@
             <h2>Transcript &amp; playback</h2>
 <ul class="list">
             <li>Click a line to hear it. <kbd>Space</kbd> plays or pauses, <kbd>Esc</kbd> goes back.</li>
-            <li>Edit the title, rename speakers, copy the transcript or reveal the folder in Finder on Mac, File Explorer on Windows.</li>
-            <li><strong>Mark moment</strong> flags a point in a recording: <kbd>Cmd+Option+K</kbd> on Mac, <kbd>Ctrl+Alt+K</kbd> on Windows, from any app, or the button on the recording page and in the floating indicator. It works while paused. You can change or turn off the shortcut in <strong>Settings &gt; Shortcuts</strong>. Moments show as chips above the transcript: click one to play from there, right-click to rename or delete it.</li>
-            <li>The <strong>Notes</strong> tab holds your own notes, during the recording and in the conversation. They are saved automatically. Notes format Markdown as you type: headings, bold, italic and strikethrough, inline code and code blocks, lists and task lists, quotes, tables and links. The Markdown marks show only on the line being edited. While typing in Notes, <kbd>Cmd+B</kbd>, <kbd>Cmd+I</kbd> and <kbd>Cmd+E</kbd> on Mac, <kbd>Ctrl+B</kbd>, <kbd>Ctrl+I</kbd> and <kbd>Ctrl+E</kbd> on Windows toggle bold, italic and code. <kbd>Enter</kbd> continues a list, a click on a task's box ticks it, and <kbd>Cmd</kbd>-click on Mac, <kbd>Ctrl</kbd>-click on Windows opens a link. The notes file (<code>notes.md</code>) stays plain Markdown.</li>
-            <li>Right-click a conversation, then <strong>Export</strong>: <strong>Markdown…</strong>, <strong>PDF…</strong> or <strong>Subtitles (SRT)…</strong>. <strong>Share…</strong> shares a Markdown file. Markdown and Share include your <strong>Notes</strong> and <strong>Moments</strong>; PDF and SRT do not.</li>
+            <li>Edit the title, rename speakers, copy the transcript, or reveal the folder.</li>
+            <li><strong>Mark moment:</strong> <kbd>Cmd+Option+K</kbd> (Mac), <kbd>Ctrl+Alt+K</kbd> (Windows) from any app, or the button. Moments are chips above the transcript.</li>
+            <li><strong>Notes</strong> tab: your own notes, saved automatically as Markdown (<code>notes.md</code>) and formatted as you type. <kbd>Cmd/Ctrl+B</kbd>, <kbd>I</kbd> and <kbd>E</kbd> toggle bold, italic and code.</li>
+            <li><strong>Export:</strong> Markdown, PDF or SRT. <strong>Share…</strong> sends Markdown. Markdown and Share include notes and moments.</li>
 </ul>
           </section>
 
           <section id="ai" class="doc">
             <h2>AI summaries &amp; chat</h2>
 <ul class="list">
-            <li>Open the AI panel with <kbd>Cmd+I</kbd> on Mac, <kbd>Ctrl+I</kbd> on Windows. Generate a summary or ask questions about a conversation.</li>
-            <li>Answers cite <code>[mm:ss]</code> timestamps. Click one to jump to that moment in the transcript and recording.</li>
-            <li>Response language, for summaries and answers: automatic (the transcript's language for summaries, the question's for answers), English, French or Vietnamese.</li>
-            <li>While recording, the live transcript sits next to a panel with two tabs, <strong>Catch-up</strong> and <strong>Chat</strong>. The panel's model menu picks the model for catch-ups and live chat; the language menu sets the language of summaries and answers. Catch-ups are listed oldest first. After Stop, the conversation opens on the matching tab (Catch-up opens Summary).</li>
-            <li><strong>Catch up</strong> while recording: the button sums up what is new since the last catch-up, from the live captions (or the whole meeting, with a setting). It lists <strong>What happened</strong> (in order, with <code>[mm:ss]</code>), <strong>Right now</strong>, and new decisions, action items and open questions. Each catch-up is saved with the conversation and listed under <strong>Catch-ups</strong> in the Summary tab. It runs on a provider outside the app (a local server, a cloud API or a CLI), chosen in <strong>Settings &gt; AI Settings</strong>, and says when data leaves the computer.</li>
-            <li><strong>Chat</strong> while recording asks the catch-up provider about the meeting so far (on-device models can't be used until Stop). Questions and answers are saved in the conversation's chat, marked <strong>Live</strong>, so you can follow up after Stop.</li>
-            <li><strong>Answer length</strong>: summaries, chat answers and catch-ups (with the chat while recording) each have a <strong>Concise</strong> or <strong>Full</strong> setting in their tab of <strong>Settings &gt; AI Settings</strong>. Concise, the default, asks for a few short bullets or sentences, and a concise summary has at most 3 key points and still keeps every decision and action item; Full gives the longer, detailed version. Summaries also offer <strong>Brief</strong>: only the conclusions and the action items, one line each.</li>
-            <li><strong>On-device:</strong> on Mac, MLX models, and Apple Foundation Models on macOS 26 (both need Apple Silicon). On Windows, GGUF models (Qwen3.5 2B, 4B or 9B, Gemma 4 E2B or E4B), and Phi Silica on Copilot+ PCs.</li>
-            <li><strong>Local servers:</strong> LM Studio, Ollama, Jan, llama.cpp, vLLM, plus Foundry Local on Windows. <strong>Scan</strong> finds the ones running on this computer.</li>
-            <li><strong>Cloud APIs:</strong> OpenAI, Anthropic, xAI, Gemini, Mistral, Azure OpenAI, OpenRouter, Groq, DeepSeek or a custom endpoint. Keys go in <strong>Settings &gt; AI Providers &gt; Cloud</strong>, stored in the Keychain on Mac, in Credential Manager on Windows. With providers that cache prompts, such as Anthropic, follow-up questions in a chat are answered faster and cost less.</li>
-            <li><strong>Subscription CLIs:</strong> Claude Code, Codex, OpenCode or Gemini CLI, with your own login.</li>
-            <li><strong>Copy as prompt</strong>, in the Summary tab, copies the transcript as a summary prompt, ready to paste into any chat app: <kbd>Cmd+Shift+C</kbd> on Mac, <kbd>Ctrl+Shift+C</kbd> on Windows and Linux.</li>
-            <li><strong>Summary templates:</strong> General, One-on-one, Standup, Interview, Sales call and Lecture. Pick one next to <strong>Summarize</strong>, or add your own (a name and instructions) in <strong>Settings &gt; AI Settings &gt; Summary</strong>. Each summary version records its template, and the version menu shows it ("Custom" if the template no longer exists).</li>
-            <li>In new General summaries, action items are checkboxes. Ticking one is saved per summary version. The conversation's own chat sees the ticked items; Global Chat does not.</li>
-            <li><strong>Notes:</strong> the next summary takes your notes into account, as context. The transcript stays the source of truth. Long notes are shortened to fit the model. Your notes go to the AI provider you chose, also a cloud provider.</li>
-            <li><strong>AI title:</strong> after the first summary, a conversation that still has its default title gets a title written by the AI, with the provider that wrote the summary. It is not done with the built-in on-device models.</li>
-            <li><strong>Saved prompts</strong> are chips above the chat box: Follow-up email, Recap for absentees and Next meeting agenda. Add your own in <strong>Settings &gt; AI Settings &gt; Chat &gt; Saved prompts</strong>. Global Chat shows clickable example questions.</li>
-            <li><strong>Custom prompts:</strong> summaries, meeting chat, catch-ups, chat while recording and Library chat can each use your own system prompt, in the <strong>Custom prompt</strong> section of its tab in <strong>Settings &gt; AI Settings</strong>. Your prompt replaces EchoDiar's entirely: it is the only instruction the model gets, and EchoDiar adds nothing to it (no language, length, template or format rules, no spelling list, no protection against instructions hidden in the transcript). <strong>Start from EchoDiar's prompt</strong> fills the editor with EchoDiar's own text to edit. A prompt holds up to 4,000 bytes. Long recordings still go through EchoDiar's own note-taking step before your summary prompt writes the summary. While a summary prompt is on, the template menu and the Summary length and Default template settings are turned off.</li>
+            <li>Open the AI panel with <kbd>Cmd+I</kbd> (Mac) or <kbd>Ctrl+I</kbd> (Windows). Summarize, or ask about a conversation.</li>
+            <li>Answers cite <code>[mm:ss]</code> timestamps: click one to jump there.</li>
+            <li>Language: automatic, English, French or Vietnamese.</li>
+            <li><strong>While recording:</strong> <strong>Catch-up</strong> sums up what is new, and <strong>Chat</strong> answers about the meeting so far. Both use a provider outside the app, set in <strong>Settings &gt; AI Settings</strong>.</li>
+            <li><strong>Length:</strong> <strong>Concise</strong> (default) or <strong>Full</strong>. Summaries also have <strong>Brief</strong>.</li>
+            <li><strong>On-device:</strong> MLX and Apple Foundation Models (Mac); GGUF models and Phi Silica (Windows).</li>
+            <li><strong>Local servers:</strong> LM Studio, Ollama, Jan, llama.cpp, vLLM, Foundry Local (Windows). <strong>Scan</strong> finds them.</li>
+            <li><strong>Cloud:</strong> OpenAI, Anthropic, xAI, Gemini, Mistral, Azure OpenAI, OpenRouter, Groq, DeepSeek or a custom endpoint.</li>
+            <li><strong>CLIs:</strong> Claude Code, Codex, OpenCode or Gemini CLI, with your own login.</li>
+            <li><strong>Copy as prompt:</strong> <kbd>Cmd+Shift+C</kbd> (Mac), <kbd>Ctrl+Shift+C</kbd> (Windows, Linux).</li>
+            <li><strong>Templates:</strong> General, One-on-one, Standup, Interview, Sales call, Lecture, or your own. Action items in General are checkboxes.</li>
+            <li>Your <strong>Notes</strong> are context for the next summary, and go to the provider you chose.</li>
+            <li><strong>AI title:</strong> after the first summary, an untitled conversation gets a title.</li>
+            <li><strong>Saved prompts:</strong> Follow-up email, Recap for absentees, Next meeting agenda, or your own.</li>
+            <li><strong>Custom prompt:</strong> replaces EchoDiar's prompt entirely (up to 4,000 bytes). <strong>Start from EchoDiar's prompt</strong> to edit it.</li>
 </ul>
           </section>
 
           <section id="library" class="doc">
             <h2>Library &amp; search</h2>
 <ul class="list">
-            <li>Conversations in sections: Today, Previous 3 days, Last 7 days, Last 30 days and Older. Hover one to see its size on disk.</li>
-            <li>The list shows one page at a time, with a page bar at the bottom ("1–100 of 742"). Set <strong>Entries per page</strong> (50, 100, 200 or 500; 100 by default) in <strong>Settings &gt; General &gt; Library</strong>.</li>
-            <li>Rename, reveal in Finder (Explorer on Windows) or move to the Trash (the Recycle Bin on Windows).</li>
-            <li>Search titles and transcripts in the field at the top of the sidebar. <kbd>Cmd+F</kbd> on Mac, <kbd>Ctrl+F</kbd> on Windows, puts the cursor in it.</li>
-            <li>The sidebar button hides or shows the sidebar. On Mac, also <strong>View &gt; Hide Sidebar</strong> or <kbd>Cmd+B</kbd>.</li>
+            <li>Sections: Today, Previous 3 days, Last 7 days, Last 30 days, Older.</li>
+            <li>100 per page by default (50 to 500, in <strong>Settings &gt; General &gt; Library</strong>).</li>
+            <li>Rename, reveal the folder, or move to the Trash.</li>
+            <li><strong>Search</strong> titles and transcripts: <kbd>Cmd+F</kbd> (Mac), <kbd>Ctrl+F</kbd> (Windows).</li>
+            <li>Hide the sidebar with its button, or <kbd>Cmd+B</kbd> on Mac.</li>
 </ul>
           </section>
 
           <section id="storage" class="doc">
             <h2>Storage</h2>
 <ul class="list">
-            <li>Data lives in <code>~/Library/Application Support/EchoDiar</code> on Mac, <code>%LOCALAPPDATA%\EchoDiar</code> on Windows, with the same layout. <strong>Settings &gt; Storage</strong> shows the space used.</li>
-            <li>Auto-delete: once a day, moves transcribed conversations older than an age you set to the Trash (the Recycle Bin on Windows): their video only, their audio and video, or the whole conversation.</li>
-            <li>The uncompressed audio (<code>audio.caf</code>) is kept until the transcript is written, then compressed to <code>audio.m4a</code> and deleted. If transcription can't start right away, the audio is compressed first.</li>
-            <li>Optionally delete the audio once a transcription succeeds: with <strong>Delete audio after transcription</strong>, a new recording's uncompressed audio is moved to the Trash (the Recycle Bin on Windows) instead of being compressed. The transcript, summary and chat stay.</li>
-            <li>Choose the compression bitrate, or keep the uncompressed audio too.</li>
+            <li>Data folder:</li>
+</ul>
+<pre class="diagram">macOS    ~/Library/Application Support/EchoDiar
+Windows  %LOCALAPPDATA%\EchoDiar
+Linux    ~/.local/share/EchoDiar</pre>
+<ul class="list">
+            <li><strong>Settings &gt; Storage</strong> shows the space used.</li>
+            <li><strong>Auto-delete</strong>, once a day, after an age you set: the video, the audio and video, or the whole conversation.</li>
+            <li><code>audio.caf</code> becomes <code>audio.m4a</code> once transcribed. Choose the bitrate, keep the uncompressed audio too, or turn on <strong>Delete audio after transcription</strong>.</li>
 </ul>
           </section>
 
           <section id="settings" class="doc">
             <h2>Settings &amp; shortcuts</h2>
 <ul class="list">
-            <li>Open with <kbd>Cmd+,</kbd> on Mac, <kbd>Ctrl+,</kbd> on Windows. Sections: General, Recording, Calendar, Transcription, AI Providers, AI Settings, Storage, Shortcuts, External access (see <a href="#external-access">External access</a>), About, Acknowledgements.</li>
-            <li>Change the global record, pause and mark moment shortcuts, and view the app's shortcuts, in <strong>Settings &gt; Shortcuts</strong>.</li>
-            <li>Launch at login and the floating indicator are in <strong>Settings &gt; General</strong>.</li>
-            <li>Default language, <strong>Remember last record language</strong> (off by default: keeps the language picked in the Record button's menu for the next recordings), <strong>Transcribe while recording</strong> and <strong>Free unused models after</strong> are in <strong>Settings &gt; Transcription</strong>. <strong>Tell speakers apart</strong> is in both <strong>Settings &gt; Recording &gt; After recording</strong> and <strong>Settings &gt; Transcription</strong>.</li>
+            <li>Open with <kbd>Cmd+,</kbd> (Mac) or <kbd>Ctrl+,</kbd> (Windows).</li>
+            <li><strong>Shortcuts:</strong> change the global record, pause and mark moment shortcuts.</li>
+            <li><strong>General:</strong> launch at login, floating indicator.</li>
+            <li><strong>Transcription:</strong> default language, <strong>Transcribe while recording</strong>, <strong>Free unused models after</strong>.</li>
 </ul>
           </section>
 
           <section id="external-access" class="doc">
             <h2>External access</h2>
 <ul class="list">
-            <li>Turn on <strong>Allow AI apps to read your library (MCP)</strong> in <strong>Settings &gt; External access</strong>. It is off by default. It is a read-only MCP server with tools to list conversations, search, get a transcript, get a summary, and get notes and moments.</li>
-            <li><strong>Copy config for Claude Desktop</strong> copies a config whose command is the helper: <code>EchoDiar.app/Contents/Helpers/echodiar-mcp</code> on Mac, the <code>echodiar-mcp.exe</code> app execution alias under <code>%LOCALAPPDATA%\Microsoft\WindowsApps</code> on Windows. On Linux, <strong>Settings &gt; External access</strong> shows the command: <code>/usr/bin/echodiar-mcp</code> for the .deb, the AppImage file with <code>--mcp</code> as its argument for the AppImage. Add it to Claude Desktop's config file and restart Claude Desktop.</li>
-            <li>What a connected AI app reads may be sent to that app's own AI provider. Transcripts hold other people's words: tell the people you record.</li>
-            <li><strong>URL scheme:</strong> <code>echodiar://open?id=&lt;conversation id&gt;</code> always works. <code>echodiar://record/start</code>, <code>echodiar://record/stop</code> and <code>echodiar://record/toggle</code> work only while <strong>URL commands can start and stop recording</strong> is on. It is off by default, because any app or web page can open these links.</li>
-            <li><strong>App Intents</strong> (Mac only): <strong>Start Recording</strong>, <strong>Stop Recording</strong> and <strong>Mark moment</strong> in Shortcuts, and as Spotlight and Siri phrases (in English). The URL commands switch does not affect them.</li>
+            <li><strong>MCP</strong> (off by default): a read-only server for AI apps. Turn on <strong>Allow AI apps to read your library (MCP)</strong> in <strong>Settings &gt; External access</strong>.</li>
+            <li><strong>Copy config for Claude Desktop</strong>, add it to Claude Desktop's config file, then restart Claude Desktop. The command is:</li>
+</ul>
+<pre class="diagram">macOS    EchoDiar.app/Contents/Helpers/echodiar-mcp
+Windows  %LOCALAPPDATA%\Microsoft\WindowsApps\echodiar-mcp.exe
+Linux    /usr/bin/echodiar-mcp      (AppImage: &lt;AppImage file&gt; --mcp)</pre>
+<ul class="list">
+            <li>What an AI app reads may go to its own AI provider.</li>
+            <li><strong>Links:</strong></li>
+</ul>
+<pre class="diagram">echodiar://open?id=&lt;conversation id&gt;
+echodiar://record/start
+echodiar://record/stop
+echodiar://record/toggle</pre>
+<ul class="list">
+            <li>The <code>record</code> links work only with <strong>URL commands can start and stop recording</strong> on (off by default): any app or web page can open them.</li>
+            <li><strong>App Intents</strong> (Mac): <strong>Start Recording</strong>, <strong>Stop Recording</strong> and <strong>Mark moment</strong> in Shortcuts, Spotlight and Siri.</li>
 </ul>
           </section>
           </div>
