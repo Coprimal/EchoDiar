@@ -165,6 +165,7 @@ One-line conventional commits: `<type>(<scope>): <summary>`, for example `fix(au
 - Windows (self-signed copies): the feed is `https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller`.
 - Linux (AppImage): the feed is `https://echodiar.coprimal.dev/linux/update-feed.json`, with its Ed25519 signature in `update-feed.json.sig` beside it ([key](linux/README.md#update-feed-and-key)). It goes live with the first Linux release; until then both answer 404.
 - `.github/workflows/pages.yml` deploys them from `main` to the GitHub Pages of `Coprimal/EchoDiar` (Source = "GitHub Actions", custom domain `echodiar.coprimal.dev`).
+- Linux (.deb): from 1.11.0 the .deb updates through apt from the signed repository `https://apt.coprimal.dev/echodiar` (suite `stable`, component `main`, amd64 and arm64), on Cloudflare R2, not Pages. The .deb installs its source `/etc/apt/sources.list.d/echodiar.sources` and keyring `/etc/apt/keyrings/echodiar-archive-keyring.pgp`. A release publishes it (`linux/scripts/apt-publish.sh` in `release.sh --attach`); setup, key and rollback are in docs/RELEASING.md §4.
 - Builds up to 1.5.5 read `https://ed.dinhanhthi.com/...` and reach the new host through a permanent 301 ([Old addresses](#old-addresses)). Sparkle and App Installer both follow it, and a Windows install takes the new feed Uri once it updates to 1.5.6 or later.
 
 Check:

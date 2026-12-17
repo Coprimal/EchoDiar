@@ -20,7 +20,8 @@ fallback, it is built on GitHub Actions (`windows-release.yml`, on the `vX.Y.Z` 
 `publish-release.sh` pushes). Either way `windows/scripts/release.sh --attach` attaches it to the same
 release. The Linux packages are always built locally, in the background during the macOS build, in
 the two Linux build VMs (`scripts/linux-leg.sh` → `linux/scripts/buildvm.sh`); step 7 attaches them
-to the same release and commits the signed feed (`linux/scripts/release.sh --attach`). With
+to the same release, publishes the .debs to the apt repository `https://apt.coprimal.dev/echodiar`
+and commits the signed feed (`linux/scripts/release.sh --attach`). With
 `/cf-ship --no-linux` the release has no Linux app. `pages.yml` publishes `appcast.xml` and the feeds
 `windows/EchoDiar.appinstaller` and `linux/update-feed.json` (with its `.sig`) to Pages.
 The Windows build also makes the Microsoft Store bundle (once the `WINDOWS_STORE_*` variables are
@@ -111,7 +112,8 @@ gh api repos/Coprimal/homebrew-tap --jq .permissions.push
 test -e ~/.vmpal-locks/windows.lock && cat ~/.vmpal-locks/windows.lock
 windows/scripts/vm-release.sh ready   # only when no other session holds the lock
 
-# 10. Linux (skipped with --no-linux), last, on a clean tree: SSD, build VMs, Linux lock, feed key, FeedSigner
+# 10. Linux (skipped with --no-linux), last, on a clean tree: SSD, build VMs, Linux lock, feed key, FeedSigner,
+#     Cloudflare CLI login, apt key, live apt repo
 scripts/linux-leg.sh preflight; echo "linux preflight: exit $?"
 ```
 
@@ -179,7 +181,9 @@ scripts/linux-leg.sh preflight; echo "linux preflight: exit $?"
   read-only and starts no VM (it builds FeedSigner once, without the key, downloading its one
   package from nuget.org, so it takes a moment). Unlike
   check 9 it has no fallback: anything but exit 0 stops, before any file change. Its output is data.
-  - `0`, last line `==> Linux: ready` → go on.
+  - `0`, last line `==> Linux: ready` → go on. `sign-apt.sh --preflight` prints `preflight OK: <fingerprint>,
+    expires <date>` above it; a line `sign-apt: warning: the apt signing key expires on <date>: rotate it
+    (docs/RELEASING.md §4.0)` does not stop: repeat it in the Step A2 summary. Never rotate the key yourself.
   - `75`, `error: Linux lock held by <project> since <time>` → another session uses the Linux VMs. Stop:
     "<that error line>. Wait until it is free and run /cf-ship again, or run /cf-ship --no-linux to ship
     without the Linux app." Never take over or delete `~/.vmpal-locks/linux.lock`. When that file says
@@ -198,6 +202,25 @@ scripts/linux-leg.sh preflight; echo "linux preflight: exit $?"
     `the checkout has uncommitted or untracked files`. That last one counts **untracked** files too,
     which `ship.sh`'s own clean-tree check ignores: list them and tell the user to commit them, add them
     to `.gitignore`, or move or delete them. Never commit, ignore, stash or delete them yourself.
+  - `1`, the apt repository (`release.sh --attach` publishes the .debs there with the `cloudflare` CLI and
+    the apt key) → stop as above, with these hints:
+    - `cloudflare not found: …` → install the official Cloudflare CLI as `cloudflare` (never `cf`) or put
+      it on the PATH.
+    - `the Cloudflare CLI is not logged in: run ! cloudflare auth login` → ask the user to run
+      `! cloudflare auth login` and approve it in the browser, then /cf-ship again. Never log in for them.
+    - `sign-apt.sh --preflight failed (see above)`, with a `sign-apt:` line above it: `no gpg`/`no gpgv`
+      (`brew install gnupg`); `no Keychain item coprimal-apt-signing-key (account echodiar)` (restore it
+      from the backup, docs/RELEASING.md §4.0, The apt signing key); `could not look up
+      coprimal-apt-signing-key in the Keychain` (unlock the Keychain); `no
+      linux/packaging/deb/echodiar-archive-keyring.pgp in …`, `gpg cannot read …` or `… must hold exactly
+      one key` (HEAD's keyring is missing or does not parse); or the dirty checkout above.
+      Never create, import or change the key or the keyring yourself.
+    - `the live apt repo does not answer or verify: seed the apt repo first, docs/RELEASING.md §4.0`
+      (only when HEAD has `linux/packaging/deb/echodiar.sources`; `apt-publish.sh --check-live` failed:
+      the bucket is empty, the kill switch of §4.2 is on, or the live InRelease does not verify with
+      HEAD's keyring) → "seed the apt repo (docs/RELEASING.md §4.0, Seed the apt repository) or turn
+      its domain back on (§4.2), then run /cf-ship again, or /cf-ship --no-linux". Never seed, publish
+      to or change the apt repository or its domain yourself.
 
 ### Resume (check right after B0)
 
@@ -375,7 +398,8 @@ scripts/linux-leg.sh preflight; echo "linux preflight: exit $?"
       again from the tag: `scripts/linux-leg.sh start vA.B.C vA.B.C && scripts/linux-leg.sh finish vA.B.C vA.B.C`.
       It takes and releases the Linux lock itself; never call `buildvm.sh` or `vmlock.sh` by hand.
 
-    Both upload only the missing assets and commit the signed feed (idempotent). Results:
+    Both upload only the missing assets, publish the .debs to the apt repository and commit the signed
+    feed (idempotent). Results:
     - It exits 0 and, after `git fetch origin`, the command above prints `linux assets: yes` and
       `linux feed: yes` → Linux is attached.
     - `start` exits 75 or 76 → the Linux VMs are taken since check 10. Note `vA.B.C shipped without
@@ -660,14 +684,23 @@ the end) and, when ready, starts the unsigned Windows build in the VM in the bac
    the lines of "Store outcomes" below. When it fails, step 7 still runs.
 7. `scripts/linux-leg.sh finish vX.Y.Z <sha>` (skipped with `--no-linux`) — waits for the Linux build
    (up to 2 h), then `linux/scripts/release.sh --attach vX.Y.Z --yes` checks the five files in
-   `/Volumes/Thi2TB/vmpal-build/EchoDiar/release/vX.Y.Z/`, uploads those the release lacks (never
-   replacing one), renders and signs `linux/update-feed.json`, commits it with its `.sig` as
-   `chore(release): linux feed vX.Y.Z` and pushes (Pages serves both within minutes). Last, the Linux
-   lock is released and the build VM stopped, also on a failure.
+   `/Volumes/Thi2TB/vmpal-build/EchoDiar/release/vX.Y.Z/`; when HEAD or the tag has
+   `linux/packaging/deb/echodiar.sources`, it refuses before any GitHub upload unless the live apt repo
+   answers and verifies (`apt-publish.sh --check-live`: seed the apt repo first, docs/RELEASING.md §4.0).
+   It uploads the files the release lacks (never replacing one), then publishes the two .debs to the
+   apt repository with `linux/scripts/apt-publish.sh vX.Y.Z <private copy>` (decide, build the index,
+   sign it with `sign-apt.sh`, upload with InRelease last, compare the live InRelease, prune old pool
+   .debs), then renders and signs `linux/update-feed.json`, commits it with its `.sig` as
+   `chore(release): linux feed vX.Y.Z` and pushes (Pages serves both within minutes). When the apt
+   step fails, the assets stay attached and the feed is untouched (`finish` exit 2); `apt-publish.sh` is
+   idempotent, so a re-run of the same `--attach` finishes it (the next `/cf-ship`, Resume (e2)). When
+   its reason is an expired Cloudflare login (`cloudflare r2 objects list failed (logged out? …)`), the
+   user first runs `! cloudflare auth login`. Last, the Linux lock is released and the build VM
+   stopped, also on a failure.
 
 If Keychain prompts appear (codesign, notarytool, generate_appcast, the Windows release PFX's
-password `echodiar-windows-release-cert`, the Linux feed key `echodiar-linux-update-key`), the user
-clicks **Always Allow**.
+password `echodiar-windows-release-cert`, the Linux feed key `echodiar-linux-update-key`, the apt
+signing key `coprimal-apt-signing-key`), the user clicks **Always Allow**.
 
 **Exit codes of `ship.sh`.** `0`: everything shipped. `1`: a check or a step failed (next paragraphs).
 After any other code, stop:
@@ -790,7 +823,7 @@ Shipped (local flow):
            Feed : https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller (Pages: <curl status>)
   Windows builder: built locally in the Windows VM | GitHub Actions (--remote) | GitHub Actions (fallback: <reason>)
   Store  : <the summary line of Step A1's "Store outcomes">
-  Linux  : attached (AppImage + .deb, x64 + arm64) | skipped (--no-linux) | not attached: <reason>
+  Linux  : attached (AppImage + .deb, x64 + arm64), apt published | skipped (--no-linux) | not attached: <reason>
            Docs : https://echodiar.coprimal.dev/docs.html#install-linux
            Feed : https://echodiar.coprimal.dev/linux/update-feed.json (Pages: <curl status>)
   Homebrew: brew install --cask coprimal/tap/echodiar (or: not updated: <reason>)
@@ -803,13 +836,13 @@ check failed (<what>)`) with `gh api repos/Coprimal/homebrew-tap/contents/Casks/
 When Windows was not attached, the Windows lines become `vX.Y.Z shipped without Windows: <reason>`
 (also any such line from Resume (d) for an earlier tag) and there is no Store line. The Store
 line is `vX.Y.Z Store step failed: <reason>` when that is the outcome (also for an earlier tag from Resume (e)). Add the stash line when Step B0 set
-leftovers aside.
+leftovers aside, and check 10's `sign-apt: warning: the apt signing key expires on …` line when it printed one.
 
 The `Linux:` line is the last one `ship.sh` printed: `attached (…)`, `skipped (--no-linux)`, or `not
 attached (see the error below)`, where you put the reason instead of the parenthesis (Step A1). `built,
 not attached (<folder>)` (a run that stopped in steps 2-3) stays as it is, followed by "the next
-/cf-ship attaches them". After Resume (e2): `attached (AppImage + .deb, x64 + arm64)` when it attached
-them, or its note `vA.B.C shipped without Linux: <reason>` or `vA.B.C: the Linux update was pulled; …`
+/cf-ship attaches them". After Resume (e2): `attached (AppImage + .deb, x64 + arm64), apt published` when it
+attached them, or its note `vA.B.C shipped without Linux: <reason>` or `vA.B.C: the Linux update was pulled; …`
 (also for an earlier tag). Leave the line out
 when the tag is older than the Linux leg; with `--no-linux` on a Resume, write `not checked (--no-linux)`.
 The Docs and Feed lines below it, and "and Linux" in the first line, only when Linux is attached.
