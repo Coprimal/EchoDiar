@@ -3,14 +3,16 @@
 # clean-local.sh - After a release, delete this Mac's orphan EchoDiar builds.
 #
 # Refuses unless vX.Y.Z is the latest v* tag and fully shipped: the GitHub Release is published
-# (not a draft) with the four Windows assets and the five Linux ones, and the appcast on origin/main has
-# the vX.Y.Z item. The Linux assets don't count when the tag has no Linux app (no scripts/linux-leg.sh in
-# it) or was shipped with --no-linux (release/linux/vX.Y.Z.no-linux).
+# (not a draft) with the five Linux assets, the appcast on origin/main has the vX.Y.Z item, and the marker
+# release/windows/vX.Y.Z.checked (written by windows/scripts/release.sh --attach) names the tag's commit. The
+# Linux assets don't count when the tag has no Linux app (no scripts/linux-leg.sh in it) or was shipped with
+# --no-linux (release/linux/vX.Y.Z.no-linux); the marker, when it has no Windows app. Windows ships through
+# the Microsoft Store: the release has no Windows asset.
 # Until then a rerun (Resume in the /cf-ship guide) may still need the files. Then it deletes:
 #   - release/windows/v*/ folders other than release/windows/vX.Y.Z/ (older releases' Windows
 #     downloads; Resume only ever looks at the latest tag)
 #   - release/appcast-archives/ and release/download/ (publish-appcast.sh's working copies)
-# It keeps the *.store-submitted markers, release/windows/screenshots/, the windows-v*-dev
+# It keeps the *.store-submitted and *.checked markers, release/windows/screenshots/, the windows-v*-dev
 # folders, the whole release/windows/vX.Y.Z/ (its store/ bundle may still be uploaded by hand),
 # release/export/, release/DerivedData-x86_64/ and the xcarchives.
 # Windows legs (release/windows/vA.B.C.local-build markers and vA.B.C.leg files, also --remote and
@@ -53,10 +55,12 @@ git fetch -q origin main
   || { echo "error: $TAG is not the latest release tag: a newer release's builds may still be needed" >&2; exit 1; }
 git show origin/main:appcast.xml 2>/dev/null | grep -qF "/$TAG/" \
   || { echo "error: the appcast on origin/main has no $TAG item yet: its builds may still be needed" >&2; exit 1; }
+if git cat-file -e "$TAG:windows/src/EchoDiar.App/EchoDiar.App.csproj" 2>/dev/null; then
+  tag_sha="$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)"
+  [[ -n "$tag_sha" && "$(head -n 1 "release/windows/$TAG.checked" 2>/dev/null || true)" == "$tag_sha" ]] \
+    || { echo "error: the Windows build of $TAG is not checked: finish Windows first (windows/scripts/release.sh --attach $TAG --yes)" >&2; exit 1; }
+fi
 ASSETS="$(gh release view "$TAG" --repo "$GH_REPO" --json assets --jq '.assets[].name')"
-[[ "$(grep -cxF -e "EchoDiar_$VERSION.0.msixbundle" -e EchoDiar.appinstaller -e EchoDiar.cer \
-  -e SHA256SUMS-windows.txt <<<"$ASSETS" || true)" == 4 ]] \
-  || { echo "error: $TAG lacks Windows assets: finish Windows first (its download may still be needed)" >&2; exit 1; }
 if git cat-file -e "$TAG:scripts/linux-leg.sh" 2>/dev/null && [[ ! -f "release/linux/$TAG.no-linux" ]]; then
   [[ "$(grep -cxF -e "EchoDiar-$VERSION-x86_64.AppImage" -e "EchoDiar-$VERSION-aarch64.AppImage" \
     -e "echodiar_${VERSION}_amd64.deb" -e "echodiar_${VERSION}_arm64.deb" -e SHA256SUMS-linux.txt \

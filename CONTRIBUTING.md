@@ -162,22 +162,19 @@ One-line conventional commits: `<type>(<scope>): <summary>`, for example `fix(au
 ## Update feed
 
 - macOS: `SUFeedURL` is `https://echodiar.coprimal.dev/appcast.xml`.
-- Windows (self-signed copies): the feed is `https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller`.
+- Windows: the Microsoft Store updates the app; no feed is published.
 - Linux (AppImage): the feed is `https://echodiar.coprimal.dev/linux/update-feed.json`, with its Ed25519 signature in `update-feed.json.sig` beside it ([key](linux/README.md#update-feed-and-key)). It goes live with the first Linux release; until then both answer 404.
 - `.github/workflows/pages.yml` deploys them from `main` to the GitHub Pages of `Coprimal/EchoDiar` (Source = "GitHub Actions", custom domain `echodiar.coprimal.dev`).
 - Linux (.deb): from 1.11.0 the .deb updates through apt from the signed repository `https://apt.coprimal.dev/echodiar` (suite `stable`, component `main`, amd64 and arm64), on Cloudflare R2, not Pages. The .deb installs its source `/etc/apt/sources.list.d/echodiar.sources` and keyring `/etc/apt/keyrings/echodiar-archive-keyring.pgp`. A release publishes it (`linux/scripts/apt-publish.sh` in `release.sh --attach`); setup, key and rollback are in docs/RELEASING.md §4.
-- Builds up to 1.5.5 read `https://ed.dinhanhthi.com/...` and reach the new host through a permanent 301 ([Old addresses](#old-addresses)). Sparkle and App Installer both follow it, and a Windows install takes the new feed Uri once it updates to 1.5.6 or later.
+- Builds up to 1.5.5 read `https://ed.dinhanhthi.com/...` and reach the new host through a permanent 301 ([Old addresses](#old-addresses)). Sparkle follows it.
 
 Check:
 
 ```sh
 curl -sI https://echodiar.coprimal.dev/appcast.xml                          # 200, no location
-curl -sI https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller        # 200, no location
 curl -s https://echodiar.coprimal.dev/appcast.xml | cmp - appcast.xml       # equal
-curl -s https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller | cmp - windows/EchoDiar.appinstaller   # equal
 curl -sI 'https://ed.dinhanhthi.com/docs.html?x=1'                          # 301, location: https://echodiar.coprimal.dev/docs.html?x=1
 curl -sIL https://ed.dinhanhthi.com/appcast.xml                             # 301, then 200
-curl -sIL https://ed.dinhanhthi.com/windows/EchoDiar.appinstaller           # 301, then 200
 ```
 
 Linux, from the first Linux release on (the signature check needs OpenSSL 3 or later, for example Homebrew's: macOS's own `openssl` has no Ed25519):

@@ -16,14 +16,14 @@ Open http://localhost:8080.
 - `tokens.css`: design tokens (OKLCH colors from the logo's greens, light and dark, Instrument Sans and JetBrains Mono from Google Fonts, spacing). `styles.css`: layout and components.
 - The downloads: `.desktops` in the hero and `.platform` in "One app for Mac, Windows and Linux" (`#get-started`) have one item per system with `data-os="mac|windows|linux"`; `site.js` marks the visitor's own with `data-current`. The logos are the `os-*` symbols at the top of `index.html`.
 - `site.js`: theme toggle, the visitor's system among the downloads, docs scroll-spy, header version, screenshot lightbox (the thumbnails open one carousel), the waveforms, the hero animation (a call transcribed line by line, then a cited answer), and the live section's Catch-up and Chat tabs (they take turns while on screen until clicked). Animations pause off screen; with reduced motion the illustrations show their final state. Without JS everything is visible.
-- Keep the docs ids: the Windows app opens `docs.html#windows-warnings`, and the release scripts print `docs.html#install-windows`. If the fonts change, update the "This website" list in `privacy.html`.
-- Windows links point at the Microsoft Store listing `https://apps.microsoft.com/detail/9N5X564S1F2D?mode=direct` (static, no feed lookup). `docs.html#windows-warnings` tells users of the older self-signed copy how to move to the Store; the app's Settings > About links that anchor, so keep the id.
+- Keep the docs ids: the Linux app opens `docs.html#install-linux`, and the release scripts print `docs.html#install-windows`. If the fonts change, update the "This website" list in `privacy.html`.
+- Windows links point at the Microsoft Store listing `https://apps.microsoft.com/detail/9N5X564S1F2D?mode=direct` (static, no feed lookup).
 - The app version in each page header (`.version-badge`) is read at runtime from the same-origin `appcast.xml` (highest build number) by `site.js`; the static `v0.1.0` in each page is only a fallback, so no hand edit is needed on release.
 - `logo.png`, `poster.jpg` (social preview image), `screenshots/`: images. The screenshots are made from local, untracked sources in `docs/showcase/source/screenshots/` (demo library, clean captures, `label-shots.py` for the ribbons, macOS and Windows captures; its README says how). `CNAME`: custom domain. `.nojekyll`: disables Jekyll. `llms.txt`: summary for LLM crawlers.
 
 ## Deploy
 
-`.github/workflows/pages.yml` uploads this folder to GitHub Pages on every push to `main` that touches `website/`. It also publishes `appcast.xml` from the repo root, which Sparkle auto-update needs: do not remove it. A push of `windows/EchoDiar.appinstaller` (the Windows App Installer feed) deploys it to `/windows/EchoDiar.appinstaller` the same way.
+`.github/workflows/pages.yml` uploads this folder to GitHub Pages on every push to `main` that touches `website/`. It also publishes `appcast.xml` from the repo root, which Sparkle auto-update needs: do not remove it.
 
 One-time setup:
 

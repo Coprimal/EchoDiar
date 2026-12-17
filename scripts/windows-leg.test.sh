@@ -3,13 +3,13 @@
 # windows-leg.test.sh - Tests scripts/windows-leg.sh's decisions with stub tools, in a temp dir.
 #
 # Stubs vm-release.sh, vmpal and gh (first on the PATH, and named in ECHODIAR_VM_RELEASE / ECHODIAR_VMPAL)
-# log their calls; nothing real runs (no VM, no GitHub). Each case runs start and finish as two invocations,
-# with the fake tag v0.0.0-legtest under a temp ECHODIAR_LEG_ROOT. Guarded: the bytes of one tag come from one
-# builder, and the fallback never runs after a Windows asset was uploaded. Fails when this checkout's
+# log their calls; nothing real runs (no VM, no GitHub; gh must never be called). Each case runs start and finish
+# as two invocations, with the fake tag v0.0.0-legtest under a temp ECHODIAR_LEG_ROOT. Guarded: the bytes of one
+# tag come from one builder (a failed local build is deleted before the fallback). Fails when this checkout's
 # git status or release/windows/ listing changed.
 #
 # Usage:
-#   scripts/windows-leg.test.sh      # prints "8 passed", exit 0
+#   scripts/windows-leg.test.sh      # prints "7 passed", exit 0
 #
 set -euo pipefail
 
@@ -90,11 +90,8 @@ EOF
 
 cat >"$STUBS/gh" <<'EOF'
 #!/usr/bin/env bash
-set -euo pipefail
 echo "gh $*" >>"$STUB_LOG"
-[ "${1:-} ${2:-} ${3:-}" = "release view $STUB_TAG" ] || exit 64
-[ "${STUB_GH_RC:-0}" = 0 ] || exit "$STUB_GH_RC"
-[ -z "${STUB_ASSETS:-}" ] || printf '%s\n' "$STUB_ASSETS"
+exit 64
 EOF
 chmod +x "$STUBS/vm-release.sh" "$STUBS/vmpal" "$STUBS/gh"
 
@@ -118,7 +115,7 @@ reset_case() {
   rm -rf "$ROOT/release" "$STUB_STATE"
   mkdir -p "$W" "$STUB_STATE"
   : >"$STUB_LOG"
-  export STUB_BUILD_RC=0 STUB_SIGN_RC=0 STUB_ASSETS="" STUB_GH_RC=0
+  export STUB_BUILD_RC=0 STUB_SIGN_RC=0
 }
 
 leg_get() { awk -v k="$1" 'index($0, k "=") == 1 { print substr($0, length(k) + 2); exit }' "$LEG"; }
@@ -187,8 +184,8 @@ case_local_ok() {
   group_gone
 }
 
-# Stopped VM (started by start, cleaned and stopped by finish), sign exit 3, no asset on the release.
-case_sign_fails_no_asset() {
+# Stopped VM (started by start, cleaned and stopped by finish), sign exit 3: the fallback.
+case_sign_fails_vm_started() {
   reset_case
   touch "$STUB_STATE/vm-stopped"
   export STUB_SIGN_RC=3
@@ -198,7 +195,7 @@ case_sign_fails_no_asset() {
   [ "$(leg_get builder)" = local ] || fail "builder is $(leg_get builder), not local"
   run_finish
   [ "$FINISH_RC" = 0 ] || fail "finish exited $FINISH_RC: $FINISH_OUT"
-  called "gh release view $TAG --repo Coprimal/EchoDiar --json assets --jq .assets[].name" || fail "assets not counted"
+  ! grep -q '^gh ' "$STUB_LOG" || fail "gh called"
   [ ! -e "$W/$TAG" ] && [ ! -e "$W/$TAG.local-build" ] || fail "the local files were not removed"
   [ "$(leg_get builder)" = fallback ] || fail ".leg builder is $(leg_get builder), not fallback"
   called "vm-release.sh clean $TAG --stop-vm" || fail "clean --stop-vm not called"
@@ -207,33 +204,19 @@ case_sign_fails_no_asset() {
   group_gone
 }
 
-case_sign_fails_one_asset() {
+# The VM was already running (start did not start it), sign exit 1: the fallback, and the VM is left running.
+case_sign_fails() {
   reset_case
-  export STUB_SIGN_RC=1 STUB_ASSETS=$'EchoDiar.cer\nEchoDiar-0.0.0.zip'
+  export STUB_SIGN_RC=1
   run_start
   run_finish
-  [ "$FINISH_RC" = 2 ] || fail "finish exited $FINISH_RC, not 2: $FINISH_OUT"
-  [ -d "$W/$TAG" ] && [ -f "$W/$TAG.local-build" ] || fail "local files were removed"
-  [ "$(leg_get builder)" = local ] || fail ".leg builder changed to $(leg_get builder)"
-  ! grep -q '^Windows builder:' <<<"$FINISH_OUT" || fail "a builder line was printed"
-  grep -qF -- "--attach $TAG" <<<"$FINISH_OUT" || fail "no re-run hint"
+  [ "$FINISH_RC" = 0 ] || fail "finish exited $FINISH_RC: $FINISH_OUT"
+  [ ! -e "$W/$TAG" ] && [ ! -e "$W/$TAG.local-build" ] || fail "the local files were not removed"
+  [ "$(leg_get builder)" = fallback ] || fail ".leg builder is $(leg_get builder), not fallback"
+  ! grep -q '^gh ' "$STUB_LOG" || fail "gh called"
   ! called "vm-release.sh clean $TAG --stop-vm" || fail "clean called though start did not start the VM"
-  group_gone
-}
-
-# gh cannot list the assets after a local sign failure: no fallback, nothing removed.
-case_sign_fails_gh_error() {
-  reset_case
-  export STUB_SIGN_RC=1 STUB_GH_RC=1
-  run_start
-  run_finish
-  [ "$FINISH_RC" = 2 ] || fail "finish exited $FINISH_RC, not 2: $FINISH_OUT"
-  called "gh release view $TAG --repo Coprimal/EchoDiar --json assets --jq .assets[].name" || fail "assets not listed"
-  [ -d "$W/$TAG" ] && [ -f "$W/$TAG.local-build" ] || fail "local files were removed"
-  [ "$(leg_get builder)" = local ] || fail ".leg builder changed to $(leg_get builder)"
-  ! grep -q '^Windows builder:' <<<"$FINISH_OUT" || fail "a builder line was printed"
-  grep -qF "cannot list the assets of $TAG" <<<"$FINISH_OUT" || fail "no gh error: $FINISH_OUT"
-  ! called "vm-release.sh clean $TAG --stop-vm" || fail "clean called though start did not start the VM"
+  ! grep -qxF "$KEY_WARNING" <<<"$FINISH_OUT" || fail "a key warning after sign exit 1"
+  [ "$(last_line)" = "Windows builder: GitHub Actions (fallback: sign failed (exit 1))" ] || fail "last line: $(last_line)"
   group_gone
 }
 
@@ -300,7 +283,7 @@ case_rerun_stale_status() {
 # --- Run ---------------------------------------------------------------------------------------------------------
 passed=0
 failed=0
-for c in case_local_ok case_sign_fails_no_asset case_sign_fails_one_asset case_sign_fails_gh_error \
+for c in case_local_ok case_sign_fails_vm_started case_sign_fails \
     case_vm_started_not_ready case_interrupted_boot case_remote case_rerun_stale_status; do
   if ( "$c" ); then
     echo "ok   ${c#case_}"

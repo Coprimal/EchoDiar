@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # ship.sh - End-to-end local release: build -> sign -> notarize -> GitHub Release -> appcast
-#           -> Homebrew cask -> Windows app attached to the same release -> Microsoft Store step
+#           -> Homebrew cask -> Windows build checked -> Microsoft Store step
 #           -> Linux app attached to the same release.
 #
 # Run this AFTER the version-bump commit (project.yml + CHANGELOG.md) is pushed to main.
@@ -13,9 +13,9 @@
 #
 # Windows builder: by default scripts/windows-leg.sh start builds the Windows app locally in the Windows
 # VM, in the background while macOS builds (step 1), and step 5 signs it there. With --remote, or as the
-# automatic fallback (VM not ready, or a local failure before any Windows asset was uploaded), GitHub
-# Actions builds it at step 5: windows-release.yml runs only on a dispatch from release.sh --attach,
-# never on the tag push.
+# automatic fallback (VM not ready, or a local failure), GitHub Actions builds it at step 5:
+# windows-release.yml runs only on a dispatch from release.sh --attach, never on the tag push. EchoDiar for
+# Windows ships only through the Microsoft Store: nothing of the Windows build is attached to the release.
 #
 # Linux: scripts/linux-leg.sh start takes the Linux lock and builds the packages in the Linux build VMs, in the
 # background, before the Windows leg starts. When it can't (75: another session holds the lock, 76: a Linux VM runs
@@ -36,8 +36,8 @@
 #      is reported at the end but does not stop the later steps
 #   5. scripts/windows-leg.sh finish vX.Y.Z <sha> - wait for the local build and sign it (or fall back
 #      to GitHub Actions), then windows/scripts/release.sh --attach vX.Y.Z --yes - the local files, or
-#      the dispatched CI run once approved: attach them to the release, commit the feed; a failure here skips
-#      step 6, not step 7
+#      the dispatched CI run once approved: check them (nothing is attached); a failure here skips step 6,
+#      not step 7
 #   6. windows/scripts/release.sh --store vX.Y.Z --yes - the same run's Microsoft Store bundle: approve its
 #      store-publish job when CI publishes, check the bundle, else print the Partner Center upload steps
 #      ("manual Store upload pending"; "Store not set up yet" without the WINDOWS_STORE_* variables;
@@ -51,8 +51,7 @@
 # scripts/linux-leg.sh start and finish. Every failed step's command is printed at the end (exit 1).
 #
 # Windows install:
-#   Docs : https://echodiar.coprimal.dev/docs.html#install-windows
-#   Feed : https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller
+#   Docs : https://echodiar.coprimal.dev/docs.html#install-windows (the Microsoft Store)
 # Linux install:
 #   Docs : https://echodiar.coprimal.dev/docs.html#install-linux
 #   Feed : https://echodiar.coprimal.dev/linux/update-feed.json
@@ -296,8 +295,8 @@ if ! GH_REPO=Coprimal/EchoDiar scripts/publish-cask.sh "$VERSION"; then
   echo "warning: the Homebrew cask was not updated; the later steps still run." >&2
 fi
 
-# Step 5 - Finish the Windows leg (wait + sign the local build, or fall back to CI), then attach its files to the
-# release (a CI run is dispatched and approved first) and commit the feed
+# Step 5 - Finish the Windows leg (wait + sign the local build, or fall back to CI), then check its files (a CI run
+# is dispatched and approved first; nothing is attached)
 case "$(leg_value builder)" in
   local) echo "==> Step 5/7: Windows (local build in the Windows VM + signing)" ;;
   remote) echo "==> Step 5/7: Windows (GitHub Actions --remote: CI build + approval, ~30-60 min)" ;;
@@ -307,8 +306,8 @@ esac
 leg_out="$(mktemp)"
 win_rc=0 win_failed=0 store_failed=0
 scripts/windows-leg.sh finish "$TAG" "$release_sha" > >(tee -a "$leg_out") 2> >(tee -a "$leg_out" >&2) || win_rc=$?
-# 0 and 2: finish handled the local build (ended, signed or cleaned up): on_exit has nothing left to stop.
-if [[ "$win_rc" == 0 || "$win_rc" == 2 ]]; then win_pending=0; fi
+# 0: finish handled the local build (ended, signed or cleaned up): on_exit has nothing left to stop.
+if [[ "$win_rc" == 0 ]]; then win_pending=0; fi
 if [[ "$win_rc" != 0 ]] || ! windows/scripts/release.sh --attach "$TAG" --yes; then
   win_failed=1
   echo "warning: the Windows step failed; the Linux step still runs." >&2
@@ -349,7 +348,6 @@ if [[ "$win_failed" == 0 && "$store_failed" == 0 && "$linux_rc" == 0 ]]; then
   echo "  GitHub : https://github.com/Coprimal/EchoDiar/releases/tag/v$VERSION"
   echo "  Appcast: https://echodiar.coprimal.dev/appcast.xml (live in ~1 min)"
   echo "  Docs   : https://echodiar.coprimal.dev/docs.html#install-windows"
-  echo "  Feed   : https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller (live in a few min)"
   echo "  Store  : see step 6 (submitted by CI, manual Store upload pending, Store not set up yet, or no Store bundle for this tag)"
   if [[ -z "$no_linux" ]]; then
     echo "  Docs   : https://echodiar.coprimal.dev/docs.html#install-linux"
@@ -378,7 +376,7 @@ if [[ "$win_failed" == 1 ]]; then
   echo "       (or /cf-ship Resume); troubleshooting: docs/RELEASING.md §3.2" >&2
 fi
 if [[ "$store_failed" == 1 ]]; then
-  echo "error: the Microsoft Store step failed. macOS v$VERSION and the self-signed Windows release are shipped." >&2
+  echo "error: the Microsoft Store step failed. macOS v$VERSION is shipped and its Windows build is checked." >&2
   echo "       finish the Store step by re-running: windows/scripts/release.sh --store $TAG --yes" >&2
   echo "       (or /cf-ship Resume); troubleshooting: docs/RELEASING.md §3.3" >&2
 fi
@@ -389,6 +387,5 @@ if [[ "$linux_rc" == 1 ]]; then
 elif [[ "$linux_rc" != 0 ]]; then
   echo "error: the Linux step failed: the packages of $TAG are not attached. What is already attached stays." >&2
   echo "       finish Linux by re-running: linux/scripts/release.sh --attach $TAG --yes (or /cf-ship Resume)" >&2
-  if [[ "$win_failed" == 1 ]]; then echo "       after Windows: its feed commit, when not pushed yet, blocks this one" >&2; fi
 fi
 if [[ "$cask_failed" == 1 || "$win_failed" == 1 || "$store_failed" == 1 || "$linux_rc" != 0 ]]; then exit 1; fi

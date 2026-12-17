@@ -12,7 +12,7 @@ namespace EchoDiar.App.Views;
 /// <summary>
 /// Settings › About (macOS SettingsWindow.swift <c>AboutSettingsView</c> and <c>AboutInfo</c>), plus the updates
 /// (<see cref="Updater"/>): the last check and Check now (App Installer), that they come from the Microsoft Store, or why
-/// this copy does not update itself. A Store copy has no certificate to explain: the warnings card hides.
+/// this copy does not update itself. The warnings card is Linux's (how to check a download); on Windows it hides.
 /// </summary>
 public sealed partial class AboutSettingsPage : UserControl
 {
@@ -22,9 +22,6 @@ public sealed partial class AboutSettingsPage : UserControl
 #if HAS_UNO
     /// <summary>The website's Linux install steps, with how to check a download's SHA-256 checksum.</summary>
     private static readonly Uri WindowsWarnings = new("https://echodiar.coprimal.dev/docs.html#install-linux");
-#else
-    /// <summary>The website's explanation of the certificate import and its warnings (Windows only).</summary>
-    private static readonly Uri WindowsWarnings = new("https://echodiar.coprimal.dev/docs.html#windows-warnings");
 #endif
 
     /// <summary>The searchable rows (macOS SettingsSearch.swift, About), each the Tag of its card.</summary>
@@ -32,13 +29,11 @@ public sealed partial class AboutSettingsPage : UserControl
     [
         new("Version", ["about", "build", "update"]),
         new("Updates", ["update", "check for updates", "App Installer", "appinstaller", "Microsoft Store", "last check"]),
+#if HAS_UNO
         new(
             "Why Windows warns about EchoDiar",
-#if HAS_UNO
             // Shown as "How to check your EchoDiar download" (Linux.xcstrings); the key stays the card's Tag.
             ["checksum", "SHA-256", "verify", "download", "AppImage", "security"]),
-#else
-            ["SmartScreen", "certificate", "signature", "unknown publisher", "UAC", "security"]),
 #endif
         new("Licensed under AGPL-3.0", ["license", "open source"]),
         new("github.com/Coprimal/EchoDiar", ["GitHub", "source code", "repository"]),
@@ -51,10 +46,15 @@ public sealed partial class AboutSettingsPage : UserControl
         _model = model;
         InitializeComponent();
         VersionCard.Description = Loc.Format("Version %@", Version);
+#if HAS_UNO
         WarningsCard.Description = Loc.T(
             "Windows shows a warning when you install EchoDiar because it is not yet signed with a certificate from a public authority. EchoDiar is open source and built by GitHub Actions; every release lists its SHA-256 checksums. EchoDiar's own certificate is trusted on this PC so that updates install.");
         WarningsCard.Click += (_, _) => _ = Launcher.LaunchUriAsync(WindowsWarnings);
         if (_model.Updater.Source == UpdateSource.Store) WarningsCard.Visibility = Visibility.Collapsed;
+#else
+        // Windows ships only through the Microsoft Store: no certificate to explain.
+        WarningsCard.Visibility = Visibility.Collapsed;
+#endif
         RepositoryCard.Click += (_, _) => _ = Launcher.LaunchUriAsync(Repository);
         CheckUpdatesButton.Click += (_, _) => _ = _model.Updater.CheckNowAsync();
         Loaded += (_, _) =>

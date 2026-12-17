@@ -23,14 +23,17 @@
 #                else it stops (never CI with a local build left behind). Otherwise it finds the tag's workflow run,
 #                or dispatches one on the tag (channel release) at once, approves that run's
 #                windows-release-signing deployment (running /cf-ship is the approval), waits for it and downloads the
-#                artifact into release/windows/vX.Y.Z/. Then it checks the files, uploads the assets the release lacks
-#                and commits the feed windows/EchoDiar.appinstaller on main (pages.yml serves it). Idempotent: re-run
-#                it to finish.
+#                artifact into release/windows/vX.Y.Z/. Then it checks the files and, last, writes the marker
+#                release/windows/vX.Y.Z.checked (the tag's commit, then the pin), which --store requires; it removes a
+#                stale one first. It uploads nothing to the release and commits nothing: EchoDiar for Windows ships only
+#                through the Microsoft Store (--store), and the self-signed files stay in that folder as the check of
+#                the build. Idempotent: re-run it to finish.
 #                It judges only the jobs it needs (prepare, the sideload package legs, sign, assemble): the Store jobs
 #                of the run (package store legs, store, store-publish) failing or waiting never block it. To rerun a
 #                failed needed job it rejects a waiting windows-store-publish deployment (GitHub reruns only a
 #                completed run): that run then never submits to the Store, and --store gives the manual upload steps.
-#   --store      the Microsoft Store step of scripts/ship.sh, after --attach. In the same run of the tag, approves the
+#   --store      the Microsoft Store step of scripts/ship.sh, after --attach: it refuses unless the marker
+#                release/windows/vX.Y.Z.checked names the tag's commit. In the same run of the tag, approves the
 #                windows-store-publish deployment of store-publish when it waits (CI publishes only when the variable
 #                WINDOWS_STORE_PUBLISH is 'true'), downloads the artifact EchoDiar-store-<tag> into
 #                release/windows/vX.Y.Z/store/ (gitignored) and checks it, then prints "Submitted to the Microsoft
@@ -80,7 +83,6 @@ STORE_SECRETS=(STORE_TENANT_ID STORE_SELLER_ID STORE_CLIENT_ID STORE_CLIENT_SECR
 DEV_PUBLISHER="CN=EchoDiar Dev"
 APPINSTALLER_URI="https://echodiar.coprimal.dev/windows/EchoDiar.appinstaller"
 APP_CSPROJ="windows/src/EchoDiar.App/EchoDiar.App.csproj"
-FEED="windows/EchoDiar.appinstaller"
 DEV_PIN_FILE="windows/packaging/dev-cert.sha256"
 RELEASE_PIN_FILE="windows/packaging/release-cert.sha256"
 SETUP_DOC="docs/RELEASING.md §3.0"
@@ -97,8 +99,8 @@ USAGE="usage: windows/scripts/release.sh --dev --version 0.0.N [--publish] [--ye
        windows/scripts/release.sh --check vX.Y.Z [--dir DIR]
   --dev        build and check a dev build (tag windows-v0.0.N-dev at HEAD); --publish creates its prerelease
   --preflight  read-only check of the release channel's one-time setup ($SETUP_DOC; Store setup: warnings only)
-  --attach     approve, check and attach the Windows build of the published release vX.Y.Z; commit its feed
-               (a local build of windows/scripts/vm-release.sh sign is attached as it is, without CI)
+  --attach     approve and check the Windows build of the published release vX.Y.Z, attaching nothing (a local
+               build of windows/scripts/vm-release.sh sign is checked as it is, without CI)
   --store      approve the Store publish of vX.Y.Z's run, download and check its Store bundle
                (release/windows/vX.Y.Z/store/), or print the Partner Center upload steps ($STORE_DOC); for a
                local build, check its store/ and print the upload steps
@@ -516,7 +518,7 @@ preflight() {
   else
     echo "  warn  no active tag ruleset covers refs/tags/v*: anyone with push access can create a release tag ($SETUP_DOC)"
   fi
-  # The Microsoft Store: warnings only, never a failure (the self-signed release ships without it).
+  # The Microsoft Store: warnings only, never a failure (the self-signed build is checked without it).
   if ! vars="$(gh variable list --repo "$GH_REPO" --json name,value 2>/dev/null)"; then
     echo "  warn  cannot list the repository variables: the Microsoft Store setup was not checked ($STORE_DOC)"
   else
@@ -672,7 +674,7 @@ Checksums: $SUMS."
   echo "Done. Published $TAG -> https://github.com/$GH_REPO/releases/tag/$TAG"
 }
 
-# --- 4. --attach: approve, check and attach the Windows build of vX.Y.Z ------
+# --- 4. --attach: approve and check the Windows build of vX.Y.Z ------------
 # The newest windows-release.yml run of the tag's commit (stdin: actions/runs?head_sha=...), started by the tag push
 # or a dispatch on the tag. `gh run list --json` has no path field.
 read -r -d '' RUNS_PY <<'PY' || true
@@ -769,49 +771,6 @@ print(names([j for j in store if done(j) and j.get("conclusion") not in ("succes
 print(names([j for j in store if not done(j)]))
 print(state("store"))
 print(state("store-publish"))
-PY
-
-# The release's assets (stdin: gh release view --json assets) against name=sha256 arguments: prints the names it
-# lacks; fails when one it has differs (its digest is "sha256:<hex>").
-read -r -d '' ASSETS_PY <<'PY' || true
-import json
-import sys
-
-assets = {a.get("name"): a for a in json.load(sys.stdin).get("assets") or []}
-missing, bad = [], []
-for arg in sys.argv[1:]:
-    name, digest = arg.split("=", 1)
-    if name not in assets:
-        missing.append(name)
-    elif (assets[name].get("digest") or "").replace("sha256:", "", 1) != digest:
-        bad.append(name)
-if bad:
-    sys.exit(f"error: assets of the release differ from SHA256SUMS-windows.txt (or have no digest): {', '.join(bad)}")
-print("\n".join(missing))
-PY
-
-# origin/main's feed (stdin; empty when there is none) against the package version argv[1]: prints "none", or
-# "older", "same" or "newer" and the feed's Version. Fails when the feed or its Version cannot be read.
-read -r -d '' FEED_PY <<'PY' || true
-import re
-import sys
-import xml.etree.ElementTree as ET
-
-def parts(version, what):
-    if not re.fullmatch(r"(0|[1-9][0-9]{0,4})(\.(0|[1-9][0-9]{0,4})){3}", version or ""):
-        sys.exit(f"error: {what} {version!r} is not a four-part version")
-    return tuple(int(part) for part in version.split("."))
-
-data = sys.stdin.buffer.read()
-if not data.strip():
-    print("none")
-    sys.exit(0)
-try:
-    current = ET.fromstring(data).get("Version")
-except ET.ParseError as error:
-    sys.exit(f"error: origin/main's feed is not well-formed: {error}")
-mine, theirs = parts(sys.argv[1], "the package version"), parts(current, "origin/main's feed Version")
-print("older" if theirs < mine else "same" if theirs == mine else "newer", current)
 PY
 
 # Sets RUN to the newest run of the tag (RUNS_PY); fails when there is none yet (status 1) or when the runs cannot be
@@ -926,26 +885,23 @@ rerun() {
 }
 
 attach() {
-  local dirty subject publisher pin bundle bundle_uri out name assets missing feed_main feed_state feed_version
-  local reran_failed=false reran_all=false live expired upload=() hashes=() files=()
-  local verdict state rerun_arg failed_jobs store_failed="-" store_pending="-" marker local_sha found=0
+  local subject publisher pin bundle bundle_uri out
+  local reran_failed=false reran_all=false live expired
+  local verdict state rerun_arg failed_jobs store_failed="-" store_pending="-" marker local_sha found=0 checked
 
-  # Guards, in this order. Nothing but fetches happens before the prompt.
+  # Guards, in this order. Nothing but fetches (and the removal of a stale .checked) happens before the prompt.
   [[ "$TAG" =~ ^v(.+)$ ]] || die "--attach takes the release tag vX.Y.Z, not '$TAG'"
   set_version "${BASH_REMATCH[1]}"
+  # Written again only once every check below has passed: a failed or aborted --attach leaves none.
+  checked="$REPO_ROOT/release/windows/$TAG.checked"
+  rm -f "$checked" "$checked.tmp"
   [[ "$(git rev-parse --abbrev-ref HEAD)" == main ]] \
-    || die "--attach runs on 'main' (you are on '$(git rev-parse --abbrev-ref HEAD)'): it commits the feed there."
+    || die "--attach runs on 'main' (you are on '$(git rev-parse --abbrev-ref HEAD)'): it reads the release pin there."
   gh auth status >/dev/null 2>&1 || die "gh is not authenticated - run 'gh auth login'."
   check_origin
   git fetch -q origin main || die "git fetch origin main failed"
   [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] \
     || die "HEAD $(git rev-parse --short HEAD) is not origin/main $(git rev-parse --short origin/main) - pull or push first."
-  dirty="$(git status --porcelain --untracked-files=no)"
-  if [[ -n "$dirty" ]]; then
-    echo "error: tracked files have uncommitted changes (--attach commits the feed on main; commit, stash or discard them):" >&2
-    printf '%s\n' "$dirty" | sed 's/^/  /' >&2
-    exit 1
-  fi
   resolve_tag_sha
   [[ "$(gh release view "$TAG" --repo "$GH_REPO" --json isDraft -q .isDraft 2>/dev/null || true)" == false ]] \
     || die "the GitHub release $TAG does not exist or is not published yet (publish-release.sh creates it)."
@@ -957,7 +913,7 @@ attach() {
     || die "the commit $SHA of $TAG is not on origin/main: --attach approves the signing run of main's code only."
   subject="$(git log -1 --format=%s "$SHA")"
   if ! git cat-file -e "$SHA:$APP_CSPROJ" 2>/dev/null; then
-    echo "$TAG has no Windows app (macOS-only release): nothing to attach"
+    echo "$TAG has no Windows app (macOS-only release): nothing to check"
     exit 0
   fi
   publisher="$(gh variable get WINDOWS_PUBLIC_PUBLISHER --repo "$GH_REPO" 2>/dev/null || true)"
@@ -969,8 +925,7 @@ attach() {
   bundle="EchoDiar_$VERSION4.msixbundle"
   bundle_uri="https://github.com/$GH_REPO/releases/download/$TAG/$bundle"
   out="$REPO_ROOT/release/windows/$TAG"
-  files=("$bundle" "EchoDiar.appinstaller" "EchoDiar.cer" "$SUMS")
-  # A local build (vm-release.sh sign) is attached only for the tag's commit.
+  # A local build (vm-release.sh sign) is used only for the tag's commit.
   marker="$out.local-build"
   if [[ -e "$marker" ]]; then
     local_sha="$(head -n 1 "$marker")" || die "cannot read $marker"
@@ -978,21 +933,21 @@ attach() {
       || die "local build of ${local_sha:-nothing} does not match $TAG: delete release/windows/$TAG and $TAG.local-build"
   fi
 
-  echo "About to attach the Windows app to the release $TAG:"
+  echo "About to check the Windows build of $TAG:"
   echo "  commit  : $SHA (on main)"
   echo "  subject : $subject"
   echo "  version : $VERSION4, publisher '$publisher'"
   echo "  output  : $out"
   if [[ -e "$marker" ]]; then
-    echo "  then    : use the local build ($TAG.local-build), upload the missing assets, commit $FEED on main"
+    echo "  then    : use the local build ($TAG.local-build) and check it (nothing is attached)"
   else
-    echo "  then    : approve this tag's $WORKFLOW run ($RELEASE_ENV), upload the missing assets, commit $FEED on main"
+    echo "  then    : approve this tag's $WORKFLOW run ($RELEASE_ENV), download and check it (nothing is attached)"
   fi
   echo
-  confirm "Attach?" || { echo "aborted."; exit 1; }
+  confirm "Continue?" || { echo "aborted."; exit 1; }
 
   # Run & download. A folder that already verifies (an earlier --attach, or the local build) is reused as it is: a
-  # rebuild would sign new bytes, which no longer match assets already uploaded. A local build that does not verify
+  # rebuild would sign new bytes, and its store/ bundle may already be uploaded. A local build that does not verify
   # stops here: CI must not build next to its leftovers (store/).
   if [[ -f "$out/$SUMS" ]] && (cd "$out" && shasum -a 256 -c --status --strict "$SUMS") >/dev/null 2>&1; then
     echo "==> $out already verifies against its $SUMS: not downloading again (delete it to download again)"
@@ -1072,7 +1027,7 @@ attach() {
     done
 
     if [[ "$store_failed" != - ]]; then
-      echo "warning: the Store jobs of run $RUN did not succeed ($store_failed): the self-signed release is not affected;" >&2
+      echo "warning: the Store jobs of run $RUN did not succeed ($store_failed): the self-signed build is not affected;" >&2
       echo "         see windows/scripts/release.sh --store $TAG" >&2
     fi
     if [[ "$store_pending" != - ]]; then
@@ -1088,49 +1043,19 @@ attach() {
     gh run download "$RUN" --repo "$GH_REPO" -n "EchoDiar-$TAG" -D "$out" || die "gh run download failed"
   fi
 
-  # Checks (before any upload).
+  # Checks.
   check_artifact "$out" EchoDiar.cer "$publisher" "$pin" "$bundle_uri" "$APPINSTALLER_URI"
 
-  # Upload what the release lacks; what it has must be these bytes (never --clobber).
-  for name in "${files[@]}"; do
-    hashes+=("$name=$(shasum -a 256 "$out/$name" | cut -d' ' -f1)")
-  done
-  assets="$(gh release view "$TAG" --repo "$GH_REPO" --json assets)" || die "gh release view $TAG failed"
-  missing="$("$PYTHON" -I -c "$ASSETS_PY" "${hashes[@]}" <<<"$assets")" || die "nothing was uploaded (see above)"
-  while IFS= read -r name; do
-    [[ -n "$name" ]] && upload+=("$out/$name")
-  done <<<"$missing"
-  if (( ${#upload[@]} > 0 )); then
-    echo "==> Uploading to $TAG: ${missing//$'\n'/, }"
-    gh release upload "$TAG" "${upload[@]}" --repo "$GH_REPO" || die "gh release upload failed; re-run --attach"
-  else
-    echo "==> The release $TAG already has the four Windows assets"
-  fi
-
-  # The feed on main (pages.yml serves it at $APPINSTALLER_URI).
-  git fetch -q origin main || die "git fetch origin main failed"
-  feed_main="$(git show "origin/main:$FEED" 2>/dev/null || true)"
-  # Never roll the feed back: attaching an older tag after a newer one leaves main's feed as it is.
-  feed_state="$("$PYTHON" -I -c "$FEED_PY" "$VERSION4" <<<"$feed_main")" \
-    || die "cannot read the Version of origin/main's $FEED (see above): fix it, then re-run --attach"
-  read -r feed_state feed_version <<<"$feed_state"
-  if [[ "$feed_state" == same || "$feed_state" == newer ]]; then
-    echo "==> origin/main's $FEED already has $feed_version (not older than $VERSION4): not committing the feed"
-  else
-    [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] \
-      || die "main moved during the attach: git pull --ff-only, then re-run --attach to commit the feed"
-    echo "==> Committing $FEED ($VERSION4) on main"
-    cp "$out/EchoDiar.appinstaller" "$FEED"
-    git add -- "$FEED"
-    git commit -q -m "chore(release): windows appinstaller $TAG" -- "$FEED"
-    git push origin main || die "git push origin main failed: push the feed commit (git push origin main)"
-  fi
+  # The marker --store and /cf-ship read: the tag's commit, then the pin (atomic).
+  mkdir -p "$(dirname "$checked")"
+  printf '%s\n%s\n' "$SHA" "$pin" >"$checked.tmp"
+  mv -f "$checked.tmp" "$checked"
+  echo "==> Wrote ${checked#"$REPO_ROOT/"}"
 
   echo
-  echo "Done. Windows is attached to $TAG -> https://github.com/$GH_REPO/releases/tag/$TAG"
+  echo "Done. The Windows build of $TAG is checked in $out (nothing attached: Windows ships through the Store)"
   echo "  docs  : https://echodiar.coprimal.dev/docs.html#install-windows"
-  echo "  feed  : $APPINSTALLER_URI"
-  echo "  next  : curl -fsSI $APPINSTALLER_URI   (Pages deploys the feed within minutes)"
+  echo "  next  : windows/scripts/release.sh --store $TAG --yes"
 }
 
 # --- 5. --store: the Microsoft Store step of vX.Y.Z ----------------------------
@@ -1246,7 +1171,7 @@ check_store() { "$PYTHON" -I -c "$STORE_PY" "$1" "$VERSION4" "$2" "$3" "$4"; }
 
 store_release() {
   local vars store_name store_publisher store_display store_product out upload_name verdict state rerun_arg failed_jobs store_failed store_pending
-  local store_job publish_job live marker
+  local store_job publish_job live marker checked_sha
 
   # Guards. Nothing but fetches happens before the prompt. No branch or clean tree needed: nothing is committed.
   [[ "$TAG" =~ ^v(.+)$ ]] || die "--store takes the release tag vX.Y.Z, not '$TAG'"
@@ -1264,6 +1189,10 @@ store_release() {
     echo "$TAG has no Windows app (macOS-only release): nothing to submit to the Store"
     exit 0
   fi
+  # Only a build that --attach checked for this tag's commit (the marker it writes last).
+  checked_sha="$(head -n 1 "$REPO_ROOT/release/windows/$TAG.checked" 2>/dev/null || true)"
+  [[ -n "$checked_sha" && "$checked_sha" == "$SHA" ]] \
+    || die "the Windows build of $TAG is not checked (no release/windows/$TAG.checked naming its commit): run windows/scripts/release.sh --attach $TAG --yes first"
   # One listing: a failed call must not pass for variables that are not set.
   vars="$(gh variable list --repo "$GH_REPO" --json name,value)" || die "cannot list the repository variables"
   store_name="$(var_value "$vars" WINDOWS_STORE_IDENTITY_NAME)" || die "cannot read the repository variables"

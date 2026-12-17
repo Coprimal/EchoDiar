@@ -25,7 +25,7 @@ namespace EchoDiar.Tests.Core;
 /// itself does is outside our control.</item>
 /// <item><c>&lt;cli&gt; --version</c> probes in <c>ShellEnvironment</c> (local).</item>
 /// <item>Windows Store and App Installer update checks (gated in <c>Updater.cs</c> (<c>NetworkPolicy.Offline</c>); the
-/// OnLaunch checks in <c>windows/EchoDiar.appinstaller</c> are run by Windows and cannot be gated).</item>
+/// OnLaunch checks of an App Installer feed are run by Windows and cannot be gated).</item>
 /// <item>Phi Silica <c>LanguageModel.EnsureReadyAsync</c> (<c>WindowsAIProvider.cs</c>; may download through Windows):
 /// refused while Offline mode is on (gate in <c>WindowsAIProvider.RunAsync</c>).</item>
 /// <item><c>Windows.System.Launcher.LaunchUriAsync</c> (opens the user's browser on an explicit click).</item>

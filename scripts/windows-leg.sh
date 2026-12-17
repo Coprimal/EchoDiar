@@ -19,11 +19,10 @@
 #         builds on CI). builder=local: waits for <tag>.leg.status (a poll every ECHODIAR_LEG_POLL s, at most
 #         ECHODIAR_LEG_TIMEOUT s, then SIGTERM to the build's process group while its pid is still that build),
 #         then vm-release.sh sign <tag> --sha <sha> (exit 3: the release key may remain in the Windows VM).
-#         On a local failure it counts the
-#         release's four Windows assets: none -> release/windows/<tag> and <tag>.local-build are deleted and the
-#         builder becomes fallback (one builder per tag); one or more, or gh failed -> exit 2 (never a CI build
-#         after a Windows asset was uploaded). When start started the VM, vm-release.sh clean <tag> --stop-vm
-#         follows (a failure is a warning). The last stdout line is
+#         On a local failure release/windows/<tag> and <tag>.local-build are deleted and the builder becomes
+#         fallback (nothing of a Windows build is attached to the release, so CI may build the tag instead). When
+#         start started the VM, vm-release.sh clean <tag> --stop-vm follows (a failure is a warning). The last
+#         stdout line is
 #           Windows builder: built locally in the Windows VM | GitHub Actions (--remote)
 #                            | GitHub Actions (fallback: <reason>)
 #         preceded by "error: release key may remain in the Windows VM" on stderr when sign exited 3.
@@ -40,7 +39,6 @@
 #   ECHODIAR_WIN_VM       the Windows VM (default WinVM2, as vm-release.sh)
 #   ECHODIAR_LEG_TIMEOUT  finish's wait for the build, seconds (default 2400)
 #   ECHODIAR_LEG_POLL     finish's poll interval, seconds (default 5; the test uses less)
-#   gh on the PATH
 #
 set -euo pipefail
 
@@ -52,7 +50,6 @@ VM="${ECHODIAR_WIN_VM:-WinVM2}"
 VM_RELEASE="${ECHODIAR_VM_RELEASE:-windows/scripts/vm-release.sh}"
 TIMEOUT="${ECHODIAR_LEG_TIMEOUT:-2400}"
 POLL="${ECHODIAR_LEG_POLL:-5}"
-GH_REPO="Coprimal/EchoDiar"
 KEY_WARNING="error: release key may remain in the Windows VM"
 
 USAGE="usage: scripts/windows-leg.sh start <tag> <sha> [--remote]
@@ -258,14 +255,6 @@ run_local() {
   [ "$rc" = 0 ] || { REASON="sign failed (exit $rc)"; return 1; }
 }
 
-# How many of the four Windows assets the release has; fails when gh does.
-count_assets() {
-  local version="${TAG#v}" names
-  names="$(gh release view "$TAG" --repo "$GH_REPO" --json assets --jq '.assets[].name')" || return 1
-  grep -cxF -e "EchoDiar_$version.0.msixbundle" -e EchoDiar.appinstaller -e EchoDiar.cer \
-    -e SHA256SUMS-windows.txt <<<"$names" || true
-}
-
 clean_vm() {
   [ "$STARTED_VM" = 1 ] || return 0
   "$VM_RELEASE" clean "$TAG" --stop-vm ||
@@ -273,7 +262,6 @@ clean_vm() {
 }
 
 cmd_finish() {
-  local count
   [ -f "$LEG" ] || die "no $LEG: run scripts/windows-leg.sh start $TAG <sha> first"
   BUILDER="$(leg_get builder)"
   REASON="$(leg_get reason)"
@@ -287,21 +275,6 @@ cmd_finish() {
       REASON=""
       if ! run_local; then
         echo "error: the local Windows build of $TAG failed: $REASON" >&2
-        if ! count="$(count_assets)"; then
-          clean_vm
-          echo "error: cannot list the assets of $TAG on GitHub: no GitHub Actions fallback." >&2
-          echo "       check the release, then finish Windows: windows/scripts/release.sh --attach $TAG --yes" >&2
-          [ "$KEY_LEFT" = false ] || echo "$KEY_WARNING" >&2
-          exit 2
-        fi
-        if [ "$count" != 0 ]; then
-          clean_vm
-          echo "error: $TAG already has $count Windows asset(s): no GitHub Actions fallback (one builder per tag)." >&2
-          echo "       fix the local build (docs/RELEASING.md §3.2), then re-run:" \
-            "windows/scripts/release.sh --attach $TAG --yes" >&2
-          [ "$KEY_LEFT" = false ] || echo "$KEY_WARNING" >&2
-          exit 2
-        fi
         rm -rf "${DIR:?}/$TAG" "$DIR/$TAG.partial" "$DIR/$TAG.local-build"
         BUILDER=fallback
         write_leg
