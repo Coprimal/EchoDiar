@@ -698,6 +698,10 @@
     <value>浏览模型</value>
     <comment>Browse models</comment>
   </data>
+  <data name="BuildsTheSearchIndexThatLibraryChatUsesToFindTheRightMeeting" xml:space="preserve">
+    <value>构建资料库聊天用来查找相关会议的搜索索引。</value>
+    <comment>Builds the search index that Library chat uses to find the right meetings.</comment>
+  </data>
   <data name="BuiltIn" xml:space="preserve">
     <value>内置</value>
     <comment>Built in</comment>
@@ -3170,6 +3174,10 @@
     <value>不使用。</value>
     <comment>Not used.</comment>
   </data>
+  <data name="NotUsedByYourChoices" xml:space="preserve">
+    <value>按你的选择不会用到。</value>
+    <comment>Not used by your choices.</comment>
+  </data>
   <data name="Notes" xml:space="preserve">
     <value>笔记</value>
     <comment>Notes</comment>
@@ -4834,6 +4842,10 @@
     <value>请告知你录制的对象。你需要负责取得他们的同意。</value>
     <comment>Tell the people you record. You are responsible for their consent.</comment>
   </data>
+  <data name="TellsTheVoicesApartSoTheTranscriptShowsWhoSaidWhat" xml:space="preserve">
+    <value>区分不同的声音，让转写文本显示谁说了什么。</value>
+    <comment>Tells the voices apart so the transcript shows who said what.</comment>
+  </data>
   <data name="TemplateOfTheSummary" xml:space="preserve">
     <value>摘要模板</value>
     <comment>Template of the summary</comment>
@@ -5254,6 +5266,10 @@
     <value>没有足够的可用磁盘空间来录音。</value>
     <comment>There is not enough free disk space to record.</comment>
   </data>
+  <data name="TheseModelsRunOnThisComputerNothingIsSentAndEachOneIsDownloa" xml:space="preserve">
+    <value>这些模型在这台电脑上运行：不会发送任何内容，每个模型只需下载一次。</value>
+    <comment>These models run on this computer: nothing is sent, and each one is downloaded once.</comment>
+  </data>
   <data name="TheseNotesCanTBeReadSoTheyCanTBeEdited" xml:space="preserve">
     <value>无法读取这些笔记，因此无法编辑。</value>
     <comment>These notes can’t be read, so they can’t be edited.</comment>
@@ -5598,6 +5614,10 @@
     <value>已由你的组织打开。</value>
     <comment>Turned on by your organization.</comment>
   </data>
+  <data name="TurnsSpeechIntoTextForTranscriptsAndTheLiveTranscriptNeededW" xml:space="preserve">
+    <value>将语音转为文字，用于转写文本和实时转写。不使用云端提供商时需要。</value>
+    <comment>Turns speech into text, for transcripts and the live transcript. Needed when you don't use a cloud provider.</comment>
+  </data>
   <data name="TurnsTheRecordingIntoText" xml:space="preserve">
     <value>将录音转为文字。</value>
     <comment>Turns the recording into text.</comment>
@@ -5773,6 +5793,10 @@
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>用于“聊天”标签页和“资料库聊天”中的提问。“聊天”标签页中的模型菜单也可以更改它。</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
+  </data>
+  <data name="UsedOnlyByTheLiveTranscript" xml:space="preserve">
+    <value>仅用于实时转写。</value>
+    <comment>Used only by the live transcript.</comment>
   </data>
   <data name="UsedToNameTagAndFileMeetingsWithNoneMeetingsAreNotOrganizedW" xml:space="preserve">
     <value>用于为会议命名、添加标签并归入文件夹。选择“无”时，不会用 AI 整理会议。</value>
@@ -6037,6 +6061,10 @@
   <data name="WritesSummariesAndAnswersQuestionsAboutAMeeting" xml:space="preserve">
     <value>生成摘要并回答关于某个会议的问题。</value>
     <comment>Writes summaries and answers questions about a meeting.</comment>
+  </data>
+  <data name="WritesSummariesAndAnswersYourQuestionsAboutMeetings" xml:space="preserve">
+    <value>撰写摘要，并回答你关于会议的问题。</value>
+    <comment>Writes summaries and answers your questions about meetings.</comment>
   </data>
   <data name="WritingTheCatchUp" xml:space="preserve">
     <value>正在撰写回顾…</value>

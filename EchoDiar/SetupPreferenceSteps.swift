@@ -79,6 +79,7 @@ struct LanguageStep: View {
             ) {
                 Toggle("Transcribe automatically", isOn: $wizard.draft.autoTranscribe)
                     .toggleStyle(.switch)
+                    .controlSize(.mini)
             }
         }
     }
@@ -105,10 +106,12 @@ struct RecordingStep: View {
             SettingRow(label: "Detect meetings", help: Text("Offers to record when a meeting app starts using the microphone.")) {
                 Toggle("Detect meetings", isOn: $wizard.draft.meetingDetection)
                     .toggleStyle(.switch)
+                    .controlSize(.mini)
             }
             SettingRow(label: "Show floating indicator while recording", help: Text("Meeting prompts show either way.")) {
                 Toggle("Show floating indicator while recording", isOn: $wizard.draft.showPill)
                     .toggleStyle(.switch)
+                    .controlSize(.mini)
             }
             SettingRow(label: "When the microphone disconnects", help: routeChangeHelp) {
                 Picker("When the microphone disconnects", selection: $wizard.draft.routeChangeBehavior) {
@@ -388,6 +391,7 @@ struct TagsFoldersStep: View {
             Spacer(minLength: 12)
             Toggle(label, isOn: $wizard.draft[dynamicMember: path])
                 .toggleStyle(.switch)
+                .controlSize(.mini)
                 .labelsHidden()
         }
     }

@@ -357,38 +357,14 @@ public struct SetupChoices: Equatable, Sendable {
 
     // MARK: Steps
 
-    /// The pages to show: "Cloud providers" only with a Cloud row, "Built-in models" only when a Local row needs a
-    /// model that is not installed.
+    /// The pages to show: "Cloud providers" only with a Cloud row. "Built-in models" always shows: it is where models of
+    /// every kind are picked and downloaded.
     public func steps(context: SetupContext) -> [SetupStep] {
         SetupStep.allCases.filter { step in
             switch step {
             case .cloudProviders: SetupFeature.allCases.contains { self[$0].mode == .cloud }
-            case .builtInModels: SetupFeature.allCases.contains { needsModel($0, context) }
             default: true
             }
-        }
-    }
-
-    private func needsModel(_ feature: SetupFeature, _ context: SetupContext) -> Bool {
-        let choice = self[feature]
-        guard choice.mode == .local else { return false }
-        let installed = context.installedModelIDs
-        switch feature {
-        case .transcription:
-            return !installed.contains(choice.modelID ?? context.defaultASRModelID)
-        case .diarization:
-            return !installed.contains(choice.modelID ?? context.defaultDiarizerModelID)
-        case .liveTranscript:
-            // With a cloud engine any installed speech model can show it.
-            return !ModelCatalog.asr.contains { installed.contains($0.id) }
-        case .summaryChat:
-            guard let id = localLanguageModel(context)?.providerID else { return true }
-            return context.languageModelIDs.contains(id) && !installed.contains(id)
-        case .libraryChat:
-            let id = choice.modelID ?? context.localEmbeddingModelID
-            // Where the default is Apple's embedder, the app reads a saved catalog embedder as it too.
-            return context.localEmbeddingModelID != appleEmbedderID
-                && ModelCatalog.entry(id: id)?.kind == .embedding && !installed.contains(id)
         }
     }
 }

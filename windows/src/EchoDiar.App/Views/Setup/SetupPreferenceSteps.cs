@@ -61,9 +61,17 @@ internal abstract class PreferenceStepView(SetupWizardViewModel wizard, Resource
         return combo;
     }
 
+    /// <summary>A compact switch on the right, as macOS's mini switch: no "On"/"Off" text and no wide minimum width.</summary>
     internal static ToggleSwitch Switch(string label)
     {
-        var toggle = new ToggleSwitch { VerticalAlignment = VerticalAlignment.Center };
+        var toggle = new ToggleSwitch
+        {
+            OnContent = "",
+            OffContent = "",
+            MinWidth = 0,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         AutomationProperties.SetName(toggle, label);
         return toggle;
     }

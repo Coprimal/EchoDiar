@@ -951,14 +951,20 @@ public sealed class SetupWizardViewModel : ObservableObject
     // Built-in models
 
     /// <summary>
-    /// What a Local "Summaries and chat" can run on: the recommended in-app model, then the local hosts that are set up.
-    /// The one it runs on is always in it.
+    /// The features "Built-in models" lists the models of, in its order. Live has none of its own: it uses a speech model.
+    /// </summary>
+    public static readonly IReadOnlyList<SetupFeature> BuiltInModelFeatures =
+        [SetupFeature.SummaryChat, SetupFeature.Transcription, SetupFeature.Diarization, SetupFeature.LibraryChat];
+
+    /// <summary>
+    /// What a Local "Summaries and chat" can run on: the in-app models, then the local hosts that are set up. The one it
+    /// runs on is always in it.
     /// </summary>
     public IReadOnlyList<string> LanguageModelChoices
     {
         get
         {
-            List<string> ids = [.. Context.LanguageModelIDs.Take(1), .. LocalHostIDs];
+            List<string> ids = [.. Context.LanguageModelIDs, .. LocalHostIDs];
             if (LanguageModelID is { } id && !ids.Contains(id)) ids.Insert(0, id);
             return ids;
         }
@@ -1001,22 +1007,80 @@ public sealed class SetupWizardViewModel : ObservableObject
     private List<string> LocalHostIDs =>
         [.. Context.Providers.Where(p => p.IsLocalHost && p.IsUsable && p.Capabilities.HasFlag(SetupCapabilities.Chat)).Select(p => p.Id)];
 
-    /// <summary>The catalog model <paramref name="feature"/>'s Local row runs; null when it needs none, or nothing can run it.</summary>
-    public ModelEntry? LocalModel(SetupFeature feature)
+    /// <summary>
+    /// The models "Built-in models" lists for <paramref name="feature"/>, as Settings lists them on this computer (the
+    /// speech and speaker models of registered runtimes, by tier; every catalog embedder). The one the Local row runs, and
+    /// the one it started with, are always in it.
+    /// </summary>
+    public IReadOnlyList<string> BuiltInModelIDs(SetupFeature feature)
     {
-        var choice = Choices[feature];
-        if (choice.Mode != SetupMode.Local) return null;
-        return feature switch
+        List<string> ids;
+        switch (feature)
         {
-            SetupFeature.Transcription => ModelCatalog.Entry(choice.ModelID ?? Context.DefaultASRModelID),
-            SetupFeature.Diarization => ModelCatalog.Entry(choice.ModelID ?? Context.DefaultDiarizerModelID),
-            // Under a local transcription its model shows it; under a cloud one, any installed speech model.
-            SetupFeature.LiveTranscript => Choices.Transcription.Mode != SetupMode.Cloud
-                ? null
-                : ModelCatalog.Asr.FirstOrDefault(e => Context.InstalledModelIDs.Contains(e.Id)) ?? ModelCatalog.DefaultASR,
-            SetupFeature.SummaryChat => LanguageModelID is { } id ? ModelCatalog.Entry(id) : null,
-            _ => ModelCatalog.EmbeddingEntry(choice.ModelID ?? Context.LocalEmbeddingModelID),
-        };
+            case SetupFeature.SummaryChat:
+                return LanguageModelChoices;
+            case SetupFeature.Transcription or SetupFeature.Diarization:
+                var kind = feature == SetupFeature.Transcription ? ModelKind.Asr : ModelKind.Diarization;
+                ids = [.. _app.ModelsModel.Sections(kind).SelectMany(section => section.Entries).Select(e => e.Id)];
+                break;
+            case SetupFeature.LibraryChat:
+                ids = [.. ModelCatalog.Embedding.Select(e => e.Id)];
+                break;
+            default:
+                return [];
+        }
+        var kept = new[] { Choices[feature] }.Concat(Started(feature)).Select(c => LocalModelID(c, feature)).OfType<string>();
+        foreach (var id in kept)
+        {
+            if (!ids.Contains(id, StringComparer.OrdinalIgnoreCase)) ids.Insert(0, id);
+        }
+        return ids;
+    }
+
+    /// <summary>The model <paramref name="feature"/>'s Local row runs; null for another mode.</summary>
+    public string? UsedModelID(SetupFeature feature)
+    {
+        if (feature != SetupFeature.SummaryChat) return LocalModelID(Choices[feature], feature);
+        return Choices.SummaryChat.Mode == SetupMode.Local ? LanguageModelID : null;
+    }
+
+    /// <summary>
+    /// The model a Local <paramref name="choice"/> of transcription, diarization or Library chat runs; null for another
+    /// mode. An embedder as the app reads it: a macOS id as its catalog entry here, one with none here as the default.
+    /// </summary>
+    private string? LocalModelID(SetupChoice choice, SetupFeature feature)
+    {
+        if (choice.Mode != SetupMode.Local) return null;
+        switch (feature)
+        {
+            case SetupFeature.Transcription:
+                return choice.ModelID ?? Context.DefaultASRModelID;
+            case SetupFeature.Diarization:
+                return choice.ModelID ?? Context.DefaultDiarizerModelID;
+            case SetupFeature.LibraryChat:
+                var id = choice.ModelID ?? Context.LocalEmbeddingModelID;
+                if (ModelCatalog.EmbeddingEntry(id) is { } entry) return entry.Id;
+                return id.StartsWith(ModelCatalog.ApiEmbedderPrefix, StringComparison.Ordinal) ? id : Context.LocalEmbeddingModelID;
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// Makes <paramref name="id"/> the model <paramref name="feature"/>'s Local row runs. The one it runs already changes
+    /// nothing, so a step only looked at answers nothing; the one it started with brings its whole choice back. Never
+    /// starts a download.
+    /// </summary>
+    public void PickModel(string id, SetupFeature feature)
+    {
+        if (Choices[feature].Mode != SetupMode.Local || SameId(id, UsedModelID(feature))) return;
+        if (feature == SetupFeature.SummaryChat)
+        {
+            PickLanguageModel(id);
+            return;
+        }
+        Choices[feature] = StartedChoice(feature, c => SameId(LocalModelID(c, feature), id)) ?? new SetupChoice(SetupMode.Local, ModelID: id);
+        Changed();
     }
 
     private SetupProvider? ProviderInfo(string? id) => Context.Providers.FirstOrDefault(p => SameId(p.Id, id));

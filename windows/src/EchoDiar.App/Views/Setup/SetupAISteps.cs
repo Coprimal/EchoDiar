@@ -694,23 +694,33 @@ internal sealed class CloudProvidersStep : SetupStepView
 }
 
 /// <summary>
-/// Built-in models (macOS <c>BuiltInModelsStep</c>): the model of each Local row, installed or with its size, Download
-/// with its progress and Cancel. Nothing downloads by itself, and Continue never waits for a download. Its rows follow the
-/// downloads themselves (<see cref="ProvidersViewModel.LocalModelStatesChanged"/>, <see cref="ModelsViewModel.StatesChanged"/>),
-/// not through the wizard.
+/// Built-in models (macOS <c>BuiltInModelsStep</c>): every model of each kind that runs here, picked with a click for a
+/// feature on this computer. Nothing downloads by itself, nothing is written before Continue, and Continue never waits
+/// for a download. Its rows follow the downloads themselves (<see cref="ProvidersViewModel.LocalModelStatesChanged"/>,
+/// <see cref="ModelsViewModel.StatesChanged"/>), updated in place; a section lists its rows again only when its models
+/// change.
 /// </summary>
 internal sealed class BuiltInModelsStep : SetupStepView
 {
-    private readonly StackPanel _rowsPanel = new() { Spacing = 10 };
     private readonly TextBlock _downloadsNote;
-    private readonly Dictionary<SetupFeature, ModelRow> _rows = [];
-    private List<SetupFeature> _shown = [];
+    private readonly List<Section> _sections = [];
 
     public BuiltInModelsStep(SetupWizardViewModel wizard, ResourceDictionary resources) : base(wizard, resources)
     {
-        Root.Children.Add(_rowsPanel);
+        Root.Children.Add(new TextBlock
+        {
+            Text = Loc.T("These models run on this computer: nothing is sent, and each one is downloaded once."),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        // Always laid out, so the rows do not move when a download starts.
         _downloadsNote = Note("NoteStyle", Loc.T("Downloads continue in the background. You can go on now."));
         Root.Children.Add(_downloadsNote);
+        foreach (var feature in SetupWizardViewModel.BuiltInModelFeatures)
+        {
+            var section = new Section(this, feature);
+            _sections.Add(section);
+            Root.Children.Add(section.Element);
+        }
         Refresh();
     }
 
@@ -728,63 +738,34 @@ internal sealed class BuiltInModelsStep : SetupStepView
 
     protected override void Update()
     {
-        var features = Enum.GetValues<SetupFeature>().Where(IsShown).ToList();
-        var changed = !features.SequenceEqual(_shown);
-        foreach (var feature in features)
-        {
-            var key = ModelRow.KeyOf(Wizard, feature);
-            if (_rows.TryGetValue(feature, out var row) && row.Key == key) continue;
-            _rows[feature] = new ModelRow(this, feature, key);
-            changed = true;
-        }
-        if (changed)
-        {
-            _shown = features;
-            _rowsPanel.Children.Clear();
-            foreach (var feature in features) _rowsPanel.Children.Add(_rows[feature].Element);
-        }
-        foreach (var feature in features) _rows[feature].Update();
+        foreach (var section in _sections) section.Update();
         var downloads = Wizard.App.Downloads;
-        _downloadsNote.Visibility = Show(Enum.GetValues<SetupFeature>()
-            .Any(f => Wizard.LocalModel(f) is { } entry && downloads.ContainsKey(entry.Id)));
+        var downloading = SetupWizardViewModel.BuiltInModelFeatures.SelectMany(Wizard.BuiltInModelIDs).Any(downloads.ContainsKey);
+        _downloadsNote.Opacity = downloading ? 1 : 0;
+        AutomationProperties.SetAccessibilityView(_downloadsNote,
+            downloading ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
     }
 
-    /// <summary>"Summaries and chat" also without a model: then it runs on a local host, or has none.</summary>
-    private bool IsShown(SetupFeature feature) =>
-        Wizard.LocalModel(feature) is not null
-        || feature == SetupFeature.SummaryChat && Wizard.Choices.SummaryChat.Mode == SetupMode.Local;
-
-    /// <summary>
-    /// A Local row's model (macOS <c>BuiltInModelRow</c>): not Settings' model row, whose Set default and Delete change
-    /// the settings and the disk behind the answer. Made again when its model or its language model list changes.
-    /// </summary>
-    private sealed class ModelRow
+    /// <summary>A kind of model (macOS <c>BuiltInModelSection</c>): what it is for, whether the answer uses it, then its models.</summary>
+    private sealed class Section
     {
         private readonly BuiltInModelsStep _step;
         private readonly SetupFeature _feature;
-        private readonly ModelEntry? _entry;
-        private readonly List<string> _choices;
-        private readonly ComboBox? _picker;
-        private readonly ProgressBar _progress = new() { Width = 90, Maximum = 1, VerticalAlignment = VerticalAlignment.Center };
-        private readonly TextBlock? _percent;
-        private readonly Button _cancel = new();
-        private readonly TextBlock? _status;
-        private readonly StackPanel _installed = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-        private readonly Button _download = new();
-        private readonly TextBlock? _error;
+        private readonly TextBlock _note;
+        private readonly TextBlock _noModel;
+        private readonly StackPanel _rowsPanel = new() { Spacing = 6 };
+        private readonly Dictionary<string, ModelRow> _rows = new(StringComparer.OrdinalIgnoreCase);
+        private List<string> _shown = [];
 
-        public ModelRow(BuiltInModelsStep step, SetupFeature feature, string key)
+        public Section(BuiltInModelsStep step, SetupFeature feature)
         {
             _step = step;
             _feature = feature;
-            Key = key;
-            var wizard = step.Wizard;
-            _entry = wizard.LocalModel(feature);
-            _choices = feature == SetupFeature.SummaryChat ? [.. wizard.LanguageModelChoices] : [];
             var title = SetupWizardViewModel.Title(feature);
             var panel = new StackPanel { Spacing = 6 };
             AutomationProperties.SetName(panel, title);
-            // "More in Settings": Settings › AI Providers › Local AI, on the models of this row.
+            // "More in Settings": Settings › AI Providers › Local AI, on the models of this kind (every kind has its list
+            // there on Windows and Linux).
             var more = new Button { Content = Loc.T("More in Settings"), VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetName(more, Loc.Format("%@: %@", title, Loc.T("More in Settings")));
             more.Click += (_, _) =>
@@ -792,153 +773,287 @@ internal sealed class BuiltInModelsStep : SetupStepView
                 if (!_step.Closing) _step.Wizard.OpenLocalModels(_feature);
             };
             panel.Children.Add(TwoColumns(Heading(title), more));
-            if (_choices.Count > 1)
-            {
-                var picker = new ComboBox { MinWidth = 200 };
-                AutomationProperties.SetName(picker, title);
-                foreach (var id in _choices) picker.Items.Add(wizard.Name(id));
-                picker.SelectionChanged += (_, _) =>
-                {
-                    var index = picker.SelectedIndex;
-                    if (_step.Syncing || _step.Closing || index < 0 || index >= _choices.Count) return;
-                    _step.Wizard.PickLanguageModel(_choices[index]);
-                };
-                _picker = picker;
-                panel.Children.Add(picker);
-            }
-            if (_entry is { } entry)
-            {
-                if (entry.Repo is null) _status = step.Note("NoteStyle");
-                else _percent = step.Note("NoteStyle");
-                panel.Children.Add(new TextBlock { Text = entry.DisplayName, TextWrapping = TextWrapping.Wrap });
-                var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                if (entry.Repo is not null)
-                {
-                    badges.Children.Add(new Border
-                    {
-                        Style = (Style)step.Resources["PriceBadgeStyle"],
-                        Child = new TextBlock
-                        {
-                            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-                            Text = ModelsViewModel.SizeText(entry.DiskMB),
-                        },
-                    });
-                }
-                panel.Children.Add(TwoColumns(badges, State(entry, title)));
-                if (ModelsViewModel.NeedsMuchMemory(entry))
-                {
-                    var warning = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-                    warning.Children.Add(new FontIcon { Style = (Style)step.Resources["CautionIconStyle"], Glyph = "\uE7BA" });
-                    warning.Children.Add(step.Note("CautionNoteStyle", Loc.T("Needs more than half of this PC's memory.")));
-                    panel.Children.Add(warning);
-                }
-                _error = step.Note("CriticalNoteStyle");
-                _error.MaxLines = 3;
-                panel.Children.Add(_error);
-            }
-            else if (_choices.Count == 0)
-            {
-                panel.Children.Add(step.Note("NoteStyle", Loc.T("No AI model")));
-            }
-            else if (_choices.Count == 1 && wizard.LanguageModelID is { } host)
-            {
-                panel.Children.Add(new TextBlock { Text = wizard.Name(host), TextWrapping = TextWrapping.Wrap });
-            }
+            panel.Children.Add(new TextBlock { Text = Summary(feature), TextWrapping = TextWrapping.Wrap });
+            _note = step.Note("NoteStyle");
+            panel.Children.Add(_note);
+            _noModel = step.Note("NoteStyle", Loc.T("No AI model"));
+            panel.Children.Add(_noModel);
+            panel.Children.Add(_rowsPanel);
             Element = step.Card(panel);
         }
 
-        /// <summary>What the row is made from: its model, its language models and the one picked when it lists only one.</summary>
-        public string Key { get; }
-
         public Border Element { get; }
 
-        public static string KeyOf(SetupWizardViewModel wizard, SetupFeature feature)
+        /// <summary>What its models are, and why they are needed (macOS <c>modelsSummary</c>).</summary>
+        private static string Summary(SetupFeature feature) => feature switch
         {
-            var key = wizard.LocalModel(feature)?.Id ?? "";
-            if (feature != SetupFeature.SummaryChat) return key;
-            var choices = wizard.LanguageModelChoices;
-            return $"{key}|{string.Join("|", choices)}|{(choices.Count == 1 ? wizard.LanguageModelID : null)}";
+            SetupFeature.Transcription =>
+                Loc.T("Turns speech into text, for transcripts and the live transcript. Needed when you don't use a cloud provider."),
+            SetupFeature.Diarization => Loc.T("Tells the voices apart so the transcript shows who said what."),
+            SetupFeature.SummaryChat => Loc.T("Writes summaries and answers your questions about meetings."),
+            _ => Loc.T("Builds the search index that Library chat uses to find the right meetings."),
+        };
+
+        public void Update()
+        {
+            var note = Note();
+            _note.Text = note ?? "";
+            _note.Visibility = Show(note is not null);
+            var ids = _step.Wizard.BuiltInModelIDs(_feature).ToList();
+            _noModel.Visibility = Show(ids.Count == 0);
+            if (!ids.SequenceEqual(_shown, StringComparer.OrdinalIgnoreCase))
+            {
+                _shown = ids;
+                foreach (var gone in _rows.Keys.Where(id => !ids.Contains(id, StringComparer.OrdinalIgnoreCase)).ToList())
+                {
+                    _rows.Remove(gone);
+                }
+                _rowsPanel.Children.Clear();
+                foreach (var id in ids)
+                {
+                    if (!_rows.TryGetValue(id, out var row)) _rows[id] = row = new ModelRow(_step, _feature, id);
+                    _rowsPanel.Children.Add(row.Element);
+                }
+            }
+            foreach (var id in ids) _rows[id].Update();
         }
 
-        /// <summary>
-        /// Its state on the right (macOS <c>BuiltInModelRow.state</c>): the download's progress with Cancel; a system
-        /// model's status; Installed; or Download. Each button is named with its row ("Transcription: Download").
-        /// </summary>
-        private StackPanel State(ModelEntry entry, string title)
+        /// <summary>Why its models cannot be picked; nothing for a kept setup, which this step cannot tell.</summary>
+        private string? Note()
         {
-            var state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-            if (_status is not null)
+            var choices = _step.Wizard.Choices;
+            switch (choices[_feature].Mode)
             {
-                state.Children.Add(_status);
-                return state;
+                case SetupMode.Cloud or SetupMode.Off:
+                    if (_feature != SetupFeature.Transcription) return Loc.T("Not used by your choices.");
+                    // Under a cloud transcription, a Local live transcript runs on one of these.
+                    return choices.LiveTranscript.Mode switch
+                    {
+                        SetupMode.Local => Loc.T("Used only by the live transcript."),
+                        SetupMode.Keep => null,
+                        _ => Loc.T("Not used by your choices."),
+                    };
+                default:
+                    return null;
             }
-            var speech = entry.Kind is ModelKind.Asr or ModelKind.Diarization;
-            var providers = _step.Wizard.App.ProvidersModel;
-            var models = _step.Wizard.App.ModelsModel;
-            AutomationProperties.SetName(_progress, title);
+        }
+    }
+
+    /// <summary>
+    /// A model, a local host or a local host's embedder (macOS <c>BuiltInModelRow</c>): its radio button picks it while
+    /// the feature runs on this computer; Download and Cancel stay outside it. Not Settings' model row, whose Set default
+    /// and Delete change the settings and the disk behind the answer. Made once per model, updated in place.
+    /// </summary>
+    private sealed class ModelRow
+    {
+        private readonly BuiltInModelsStep _step;
+        private readonly SetupFeature _feature;
+        private readonly string _id;
+        private readonly ModelEntry? _entry;
+        private readonly RadioButton _radio;
+        private readonly TextBlock _radioName;
+        private readonly TextBlock _plainName;
+        private readonly ProgressBar _progress = new() { Width = 90, Maximum = 1, VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock _percent;
+        private readonly Button _cancel = new();
+        private readonly TextBlock _status;
+        private readonly StackPanel _installed = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+        private readonly Button _download = new();
+        private readonly StackPanel? _memoryWarning;
+        private readonly TextBlock _unsupported;
+        private readonly TextBlock _error;
+        private string? _name;
+
+        public ModelRow(BuiltInModelsStep step, SetupFeature feature, string id)
+        {
+            _step = step;
+            _feature = feature;
+            _id = id;
+            _entry = ModelCatalog.Entry(id);
+
+            _radioName = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+            _radio = new RadioButton
+            {
+                GroupName = $"SetupModel{feature}",
+                Content = _radioName,
+                MinWidth = 0,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            // A pick that changes nothing (the row in use) raises no change: the radio button is set back at once.
+            _radio.Click += (_, _) =>
+            {
+                if (_step.Syncing || _step.Closing) return;
+                _step.Wizard.PickModel(_id, _feature);
+                _step.Refresh();
+            };
+            _plainName = new TextBlock
+            {
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.NoWrap,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            // The name on one line, cut short with its tooltip; the size beside it.
+            var title = new Grid { ColumnSpacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            title.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            title.Children.Add(_radio);
+            title.Children.Add(_plainName);
+            if (_entry is { Repo: not null } sized)
+            {
+                var badge = new Border
+                {
+                    Style = (Style)step.Resources["PriceBadgeStyle"],
+                    Child = new TextBlock
+                    {
+                        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                        Text = ModelsViewModel.SizeText(sized.DiskMB),
+                    },
+                };
+                Grid.SetColumn(badge, 1);
+                title.Children.Add(badge);
+            }
+
+            _percent = step.Note("NoteStyle");
+            _percent.VerticalAlignment = VerticalAlignment.Center;
             _cancel.Content = Loc.T("Cancel");
-            AutomationProperties.SetName(_cancel, Loc.Format("%@: %@", title, Loc.T("Cancel")));
             _cancel.Click += (_, _) =>
             {
-                if (speech) models.CancelDownload(entry);
-                else providers.CancelLocalModelDownload(entry);
+                if (_step.Closing || _entry is not { } entry) return;
+                if (IsSpeech) _step.Wizard.App.ModelsModel.CancelDownload(entry);
+                else _step.Wizard.App.ProvidersModel.CancelLocalModelDownload(entry);
             };
-            _installed.Children.Add(new FontIcon { Style = (Style)_step.Resources["SuccessIconStyle"], Glyph = "\uE73E" });
-            _installed.Children.Add(_step.Note("SuccessNoteStyle", Loc.T("Installed")));
+            _status = step.Note("NoteStyle");
+            _status.VerticalAlignment = VerticalAlignment.Center;
+            _installed.Children.Add(new FontIcon { Style = (Style)step.Resources["SuccessIconStyle"], Glyph = "\uE73E" });
+            _installed.Children.Add(step.Note("SuccessNoteStyle", Loc.T("Installed")));
             _download.Content = Loc.T("Download");
-            AutomationProperties.SetName(_download, Loc.Format("%@: %@", title, Loc.T("Download")));
             _download.Click += (_, _) =>
             {
-                if (speech) models.Download(entry);
-                else providers.DownloadLocalModel(entry);
+                if (_step.Closing || _entry is not { } entry) return;
+                if (IsSpeech) _step.Wizard.App.ModelsModel.Download(entry);
+                else _step.Wizard.App.ProvidersModel.DownloadLocalModel(entry);
             };
-            state.Children.Add(_progress);
-            if (_percent is not null) state.Children.Add(_percent);
-            state.Children.Add(_cancel);
-            state.Children.Add(_installed);
-            state.Children.Add(_download);
-            return state;
+            var state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var part in new UIElement[] { _progress, _percent, _cancel, _status, _installed, _download })
+            {
+                part.Visibility = Visibility.Collapsed;
+                state.Children.Add(part);
+            }
+
+            var panel = new StackPanel { Spacing = 4 };
+            panel.Children.Add(TwoColumns(title, state));
+            if (_entry is { } memory && ModelsViewModel.NeedsMuchMemory(memory))
+            {
+                _memoryWarning = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+                _memoryWarning.Children.Add(new FontIcon { Style = (Style)step.Resources["CautionIconStyle"], Glyph = "\uE7BA" });
+                _memoryWarning.Children.Add(step.Note("CautionNoteStyle", Loc.T("Needs more than half of this PC's memory.")));
+                panel.Children.Add(_memoryWarning);
+            }
+            _unsupported = step.Note("CautionNoteStyle");
+            panel.Children.Add(_unsupported);
+            _error = step.Note("CriticalNoteStyle");
+            _error.MaxLines = 3;
+            panel.Children.Add(_error);
+            Element = panel;
+        }
+
+        public StackPanel Element { get; }
+
+        private SetupWizardViewModel Wizard => _step.Wizard;
+
+        private bool IsSpeech => _entry?.Kind is ModelKind.Asr or ModelKind.Diarization;
+
+        /// <summary>A local host's embedder (<c>api:&lt;host id&gt;</c>) by its host's name.</summary>
+        private string Name => _id.StartsWith(ModelCatalog.ApiEmbedderPrefix, StringComparison.Ordinal)
+            ? Wizard.Name(_id[ModelCatalog.ApiEmbedderPrefix.Length..])
+            : Wizard.Name(_id);
+
+        /// <summary>
+        /// Whether Settings lists it on this computer: not a model kept from another OS (an engine with no runtime here, a
+        /// macOS-only id), nor Phi Silica where it cannot run. A local host, and its embedder, while it is set up.
+        /// </summary>
+        private bool IsOffered
+        {
+            get
+            {
+                if (_entry is not { } entry)
+                {
+                    var host = _id.StartsWith(ModelCatalog.ApiEmbedderPrefix, StringComparison.Ordinal)
+                        ? _id[ModelCatalog.ApiEmbedderPrefix.Length..]
+                        : _id;
+                    return Wizard.Config(host) is not null;
+                }
+                return entry.Kind switch
+                {
+                    ModelKind.Asr or ModelKind.Diarization => Wizard.App.ModelsModel.Entries.Contains(entry),
+                    ModelKind.Embedding => ModelCatalog.Embedding.Contains(entry),
+                    _ => Wizard.Context.LanguageModelIDs.Contains(entry.Id),
+                };
+            }
         }
 
         public void Update()
         {
-            var wizard = _step.Wizard;
-            if (_picker is not null && wizard.LanguageModelID is { } picked) _picker.SelectedIndex = _choices.IndexOf(picked);
-            if (_entry is not { } entry) return;
-            if (_status is not null)
+            // "Whisper Small: Download": each row has the same buttons.
+            var name = Name;
+            if (name != _name)
             {
-                // A system model (Phi Silica): no download.
-                string? why = null;
+                _name = name;
+                _radioName.Text = _plainName.Text = name;
+                ToolTipService.SetToolTip(_radio, name);
+                ToolTipService.SetToolTip(_plainName, name);
+                AutomationProperties.SetName(_radio, name);
+                AutomationProperties.SetName(_progress, name);
+                AutomationProperties.SetName(_cancel, Loc.Format("%@: %@", name, Loc.T("Cancel")));
+                AutomationProperties.SetName(_download, Loc.Format("%@: %@", name, Loc.T("Download")));
+            }
+
+            var offered = IsOffered;
+            ModelRowState? state = _entry is not { } entry || entry.Repo is null ? null
+                : IsSpeech ? Wizard.App.ModelsModel.State(entry)
+                : Wizard.App.ProvidersModel.LocalModelState(entry);
+
+            // A radio mark while the feature runs on this computer; a click picks it where it can run (as Settings'
+            // Download and Set default decide).
+            var local = Wizard.Choices[_feature].Mode == SetupMode.Local;
+            var picked = local && string.Equals(Wizard.UsedModelID(_feature), _id, StringComparison.OrdinalIgnoreCase);
+            _radio.Visibility = Show(local);
+            _plainName.Visibility = Show(!local);
+            _radio.IsEnabled = offered && state?.UnsupportedNote is null;
+            if (_radio.IsChecked != picked) _radio.IsChecked = picked;
+
+            var downloading = state?.Download is not null;
+            _progress.Visibility = _percent.Visibility = _cancel.Visibility = Show(downloading);
+            if (state?.Download is { } fraction)
+            {
+                _progress.Value = fraction;
+                _percent.Text = fraction.ToString("P0", CultureInfo.CurrentCulture);
+            }
+            var installed = state?.IsInstalled == true;
+            _installed.Visibility = Show(!downloading && installed);
+            _download.Visibility = Show(state is not null && !downloading && !installed && offered);
+            _download.IsEnabled = state?.CanDownload == true;
+            var status = Status(offered);
+            _status.Text = status ?? "";
+            _status.Visibility = Show(status is not null);
+            _unsupported.Text = state?.UnsupportedNote ?? "";
+            _unsupported.Visibility = Show(state?.UnsupportedNote is not null);
+            _error.Text = state?.Error ?? "";
+            _error.Visibility = Show(state?.Error is not null);
+        }
+
+        /// <summary>A system model's state (Phi Silica): it needs no download. Nothing for the others.</summary>
+        private string? Status(bool offered)
+        {
+            if (_entry is not { Repo: null } entry || !offered) return null;
+            string? why = null;
 #if !HAS_UNO
-                why = wizard.App.ProvidersModel.WindowsAI?.Reason;
+            why = Wizard.App.ProvidersModel.WindowsAI?.Reason;
 #endif
-                _status.Text = why is not null ? Loc.T(why)
-                    : wizard.Context.InstalledModelIDs.Contains(entry.Id) ? Loc.T("Built in")
-                    : Loc.T("Available");
-                return;
-            }
-            var state = entry.Kind is ModelKind.Asr or ModelKind.Diarization
-                ? wizard.App.ModelsModel.State(entry)
-                : wizard.App.ProvidersModel.LocalModelState(entry);
-            var downloading = state.Download is not null;
-            _progress.Visibility = _cancel.Visibility = Show(downloading);
-            if (_percent is not null)
-            {
-                _percent.Visibility = Show(downloading);
-                if (state.Download is { } fraction)
-                {
-                    _progress.Value = fraction;
-                    _percent.Text = fraction.ToString("P0", CultureInfo.CurrentCulture);
-                }
-            }
-            _installed.Visibility = Show(!downloading && state.IsInstalled);
-            _download.Visibility = Show(!downloading && !state.IsInstalled);
-            _download.IsEnabled = state.CanDownload;
-            if (_error is not null)
-            {
-                _error.Text = state.Error ?? "";
-                _error.Visibility = Show(state.Error is not null);
-            }
+            return why is not null ? Loc.T(why)
+                : Wizard.Context.InstalledModelIDs.Contains(entry.Id) ? Loc.T("Built in")
+                : Loc.T("Available");
         }
     }
 }

@@ -2,6 +2,9 @@ import EchoAI
 import EchoCore
 import SwiftUI
 
+/// `AppleTextEmbedder`, which needs no download: a Library chat model that is no catalog entry.
+private let appleEmbedderID = "apple-nl"
+
 /// How the AI steps edit `choices`: every click, the shortcuts included, goes through `pick(_:for:)` or
 /// `pickProvider(_:for:)`.
 extension SetupWizardModel {
@@ -187,10 +190,14 @@ extension SetupWizardModel {
 
     // MARK: Built-in models
 
-    /// What a Local "Summaries and chat" can run on: the recommended in-app model, then the local hosts that are set up.
-    /// The one it runs on is always in it.
+    /// The features "Built-in models" lists the models of, in its order. Live has none of its own: it uses a speech
+    /// model.
+    static let builtInModelFeatures: [SetupFeature] = [.summaryChat, .transcription, .diarization, .libraryChat]
+
+    /// What a Local "Summaries and chat" can run on: the in-app models, then the local hosts that are set up. The one it
+    /// runs on is always in it.
     var languageModelChoices: [String] {
-        var ids = Array(context.languageModelIDs.prefix(1)) + localHostIDs
+        var ids = context.languageModelIDs + localHostIDs
         if let id = languageModelID, !ids.contains(id) { ids.insert(id, at: 0) }
         return ids
     }
@@ -211,25 +218,70 @@ extension SetupWizardModel {
         context.providers.filter { $0.isLocalHost && $0.isUsable && $0.capabilities.contains(.chat) }.map(\.id)
     }
 
-    /// The catalog model `feature`'s Local row runs; nil when it needs none, or nothing can run it.
-    func localModel(_ feature: SetupFeature) -> ModelEntry? {
-        let choice = choices[feature]
+    /// The models "Built-in models" lists for `feature`, as Settings lists them on this computer (a system model only
+    /// when it runs here), by tier as there. The one the Local row runs, and the one it started with, are always in it.
+    func builtInModelIDs(_ feature: SetupFeature) -> [String] {
+        var ids: [String]
+        switch feature {
+        case .summaryChat:
+            return languageModelChoices
+        case .transcription, .diarization:
+            let kind: ModelEntry.Kind = feature == .transcription ? .asr : .diarization
+            let entries = ModelTierSections.entries.filter {
+                $0.kind == kind && ($0.repo != nil || context.installedModelIDs.contains($0.id))
+            }
+            ids = ([.system] + ModelEntry.Tier.allCases.filter { $0 != .system })
+                .flatMap { tier in entries.filter { $0.tier == tier }.map(\.id) }
+        case .libraryChat:
+            ids = AppModel.localEmbeddingEntries.map(\.id) + [appleEmbedderID]
+        case .liveTranscript:
+            return []
+        }
+        let kept = ([choices[feature]] + started(feature)).compactMap { localModelID($0, feature) }
+        for id in kept where !ids.contains(id) { ids.insert(id, at: 0) }
+        return ids
+    }
+
+    /// The model `feature`'s Local row runs; nil for another mode.
+    func usedModelID(_ feature: SetupFeature) -> String? {
+        guard feature == .summaryChat else { return localModelID(choices[feature], feature) }
+        return choices[feature].mode == .local ? languageModelID : nil
+    }
+
+    /// The model a Local `choice` of transcription, diarization or Library chat runs; nil for another mode.
+    private func localModelID(_ choice: SetupChoice, _ feature: SetupFeature) -> String? {
         guard choice.mode == .local else { return nil }
         switch feature {
         case .transcription:
-            return ModelCatalog.entry(id: choice.modelID ?? context.defaultASRModelID)
+            return choice.modelID ?? context.defaultASRModelID
         case .diarization:
-            return ModelCatalog.entry(id: choice.modelID ?? context.defaultDiarizerModelID)
-        case .liveTranscript:
-            // Under a local transcription its model shows it; under a cloud one, any installed speech model.
-            guard choices[.transcription].mode == .cloud else { return nil }
-            return ModelCatalog.asr.first { context.installedModelIDs.contains($0.id) } ?? ModelCatalog.defaultASR
-        case .summaryChat:
-            return languageModelID.flatMap(ModelCatalog.entry)
+            return choice.modelID ?? context.defaultDiarizerModelID
         case .libraryChat:
             let id = choice.modelID ?? context.localEmbeddingModelID
-            return AppModel.localEmbeddingEntries.first { $0.id == id }
+            // As `effectiveEmbeddingModelID`: where MLX does not run, the app reads an MLX embedder as Apple's.
+            return !PlatformFeatures.localMLX && ModelCatalog.entry(id: id)?.runtime == .mlx ? appleEmbedderID : id
+        case .liveTranscript, .summaryChat:
+            return nil
         }
+    }
+
+    /// Makes `id` the model `feature`'s Local row runs. The one it runs already changes nothing, so a step only looked
+    /// at answers nothing; the one it started with brings its whole choice back.
+    func pickModel(_ id: String, for feature: SetupFeature) {
+        guard choices[feature].mode == .local, id != usedModelID(feature) else { return }
+        if feature == .summaryChat { return pickLanguageModel(id) }
+        let defaultID = switch feature {
+        case .transcription: context.defaultASRModelID
+        case .diarization: context.defaultDiarizerModelID
+        default: context.localEmbeddingModelID
+        }
+        choices[feature] = started(feature).first { $0.mode == .local && ($0.modelID ?? defaultID) == id }
+            ?? SetupChoice(mode: .local, modelID: id)
+    }
+
+    /// Whether Settings has a list of `feature`'s models on this computer: MLX embedders run only on Apple silicon.
+    func hasLocalModelsInSettings(_ feature: SetupFeature) -> Bool {
+        feature != .libraryChat || LocalAIGroup.embedding.isShown
     }
 
     /// Settings › AI Providers › Local AI on the models of `feature`: "More in Settings".
@@ -264,6 +316,18 @@ extension SetupFeature {
         case .liveTranscript: "Shows the words while you record."
         case .summaryChat: "Writes summaries and answers questions about a meeting."
         case .libraryChat: "Answers questions across all your meetings, using a search index of your transcripts."
+        }
+    }
+
+    /// What its models in "Built-in models" are, and why they are needed.
+    fileprivate var modelsSummary: LocalizedStringResource {
+        switch self {
+        case .transcription:
+            "Turns speech into text, for transcripts and the live transcript. Needed when you don't use a cloud provider."
+        case .diarization: "Tells the voices apart so the transcript shows who said what."
+        case .summaryChat: "Writes summaries and answers your questions about meetings."
+        case .libraryChat: "Builds the search index that Library chat uses to find the right meetings."
+        case .liveTranscript: "Shows the words while you record."
         }
     }
 }
@@ -583,32 +647,37 @@ private struct LateSpinnerStyle: ProgressViewStyle {
 
 // MARK: - Built-in models
 
-/// The model of each Local row, installed or with its size and Download. Nothing downloads by itself.
+/// Every model of each kind that runs here, picked with a click for a feature on this computer. Nothing downloads by
+/// itself, and nothing is written before Continue.
 struct BuiltInModelsStep: View {
     let wizard: SetupWizardModel
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(SetupFeature.allCases.filter(isShown), id: \.self) { BuiltInModelRow(feature: $0, wizard: wizard) }
-                if SetupFeature.allCases.compactMap(wizard.localModel).contains(where: { wizard.app.downloads[$0.id] != nil }) {
-                    Text("Downloads continue in the background. You can go on now.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                Text("These models run on this computer: nothing is sent, and each one is downloaded once.")
+                    .fixedSize(horizontal: false, vertical: true)
+                // Always laid out, so the rows do not move when a download starts.
+                Text("Downloads continue in the background. You can go on now.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .opacity(isDownloading ? 1 : 0)
+                    .accessibilityHidden(!isDownloading)
+                ForEach(SetupWizardModel.builtInModelFeatures, id: \.self) {
+                    BuiltInModelSection(feature: $0, wizard: wizard)
                 }
             }
         }
     }
 
-    /// "Summaries and chat" also without a model: an Intel Mac has none, and then needs a local host.
-    private func isShown(_ feature: SetupFeature) -> Bool {
-        wizard.localModel(feature) != nil || (feature == .summaryChat && wizard.choices[feature].mode == .local)
+    private var isDownloading: Bool {
+        SetupWizardModel.builtInModelFeatures.flatMap(wizard.builtInModelIDs).contains { wizard.app.downloads[$0] != nil }
     }
 }
 
-/// A Local row's model. Not `ModelRow`, whose Set default and Delete change the settings and the disk behind the answer.
-private struct BuiltInModelRow: View {
+/// A kind of model: what it is for, whether the answer uses it, then its models.
+private struct BuiltInModelSection: View {
     let feature: SetupFeature
     let wizard: SetupWizardModel
 
@@ -617,87 +686,173 @@ private struct BuiltInModelRow: View {
             HStack {
                 Text(feature.title).font(.headline)
                 Spacer(minLength: 8)
-                Button("More in Settings") { wizard.openLocalModels(feature) }
-                    .controlSize(.small)
-                    .accessibilityLabel(label("More in Settings"))
+                if wizard.hasLocalModelsInSettings(feature) {
+                    Button("More in Settings") { wizard.openLocalModels(feature) }
+                        .controlSize(.small)
+                        .accessibilityLabel(Text("\(String(localized: feature.title)): \(String(localized: "More in Settings"))"))
+                }
             }
-            if feature == .summaryChat, wizard.languageModelChoices.count > 1 { languageModelPicker }
-            if let entry = wizard.localModel(feature) {
-                model(entry)
-            } else if wizard.languageModelChoices.isEmpty {
+            Text(feature.modelsSummary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let note {
+                note
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            let ids = wizard.builtInModelIDs(feature)
+            if ids.isEmpty {
                 Text("No AI model").foregroundStyle(.secondary)
-            } else if wizard.languageModelChoices.count == 1, let host = wizard.languageModelID {
-                Text(wizard.name(host))
             }
+            ForEach(ids, id: \.self) { BuiltInModelRow(id: $0, feature: feature, wizard: wizard) }
         }
         .modifier(SetupCard(label: Text(feature.title)))
     }
 
-    private var languageModelPicker: some View {
-        Picker(selection: Binding(
-            get: { wizard.languageModelID ?? "" }, set: { wizard.pickLanguageModel($0) }
-        )) {
-            ForEach(wizard.languageModelChoices, id: \.self) { Text(wizard.name($0)).tag($0) }
-        } label: {
-            Text(feature.title)
+    /// Why its models cannot be picked; nothing for a kept setup, which this step cannot tell.
+    private var note: Text? {
+        switch wizard.choices[feature].mode {
+        case .local, .keep:
+            return nil
+        case .cloud, .off:
+            guard feature == .transcription else { return Text("Not used by your choices.") }
+            // Under a cloud transcription, a Local live transcript runs on one of these.
+            switch wizard.choices[.liveTranscript].mode {
+            case .local: return Text("Used only by the live transcript.")
+            case .keep: return nil
+            case .cloud, .off: return Text("Not used by your choices.")
+            }
         }
-        .labelsHidden()
-        .fixedSize()
+    }
+}
+
+/// A model, a local host or Apple's embedder: a click picks it while the feature runs on this computer. Not `ModelRow`,
+/// whose Set default and Delete change the settings and the disk behind the answer.
+private struct BuiltInModelRow: View {
+    let id: String
+    let feature: SetupFeature
+    let wizard: SetupWizardModel
+
+    private var entry: ModelEntry? { ModelCatalog.entry(id: id) }
+    private var isLocal: Bool { wizard.choices[feature].mode == .local }
+    private var isPicked: Bool { wizard.usedModelID(feature) == id }
+    private var isInstalled: Bool { wizard.context.installedModelIDs.contains(id) }
+
+    /// A local host's embedder (`api:<host id>`) by its host's name.
+    private var name: String {
+        if id == appleEmbedderID { return String(localized: "Apple (Basic, built-in)") }
+        let prefix = AppModel.apiEmbedderPrefix
+        return wizard.name(id.hasPrefix(prefix) ? String(id.dropFirst(prefix.count)) : id)
     }
 
-    @ViewBuilder
-    private func model(_ entry: ModelEntry) -> some View {
-        Text(entry.displayName)
-            .fixedSize(horizontal: false, vertical: true)
+    /// Whether Settings lists it on this computer: not a model kept from another Mac, as Qwen or MLX on Intel.
+    private var isOffered: Bool {
+        guard let entry else { return true }
+        return switch entry.kind {
+        case .asr, .diarization: ModelTierSections.entries.contains { $0.id == id }
+        case .embedding: AppModel.localEmbeddingEntries.contains { $0.id == id }
+        case .llm: wizard.context.languageModelIDs.contains(id)
+        }
+    }
+
+    /// Set for a speech model that cannot transcribe the next recording's language, as Settings says it.
+    private var unsupportedNote: String? { entry.flatMap { ModelRow.unsupportedNote(for: $0, model: wizard.app) } }
+
+    /// Whether it can run here, as Settings' Download and Set default decide: a system model only when the OS has it.
+    private var canRun: Bool {
+        guard let entry else { return true }
+        guard isOffered else { return false }
+        if entry.repo == nil { return isInstalled }
+        return unsupportedNote == nil && ProcessInfo.processInfo.isOperatingSystemAtLeast(
+            OperatingSystemVersion(majorVersion: entry.minimumMacOS, minorVersion: 0, patchVersion: 0))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                // The state's buttons stay outside the one that picks.
+                if isLocal, canRun {
+                    Button { wizard.pickModel(id, for: feature) } label: { title }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isPicked ? .isSelected : [])
+                } else {
+                    title
+                }
+                state
+            }
+            if let entry, UInt64(entry.ramMB) * 1_048_576 > ProcessInfo.processInfo.physicalMemory / 2 {
+                Label("Needs more than half of this Mac's memory.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            if let unsupportedNote {
+                Text(unsupportedNote)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            if let error = wizard.app.downloadErrors[id] {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .lineLimit(3)
+            }
+        }
+    }
+
+    /// A radio mark while the feature runs on this computer, the name and the download size.
+    private var title: some View {
         HStack(spacing: 8) {
-            if entry.repo != nil { Badge(text: ModelRow.sizeText(entry.diskMB)) }
-            Spacer(minLength: 8)
-            state(entry)
+            if isLocal {
+                Image(systemName: isPicked ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isPicked ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+            }
+            Text(verbatim: name)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(name)
+            if let entry, entry.repo != nil { Badge(text: ModelRow.sizeText(entry.diskMB)) }
         }
-        if UInt64(entry.ramMB) * 1_048_576 > ProcessInfo.processInfo.physicalMemory / 2 {
-            Label("Needs more than half of this Mac's memory.", systemImage: "exclamationmark.triangle.fill")
-                .font(.caption)
-                .foregroundStyle(.orange)
-        }
-        if let error = wizard.app.downloadErrors[entry.id] {
-            Text(error)
-                .font(.caption)
-                .foregroundStyle(.red)
-                .lineLimit(3)
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
-    private func state(_ entry: ModelEntry) -> some View {
-        if let download = wizard.app.downloads[entry.id] {
+    private var state: some View {
+        if let download = wizard.app.downloads[id] {
             ProgressView(value: download.fraction)
                 .frame(width: 90)
-                .accessibilityLabel(Text(feature.title))
+                .accessibilityLabel(Text(verbatim: name))
             Text(download.fraction.formatted(.percent.precision(.fractionLength(0))))
                 .font(.caption)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-            Button("Cancel") { wizard.app.cancelDownload(entry.id) }
+            Button("Cancel") { wizard.app.cancelDownload(id) }
                 .controlSize(.small)
                 .accessibilityLabel(label("Cancel"))
-        } else if entry.repo == nil {
-            Text(wizard.context.installedModelIDs.contains(entry.id) ? "Built in" : "Not available on this Mac")
+        } else if id == appleEmbedderID || (entry?.repo == nil && isInstalled) {
+            Text("Built in")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-        } else if wizard.context.installedModelIDs.contains(entry.id) {
+        } else if let entry, entry.repo == nil || !isOffered {
+            Text("Not available on this Mac")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else if isInstalled {
             Label("Installed", systemImage: "checkmark.circle.fill")
                 .font(.caption)
                 .foregroundStyle(.green)
-        } else {
-            Button("Download") { wizard.app.downloadModel(entry.id) }
+        } else if entry != nil {
+            Button("Download") { wizard.app.downloadModel(id) }
                 .controlSize(.small)
+                .disabled(!canRun)
                 .accessibilityLabel(label("Download"))
         }
     }
 
-    /// "Transcription: Download": each row has the same buttons.
+    /// "Whisper Small (216 MB): Download": each row has the same buttons.
     private func label(_ action: LocalizedStringResource) -> Text {
-        Text("\(String(localized: feature.title)): \(String(localized: action))")
+        Text("\(name): \(String(localized: action))")
     }
 }
 

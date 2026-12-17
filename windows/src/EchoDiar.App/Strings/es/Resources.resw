@@ -722,6 +722,10 @@
     <value>Explorar modelos</value>
     <comment>Browse models</comment>
   </data>
+  <data name="BuildsTheSearchIndexThatLibraryChatUsesToFindTheRightMeeting" xml:space="preserve">
+    <value>Crea el índice de búsqueda que usa el Chat de la biblioteca para encontrar las reuniones adecuadas.</value>
+    <comment>Builds the search index that Library chat uses to find the right meetings.</comment>
+  </data>
   <data name="BuiltIn" xml:space="preserve">
     <value>Integrado</value>
     <comment>Built in</comment>
@@ -3278,6 +3282,10 @@
     <value>No se usa.</value>
     <comment>Not used.</comment>
   </data>
+  <data name="NotUsedByYourChoices" xml:space="preserve">
+    <value>No se usa con tus opciones.</value>
+    <comment>Not used by your choices.</comment>
+  </data>
   <data name="Notes" xml:space="preserve">
     <value>Notas</value>
     <comment>Notes</comment>
@@ -4942,6 +4950,10 @@
     <value>Avisa a las personas que grabas. Eres responsable de su consentimiento.</value>
     <comment>Tell the people you record. You are responsible for their consent.</comment>
   </data>
+  <data name="TellsTheVoicesApartSoTheTranscriptShowsWhoSaidWhat" xml:space="preserve">
+    <value>Distingue las voces para que la transcripción muestre quién dijo qué.</value>
+    <comment>Tells the voices apart so the transcript shows who said what.</comment>
+  </data>
   <data name="TemplateOfTheSummary" xml:space="preserve">
     <value>Plantilla del resumen</value>
     <comment>Template of the summary</comment>
@@ -5422,6 +5434,10 @@
     <value>No hay suficiente espacio libre en el disco para grabar.</value>
     <comment>There is not enough free disk space to record.</comment>
   </data>
+  <data name="TheseModelsRunOnThisComputerNothingIsSentAndEachOneIsDownloa" xml:space="preserve">
+    <value>Estos modelos se ejecutan en este ordenador: no se envía nada y cada uno se descarga una sola vez.</value>
+    <comment>These models run on this computer: nothing is sent, and each one is downloaded once.</comment>
+  </data>
   <data name="TheseNotesCanTBeReadSoTheyCanTBeEdited" xml:space="preserve">
     <value>Estas notas no se pueden leer, así que no se pueden editar.</value>
     <comment>These notes can’t be read, so they can’t be edited.</comment>
@@ -5770,6 +5786,10 @@
     <value>Activado por tu organización.</value>
     <comment>Turned on by your organization.</comment>
   </data>
+  <data name="TurnsSpeechIntoTextForTranscriptsAndTheLiveTranscriptNeededW" xml:space="preserve">
+    <value>Convierte la voz en texto, para las transcripciones y la transcripción en directo. Necesario si no usas un proveedor en la nube.</value>
+    <comment>Turns speech into text, for transcripts and the live transcript. Needed when you don't use a cloud provider.</comment>
+  </data>
   <data name="TurnsTheRecordingIntoText" xml:space="preserve">
     <value>Convierte la grabación en texto.</value>
     <comment>Turns the recording into text.</comment>
@@ -5945,6 +5965,10 @@
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>Se usa para las preguntas de la pestaña Chat y del Chat de la biblioteca. El menú de modelos de la pestaña Chat también lo cambia.</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
+  </data>
+  <data name="UsedOnlyByTheLiveTranscript" xml:space="preserve">
+    <value>Solo lo usa la transcripción en directo.</value>
+    <comment>Used only by the live transcript.</comment>
   </data>
   <data name="UsedToNameTagAndFileMeetingsWithNoneMeetingsAreNotOrganizedW" xml:space="preserve">
     <value>Sirve para poner nombre a las reuniones, etiquetarlas y archivarlas en carpetas. Con "Ninguna", las reuniones no se organizan con IA.</value>
@@ -6213,6 +6237,10 @@
   <data name="WritesSummariesAndAnswersQuestionsAboutAMeeting" xml:space="preserve">
     <value>Escribe resúmenes y responde preguntas sobre una reunión.</value>
     <comment>Writes summaries and answers questions about a meeting.</comment>
+  </data>
+  <data name="WritesSummariesAndAnswersYourQuestionsAboutMeetings" xml:space="preserve">
+    <value>Escribe resúmenes y responde a tus preguntas sobre las reuniones.</value>
+    <comment>Writes summaries and answers your questions about meetings.</comment>
   </data>
   <data name="WritingTheCatchUp" xml:space="preserve">
     <value>Escribiendo la puesta al día…</value>

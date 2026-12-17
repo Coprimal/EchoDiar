@@ -218,19 +218,15 @@ struct SetupChoicesTests {
         #expect(after == Self.settings { $0.transcribeWhileRecording = false })
     }
 
-    @Test func stepsSkipProvidersAndModelsNothingNeeds() {
-        let optional: Set<SetupStep> = [.cloudProviders, .builtInModels]
-        func shown(_ choices: SetupChoices, _ context: SetupContext) -> [SetupStep] {
-            choices.steps(context: context).filter(optional.contains)
-        }
+    @Test func stepsSkipProvidersNothingNeeds() {
+        let withoutProviders = SetupStep.allCases.filter { $0 != .cloudProviders }
         let context = Self.context()
         var choices = SetupChoices(settings: Self.settings(), context: context)
-        #expect(choices.steps(context: context) == SetupStep.allCases.filter { !optional.contains($0) })
-        #expect(shown(choices, Self.context(installed: [Self.foundation])) == [.builtInModels])
+        // "Built-in models" shows whether or not the models are installed.
+        #expect(choices.steps(context: context) == withoutProviders)
+        #expect(choices.steps(context: Self.context(installed: [Self.foundation])) == withoutProviders)
 
         choices[.transcription] = SetupChoice(mode: .cloud, providerID: "openai")
-        #expect(shown(choices, context) == [.cloudProviders])
-        // A live transcript on this computer still needs a local speech model.
-        #expect(shown(choices, Self.context(installed: [Self.foundation])) == [.cloudProviders, .builtInModels])
+        #expect(choices.steps(context: context) == SetupStep.allCases)
     }
 }

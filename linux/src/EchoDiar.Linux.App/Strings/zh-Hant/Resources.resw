@@ -714,6 +714,10 @@
     <value>瀏覽模型</value>
     <comment>Browse models</comment>
   </data>
+  <data name="BuildsTheSearchIndexThatLibraryChatUsesToFindTheRightMeeting" xml:space="preserve">
+    <value>建立資料庫聊天用來尋找相關會議的搜尋索引。</value>
+    <comment>Builds the search index that Library chat uses to find the right meetings.</comment>
+  </data>
   <data name="BuiltFromItsSourceForUnoPlatform" xml:space="preserve">
     <value>從其原始碼為 Uno Platform 建置。</value>
     <comment>Built from its source for Uno Platform.</comment>
@@ -3238,6 +3242,10 @@
     <value>不使用。</value>
     <comment>Not used.</comment>
   </data>
+  <data name="NotUsedByYourChoices" xml:space="preserve">
+    <value>依你的選擇不會用到。</value>
+    <comment>Not used by your choices.</comment>
+  </data>
   <data name="Notes" xml:space="preserve">
     <value>筆記</value>
     <comment>Notes</comment>
@@ -4906,6 +4914,10 @@
     <value>請告知你錄製的對象。你需要負責取得他們的同意。</value>
     <comment>Tell the people you record. You are responsible for their consent.</comment>
   </data>
+  <data name="TellsTheVoicesApartSoTheTranscriptShowsWhoSaidWhat" xml:space="preserve">
+    <value>區分不同的聲音，讓逐字稿顯示誰說了什麼。</value>
+    <comment>Tells the voices apart so the transcript shows who said what.</comment>
+  </data>
   <data name="TemplateOfTheSummary" xml:space="preserve">
     <value>摘要範本</value>
     <comment>Template of the summary</comment>
@@ -5338,6 +5350,10 @@
     <value>沒有足夠的可用磁碟空間來錄音。</value>
     <comment>There is not enough free disk space to record.</comment>
   </data>
+  <data name="TheseModelsRunOnThisComputerNothingIsSentAndEachOneIsDownloa" xml:space="preserve">
+    <value>這些模型在這台電腦上執行：不會傳送任何內容，每個模型只需下載一次。</value>
+    <comment>These models run on this computer: nothing is sent, and each one is downloaded once.</comment>
+  </data>
   <data name="TheseNotesCanTBeReadSoTheyCanTBeEdited" xml:space="preserve">
     <value>無法讀取這些筆記，因此無法編輯。</value>
     <comment>These notes can’t be read, so they can’t be edited.</comment>
@@ -5686,6 +5702,10 @@
     <value>已由你的組織打開。</value>
     <comment>Turned on by your organization.</comment>
   </data>
+  <data name="TurnsSpeechIntoTextForTranscriptsAndTheLiveTranscriptNeededW" xml:space="preserve">
+    <value>將語音轉為文字，用於逐字稿和即時轉錄。不使用雲端供應商時需要。</value>
+    <comment>Turns speech into text, for transcripts and the live transcript. Needed when you don't use a cloud provider.</comment>
+  </data>
   <data name="TurnsTheRecordingIntoText" xml:space="preserve">
     <value>將錄音轉為文字。</value>
     <comment>Turns the recording into text.</comment>
@@ -5873,6 +5893,10 @@
   <data name="UsedForQuestionsInTheChatTabAndLibraryChatTheModelMenuInTheC" xml:space="preserve">
     <value>用於「聊天」分頁和「資料庫聊天」中的提問。「聊天」分頁中的模型選單也可以更改它。</value>
     <comment>Used for questions in the Chat tab and Library chat. The model menu in the Chat tab changes it too.</comment>
+  </data>
+  <data name="UsedOnlyByTheLiveTranscript" xml:space="preserve">
+    <value>僅用於即時轉錄。</value>
+    <comment>Used only by the live transcript.</comment>
   </data>
   <data name="UsedToNameTagAndFileMeetingsWithNoneMeetingsAreNotOrganizedW" xml:space="preserve">
     <value>用於為會議命名、加上標籤並歸入資料夾。選擇「無」時，不會用 AI 整理會議。</value>
@@ -6141,6 +6165,10 @@
   <data name="WritesSummariesAndAnswersQuestionsAboutAMeeting" xml:space="preserve">
     <value>產生摘要並回答關於某個會議的問題。</value>
     <comment>Writes summaries and answers questions about a meeting.</comment>
+  </data>
+  <data name="WritesSummariesAndAnswersYourQuestionsAboutMeetings" xml:space="preserve">
+    <value>撰寫摘要，並回答你關於會議的問題。</value>
+    <comment>Writes summaries and answers your questions about meetings.</comment>
   </data>
   <data name="WritingTheCatchUp" xml:space="preserve">
     <value>正在撰寫回顧…</value>

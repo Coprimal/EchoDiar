@@ -380,43 +380,17 @@ public sealed record SetupChoices
     // Steps
 
     /// <summary>
-    /// The pages to show: "Cloud providers" only with a Cloud row, "Built-in models" only when a Local row needs a model
-    /// that is not installed.
+    /// The pages to show: "Cloud providers" only with a Cloud row. "Built-in models" always shows: it is where models of
+    /// every kind are picked and downloaded.
     /// </summary>
     public IReadOnlyList<SetupStep> Steps(SetupContext context) =>
     [
         .. Enum.GetValues<SetupStep>().Where(step => step switch
         {
             SetupStep.CloudProviders => Enum.GetValues<SetupFeature>().Any(f => this[f].Mode == SetupMode.Cloud),
-            SetupStep.BuiltInModels => Enum.GetValues<SetupFeature>().Any(f => NeedsModel(f, context)),
             _ => true,
         }),
     ];
-
-    private bool NeedsModel(SetupFeature feature, SetupContext context)
-    {
-        var choice = this[feature];
-        if (choice.Mode != SetupMode.Local) return false;
-        var installed = context.InstalledModelIDs;
-        switch (feature)
-        {
-            case SetupFeature.Transcription:
-                return !installed.Contains(choice.ModelID ?? context.DefaultASRModelID);
-            case SetupFeature.Diarization:
-                return !installed.Contains(choice.ModelID ?? context.DefaultDiarizerModelID);
-            case SetupFeature.LiveTranscript:
-                // With a cloud engine any installed speech model can show it.
-                return !ModelCatalog.Asr.Any(e => installed.Contains(e.Id));
-            case SetupFeature.SummaryChat:
-                return LocalLanguageModel(context)?.ProviderID is not { } id
-                    || context.LanguageModelIDs.Contains(id) && !installed.Contains(id);
-            case SetupFeature.LibraryChat:
-                return ModelCatalog.EmbeddingEntry(choice.ModelID ?? context.LocalEmbeddingModelID) is { } entry
-                    && !installed.Contains(entry.Id);
-            default:
-                throw new ArgumentOutOfRangeException(nameof(feature), feature, null);
-        }
-    }
 
     // Ids
 

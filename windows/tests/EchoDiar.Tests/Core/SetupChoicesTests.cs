@@ -236,20 +236,16 @@ public sealed class SetupChoicesTests
     }
 
     [Fact]
-    public void StepsSkipProvidersAndModelsNothingNeeds()
+    public void StepsSkipProvidersNothingNeeds()
     {
-        SetupStep[] optional = [SetupStep.CloudProviders, SetupStep.BuiltInModels];
-        IEnumerable<SetupStep> Shown(SetupChoices choices, SetupContext context) => choices.Steps(context).Where(optional.Contains);
-
+        SetupStep[] withoutProviders = [.. Enum.GetValues<SetupStep>().Where(step => step != SetupStep.CloudProviders)];
         var context = Context();
         var choices = new SetupChoices(new AppSettings { RagEnabled = true, EmbeddingModelID = MacEmbedder }, context);
-        Assert.Equal(Enum.GetValues<SetupStep>().Except(optional), choices.Steps(context));
-        Assert.Equal([SetupStep.BuiltInModels], Shown(choices, Context(installed: [Phi])));
+        // "Built-in models" shows whether or not the models are installed.
+        Assert.Equal(withoutProviders, choices.Steps(context));
+        Assert.Equal(withoutProviders, choices.Steps(Context(installed: [Phi])));
 
         choices.Transcription = new(SetupMode.Cloud, "openai");
-        Assert.Equal([SetupStep.CloudProviders], Shown(choices, context));
-        // A live transcript on this computer still needs a local speech model.
-        choices.LibraryChat = new(SetupMode.Off);
-        Assert.Equal(optional, Shown(choices, Context(installed: [Phi])));
+        Assert.Equal(Enum.GetValues<SetupStep>(), choices.Steps(context));
     }
 }
