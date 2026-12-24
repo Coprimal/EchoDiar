@@ -552,7 +552,7 @@ public sealed class SettingsTests : IDisposable
           "playbackChannels": "mixed",
           "onboardingCompleted": false, "modelIdleMinutes": 2, "providers": [], "cloudSTTConfirmed": [],
           "organizeNamesMeetings": false, "organizeTitleDate": false, "organizeTagsMeetings": false,
-          "organizeFilesMeetings": false,
+          "organizeCreatesTags": true, "organizeFilesMeetings": false,
           "catchUpProviderID": "", "catchUpModel": "", "catchUpFromStart": false,
           "summaryLength": "concise", "summaryTemplates": [], "defaultSummaryTemplateID": "general", "savedPrompts": [],
           "chatLength": "concise", "catchUpLength": "concise",

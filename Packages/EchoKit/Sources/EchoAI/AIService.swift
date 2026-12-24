@@ -358,11 +358,12 @@ public actor AIService {
     /// usable. The model is not called when no part is left (`tagSlots` 0 or less drops the tags) or the transcript
     /// excerpt would be empty (a tiny context window). `existingTags` (most used first) and `folders` (paths joined
     /// with " / ") as `organizeMessages` takes them; `language`, the summary-language setting (`"auto"` = the
-    /// transcript's language). Runs as job `jobID`, an in-app model inside the gate, as `conversationTitle` does.
+    /// transcript's language). Without `createsTags`, only existing tags are asked for and taken. Runs as job `jobID`,
+    /// an in-app model inside the gate, as `conversationTitle` does.
     public nonisolated func organize(
         transcript: Transcript, conversation: Conversation, parts: OrganizePart, tagSlots: Int,
         existingTags: [(name: String, description: String)], folders: [(path: String, description: String)],
-        provider: any LLMProvider, model: String, language: String, jobID: UUID = UUID()
+        provider: any LLMProvider, model: String, language: String, jobID: UUID = UUID(), createsTags: Bool = true
     ) async throws -> OrganizeAnswer? {
         var parts = parts
         if tagSlots <= 0 { parts.remove(.tags) }
@@ -372,7 +373,8 @@ public actor AIService {
         let messages = PromptBuilder.organizeMessages(
             transcript: transcript, conversation: conversation, parts: parts, tagSlots: tagSlots,
             existingTags: existingTags, folders: folders,
-            language: Self.answerLanguage(setting: language, provider: provider), contextWindow: context)
+            language: Self.answerLanguage(setting: language, provider: provider), contextWindow: context,
+            createsTags: createsTags)
         guard let user = messages.last?.content, !user.contains(Self.emptyTranscriptBlock) else { return nil }
         var answer = ""
         for try await update in job(id: jobID, provider: provider, model: model, { backend, yield, _ in
@@ -384,7 +386,7 @@ public actor AIService {
         try Task.checkCancellation()
         return Self.parseOrganizeAnswer(
             answer, parts: parts, tagSlots: tagSlots, existingTagNames: existingTags.map { $0.name },
-            folderPaths: folders.map { $0.path })
+            folderPaths: folders.map { $0.path }, createsTags: createsTags)
     }
 
     /// Trimmed from the start of an organize answer line: Markdown marks, quotes, bullets and whitespace.
@@ -401,14 +403,19 @@ public actor AIService {
     /// with a description, normalized (`LibraryTags.normalizedName`), an existing tag's name in its existing spelling,
     /// no repeats; a name that is not an existing one as written loses its angle brackets (`cleanTagName`) and is
     /// matched again; the placeholders `<name>`, `name` and `none` are dropped (the last two unless a tag has that
-    /// name). A name neither existing nor described is dropped, then the list is cut to `tagSlots`.
+    /// name). A name neither existing nor described is dropped, then the list is cut to `tagSlots`. A part of the
+    /// `Tags:` line that is no such name is split again on `；`, `，` and `、`, unless it contains ` — `. Without
+    /// `createsTags`, only existing tags are taken: `New tag:` lines are ignored, `None` is no tag even when one has
+    /// that name, and the `Tags:` names are split on `;`, then a part that is no existing tag on `；`, and one that is
+    /// still none loses what follows its first ` — ` (a copied description) and is split on `,`, `，` and `、`.
     /// `newTagDescriptions`: the descriptions of the kept new names, without angle brackets around them, on one line,
     /// at most `LibraryTags.maxDescriptionLength` characters. Folder: the path of `folderPaths` that matches ignoring
     /// case and the spaces around "/", as written, else without angle brackets around it; nil for `None` or an unknown
     /// path. Without any label, the first line that is not empty once cleaned (marks, quotes, a bullet and a leading
     /// label of 1-3 words ending in ":" or "：" removed) is the title, and nothing else is taken.
     static func parseOrganizeAnswer(
-        _ answer: String, parts: OrganizePart, tagSlots: Int, existingTagNames: [String], folderPaths: [String]
+        _ answer: String, parts: OrganizePart, tagSlots: Int, existingTagNames: [String], folderPaths: [String],
+        createsTags: Bool = true
     ) -> OrganizeAnswer? {
         let lines = answer.split(whereSeparator: \.isNewline).map(String.init)
         let labeled = lines.compactMap(organizeLabel)
@@ -424,9 +431,11 @@ public actor AIService {
             case "title":
                 if parts.contains(.title), title == nil { title = organizeTitle(value) }
             case "tags":
-                if parts.contains(.tags) { tagNames += value.split { $0 == ";" || $0 == "," }.map(String.init) }
+                if parts.contains(.tags) {
+                    tagNames += value.split { $0 == ";" || ($0 == "," && createsTags) }.map(String.init)
+                }
             case "new tag":
-                if parts.contains(.tags), let tag = newTag(value) { newTags.append(tag) }
+                if parts.contains(.tags), createsTags, let tag = newTag(value) { newTags.append(tag) }
             case "folder":
                 if parts.contains(.folder), folderValue == nil { folderValue = value }
             default:
@@ -434,7 +443,8 @@ public actor AIService {
             }
         }
         let (tags, descriptions) = organizeTags(
-            tagNames, newTags: newTags, tagSlots: tagSlots, existingTagNames: existingTagNames)
+            tagNames, newTags: newTags, tagSlots: tagSlots, existingTagNames: existingTagNames,
+            createsTags: createsTags)
         let folder = folderValue.flatMap { folderPath($0, in: folderPaths) }
         guard title != nil || !tags.isEmpty || folder != nil else { return nil }
         return OrganizeAnswer(title: title, tags: tags, newTagDescriptions: descriptions, folderPath: folder)
@@ -519,18 +529,39 @@ public actor AIService {
 
     /// The tags of an organize answer and the descriptions of the new ones (see `parseOrganizeAnswer`).
     private static func organizeTags(
-        _ names: [String], newTags: [(name: String, description: String)], tagSlots: Int, existingTagNames: [String]
+        _ names: [String], newTags: [(name: String, description: String)], tagSlots: Int, existingTagNames: [String],
+        createsTags: Bool = true
     ) -> (tags: [String], descriptions: [String: String]) {
         func existing(_ name: String) -> String? { existingTagNames.first { sameName($0, name) } }
         func resolved(_ raw: String) -> String? {
             guard let written = LibraryTags.normalizedName(raw.trimmingCharacters(in: organizeMarks)),
                 !sameName(written, "<name>")
             else { return nil }
+            let clean = cleanTagName(raw)
+            // The answer format's `None`, before a tag of that name.
+            if !createsTags, let clean, sameName(clean, "none") { return nil }
             if let match = existing(written) { return match }
-            guard let name = cleanTagName(raw), !sameName(name, "name"), !sameName(name, "none") else { return nil }
+            guard let name = clean, !sameName(name, "name"), !sameName(name, "none") else { return nil }
             return existing(name)
                 ?? existingTagNames.first { cleanTagName($0).map { sameName($0, name) } ?? false }
                 ?? name
+        }
+        let newNames = newTags.compactMap { resolved($0.name) }
+        // `normalizedName` drops commas, so `AI, Research` would be the tag `AI Research`.
+        func known(_ raw: String) -> Bool {
+            guard !raw.contains(","), let name = resolved(raw) else { return false }
+            return existing(name) != nil || newNames.contains { sameName($0, name) }
+        }
+        func split(_ raw: String, _ marks: String) -> [String] {
+            known(raw) ? [raw] : raw.split { marks.contains($0) }.map(String.init)
+        }
+        // The whole piece goes first at every step: a tag name may contain the full-width marks.
+        func pieces(_ raw: String) -> [String] {
+            if createsTags { return raw.contains(" — ") ? [raw] : split(raw, "；，、") }
+            return split(raw, "；").flatMap { piece in
+                guard !known(piece), let dash = piece.range(of: " — ") else { return split(piece, ",，、") }
+                return split(String(piece[..<dash.lowerBound]), ",，、")
+            }
         }
         var tags: [String] = []
         var descriptions: [String: String] = [:]
@@ -542,7 +573,7 @@ public actor AIService {
                 descriptions[spelling] = description
             }
         }
-        for name in names { add(name, description: nil) }
+        for name in names.flatMap(pieces) { add(name, description: nil) }
         for tag in newTags { add(tag.name, description: tag.description) }
         tags = tags.filter { existing($0) != nil || descriptions[$0] != nil }
         tags = tagSlots > 0 ? Array(tags.prefix(tagSlots)) : []

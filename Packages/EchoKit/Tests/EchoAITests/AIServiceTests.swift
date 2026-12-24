@@ -786,6 +786,25 @@ struct AIServiceTests {
         #expect(titles == ["Weekly sync", "Weekly sync"])
     }
 
+    /// Issue #12: a local model copies the list's descriptions and separates names with full-width marks, which a tag
+    /// name may contain.
+    @Test
+    func organizeAnswerSplitsFullWidthMarksAndTakesOnlyExistingTagsWhenAsked() {
+        let existing = ["周例会", "研发", "招聘", "招聘，面试", "none", "AI", "Research", "AI Research"]
+        let closed = AIService.parseOrganizeAnswer(
+            """
+            Tags: 周例会 — 每周进度，招聘, 面试; 研发；Unknown; AI, Research; None — no tag fits
+            New tag: 预算 — 年度预算
+            """,
+            parts: .tags, tagSlots: 5, existingTagNames: existing, folderPaths: [], createsTags: false)
+        let open = AIService.parseOrganizeAnswer(
+            "Tags: 招聘，面试; 研发；周例会", parts: .tags, tagSlots: 5, existingTagNames: existing, folderPaths: [],
+            createsTags: true)
+        #expect(closed?.tags == ["周例会", "研发", "AI", "Research"])
+        #expect(closed?.newTagDescriptions == [:])
+        #expect(open?.tags == ["招聘，面试", "研发", "周例会"])
+    }
+
     @Test
     func malformedOrganizeAnswerKeepsOnlyWhatIsUsable() {
         let unlabeled = AIService.parseOrganizeAnswer(

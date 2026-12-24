@@ -996,6 +996,25 @@ public sealed class AIServiceTests : IDisposable
         Assert.Equal(["Weekly sync", "Weekly sync"], titles);
     }
 
+    // Issue #12: a local model copies the list's descriptions and separates names with full-width marks, which a tag
+    // name may contain.
+    [Fact]
+    public void OrganizeAnswerSplitsFullWidthMarksAndTakesOnlyExistingTagsWhenAsked()
+    {
+        string[] existing = ["周例会", "研发", "招聘", "招聘，面试", "none", "AI", "Research", "AI Research"];
+        var closed = AIService.ParseOrganizeAnswer(
+            "Tags: 周例会 — 每周进度，招聘, 面试; 研发；Unknown; AI, Research; None — no tag fits\nNew tag: 预算 — 年度预算",
+            OrganizePart.Tags, tagSlots: 5, existingTagNames: existing, folderPaths: [], createsTags: false);
+        var open = AIService.ParseOrganizeAnswer(
+            "Tags: 招聘，面试; 研发；周例会", OrganizePart.Tags, tagSlots: 5, existingTagNames: existing, folderPaths: [],
+            createsTags: true);
+        Assert.NotNull(closed);
+        Assert.Equal(["周例会", "研发", "AI", "Research"], closed.Tags);
+        Assert.Empty(closed.NewTagDescriptions);
+        Assert.NotNull(open);
+        Assert.Equal(["招聘，面试", "研发", "周例会"], open.Tags);
+    }
+
     [Fact]
     public void MalformedOrganizeAnswerKeepsOnlyWhatIsUsable()
     {

@@ -59,6 +59,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var organizeTitleDate: Bool
     /// After transcription, the Organize model tags the meeting.
     public var organizeTagsMeetings: Bool
+    /// The Organize model may create tags; off = it picks only existing ones.
+    public var organizeCreatesTags: Bool
     /// After transcription, the Organize model files the meeting in a folder.
     public var organizeFilesMeetings: Bool
     /// The folder every new meeting (recording or imported file) goes into; nil = none (unfiled). Ignored while
@@ -254,6 +256,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         organizeNamesMeetings: Bool = false,
         organizeTitleDate: Bool = false,
         organizeTagsMeetings: Bool = false,
+        organizeCreatesTags: Bool = true,
         organizeFilesMeetings: Bool = false,
         defaultFolderID: UUID? = nil,
         catchUpProviderID: String = "",
@@ -358,6 +361,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.organizeNamesMeetings = organizeNamesMeetings
         self.organizeTitleDate = organizeTitleDate
         self.organizeTagsMeetings = organizeTagsMeetings
+        self.organizeCreatesTags = organizeCreatesTags
         self.organizeFilesMeetings = organizeFilesMeetings
         self.defaultFolderID = defaultFolderID
         self.catchUpProviderID = catchUpProviderID
@@ -458,7 +462,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case cloudSTTConfirmed, defaultAIProviderID, defaultAIModel, summaryLanguage, chatContextMessages
         case summaryAIProviderID, summaryAIModel, chatAIProviderID, chatAIModel
         case organizeAIProviderID, organizeAIModel, organizeNamesMeetings, organizeTitleDate, organizeTagsMeetings
-        case organizeFilesMeetings, defaultFolderID
+        case organizeCreatesTags, organizeFilesMeetings, defaultFolderID
         case catchUpProviderID, catchUpModel, catchUpFromStart, summaryLength, chatLength, catchUpLength
         case summaryTemplates, defaultSummaryTemplateID, savedPrompts, customPrompts
         case ragEnabled, embeddingModelID, embeddingAPIModel, cloudEmbeddingConfirmed
@@ -513,6 +517,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         organizeNamesMeetings = try container.decodeIfPresent(Bool.self, forKey: .organizeNamesMeetings) ?? false
         organizeTitleDate = try container.decodeIfPresent(Bool.self, forKey: .organizeTitleDate) ?? false
         organizeTagsMeetings = try container.decodeIfPresent(Bool.self, forKey: .organizeTagsMeetings) ?? false
+        organizeCreatesTags = try container.decodeIfPresent(Bool.self, forKey: .organizeCreatesTags) ?? true
         organizeFilesMeetings = try container.decodeIfPresent(Bool.self, forKey: .organizeFilesMeetings) ?? false
         defaultFolderID = try container.decodeIfPresent(UUID.self, forKey: .defaultFolderID)
         catchUpProviderID = try container.decodeIfPresent(String.self, forKey: .catchUpProviderID) ?? ""

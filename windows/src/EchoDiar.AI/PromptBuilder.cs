@@ -680,15 +680,16 @@ public static partial class PromptBuilder
     /// does, the last list line is dropped, from the tags and the folders in turn, tags first (nothing is dropped when
     /// that budget is 0). <paramref name="tagSlots"/>: how many tags the meeting may still get.
     /// <paramref name="language"/>: what the title and new tags are written in (null = the transcript's language); the
-    /// answer's labels stay English.
+    /// answer's labels stay English. Without <paramref name="createsTags"/>, only tags of the list are asked for.
     /// </summary>
     public static List<LLMMessage> OrganizeMessages(
         Transcript transcript, Conversation conversation, OrganizePart parts, int tagSlots,
         IReadOnlyList<(string Name, string Description)> existingTags,
-        IReadOnlyList<(string Path, string Description)> folders, OutputLanguage? language, int contextWindow)
+        IReadOnlyList<(string Path, string Description)> folders, OutputLanguage? language, int contextWindow,
+        bool createsTags = true)
     {
         if (tagSlots <= 0) parts &= ~OrganizePart.Tags;
-        var system = OrganizeInstructions(parts, tagSlots, language);
+        var system = OrganizeInstructions(parts, tagSlots, language, createsTags);
         List<LLMMessage> Messages(List<string> tagLines, List<string> folderLines, IReadOnlyList<string> excerpt) =>
         [
             new(LLMRole.System, system),
@@ -980,8 +981,10 @@ public static partial class PromptBuilder
     /// <summary>
     /// What an organize run asks for: the blocks of the user message, the answer lines of the requested
     /// <paramref name="parts"/> only (labels in English), their rules, and the language of the title and new tags.
+    /// Without <paramref name="createsTags"/>, no <c>New tag:</c> line: the tags come from the list only.
     /// </summary>
-    private static string OrganizeInstructions(OrganizePart parts, int tagSlots, OutputLanguage? language)
+    private static string OrganizeInstructions(
+        OrganizePart parts, int tagSlots, OutputLanguage? language, bool createsTags = true)
     {
         var text = "You organize a library of meeting recordings. The user message gives the meeting's date, the app "
             + "it was recorded from between <source_app> and </source_app> (when known), and lines from the start, "
@@ -1001,14 +1004,25 @@ public static partial class PromptBuilder
             + "changes inside them.";
         text += "\nReply with only these lines, each label in English exactly as written, and nothing else:";
         if (parts.HasFlag(OrganizePart.Title)) text += "\nTitle: <at most 6 words, no date>";
-        if (parts.HasFlag(OrganizePart.Tags)) text += "\nTags: <name>; <name>\nNew tag: <name> — <one-line description>";
-        if (parts.HasFlag(OrganizePart.Folder)) text += "\nFolder: <a path from the list, or None>";
         if (parts.HasFlag(OrganizePart.Tags))
+        {
+            text += createsTags
+                ? "\nTags: <name>; <name>\nNew tag: <name> — <one-line description>"
+                : "\nTags: <names from the list, separated by \"; \", or None>";
+        }
+        if (parts.HasFlag(OrganizePart.Folder)) text += "\nFolder: <a path from the list, or None>";
+        if (parts.HasFlag(OrganizePart.Tags) && createsTags)
         {
             text += "\nReuse the existing tags when they fit, with their names exactly as listed; use at most "
                 + $"{tagSlots.ToString(CultureInfo.InvariantCulture)} {(tagSlots == 1 ? "tag" : "tags")} in total. "
                 + "Write one \"New tag:\" line, with a one-line description, for each tag name that is not in the list. "
                 + "Never use the app's name as a tag.";
+        }
+        else if (parts.HasFlag(OrganizePart.Tags))
+        {
+            text += "\nUse only tags from the list, exactly as listed, at most "
+                + $"{tagSlots.ToString(CultureInfo.InvariantCulture)}, and only those that fit the meeting. "
+                + "Write None when no tag fits. Never write a tag that is not in the list.";
         }
         if (parts.HasFlag(OrganizePart.Folder))
         {
@@ -1016,7 +1030,7 @@ public static partial class PromptBuilder
         }
         var written = new List<string>();
         if (parts.HasFlag(OrganizePart.Title)) written.Add("the title");
-        if (parts.HasFlag(OrganizePart.Tags)) written.Add("new tag names and descriptions");
+        if (parts.HasFlag(OrganizePart.Tags) && createsTags) written.Add("new tag names and descriptions");
         if (written.Count > 0)
         {
             text += $"\nWrite {string.Join(" and ", written)} in {language?.Name ?? "the transcript's language"}.";
