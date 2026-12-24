@@ -166,6 +166,10 @@ struct MainView: View {
         // A new search, filter or page size starts on the first page.
         .onChange(of: debouncedQuery) { listPage = 0 }
         .onChange(of: libraryFilter) { listPage = 0 }
+        // Here, not on the library page: tags are merged in Settings, which replaces it on screen.
+        .onChange(of: model.mergedTags) { _, merged in
+            if let merged { libraryFilter.replaceTag(merged.source, with: merged.target) }
+        }
         .onChange(of: model.settings.libraryPageSize) { listPage = 0 }
         // A conversation opened from outside the list (Calendar, a citation) shows on its page. Only here: paging
         // with a conversation open stays on the new page.

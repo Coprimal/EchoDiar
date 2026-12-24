@@ -19930,6 +19930,9 @@
         }
       }
     },
+    "Let AI create new tags" : {
+
+    },
     "Let AI organize new meetings" : {
       "localizations" : {
         "es" : {
@@ -21407,6 +21410,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "錄音時的選單列"
+          }
+        }
+      }
+    },
+    "Merge" : {
+
+    },
+    "Merge Into" : {
+
+    },
+    "Merge the tag \"%@\" into \"%@\"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Merge the tag \"%1$@\" into \"%2$@\"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone."
           }
         }
       }
@@ -25107,6 +25126,9 @@
           }
         }
       }
+    },
+    "No tags yet. Add a tag, or let AI create new tags." : {
+
     },
     "No templates yet." : {
       "localizations" : {
@@ -46478,6 +46500,9 @@
           }
         }
       }
+    },
+    "When off, the AI only picks from the tags below." : {
+
     },
     "When the microphone disconnects" : {
       "localizations" : {

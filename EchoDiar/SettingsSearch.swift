@@ -281,6 +281,8 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Put meetings in a folder after transcription", keywords: organizeWords,
               tab: .organize, subTab: "ai"),
         .init(title: "Tags", keywords: organizeWords + ["color", "description"], tab: .organize, subTab: "tags"),
+        .init(title: "Let AI create new tags", keywords: organizeWords + ["new", "existing"],
+              tab: .organize, subTab: "tags"),
         .init(title: "Folders", keywords: organizeWords + ["subfolder", "description"],
               tab: .organize, subTab: "folders"),
         .init(title: "Default folder", keywords: organizeWords + ["default", "new", "recording", "import"],

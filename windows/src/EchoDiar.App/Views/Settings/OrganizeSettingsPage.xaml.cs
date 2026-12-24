@@ -45,7 +45,7 @@ public sealed class OrganizeFolderNode
 /// tab (<see cref="AppViewModel.SubTabOf"/>). AI picks the Organize model (<see cref="AISettingsPage.ModelPicker"/> for
 /// <see cref="AIPurpose.Organize"/>, "None" first) and what it does after a transcription. Tags and Folders follow
 /// <see cref="AppViewModel.Organize"/>; every change goes through the view model's organize actions (off the UI thread),
-/// and every name, description and delete confirmation through <see cref="TextPromptDialog"/> in the toolbar's dialog
+/// and every name, description and confirmation through <see cref="TextPromptDialog"/> in the toolbar's dialog
 /// queue (<see cref="ShowDialog"/>). Rows are made again only when what they show changes.
 /// </summary>
 public sealed partial class OrganizeSettingsPage : UserControl
@@ -75,6 +75,7 @@ public sealed partial class OrganizeSettingsPage : UserControl
         new("Tag meetings after transcription", OrganizeWords, AITab),
         new("Put meetings in a folder after transcription", OrganizeWords, AITab),
         new("Tags", [.. OrganizeWords, "color", "description"], TagsTab),
+        new("Let AI create new tags", [.. OrganizeWords, "new", "existing"], TagsTab),
         new("Folders", [.. OrganizeWords, "subfolder", "description"], FoldersTab),
         new("Default folder", [.. OrganizeWords, "default", "new", "recording", "import"], FoldersTab),
         new("Smart folders", [.. OrganizeWords, "filter", "saved filter"], FoldersTab),
@@ -124,6 +125,7 @@ public sealed partial class OrganizeSettingsPage : UserControl
         NamesToggle.Toggled += (_, _) => Set(NamesToggle, s => s.OrganizeNamesMeetings, (s, on) => s with { OrganizeNamesMeetings = on });
         TitleDateToggle.Toggled += (_, _) => Set(TitleDateToggle, s => s.OrganizeTitleDate, (s, on) => s with { OrganizeTitleDate = on });
         TagsToggle.Toggled += (_, _) => Set(TagsToggle, s => s.OrganizeTagsMeetings, (s, on) => s with { OrganizeTagsMeetings = on });
+        CreatesTagsToggle.Toggled += (_, _) => Set(CreatesTagsToggle, s => s.OrganizeCreatesTags, (s, on) => s with { OrganizeCreatesTags = on });
         FilesToggle.Toggled += (_, _) => Set(FilesToggle, s => s.OrganizeFilesMeetings, (s, on) => s with { OrganizeFilesMeetings = on });
         DefaultFolderCombo.SelectionChanged += (_, _) =>
         {
@@ -217,6 +219,7 @@ public sealed partial class OrganizeSettingsPage : UserControl
             NamesToggle.IsOn = settings.OrganizeNamesMeetings;
             TitleDateToggle.IsOn = settings.OrganizeTitleDate;
             TagsToggle.IsOn = settings.OrganizeTagsMeetings;
+            CreatesTagsToggle.IsOn = settings.OrganizeCreatesTags;
             FilesToggle.IsOn = settings.OrganizeFilesMeetings;
         }
         finally
@@ -251,6 +254,10 @@ public sealed partial class OrganizeSettingsPage : UserControl
         var sorted = tags.Tags.OrderBy(t => t.Name, NameOrder).ToList();
         List<(Guid Id, string Name, string Description, string Color, int Count)> rows =
             [.. sorted.Select(t => (t.Id, t.Name, t.Description, t.Color, tags.Count(t.Id, members)))];
+        // The AI may not create tags and there is none to pick, so it tags nothing.
+        var noTagsToPick = rows.Count == 0 && !_model.Settings.OrganizeCreatesTags;
+        NoTagsToPickText.Visibility = Show(noTagsToPick && _model.Settings.OrganizeTagsMeetings);
+        NoTagsText.Text = noTagsToPick ? Loc.T("No tags yet. Add a tag, or let AI create new tags.") : Loc.T("No tags yet.");
         NoTagsText.Visibility = Show(rows.Count == 0);
         TagsFrame.Visibility = Show(rows.Count > 0);
         if (rows.SequenceEqual(_tagRows)) return;
@@ -348,6 +355,14 @@ public sealed partial class OrganizeSettingsPage : UserControl
         var menu = new MenuFlyout();
         menu.Items.Add(Item(Loc.T("Rename…"), () => _ = RenameTagAsync(id)));
         menu.Items.Add(Item(Loc.T("Edit Description…"), () => _ = EditTagDescriptionAsync(id)));
+        var merge = new MenuFlyoutSubItem { Text = Loc.T("Merge Into") };
+        foreach (var target in _model.Organize.Tags.Tags.Where(t => t.Id != id).OrderBy(t => t.Name, NameOrder))
+        {
+            var targetId = target.Id;
+            merge.Items.Add(Item(target.Name, () => _ = ConfirmMergeTagAsync(id, targetId)));
+        }
+        merge.IsEnabled = merge.Items.Count > 0;
+        menu.Items.Add(merge);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(Item(Loc.T("Delete…"), () => _ = ConfirmDeleteTagAsync(id)));
         return menu;
@@ -392,6 +407,15 @@ public sealed partial class OrganizeSettingsPage : UserControl
         if (FindTag(id) is not { } tag) return;
         var message = Loc.Format("Delete the tag \"%@\"? It is removed from its meetings; the meetings stay in your library.", tag.Name);
         if (await ConfirmAsync(message)) await _model.DeleteTagAsync(id);
+    }
+
+    private async Task ConfirmMergeTagAsync(Guid id, Guid targetId)
+    {
+        if (FindTag(id) is not { } tag || FindTag(targetId) is not { } target) return;
+        var message = Loc.Format(
+            "Merge the tag \"%@\" into \"%@\"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone.",
+            tag.Name, target.Name);
+        if (await ConfirmAsync(message, Loc.T("Merge"))) await _model.MergeTagAsync(id, targetId);
     }
 
     private static string DuplicateTag => Loc.T("A tag with this name already exists.");
@@ -697,14 +721,17 @@ public sealed partial class OrganizeSettingsPage : UserControl
         }
     }
 
-    /// <summary>A delete confirmation, the question as its message; false when cancelled or another dialog is up.</summary>
-    private async Task<bool> ConfirmAsync(string message)
+    /// <summary>
+    /// A confirmation, the question as its message, with <paramref name="confirm"/> ("Delete" when null) and Cancel; false
+    /// when cancelled or another dialog is up.
+    /// </summary>
+    private async Task<bool> ConfirmAsync(string message, string? confirm = null)
     {
         if (_editing || XamlRoot is not { } root || ShowDialog is not { } show) return false;
         _editing = true;
         try
         {
-            return await TextPromptDialog.ConfirmAsync(show, root, null, message, Loc.T("Delete"));
+            return await TextPromptDialog.ConfirmAsync(show, root, null, message, confirm ?? Loc.T("Delete"));
         }
         finally
         {

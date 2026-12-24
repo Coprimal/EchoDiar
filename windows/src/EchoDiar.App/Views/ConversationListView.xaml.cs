@@ -825,8 +825,9 @@ public sealed partial class ConversationListView : UserControl
     /// the other dynamic submenus. The ids are taken now, so a selection that changes meanwhile does not matter:
     /// <list type="bullet">
     /// <item>"Organize with AI": Title (off when every meeting has a title the user gave), Tags (off when every meeting has
-    /// 5 tags), Folder (off without folders), All. Off without a transcript. Without an Organize model it still opens,
-    /// "Choose a model in Settings › Organize." as a disabled first line (and its help text), every item off.</item>
+    /// 5 tags, or when the AI may not create tags and there is none), Folder (off without folders), All. Off without a
+    /// transcript. Without an Organize model it still opens, "Choose a model in Settings › Organize." as a disabled first
+    /// line (and its help text), every item off.</item>
     /// <item>"Tags": a check per tag, checked when every meeting has it; choosing a checked tag removes it from all, else
     /// gives it to all (skipping those with 5 tags). An unchecked tag is off when every meeting without it has 5 tags.
     /// "New Tag…" last, off when every meeting has 5 tags.</item>
@@ -856,7 +857,7 @@ public sealed partial class ConversationListView : UserControl
         aiItem.Items.Add(OrganizeItem(Loc.T("Title"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Title),
             !noProvider && !conversations.All(c => c.CustomTitle)));
         aiItem.Items.Add(OrganizeItem(Loc.T("Tags"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Tags),
-            !noProvider && !allFull));
+            !noProvider && !allFull && (_model.Settings.OrganizeCreatesTags || organize.Tags.Tags.Count > 0)));
         aiItem.Items.Add(OrganizeItem(Loc.T("Folder"), () => _ = _model.OrganizeWithAIAsync(ids, OrganizePart.Folder),
             !noProvider && organize.Folders.Folders.Count > 0));
         aiItem.Items.Add(OrganizeItem(Loc.T("All"),

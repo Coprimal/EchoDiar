@@ -354,9 +354,10 @@ struct OrganizePrompt: Identifiable {
 }
 
 /// The organize submenus of a card's meeting or of the list's selection: "Organize with AI" (Title, Tags, Folder, All;
-/// off without an Organize model or a transcript, Title off for meetings the user named), "Tags" (checked when every
-/// meeting has the tag: choosing it then removes it from all, else gives it to all, skipping those with 5 tags; "New
-/// Tag…") and "Move to Folder" (folder paths, "No Folder", "New Folder…"). `prompt` asks for a new name.
+/// off without an Organize model or a transcript, Title off for meetings the user named, Tags off when the AI may not
+/// create tags and there is none), "Tags" (checked when every meeting has the tag: choosing it then removes it from
+/// all, else gives it to all, skipping those with 5 tags; "New Tag…") and "Move to Folder" (folder paths, "No Folder",
+/// "New Folder…"). `prompt` asks for a new name.
 struct OrganizeMenuItems: View {
     let conversations: [Conversation]
     let model: AppModel
@@ -371,7 +372,8 @@ struct OrganizeMenuItems: View {
             Button("Title") { model.organizeWithAI(ids: ids, parts: .title) }
                 .disabled(conversations.allSatisfy(\.customTitle))
             Button("Tags") { model.organizeWithAI(ids: ids, parts: .tags) }
-                .disabled(full.count == ids.count)
+                .disabled(full.count == ids.count
+                    || (!model.settings.organizeCreatesTags && organize.tags.tags.isEmpty))
             Button("Folder") { model.organizeWithAI(ids: ids, parts: .folder) }
                 .disabled(organize.folders.folders.isEmpty)
             Button("All") { model.organizeWithAI(ids: ids, parts: [.title, .tags, .folder]) }
