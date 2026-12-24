@@ -603,15 +603,16 @@ public enum PromptBuilder {
     /// the prompt leaves with both lists empty: until it does, the last list line is dropped, from the tags and the
     /// folders in turn, tags first (nothing is dropped when that budget is 0). `tagSlots`: how many tags the meeting
     /// may still get. `language`: what the title and new tags are written in (nil = the transcript's language); the
-    /// answer's labels stay English.
+    /// answer's labels stay English. Without `createsTags`, only tags of the list are asked for.
     public static func organizeMessages(
         transcript: Transcript, conversation: Conversation, parts: OrganizePart, tagSlots: Int,
         existingTags: [(name: String, description: String)], folders: [(path: String, description: String)],
-        language: OutputLanguage?, contextWindow: Int
+        language: OutputLanguage?, contextWindow: Int, createsTags: Bool = true
     ) -> [LLMMessage] {
         var parts = parts
         if tagSlots <= 0 { parts.remove(.tags) }
-        let system = organizeInstructions(parts: parts, tagSlots: tagSlots, language: language)
+        let system = organizeInstructions(
+            parts: parts, tagSlots: tagSlots, language: language, createsTags: createsTags)
         func messages(_ tagLines: [String], _ folderLines: [String], _ excerpt: [String]) -> [LLMMessage] {
             [
                 LLMMessage(role: .system, content: system),
@@ -862,8 +863,11 @@ public enum PromptBuilder {
     }
 
     /// What an organize run asks for: the blocks of the user message, the answer lines of the requested `parts` only
-    /// (labels in English), their rules, and the language of the title and new tags.
-    private static func organizeInstructions(parts: OrganizePart, tagSlots: Int, language: OutputLanguage?) -> String {
+    /// (labels in English), their rules, and the language of the title and new tags. Without `createsTags`, no
+    /// `New tag:` line: the tags come from the list only.
+    private static func organizeInstructions(
+        parts: OrganizePart, tagSlots: Int, language: OutputLanguage?, createsTags: Bool = true
+    ) -> String {
         var text = "You organize a library of meeting recordings. The user message gives the meeting's date, the app "
             + "it was recorded from between <source_app> and </source_app> (when known), and lines from the start, "
             + "middle and end of its transcript between <transcript> and </transcript>, one line per speaker turn: "
@@ -881,21 +885,26 @@ public enum PromptBuilder {
         text += "\nReply with only these lines, each label in English exactly as written, and nothing else:"
         if parts.contains(.title) { text += "\nTitle: <at most 6 words, no date>" }
         if parts.contains(.tags) {
-            text += "\nTags: <name>; <name>\nNew tag: <name> — <one-line description>"
+            text += createsTags
+                ? "\nTags: <name>; <name>\nNew tag: <name> — <one-line description>"
+                : "\nTags: <names from the list, separated by \"; \", or None>"
         }
         if parts.contains(.folder) { text += "\nFolder: <a path from the list, or None>" }
-        if parts.contains(.tags) {
+        if parts.contains(.tags), createsTags {
             text += "\nReuse the existing tags when they fit, with their names exactly as listed; use at most "
                 + "\(tagSlots) \(tagSlots == 1 ? "tag" : "tags") in total. "
                 + "Write one \"New tag:\" line, with a one-line description, for each tag name that is not in the "
                 + "list. Never use the app's name as a tag."
+        } else if parts.contains(.tags) {
+            text += "\nUse only tags from the list, exactly as listed, at most \(tagSlots), and only those that fit "
+                + "the meeting. Write None when no tag fits. Never write a tag that is not in the list."
         }
         if parts.contains(.folder) {
             text += "\nFor the folder, choose only a path from the list, exactly as listed, "
                 + "or None when no folder fits."
         }
         let written = (parts.contains(.title) ? ["the title"] : [])
-            + (parts.contains(.tags) ? ["new tag names and descriptions"] : [])
+            + (parts.contains(.tags) && createsTags ? ["new tag names and descriptions"] : [])
         if !written.isEmpty {
             text += "\nWrite \(written.joined(separator: " and ")) in "
                 + "\(language?.name ?? "the transcript's language")."

@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Merge a tag into another one, in the tag's menu in Settings > Organize > Tags: its meetings, smart folders and the current library filter move to the other tag, and the tag is deleted ([#12](https://github.com/Coprimal/EchoDiar/issues/12)).
+- "Let AI create new tags", a switch in Settings > Organize > Tags, on by default. When off, Organize with AI only picks from your existing tags ([#12](https://github.com/Coprimal/EchoDiar/issues/12)).
+
 ### Fixed
 
 - Organize with AI no longer saves placeholder tag names such as `<name>`, or the angle brackets some AI models put around names and titles ([#12](https://github.com/Coprimal/EchoDiar/issues/12)).
+- Organize with AI no longer misses tags that an AI model separates with Chinese punctuation ([#12](https://github.com/Coprimal/EchoDiar/issues/12)).
 
 ## [1.11.0] - 2026-12-17
 

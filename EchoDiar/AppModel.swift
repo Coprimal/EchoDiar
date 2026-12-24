@@ -90,6 +90,8 @@ final class AppModel {
     var organize = Organize()
     /// A refused organize action to tell the user about (e.g. the 5-tag cap); nil = nothing to say.
     var organizeNotice: String?
+    /// The last merged tag pair: the main window's library filter follows it (MainView). Nil until a merge.
+    var mergedTags: MergedTags?
     private var compressionJobs = 0
     private var transcriptionJobs = 0
     /// Progress of each queued or running transcription, by conversation id, written when its step (or detail)
@@ -373,6 +375,12 @@ final class AppModel {
         private let id = UUID()
 
         init(key: String) { self.key = key }
+    }
+
+    /// A tag merged into another one, which took its place.
+    struct MergedTags: Equatable {
+        let source: UUID
+        let target: UUID
     }
 
     struct ModelDownload {

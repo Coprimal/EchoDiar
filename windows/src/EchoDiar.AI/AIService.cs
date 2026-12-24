@@ -433,21 +433,23 @@ public sealed class AIService(ModelLoadGate gate)
     /// is left (<paramref name="tagSlots"/> 0 or less drops the tags) or the transcript excerpt would be empty (a tiny
     /// context window). <paramref name="existingTags"/> (most used first) and <paramref name="folders"/> (paths joined
     /// with " / ") as <see cref="PromptBuilder.OrganizeMessages"/> takes them; <paramref name="language"/>, the
-    /// summary-language setting (<c>"auto"</c> = the transcript's language). Runs as job <paramref name="jobId"/>, an
-    /// in-app model inside the gate, as <see cref="ConversationTitle"/> does.
+    /// summary-language setting (<c>"auto"</c> = the transcript's language). Without <paramref name="createsTags"/>,
+    /// only existing tags are asked for and taken. Runs as job <paramref name="jobId"/>, an in-app model inside the
+    /// gate, as <see cref="ConversationTitle"/> does.
     /// </summary>
     public async Task<OrganizeAnswer?> OrganizeAsync(
         Transcript transcript, Conversation conversation, OrganizePart parts, int tagSlots,
         IReadOnlyList<(string Name, string Description)> existingTags,
         IReadOnlyList<(string Path, string Description)> folders, ILLMProvider provider, string model, string language,
-        CancellationToken cancellationToken = default, Guid? jobId = null)
+        CancellationToken cancellationToken = default, Guid? jobId = null, bool createsTags = true)
     {
         if (tagSlots <= 0) parts &= ~OrganizePart.Tags;
         if (parts == OrganizePart.None) return null;
         // Built before the job, so an in-app model is not loaded for a prompt that is never sent.
         var context = await provider.ContextWindowAsync(model, cancellationToken);
         var messages = PromptBuilder.OrganizeMessages(
-            transcript, conversation, parts, tagSlots, existingTags, folders, OutputLanguage.Answer(language), context);
+            transcript, conversation, parts, tagSlots, existingTags, folders, OutputLanguage.Answer(language), context,
+            createsTags);
         if (messages.Count == 0 || messages[^1].Content.Contains(EmptyTranscriptBlock, StringComparison.Ordinal)) return null;
         var answer = new StringBuilder();
         await foreach (var update in RunAsync(jobId, provider, model, async (backend, yield, job) =>
@@ -459,7 +461,7 @@ public sealed class AIService(ModelLoadGate gate)
         }
         return ParseOrganizeAnswer(
             answer.ToString(), parts, tagSlots, existingTags.Select(t => t.Name).ToList(),
-            folders.Select(f => f.Path).ToList());
+            folders.Select(f => f.Path).ToList(), createsTags);
     }
 
     /// <summary>Trimmed from the start of an organize answer line: Markdown marks, quotes, bullets and whitespace.</summary>
@@ -479,7 +481,12 @@ public sealed class AIService(ModelLoadGate gate)
     /// existing tag's name in its existing spelling, no repeats; a name that is not an existing one as written loses
     /// its angle brackets (<see cref="CleanTagName"/>) and is matched again; the placeholders <c>&lt;name&gt;</c>,
     /// <c>name</c> and <c>none</c> are dropped (the last two unless a tag has that name). A name neither existing nor
-    /// described is dropped, then the list is cut to <paramref name="tagSlots"/>.
+    /// described is dropped, then the list is cut to <paramref name="tagSlots"/>. A part of the <c>Tags:</c> line that
+    /// is no such name is split again on <c>；</c>, <c>，</c> and <c>、</c>, unless it contains <c> — </c>. Without
+    /// <paramref name="createsTags"/>, only existing tags are taken: <c>New tag:</c> lines are ignored, <c>None</c> is
+    /// no tag even when one has that name, and the <c>Tags:</c> names are split on <c>;</c>, then a part that is no
+    /// existing tag on <c>；</c>, and one that is still none loses what follows its first <c> — </c> (a copied
+    /// description) and is split on <c>,</c>, <c>，</c> and <c>、</c>.
     /// <see cref="OrganizeAnswer.NewTagDescriptions"/>: the descriptions of the kept new names, without angle brackets
     /// around them, on one line, at most <see cref="LibraryTags.MaxDescriptionLength"/> characters. Folder: the path of
     /// <paramref name="folderPaths"/> that matches ignoring case and the spaces around "/", as written, else without
@@ -489,7 +496,7 @@ public sealed class AIService(ModelLoadGate gate)
     /// </summary>
     internal static OrganizeAnswer? ParseOrganizeAnswer(
         string answer, OrganizePart parts, int tagSlots, IReadOnlyList<string> existingTagNames,
-        IReadOnlyList<string> folderPaths)
+        IReadOnlyList<string> folderPaths, bool createsTags = true)
     {
         var lines = answer.Split(PromptBuilder.NewlineCharacters, StringSplitOptions.RemoveEmptyEntries);
         var labeled = lines.Select(OrganizeLabel).OfType<(string Label, string Value)>().ToList();
@@ -509,17 +516,20 @@ public sealed class AIService(ModelLoadGate gate)
                     if (parts.HasFlag(OrganizePart.Title) && title is null) title = OrganizeTitle(value);
                     break;
                 case "tags":
-                    if (parts.HasFlag(OrganizePart.Tags)) tagNames.AddRange(value.Split([';', ','], StringSplitOptions.RemoveEmptyEntries));
+                    if (parts.HasFlag(OrganizePart.Tags))
+                    {
+                        tagNames.AddRange(value.Split(createsTags ? [';', ','] : [';'], StringSplitOptions.RemoveEmptyEntries));
+                    }
                     break;
                 case "new tag":
-                    if (parts.HasFlag(OrganizePart.Tags) && NewTag(value) is { } tag) newTags.Add(tag);
+                    if (parts.HasFlag(OrganizePart.Tags) && createsTags && NewTag(value) is { } tag) newTags.Add(tag);
                     break;
                 case "folder":
                     if (parts.HasFlag(OrganizePart.Folder) && folderValue is null) folderValue = value;
                     break;
             }
         }
-        var (tags, descriptions) = OrganizeTags(tagNames, newTags, tagSlots, existingTagNames);
+        var (tags, descriptions) = OrganizeTags(tagNames, newTags, tagSlots, existingTagNames, createsTags);
         var folder = folderValue is null ? null : FolderPath(folderValue, folderPaths);
         if (title is null && tags.Count == 0 && folder is null) return null;
         return new OrganizeAnswer(title, tags, descriptions, folder);
@@ -630,18 +640,37 @@ public sealed class AIService(ModelLoadGate gate)
     /// <summary>The tags of an organize answer and the descriptions of the new ones (see <see cref="ParseOrganizeAnswer"/>).</summary>
     private static (List<string> Tags, Dictionary<string, string> Descriptions) OrganizeTags(
         List<string> names, List<(string Name, string Description)> newTags, int tagSlots,
-        IReadOnlyList<string> existingTagNames)
+        IReadOnlyList<string> existingTagNames, bool createsTags = true)
     {
         string? Existing(string name) => existingTagNames.FirstOrDefault(e => SameName(e, name));
         string? Resolved(string raw)
         {
             if (LibraryTags.NormalizedName(TrimMarks(raw, OrganizeMarks)) is not { } written
                 || SameName(written, "<name>")) return null;
+            var clean = CleanTagName(raw);
+            // The answer format's `None`, before a tag of that name.
+            if (!createsTags && clean is not null && SameName(clean, "none")) return null;
             if (Existing(written) is { } match) return match;
-            if (CleanTagName(raw) is not { } name || SameName(name, "name") || SameName(name, "none")) return null;
+            if (clean is not { } name || SameName(name, "name") || SameName(name, "none")) return null;
             return Existing(name)
                 ?? existingTagNames.FirstOrDefault(e => CleanTagName(e) is { } cleaned && SameName(cleaned, name))
                 ?? name;
+        }
+        var newNames = newTags.Select(t => Resolved(t.Name)).OfType<string>().ToList();
+        // NormalizedName drops commas, so `AI, Research` would be the tag `AI Research`.
+        bool Known(string raw) => !raw.Contains(',') && Resolved(raw) is { } name
+            && (Existing(name) is not null || newNames.Any(n => SameName(n, name)));
+        string[] Split(string raw, string marks) =>
+            Known(raw) ? [raw] : raw.Split(marks.ToCharArray(), StringSplitOptions.RemoveEmptyEntries);
+        // The whole piece goes first at every step: a tag name may contain the full-width marks.
+        IEnumerable<string> Pieces(string raw)
+        {
+            if (createsTags) return raw.Contains(" — ", StringComparison.Ordinal) ? [raw] : Split(raw, "；，、");
+            return Split(raw, "；").SelectMany(piece =>
+            {
+                var dash = Known(piece) ? -1 : piece.IndexOf(" — ", StringComparison.Ordinal);
+                return Split(dash < 0 ? piece : piece[..dash], ",，、");
+            });
         }
         var tags = new List<string>();
         var descriptions = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -653,7 +682,7 @@ public sealed class AIService(ModelLoadGate gate)
             else tags.Add(name);
             if (description is not null && Existing(name) is null) descriptions.TryAdd(spelling, description);
         }
-        foreach (var name in names) Add(name, null);
+        foreach (var name in names.SelectMany(Pieces)) Add(name, null);
         foreach (var (name, description) in newTags) Add(name, description);
         tags = tags.Where(t => Existing(t) is not null || descriptions.ContainsKey(t)).ToList();
         tags = tagSlots > 0 ? tags.Take(tagSlots).ToList() : [];

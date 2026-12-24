@@ -2442,6 +2442,10 @@
     <value>Clase</value>
     <comment>Lecture</comment>
   </data>
+  <data name="LetAICreateNewTags" xml:space="preserve">
+    <value>Dejar que la IA cree etiquetas nuevas</value>
+    <comment>Let AI create new tags</comment>
+  </data>
   <data name="LetAIOrganizeNewMeetings" xml:space="preserve">
     <value>Dejar que la IA organice las reuniones nuevas</value>
     <comment>Let AI organize new meetings</comment>
@@ -2757,6 +2761,18 @@
   <data name="MenuBarWhileRecording" xml:space="preserve">
     <value>Barra de menús al grabar</value>
     <comment>Menu bar while recording</comment>
+  </data>
+  <data name="Merge" xml:space="preserve">
+    <value>Combinar</value>
+    <comment>Merge</comment>
+  </data>
+  <data name="MergeInto" xml:space="preserve">
+    <value>Combinar en</value>
+    <comment>Merge Into</comment>
+  </data>
+  <data name="MergeTheTagIntoItsMeetingsAndSmartFoldersMoveToTheOtherTagAn" xml:space="preserve">
+    <value>¿Combinar la etiqueta "{0}" en "{1}"? Sus reuniones y carpetas inteligentes pasan a la otra etiqueta, y esta etiqueta se elimina. Esta acción no se puede deshacer.</value>
+    <comment>Merge the tag "%@" into "%@"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone.</comment>
   </data>
   <data name="Mic" xml:space="preserve">
     <value>Mic.</value>
@@ -3225,6 +3241,10 @@
   <data name="NoTagsYet" xml:space="preserve">
     <value>Aún no hay etiquetas.</value>
     <comment>No tags yet.</comment>
+  </data>
+  <data name="NoTagsYetAddATagOrLetAICreateNewTags" xml:space="preserve">
+    <value>Aún no hay etiquetas. Añade una etiqueta o deja que la IA cree etiquetas nuevas.</value>
+    <comment>No tags yet. Add a tag, or let AI create new tags.</comment>
   </data>
   <data name="NoTemplatesYet" xml:space="preserve">
     <value>Aún no hay plantillas.</value>
@@ -6161,6 +6181,10 @@
   <data name="WhenAMeetingStarts" xml:space="preserve">
     <value>Cuando empieza una reunión</value>
     <comment>When a meeting starts</comment>
+  </data>
+  <data name="WhenOffTheAIOnlyPicksFromTheTagsBelow" xml:space="preserve">
+    <value>Si está desactivado, la IA solo elige entre las etiquetas de abajo.</value>
+    <comment>When off, the AI only picks from the tags below.</comment>
   </data>
   <data name="WhenTheMicrophoneDisconnects" xml:space="preserve">
     <value>Cuando se desconecta el micrófono</value>

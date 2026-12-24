@@ -25,9 +25,10 @@ struct OrganizeSettingsView: View {
         let kind: Kind
     }
 
-    /// What waits for its Delete confirmation, with its name.
+    /// What waits for its Delete confirmation, with its name; or for its Merge one, which deletes the first tag.
     private enum Deletion {
         case tag(UUID, String), folder(UUID, String), smartFolder(UUID, String)
+        case mergeTag(UUID, String, into: UUID, String)
     }
 
     private var tab: Tab { model.settingsSubTab(.organize).flatMap(Tab.init) ?? .ai }
@@ -60,7 +61,11 @@ struct OrganizeSettingsView: View {
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
             presenting: deleting
         ) { deletion in
-            Button("Delete", role: .destructive) { delete(deletion) }
+            if case .mergeTag = deletion {
+                Button("Merge", role: .destructive) { delete(deletion) }
+            } else {
+                Button("Delete", role: .destructive) { delete(deletion) }
+            }
             Button("Cancel", role: .cancel) {}
         }
     }
@@ -98,6 +103,7 @@ struct OrganizeSettingsView: View {
             Toggle("Tag meetings after transcription", isOn: model.setting(\.organizeTagsMeetings))
                 .disabled(noModel)
                 .settingsAnchor("Tag meetings after transcription", model: model)
+            if model.settings.organizeTagsMeetings, noTagsToPick { noTagsToPickHint }
             Toggle("Put meetings in a folder after transcription", isOn: model.setting(\.organizeFilesMeetings))
                 .disabled(noModel)
                 .settingsAnchor("Put meetings in a folder after transcription", model: model)
@@ -114,11 +120,25 @@ struct OrganizeSettingsView: View {
 
     // MARK: - Tags
 
+    /// The AI may not create tags and there is none to pick, so it tags nothing.
+    private var noTagsToPick: Bool { !model.settings.organizeCreatesTags && model.organize.tags.tags.isEmpty }
+
+    private var noTagsToPickHint: some View {
+        Text("No tags yet. Add a tag, or let AI create new tags.").foregroundStyle(.secondary)
+    }
+
     private var tagsSection: some View {
         let tags = model.organize.tags.tags.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         let members = Set(model.conversations.map(\.id))
         return Section {
-            if tags.isEmpty {
+            Toggle(isOn: model.setting(\.organizeCreatesTags)) {
+                Text("Let AI create new tags")
+                Text("When off, the AI only picks from the tags below.")
+            }
+            .settingsAnchor("Let AI create new tags", model: model)
+            if noTagsToPick {
+                noTagsToPickHint
+            } else if tags.isEmpty {
                 Text("No tags yet.").foregroundStyle(.secondary)
             }
             ForEach(tags) { tag in
@@ -130,6 +150,14 @@ struct OrganizeSettingsView: View {
                         Menu {
                             Button("Rename…") { editing = Edit(kind: .renameTag(tag.id)) }
                             Button("Edit Description…") { editing = Edit(kind: .tagDescription(tag.id)) }
+                            Menu("Merge Into") {
+                                ForEach(tags.filter { $0.id != tag.id }) { target in
+                                    Button(target.name) {
+                                        deleting = .mergeTag(tag.id, tag.name, into: target.id, target.name)
+                                    }
+                                }
+                            }
+                            .disabled(tags.count < 2)
                             Divider()
                             Button("Delete…", role: .destructive) { deleting = .tag(tag.id, tag.name) }
                         } label: {
@@ -436,6 +464,8 @@ struct OrganizeSettingsView: View {
             String(localized: "Delete the folder \"\(name)\"? Only the folder is deleted: its meetings stay in your library, with no folder. Its subfolders move up one level.")
         case .smartFolder(_, let name):
             String(localized: "Delete the smart folder \"\(name)\"? Its meetings stay in your library.")
+        case .mergeTag(_, let name, _, let target):
+            String(localized: "Merge the tag \"\(name)\" into \"\(target)\"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone.")
         case nil:
             ""
         }
@@ -446,6 +476,7 @@ struct OrganizeSettingsView: View {
         case .tag(let id, _): model.deleteTag(id)
         case .folder(let id, _): model.deleteFolder(id)
         case .smartFolder(let id, _): model.deleteSmartFolder(id)
+        case .mergeTag(let id, _, let target, _): model.mergeTag(id, into: target)
         }
     }
 }

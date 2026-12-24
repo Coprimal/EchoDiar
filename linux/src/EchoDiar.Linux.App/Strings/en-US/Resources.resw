@@ -2510,6 +2510,10 @@
     <value>Lecture</value>
     <comment>Lecture</comment>
   </data>
+  <data name="LetAICreateNewTags" xml:space="preserve">
+    <value>Let AI create new tags</value>
+    <comment>Let AI create new tags</comment>
+  </data>
   <data name="LetAIOrganizeNewMeetings" xml:space="preserve">
     <value>Let AI organize new meetings</value>
     <comment>Let AI organize new meetings</comment>
@@ -2829,6 +2833,18 @@
   <data name="MenuBarWhileRecording" xml:space="preserve">
     <value>Menu bar while recording</value>
     <comment>Menu bar while recording</comment>
+  </data>
+  <data name="Merge" xml:space="preserve">
+    <value>Merge</value>
+    <comment>Merge</comment>
+  </data>
+  <data name="MergeInto" xml:space="preserve">
+    <value>Merge Into</value>
+    <comment>Merge Into</comment>
+  </data>
+  <data name="MergeTheTagIntoItsMeetingsAndSmartFoldersMoveToTheOtherTagAn" xml:space="preserve">
+    <value>Merge the tag "{0}" into "{1}"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone.</value>
+    <comment>Merge the tag "%@" into "%@"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone.</comment>
   </data>
   <data name="Mic" xml:space="preserve">
     <value>Mic</value>
@@ -3297,6 +3313,10 @@
   <data name="NoTagsYet" xml:space="preserve">
     <value>No tags yet.</value>
     <comment>No tags yet.</comment>
+  </data>
+  <data name="NoTagsYetAddATagOrLetAICreateNewTags" xml:space="preserve">
+    <value>No tags yet. Add a tag, or let AI create new tags.</value>
+    <comment>No tags yet. Add a tag, or let AI create new tags.</comment>
   </data>
   <data name="NoTemplatesYet" xml:space="preserve">
     <value>No templates yet.</value>
@@ -6273,6 +6293,10 @@
   <data name="WhenAMeetingStarts" xml:space="preserve">
     <value>When a meeting starts</value>
     <comment>When a meeting starts</comment>
+  </data>
+  <data name="WhenOffTheAIOnlyPicksFromTheTagsBelow" xml:space="preserve">
+    <value>When off, the AI only picks from the tags below.</value>
+    <comment>When off, the AI only picks from the tags below.</comment>
   </data>
   <data name="WhenTheMicrophoneDisconnects" xml:space="preserve">
     <value>When the microphone disconnects</value>

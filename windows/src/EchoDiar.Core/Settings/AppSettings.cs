@@ -82,6 +82,8 @@ public sealed record AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
     [JsonPropertyName("organizeTitleDate")] public bool OrganizeTitleDate { get; set; }
     /// <summary>After transcription, the Organize model tags the meeting.</summary>
     [JsonPropertyName("organizeTagsMeetings")] public bool OrganizeTagsMeetings { get; set; }
+    /// <summary>The Organize model may create tags; off = it picks only existing ones.</summary>
+    [JsonPropertyName("organizeCreatesTags")] public bool OrganizeCreatesTags { get; set; } = true;
     /// <summary>After transcription, the Organize model files the meeting in a folder.</summary>
     [JsonPropertyName("organizeFilesMeetings")] public bool OrganizeFilesMeetings { get; set; }
     /// <summary>

@@ -3,8 +3,9 @@
     Settings › Organize (macOS OrganizeSettingsView.swift), one panel per inner tab picked in the title bar:
     - AI: the Organize model (macOS AIModelPicker, purpose organize, "None" first) and what it does after a
       transcription: the four toggles, off while no model is picked.
-    - Tags: the tag manager, one row per tag sorted by name (made in code): its color, badge, description, count and
-      a "…" menu (Rename, Edit Description, Delete), then Add Tag.
+    - Tags: the switch that lets the AI create tags, then the tag manager, one row per tag sorted by name (made in
+      code): its color, badge, description, count and a "…" menu (Rename, Edit Description, Merge Into, Delete), then
+      Add Tag.
     - Folders: the default folder for new meetings, the folder tree (made in code) with a "…" menu per folder (Add
       Subfolder, Rename, Edit Description, Move to, Delete), then Add Folder; then the smart folders with Rename and
       Delete.
@@ -115,6 +116,13 @@
                         Tag="Tag meetings after transcription">
                         <ToggleSwitch x:Name="TagsToggle" AutomationProperties.Name="{local:T Text='Tag meetings after transcription'}" />
                     </controls:SettingsCard>
+                    <!-- While tagging is on, the AI may not create tags and there is none (set in code). -->
+                    <TextBlock
+                        x:Name="NoTagsToPickText"
+                        Margin="1,4,0,4"
+                        Style="{StaticResource SectionDescriptionStyle}"
+                        Text="{local:T Text='No tags yet. Add a tag, or let AI create new tags.'}"
+                        Visibility="Collapsed" />
                     <controls:SettingsCard
                         x:Name="FilesCard"
                         Header="{local:T Text='Put meetings in a folder after transcription'}"
@@ -142,11 +150,17 @@
                         <!-- The description has an apostrophe: set in code. -->
                         <TextBlock x:Name="TagsDescription" Style="{StaticResource SectionDescriptionStyle}" />
                     </StackPanel>
+                    <controls:SettingsCard
+                        Description="{local:T Text='When off, the AI only picks from the tags below.'}"
+                        Header="{local:T Text='Let AI create new tags'}"
+                        Tag="Let AI create new tags">
+                        <ToggleSwitch x:Name="CreatesTagsToggle" AutomationProperties.Name="{local:T Text='Let AI create new tags'}" />
+                    </controls:SettingsCard>
+                    <!-- The text follows the switch (set in code). -->
                     <TextBlock
                         x:Name="NoTagsText"
                         Margin="1,4,0,4"
-                        Style="{StaticResource SectionDescriptionStyle}"
-                        Text="{local:T Text='No tags yet.'}" />
+                        Style="{StaticResource SectionDescriptionStyle}" />
                     <Border
                         x:Name="TagsFrame"
                         Style="{StaticResource ListFrameStyle}"

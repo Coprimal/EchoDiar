@@ -9,6 +9,25 @@ public struct Organize: Equatable, Sendable {
         self.tags = tags
         self.folders = folders
     }
+
+    /// Moves the source's meetings (stale ids too) and its place in every smart folder's filter to the target, then
+    /// deletes the source. The target keeps its name, description and color. False when both are the same tag or one is
+    /// unknown.
+    @discardableResult
+    public mutating func mergeTag(_ source: UUID, into target: UUID) -> Bool {
+        guard source != target, let from = tags.tags.first(where: { $0.id == source }),
+              let index = tags.tags.firstIndex(where: { $0.id == target })
+        else { return false }
+        // Not `assign`: it counts the source tag too, so it would skip a meeting that already has five tags.
+        for id in from.conversationIDs where !tags.tags[index].conversationIDs.contains(id) {
+            tags.tags[index].conversationIDs.append(id)
+        }
+        for smart in folders.smartFolders.indices {
+            folders.smartFolders[smart].filter.replaceTag(source, with: target)
+        }
+        tags.delete(source)
+        return true
+    }
 }
 
 /// The one writer of `tags.json` and `folders.json` in the conversations root. The files are read lazily, once, on the
@@ -88,14 +107,16 @@ public actor OrganizeStore {
     private func commit(_ next: Organize) throws {
         var changed = false
         defer { if changed { emit() } }
-        if next.tags != state.tags {
-            try write(LibraryTags.fileName) { try next.tags.write(root: root) }
-            state.tags = next.tags
-            changed = true
-        }
+        // Folders before tags, for a merge: if the second write fails, both tags still exist and the merge can be
+        // repeated. The other way round, the source tag would already be gone.
         if next.folders != state.folders {
             try write(LibraryFolders.fileName) { try next.folders.write(root: root) }
             state.folders = next.folders
+            changed = true
+        }
+        if next.tags != state.tags {
+            try write(LibraryTags.fileName) { try next.tags.write(root: root) }
+            state.tags = next.tags
             changed = true
         }
     }

@@ -234,6 +234,20 @@ public sealed partial class AppViewModel
     public Task DeleteTagAsync(Guid id) => ChangeOrganizeAsync($"delete tag {id}", o => o.Tags.Delete(id));
 
     /// <summary>
+    /// Moves the source's meetings and its place in the smart folders and <see cref="LibraryFilter"/> to the target, then
+    /// deletes the source (macOS <c>mergeTag</c>). The filter stays as it is when one of them is gone or the change could
+    /// not be saved.
+    /// </summary>
+    public async Task MergeTagAsync(Guid source, Guid target)
+    {
+        if (!await ChangeOrganizeAsync($"merge tag {source} into {target}", o => o.MergeTag(source, target)) || _closing) return;
+        // A copy, assigned back: the property raises the list's update.
+        var filter = LibraryFilter;
+        filter.ReplaceTag(source, target);
+        LibraryFilter = filter;
+    }
+
+    /// <summary>
     /// Gives the tag to the conversations; returns those skipped because they already have 5 tags. For a single
     /// conversation, a skip also sets <see cref="OrganizeNotice"/>.
     /// </summary>
@@ -482,7 +496,9 @@ public sealed partial class AppViewModel
             parts &= AutomaticParts(conversation, snapshot);
         }
         var tagSlots = LibraryTags.MaxTagsPerConversation - snapshot.Tags.TagIDs(id).Count;
-        if (tagSlots <= 0) parts &= ~OrganizePart.Tags;
+        var createsTags = Settings.OrganizeCreatesTags;
+        // Without new tags and with none to pick, there is nothing to ask for.
+        if (tagSlots <= 0 || (!createsTags && snapshot.Tags.Tags.Count == 0)) parts &= ~OrganizePart.Tags;
         if (snapshot.Folders.Folders.Count == 0) parts &= ~OrganizePart.Folder;
         if (parts == OrganizePart.None)
         {
@@ -516,7 +532,7 @@ public sealed partial class AppViewModel
         // No await since the slot check: nothing took it meanwhile.
         AddAIJob(id, AIJobTable.Kind.Title, provider.Kind == AIProviderKind.InApp, job);
         job.Work = OrganizeJobAsync(
-            request, conversation, parts, tagSlots, tags, folders, provider, config, model, language, job);
+            request, conversation, parts, tagSlots, tags, createsTags, folders, provider, config, model, language, job);
     }
 
     /// <summary>
@@ -526,7 +542,7 @@ public sealed partial class AppViewModel
     /// </summary>
     private async Task OrganizeJobAsync(
         OrganizeRequest request, Conversation conversation, OrganizePart parts, int tagSlots,
-        IReadOnlyList<(string Name, string Description)> tags,
+        IReadOnlyList<(string Name, string Description)> tags, bool createsTags,
         IReadOnlyList<(Guid Id, string Path, string Description)> folders, AIProviderInfo provider,
         ProviderConfig? config, string model, string language, AIJob job)
     {
@@ -567,7 +583,7 @@ public sealed partial class AppViewModel
             token.ThrowIfCancellationRequested();
             var answer = await _services.AI.OrganizeAsync(
                 transcript, conversation, parts, tagSlots, tags, folders.Select(f => (f.Path, f.Description)).ToList(),
-                client, model, language, token, job.JobId);
+                client, model, language, token, job.JobId, createsTags);
             if (answer is not null)
             {
                 // Matched against the folders the prompt was built from.
@@ -617,8 +633,9 @@ public sealed partial class AppViewModel
     /// Applies what the AI gave for <paramref name="parts"/>, each step only while the run is not cancelled and the meeting
     /// is not being deleted (macOS <c>applyOrganize</c>): the title (with the date first when
     /// <see cref="AppSettings.OrganizeTitleDate"/> is on; never over the user's), the tags (existing ones by name, new ones
-    /// with the AI's description and the next palette color, up to 5), and the folder (<paramref name="folderId"/>, the
-    /// AI's pick; only while the meeting is still in the folder it was in when queued, so a move by the user wins).
+    /// with the AI's description and the next palette color while <see cref="AppSettings.OrganizeCreatesTags"/> is on, up
+    /// to 5), and the folder (<paramref name="folderId"/>, the AI's pick; only while the meeting is still in the folder it
+    /// was in when queued, so a move by the user wins).
     /// </summary>
     private async Task ApplyOrganizeAsync(
         OrganizeAnswer answer, Guid? folderId, OrganizePart parts, OrganizeRequest request, Conversation conversation,
@@ -645,14 +662,20 @@ public sealed partial class AppViewModel
         if (parts.HasFlag(OrganizePart.Tags) && answer.Tags.Count > 0 && Wanted())
         {
             var (names, descriptions) = (answer.Tags, answer.NewTagDescriptions);
+            // Read now: the user may have turned it off during the run.
+            var createsTags = Settings.OrganizeCreatesTags;
             await ChangeOrganizeAsync($"tag conversation {id}", organize =>
             {
                 foreach (var name in names)
                 {
                     if (organize.Tags.TagIDs(id).Count >= LibraryTags.MaxTagsPerConversation) break;
-                    if ((organize.Tags.Tag(name) ?? organize.Tags.Create(name, descriptions.GetValueOrDefault(name) ?? ""))
-                        is not { } tag) continue;
-                    organize.Tags.Assign(tag.Id, [id]);
+                    var tag = organize.Tags.Tag(name);
+                    // No description: it was an existing tag, merged, renamed or deleted during the run.
+                    if (tag is null && createsTags && descriptions.TryGetValue(name, out var description))
+                    {
+                        tag = organize.Tags.Create(name, description);
+                    }
+                    if (tag is not null) organize.Tags.Assign(tag.Id, [id]);
                 }
             });
         }

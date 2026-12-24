@@ -57,6 +57,18 @@ extension AppModel {
         Task { await changeOrganize("delete tag \(id)") { $0.tags.delete(id) } }
     }
 
+    /// Moves the source's meetings and its place in the smart folders and the library filter to the target, then
+    /// deletes the source. The filter stays as it is when one of them is gone or the change could not be saved.
+    func mergeTag(_ source: UUID, into target: UUID) {
+        Task {
+            let merged = await changeOrganize("merge tag \(source) into \(target)") {
+                $0.mergeTag(source, into: target)
+            }
+            guard merged == true else { return }
+            mergedTags = MergedTags(source: source, target: target)
+        }
+    }
+
     /// Gives the tag to the conversations; returns those skipped because they already have 5 tags. For a single
     /// conversation, a skip also sets `organizeNotice`.
     @discardableResult
@@ -280,7 +292,9 @@ extension AppModel {
             parts.formIntersection(automaticParts(of: conversation, in: snapshot))
         }
         let tagSlots = LibraryTags.maxTagsPerConversation - snapshot.tags.tagIDs(of: id).count
-        if tagSlots <= 0 { parts.remove(.tags) }
+        let createsTags = settings.organizeCreatesTags
+        // Without new tags and with none to pick, there is nothing to ask for.
+        if tagSlots <= 0 || (!createsTags && snapshot.tags.tags.isEmpty) { parts.remove(.tags) }
         if snapshot.folders.folders.isEmpty { parts.remove(.folder) }
         guard !parts.isEmpty else { return endOrganize() }
         guard aiJobs.entry(for: id) == nil else {
@@ -325,7 +339,7 @@ extension AppModel {
                 let answer = try await aiService.organize(
                     transcript: transcript, conversation: conversation, parts: parts, tagSlots: tagSlots,
                     existingTags: tags, folders: folders.map { (path: $0.path, description: $0.description) },
-                    provider: client, model: model, language: language, jobID: jobID)
+                    provider: client, model: model, language: language, jobID: jobID, createsTags: createsTags)
                 if let answer {
                     let folderID = answer.folderPath.flatMap { path in folders.first { $0.path == path }?.id }
                     await applyOrganize(
@@ -353,8 +367,9 @@ extension AppModel {
 
     /// Applies what the AI gave for `parts`, each step only while the run is not cancelled and the meeting is not
     /// being deleted: the title (with the date first when `organizeTitleDate` is on; never over the user's), the tags
-    /// (existing ones by name, new ones with the AI's description and the next palette color, up to 5), and the folder
-    /// (`folderID`, the AI's pick; only while the meeting is still in the folder it was in when queued).
+    /// (existing ones by name, new ones with the AI's description and the next palette color while
+    /// `organizeCreatesTags` is on, up to 5), and the folder (`folderID`, the AI's pick; only while the meeting is
+    /// still in the folder it was in when queued).
     private func applyOrganize(
         _ answer: OrganizeAnswer, folderID: UUID?, parts: OrganizePart, request: OrganizeRequest,
         conversation: Conversation
@@ -378,13 +393,17 @@ extension AppModel {
         }
         if parts.contains(.tags), !answer.tags.isEmpty, wanted() {
             let (names, descriptions) = (answer.tags, answer.newTagDescriptions)
+            // Read now: the user may have turned it off during the run.
+            let createsTags = settings.organizeCreatesTags
             await changeOrganize("tag conversation \(id)") { organize in
                 for name in names
                 where organize.tags.tagIDs(of: id).count < LibraryTags.maxTagsPerConversation {
-                    guard let tag = organize.tags.tag(named: name)
-                        ?? organize.tags.create(name: name, description: descriptions[name] ?? "")
-                    else { continue }
-                    organize.tags.assign(tag.id, to: [id])
+                    var tag = organize.tags.tag(named: name)
+                    // No description: it was an existing tag, merged, renamed or deleted during the run.
+                    if tag == nil, createsTags, let description = descriptions[name] {
+                        tag = organize.tags.create(name: name, description: description)
+                    }
+                    if let tag { organize.tags.assign(tag.id, to: [id]) }
                 }
             }
         }
