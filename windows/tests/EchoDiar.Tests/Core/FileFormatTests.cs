@@ -79,6 +79,12 @@ public sealed class FileFormatTests : IDisposable
         Assert.Equal(SwiftJson.Deserialize<Conversation>(empty), SwiftJson.Deserialize<Conversation>(empty));
         var full = SwiftJson.Serialize(FullConversation());
         Assert.Equal(SwiftJson.Deserialize<Conversation>(full), SwiftJson.Deserialize<Conversation>(full));
+
+        // So are the recognized speakers of a transcript; a file without the key reads as none.
+        var unmarked = SwiftJson.Serialize(SwiftJson.Deserialize<Transcript>("""{"createdAt":800000000,"recognizedSpeakers":[]}"""u8));
+        Assert.DoesNotContain("recognizedSpeakers", Encoding.UTF8.GetString(unmarked));
+        Assert.Empty(SwiftJson.Deserialize<Transcript>(unmarked).RecognizedSpeakers);
+        Assert.Equal(["s2"], SwiftJson.Deserialize<Transcript>(SwiftJson.Serialize(FullTranscript())).RecognizedSpeakers);
     }
 
     [Fact]
@@ -540,6 +546,7 @@ public sealed class FileFormatTests : IDisposable
             },
         ],
         SpeakerNames = { ["s2"] = "Lan" },
+        RecognizedSpeakers = ["s2"],
         EngineID = "whisper", ModelID = "openai_whisper-small", EngineFallback = "parakeet",
         Notes = [Transcript.DiarizationMissingNote],
         CreatedAt = At,

@@ -86,6 +86,14 @@ public struct Transcript: Codable, Equatable, Sendable {
     /// Display names by speaker id, set by the user or, at transcription time, from the call app (`CallNames`). Only
     /// overrides; see `displayName(for:)`.
     public var speakerNames: [String: String]
+    /// Ids of the speakers whose name came from a voice match and is not confirmed by the user; empty = none. Stored
+    /// as `recognizedSpeakers`, omitted when empty.
+    public var recognizedSpeakers: [String] {
+        get { storedRecognizedSpeakers ?? [] }
+        set { storedRecognizedSpeakers = newValue.isEmpty ? nil : newValue }
+    }
+
+    private var storedRecognizedSpeakers: [String]?
     /// Catalog id of the engine that produced the segments.
     public var engineID: String?
     public var modelID: String?
@@ -97,6 +105,7 @@ public struct Transcript: Codable, Equatable, Sendable {
     public init(
         segments: [Segment] = [],
         speakerNames: [String: String] = [:],
+        recognizedSpeakers: [String] = [],
         engineID: String? = nil,
         modelID: String? = nil,
         engineFallback: String? = nil,
@@ -110,6 +119,7 @@ public struct Transcript: Codable, Equatable, Sendable {
         self.engineFallback = engineFallback
         self.notes = notes
         self.createdAt = createdAt
+        self.recognizedSpeakers = recognizedSpeakers
     }
 
     /// The user's name for `speaker`, else `"Me"` for `"me"`, `"Speaker N"` for `"sN"`, or the raw id.
@@ -128,6 +138,7 @@ public struct Transcript: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case version, segments, speakerNames, engineID, modelID, engineFallback, notes, createdAt
+        case storedRecognizedSpeakers = "recognizedSpeakers"
     }
 
     public init(from decoder: Decoder) throws {
@@ -140,6 +151,7 @@ public struct Transcript: Codable, Equatable, Sendable {
         engineFallback = try c.decodeIfPresent(String.self, forKey: .engineFallback)
         notes = try c.decodeIfPresent([String].self, forKey: .notes) ?? []
         createdAt = try c.decode(Date.self, forKey: .createdAt)
+        recognizedSpeakers = try c.decodeIfPresent([String].self, forKey: .storedRecognizedSpeakers) ?? []
     }
 
     /// Writes `transcript.json` atomically into `folder`, creating it. `keepingPrevious` first copies the one it

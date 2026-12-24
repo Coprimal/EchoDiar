@@ -179,7 +179,8 @@ struct CrossPlatformFixturesTests {
                 id: UUID(uuidString: "66666666-7777-4888-9999-AAAAAAAAAAAA")!, start: 3, end: 4.25, channel: .system,
                 speaker: Transcript.Speaker.system(2), text: "Hello", language: "en"),
         ],
-        speakerNames: ["s2": "Lan"], engineID: "whisper", modelID: "openai_whisper-small", engineFallback: "parakeet",
+        speakerNames: ["s2": "Lan"], recognizedSpeakers: ["s2"], engineID: "whisper",
+        modelID: "openai_whisper-small", engineFallback: "parakeet",
         notes: [Transcript.diarizationMissingNote], createdAt: at)
 
     private static var session: RecordingSession {
@@ -244,7 +245,7 @@ struct CrossPlatformFixturesTests {
         #expect(conversation.aiTitled)
         Self.expectDate(conversation.createdAt, Self.at)
 
-        let transcript = try JSONDecoder().decode(Transcript.self, from: entry(Transcript.fileName))
+        var transcript = try JSONDecoder().decode(Transcript.self, from: entry(Transcript.fileName))
         #expect(transcript.segments.map(\.id.uuidString) == [
             "11111111-2222-4333-8444-555555555555", "66666666-7777-4888-9999-AAAAAAAAAAAA",
         ])
@@ -252,7 +253,13 @@ struct CrossPlatformFixturesTests {
         #expect(transcript.segments.map(\.speaker) == ["me", "s2"])
         #expect(transcript.segments.first?.text == Self.vietnamese)
         #expect(transcript.speakerNames == ["s2": "Lan"])
+        #expect(transcript.recognizedSpeakers == ["s2"])
         Self.expectDate(transcript.createdAt, Self.at)
+        // Omitted when empty; a file without the key reads as none.
+        transcript.recognizedSpeakers = []
+        let unmarked = try JSONEncoder().encode(transcript)
+        #expect(!String(decoding: unmarked, as: UTF8.self).contains("recognizedSpeakers"))
+        #expect(try JSONDecoder().decode(Transcript.self, from: unmarked).recognizedSpeakers.isEmpty)
 
         let session = try JSONDecoder().decode(RecordingSession.self, from: entry(RecordingSession.fileName))
         #expect(session.id == Self.conversationID)

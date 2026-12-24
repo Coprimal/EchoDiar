@@ -260,14 +260,21 @@ public class TolerantEnumConverter<T>(T fallback) : JsonConverter<T> where T : s
 /// <summary>Swift's <c>Data.write(to:options: .atomic)</c>: a temp file in the same folder, then a rename over the target.</summary>
 public static class AtomicFile
 {
-    public static void Write(string path, ReadOnlySpan<byte> bytes)
+    /// <param name="ownerOnly">Only the user can read the file, from its first byte on. Windows has no such mode.</param>
+    public static void Write(string path, ReadOnlySpan<byte> bytes, bool ownerOnly = false)
     {
         var full = Path.GetFullPath(path);
         var folder = Path.GetDirectoryName(full) ?? throw new ArgumentException("No parent folder.", nameof(path));
         var temp = Path.Combine(folder, $".{Path.GetFileName(full)}.{Guid.NewGuid():N}.tmp");
         try
         {
-            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            var options = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None,
+            };
+            if (ownerOnly && !OperatingSystem.IsWindows())
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var stream = new FileStream(temp, options))
             {
                 stream.Write(bytes);
             }
@@ -278,5 +285,13 @@ public static class AtomicFile
             try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             throw;
         }
+    }
+
+    /// <summary>Deletes the temp files of writes to <paramref name="path"/> that were cut off.</summary>
+    public static void DeleteTemporaries(string path)
+    {
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        if (!Directory.Exists(folder)) return;
+        foreach (var temp in Directory.GetFiles(folder, $".{Path.GetFileName(path)}.*.tmp")) File.Delete(temp);
     }
 }
