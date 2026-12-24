@@ -1,0 +1,181 @@
+{
+  "notes": [
+    "Shared contract for remembered speakers (Swift EchoCore VoiceMatching.swift, C# EchoDiar.Core VoiceMatching.cs; the rules are in their doc comments). Both test suites run every case. Numbers are compared with a tolerance of 0.000001. Expected values are worked out by hand, never copied from an implementation.",
+    "clipLimits: equal to the limits in the code; the tests compare them.",
+    "matchLimits: the measured limits per embedder id, {\"<embedder id>\": {\"similarity\": 0, \"margin\": 0, \"agreement\": 0}}. Equal to the limits in the code. The match cases carry their own limits, chosen for easy numbers.",
+    "clipCases: segments (the target speaker), others (every other system speaker) and clips are [start, end] in seconds; clips is sorted by start; enough = the clips meet clipLimits.",
+    "vectorCases: clips holds one vector per clip; expected is null when fewer than two clips have a direction.",
+    "matchCases: for each speaker, person is the id of the matched person or null, and alike the ids of the people at or over the similarity limit, most alike first. All vectors have length 1, so a similarity is the plain dot product, for example [0.96, 0.28] and [0.8, 0.6]: 0.768 + 0.168 = 0.936."
+  ],
+  "clipLimits": { "maxClips": 16, "minSeconds": 2, "maxSeconds": 10, "minTotalSeconds": 60 },
+  "matchLimits": {
+    "pyannote-community-1@df2625ac79a7ac6b65ad868fee6d80f320da4232#2":
+      { "similarity": 0.7936, "margin": 0.3402, "agreement": 0.7229 },
+    "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced@0743f301363dec56491a490f6d6cbc9d67f9a3bf#2":
+      { "similarity": 0.8257, "margin": 0.2561, "agreement": 0.7338 }
+  },
+  "clipCases": [
+    {
+      "name": "clips are spread over the recording instead of coming only from the longest segments",
+      "notes": "Slices of 200 s. The sixteen longest segments are all in the first slice; the two short later ones come before all but one of them. Of the sixteen, all 9 s long, the earliest are taken.",
+      "duration": 3200,
+      "segments": [[70, 79], [60, 69], [0, 9], [10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [150, 159], [140, 149], [80, 89], [90, 99], [100, 109], [110, 119], [120, 129], [130, 139], [250, 253], [3110, 3112.5]],
+      "others": [],
+      "clips": [[0, 9], [10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [60, 69], [70, 79], [80, 89], [90, 99], [100, 109], [110, 119], [120, 129], [130, 139], [250, 253], [3110, 3112.5]],
+      "enough": true
+    },
+    {
+      "name": "a segment is usable from 2 s and only when no other speaker overlaps it, and exactly 60 s is enough",
+      "notes": "Slices of 10 s. [10, 11.5] is too short. [20, 25] and [60, 70] are overlapped, so they are dropped whole. [30, 35] is only touched at both ends. 2 + 5 + 3 + 5 * 10 = 60 s.",
+      "duration": 160,
+      "segments": [[50, 53], [1, 3], [10, 11.5], [20, 25], [30, 35], [60, 70], [70, 80], [80, 90], [90, 100], [100, 110], [120, 130]],
+      "others": [[24, 26], [28, 30], [35, 36], [64, 65]],
+      "clips": [[1, 3], [30, 35], [50, 53], [70, 80], [80, 90], [90, 100], [100, 110], [120, 130]],
+      "enough": true
+    },
+    {
+      "name": "a segment belongs to the slice of its midpoint and is ranked by its whole length",
+      "notes": "Slices of 100 s, seventeen usable segments. [95, 107] has its midpoint 101 in the second slice, where [150, 164] is longer (14 s against 12 s, though both give 10 s), so it is the one left out. 2 * 10 + 14 * 3 = 62 s.",
+      "duration": 1600,
+      "segments": [[10, 21], [95, 107], [150, 164], [210, 213], [310, 313], [410, 413], [510, 513], [610, 613], [710, 713], [810, 813], [910, 913], [1010, 1013], [1110, 1113], [1210, 1213], [1310, 1313], [1410, 1413], [1510, 1513]],
+      "others": [],
+      "clips": [[10.5, 20.5], [152, 162], [210, 213], [310, 313], [410, 413], [510, 513], [610, 613], [710, 713], [810, 813], [910, 913], [1010, 1013], [1110, 1113], [1210, 1213], [1310, 1313], [1410, 1413], [1510, 1513]],
+      "enough": true
+    },
+    {
+      "name": "a segment over 10 s gives its middle 10 s, and only those count as speech",
+      "notes": "The segments last 94 s, the clips 24 s. The midpoint 401 is past the end of the recording: it counts in the last slice.",
+      "duration": 400,
+      "segments": [[100, 130], [200, 260], [399, 403]],
+      "others": [],
+      "clips": [[110, 120], [225, 235], [399, 403]],
+      "enough": false
+    },
+    {
+      "name": "clips just under 60 s in total are too little speech",
+      "duration": 160,
+      "segments": [[0, 10], [20, 30], [40, 50], [60, 70], [80, 90], [100, 109.5]],
+      "others": [],
+      "clips": [[0, 10], [20, 30], [40, 50], [60, 70], [80, 90], [100, 109.5]],
+      "enough": false
+    }
+  ],
+  "vectorCases": [
+    {
+      "name": "each clip counts the same whatever its length, and a zero one is skipped",
+      "notes": "[1, 0] + [0.6, 0.8] = [1.6, 0.8], length sqrt(3.2) = 1.7888544. Agreement: 1 * 0.6.",
+      "clips": [[2, 0], [0, 0], [3, 4]],
+      "expected": { "vector": [0.8944272, 0.4472136], "agreement": 0.6 }
+    },
+    {
+      "name": "a lone foreign clip lowers the agreement only a little",
+      "notes": "The sum is [7, 1], length sqrt(50) = 7.0710678. The foreign clip against the sum of the other seven gives 0, each other one 6 / sqrt(37) = 0.9863939: 7 * 0.9863939 / 8. One clip is no side of a division.",
+      "clips": [[1, 0], [1, 0], [1, 0], [0, 1], [1, 0], [1, 0], [1, 0], [1, 0]],
+      "expected": { "vector": [0.9899495, 0.1414214], "agreement": 0.8630947 }
+    },
+    {
+      "name": "agreement compares a clip with the sum of the others, not with each of them",
+      "notes": "The sum is [2.2, 0]. The second clip against [1.6, -0.8] / sqrt(3.2): (0.96 - 0.64) / 1.7888544 = 0.1788854, the third the same, the first 1: 1.3577709 / 3.",
+      "clips": [[1, 0], [0.6, 0.8], [0.6, -0.8]],
+      "expected": { "vector": [1, 0], "agreement": 0.4525903 }
+    },
+    {
+      "name": "a second voice in a quarter of the clips shows as the likeness of the two voices",
+      "notes": "The sum is [7.2, 1.6], length sqrt(54.4) = 7.3756356. Divided into the two voices, 2 of 8 clips on one side: 0.6. The average over the clips would be 0.899.",
+      "clips": [[1, 0], [0.6, 0.8], [1, 0], [1, 0], [1, 0], [0.6, 0.8], [1, 0], [1, 0]],
+      "expected": { "vector": [0.9761871, 0.2169305], "agreement": 0.6 }
+    },
+    {
+      "name": "a second voice in less than a quarter of the clips only lowers the average",
+      "notes": "2 of 9. The sum is [8.2, 1.6], length sqrt(69.8) = 8.3546394. Each of the seven against [7.2, 1.6]: 7.2 / 7.3756356 = 0.9761871; each of the two against [7.6, 0.8], length sqrt(58.4) = 7.6419893: 5.2 / 7.6419893 = 0.6804511. (7 * 0.9761871 + 2 * 0.6804511) / 9.",
+      "clips": [[1, 0], [0.6, 0.8], [1, 0], [1, 0], [1, 0], [0.6, 0.8], [1, 0], [1, 0], [1, 0]],
+      "expected": { "vector": [0.9814906, 0.1915104], "agreement": 0.9104680 }
+    },
+    {
+      "name": "one clip has nothing to agree with",
+      "clips": [[0, 0], [1, 0]],
+      "expected": null
+    }
+  ],
+  "matchCases": [
+    {
+      "name": "with one remembered person the similarity limit decides alone",
+      "notes": "Similarities 0.8 and 0.6. The margin would refuse both.",
+      "embedder": "e1",
+      "limits": { "similarity": 0.7, "margin": 0.9, "agreement": 0.5 },
+      "people": [{ "id": "p1", "samples": [{ "embedder": "e1", "vector": [1, 0] }] }],
+      "speakers": [
+        { "vector": [0.8, 0.6], "agreement": 0.9, "person": "p1", "alike": ["p1"] },
+        { "vector": [0.6, 0.8], "agreement": 0.9, "person": null, "alike": [] }
+      ]
+    },
+    {
+      "name": "an ambiguous match gives no name, also when the second person is under the similarity limit",
+      "notes": "First speaker: p1 0.96, p2 1. Second: p1 0.224 + 0.576 = 0.8, p2 0.168 + 0.768 = 0.936.",
+      "embedder": "e1",
+      "limits": { "similarity": 0.9, "margin": 0.15, "agreement": 0.5 },
+      "people": [
+        { "id": "p1", "samples": [{ "embedder": "e1", "vector": [0.8, 0.6] }] },
+        { "id": "p2", "samples": [{ "embedder": "e1", "vector": [0.6, 0.8] }] }
+      ],
+      "speakers": [
+        { "vector": [0.6, 0.8], "agreement": 0.9, "person": null, "alike": ["p2", "p1"] },
+        { "vector": [0.28, 0.96], "agreement": 0.9, "person": null, "alike": ["p2"] }
+      ]
+    },
+    {
+      "name": "one person can name two speakers",
+      "notes": "p1 0.96 and 0.8, p2 0.28 and -0.6.",
+      "embedder": "e1",
+      "limits": { "similarity": 0.7, "margin": 0.1, "agreement": 0.5 },
+      "people": [
+        { "id": "p1", "samples": [{ "embedder": "e1", "vector": [1, 0] }] },
+        { "id": "p2", "samples": [{ "embedder": "e1", "vector": [0, 1] }] }
+      ],
+      "speakers": [
+        { "vector": [0.96, 0.28], "agreement": 0.9, "person": "p1", "alike": ["p1"] },
+        { "vector": [0.8, -0.6], "agreement": 0.9, "person": "p1", "alike": ["p1"] }
+      ]
+    },
+    {
+      "name": "a person with three samples is matched by the best one, and the margin is over the second person",
+      "notes": "p1 0.28, 0.96 and 0.8: their average is under the limit, and the second best sample is within the margin. p2 0.28.",
+      "embedder": "e1",
+      "limits": { "similarity": 0.9, "margin": 0.3, "agreement": 0.5 },
+      "people": [
+        { "id": "p1", "samples": [
+          { "embedder": "e1", "vector": [0, 1] },
+          { "embedder": "e1", "vector": [1, 0] },
+          { "embedder": "e1", "vector": [0.6, 0.8] }
+        ] },
+        { "id": "p2", "samples": [{ "embedder": "e1", "vector": [0, 1] }] }
+      ],
+      "speakers": [{ "vector": [0.96, 0.28], "agreement": 0.9, "person": "p1", "alike": ["p1"] }]
+    },
+    {
+      "name": "samples of another embedder do not count, not even for the margin",
+      "notes": "p1 0.8. p2 would be 1, and has no sample of e1.",
+      "embedder": "e1",
+      "limits": { "similarity": 0.7, "margin": 0.9, "agreement": 0.5 },
+      "people": [
+        { "id": "p1", "samples": [{ "embedder": "e2", "vector": [1, 0] }, { "embedder": "e1", "vector": [0.8, 0.6] }] },
+        { "id": "p2", "samples": [{ "embedder": "e2", "vector": [1, 0] }] }
+      ],
+      "speakers": [{ "vector": [1, 0], "agreement": 0.9, "person": "p1", "alike": ["p1"] }]
+    },
+    {
+      "name": "a value equal to its limit passes, and a speaker under the agreement limit gets no name",
+      "notes": "p1 1, p2 0: similarity 1 and margin 1.",
+      "embedder": "e1",
+      "limits": { "similarity": 1, "margin": 1, "agreement": 0.5 },
+      "people": [
+        { "id": "p1", "samples": [{ "embedder": "e1", "vector": [1, 0] }] },
+        { "id": "p2", "samples": [{ "embedder": "e1", "vector": [0, 1] }] }
+      ],
+      "speakers": [
+        { "vector": [1, 0], "agreement": 0.5, "person": "p1", "alike": ["p1"] },
+        { "vector": [1, 0], "agreement": 0.25, "person": null, "alike": ["p1"] }
+      ]
+    }
+  ]
+}
