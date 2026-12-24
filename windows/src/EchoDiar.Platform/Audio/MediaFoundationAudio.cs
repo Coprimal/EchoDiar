@@ -132,7 +132,7 @@ public sealed class MediaFoundationAudio : IAudioDecoder, IAudioExporter
         return (double)(total / format.BlockAlign) / format.SampleRate;
     });
 
-    public float[] DecodeToMono16k(string path, int channel) => Decoding(path, () =>
+    public float[] DecodeToMono16k(string path, int channel, CancellationToken cancellationToken = default) => Decoding(path, () =>
     {
         using var reader = Open(path);
         var format = reader.WaveFormat;
@@ -150,6 +150,7 @@ public sealed class MediaFoundationAudio : IAudioDecoder, IAudioExporter
         int read;
         while ((read = reader.Read(bytes, 0, bytes.Length)) > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!reader.WaveFormat.Equals(format)) throw new InvalidDataException($"{Path.GetFileName(path)} changes format while decoding");
             var frames = read / format.BlockAlign;
             if (isFloat)

@@ -102,6 +102,8 @@
           <ul class="list">
             <li>Recordings, transcripts, summaries and chats are in <code>~/Library/Application Support/EchoDiar/Conversations</code> on macOS, in <code>%LOCALAPPDATA%\EchoDiar\Conversations</code> on Windows and in <code>~/.local/share/EchoDiar/Conversations</code> on Linux.</li>
             <li>Downloaded models and <code>settings.json</code> are in the same <code>EchoDiar</code> folder.</li>
+            <li><strong>Remembered voices</strong> (only for a person you name with "Remember this voice" ticked): EchoDiar computes a voiceprint, a list of numbers that describes how the voice sounds, from the recording on your computer, and keeps it with the name in <code>voices.json</code> in the same <code>EchoDiar</code> folder. Later transcriptions are compared with it on your computer. The voiceprint is never sent anywhere, and AI apps connected through External access can't read it. Nothing is kept for speakers you don't choose. Backups of your computer, such as Time Machine, include the file.</li>
+            <li>Delete a voice, or all of them, in <strong>Settings &gt; Transcription &gt; Speakers</strong>. A voices file that can't be read is set aside, and only <strong>Delete all</strong> removes it. Names already in transcripts stay, and copies in your backups are not deleted. A name filled in by voice is a speaker name like any other: it goes to the AI provider you choose when you use AI.</li>
             <li>API keys are stored in the Keychain on macOS, in Windows Credential Manager on Windows and in your login keyring (Secret Service) on Linux, not in the settings file.</li>
             <li>Diagnostic logs are kept in the <code>Logs</code> folder inside the same <code>EchoDiar</code> folder, on your computer only, without recordings, transcripts, titles or keys. They leave it only when you export them with <strong>Settings &gt; Diagnostics &gt; Export logs</strong> and attach them yourself, for example to a GitHub issue.</li>
             <li><strong>Uninstalling keeps your data.</strong> Deleting EchoDiar on macOS or uninstalling it on Windows (or removing it on Linux, even with <code>apt purge</code>) leaves the <code>EchoDiar</code> folder and your API keys in place, so a reinstall opens your library as before. Settings &gt; Storage says so next to the data folder. To remove everything: click <strong>Remove</strong> on each saved key, in <strong>Settings &gt; AI Providers &gt; Cloud</strong> on macOS or <strong>Settings &gt; API Keys</strong> on Windows and Linux; quit EchoDiar; then delete the whole <code>EchoDiar</code> folder, <code>~/Library/Application Support/EchoDiar</code> on macOS or <code>%LOCALAPPDATA%\EchoDiar</code> on Windows or <code>~/.local/share/EchoDiar</code> on Linux (<strong>Settings &gt; Storage &gt; Open in Finder</strong>, <strong>Open in File Explorer</strong> or <strong>Open in Files</strong> opens its <code>Conversations</code> folder inside it). Keys left behind after an uninstall can be deleted in Keychain Access on macOS, Credential Manager &gt; Windows Credentials on Windows or Passwords and Keys (Seahorse) on Linux: their names start with <code>dinh.thi.EchoDiar.provider.</code></li>
@@ -124,6 +126,7 @@
           <h2>People you record</h2>
           <ul class="list">
             <li>Tell them that you are recording, and follow the law where you and they live. EchoDiar has a consent message you can copy.</li>
+            <li>Ask a person before you remember their voice. In many places a voiceprint is biometric data with its own rules.</li>
           </ul>
         </section>
 
@@ -140,7 +143,7 @@
         <section>
           <h2>Questions</h2>
           <p>EchoDiar is open source, so every claim here can be checked in the code. Questions, or AI-generated text you want to report? Open an issue on <a href="https://github.com/Coprimal/EchoDiar/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
-          <p>Last updated: December 2, 2026.</p>
+          <p>Last updated: December 24, 2026.</p>
         </section>
       </div>
     </main>

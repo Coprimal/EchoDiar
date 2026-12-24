@@ -19,6 +19,7 @@ public interface IAudioDecoder
     /// <summary>
     /// One channel of the whole file as 16 kHz mono Float32. <paramref name="channel"/> picks a source channel, never a
     /// mix (Swift <c>MonoAudio.extract(channel:)</c>): 0 mic and 1 system in a stereo file, 0 in a mono file.
+    /// A cancellation stops it within a chunk and closes the file.
     /// </summary>
-    float[] DecodeToMono16k(string path, int channel);
+    float[] DecodeToMono16k(string path, int channel, CancellationToken cancellationToken = default);
 }

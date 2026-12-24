@@ -745,9 +745,9 @@ public sealed partial class AppViewModel
 
         public double Duration(string path) => Lowered(() => decoder.Duration(path));
 
-        public float[] DecodeToMono16k(string path, int channel)
+        public float[] DecodeToMono16k(string path, int channel, CancellationToken cancellationToken = default)
         {
-            var samples = Lowered(() => decoder.DecodeToMono16k(path, channel));
+            var samples = Lowered(() => decoder.DecodeToMono16k(path, channel, cancellationToken));
             _decoded++;
             _samples |= samples.Length > 0;
             return samples;
@@ -860,7 +860,7 @@ public sealed partial class AppViewModel
             var busy = true;
             try
             {
-                busy = _closing || IsBusy(id);
+                busy = _closing || IsBusy(id) || IsSavingVoice(id);
                 if (!busy) ReleasingAudio?.Invoke(id);
             }
             finally

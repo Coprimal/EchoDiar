@@ -3,7 +3,7 @@
     The conversation's transcript, left of its AI panel (macOS TranscriptView.swift), in the transcript column's card
     (ConversationView, with the video when there is one): the segments, with the version menu pinned above them, a line,
     then a bar with the transcription's state, the speaker notes, playback, the speaker chips (click to rename),
-    Show/Hide video, Copy, Search (its field under the segments) and Re-transcribe.
+    Show/Hide video, Copy, Search (its field under the segments) and Re-transcribe, then the voices being remembered.
 -->
 <UserControl
     x:Class="EchoDiar.App.Views.TranscriptView"
@@ -13,6 +13,18 @@
     xmlns:views="using:EchoDiar.App.Views">
 
     <UserControl.Resources>
+        <!-- The voice notes and the recognized names' mark (made in code). -->
+        <Style x:Key="VoiceNoteStyle" BasedOn="{StaticResource CaptionTextBlockStyle}" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="VoiceIconStyle" TargetType="FontIcon">
+            <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
         <!--
             The speakers' colors (TranscriptViewModel.ColorIndex): me in the accent color, the others from the theme's
             caution, success and critical colors, a lighter accent and the secondary text color; the last three repeat the
@@ -542,20 +554,50 @@
                                 <Setter Property="Padding" Value="9,0" />
                             </Style>
                         </views:ChipRowPanel.Resources>
-                        <!-- The rename field of a chip: Enter saves, Esc or a click elsewhere cancels. -->
+                        <!--
+                            The rename field of a chip, with "Remember this voice" for a speaker heard in the system
+                            audio: Save or Enter saves, Esc or a click elsewhere cancels. A name recognized by voice can
+                            also be confirmed as it is.
+                        -->
                         <FlyoutBase.AttachedFlyout>
                             <Flyout x:Name="RenameFlyout" Placement="Top">
-                                <StackPanel Width="220" Spacing="8">
+                                <StackPanel Width="260" Spacing="8">
                                     <TextBlock
                                         x:Name="RenameTitle"
                                         Style="{StaticResource CaptionTextBlockStyle}"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     <TextBox x:Name="RenameBox" />
+                                    <StackPanel x:Name="RecognizedNote" Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xEFA9;" Style="{StaticResource VoiceIconStyle}" />
+                                        <TextBlock Style="{StaticResource VoiceNoteStyle}" Text="{local:T Text='Name recognized by voice'}" />
+                                    </StackPanel>
+                                    <StackPanel x:Name="RememberPanel">
+                                        <CheckBox x:Name="RememberBox" Content="{local:T Text='Remember this voice'}" />
+                                        <!-- To ask the person first, or why the box is disabled (set in code). -->
+                                        <TextBlock x:Name="RememberNote" Style="{StaticResource VoiceNoteStyle}" />
+                                    </StackPanel>
+                                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                                        <!-- With their own styles, not the chips' above. -->
+                                        <Button
+                                            x:Name="ConfirmNameButton"
+                                            Content="{local:T Text='Confirm'}"
+                                            Style="{StaticResource DefaultButtonStyle}" />
+                                        <Button
+                                            x:Name="SaveNameButton"
+                                            Content="{local:T Text='Save'}"
+                                            Style="{StaticResource AccentButtonStyle}" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Flyout>
                         </FlyoutBase.AttachedFlyout>
                     </views:ChipRowPanel>
                 </Grid>
+
+                <!--
+                    Under the chips, one below the other: the voices being saved, the failures and the "same person?"
+                    questions (macOS voiceNotes); made in code (UpdateVoiceNotes).
+                -->
+                <StackPanel x:Name="VoiceNotesPanel" Spacing="8" Visibility="Collapsed" />
             </StackPanel>
         </Border>
 

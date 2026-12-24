@@ -514,6 +514,10 @@
     <value>Demandez d’abord à cette personne. L’empreinte vocale reste sur ce Mac.</value>
     <comment>Ask this person first. The voiceprint stays on this Mac.</comment>
   </data>
+  <data name="AskThisPersonFirstTheVoiceprintStaysOnThisPC" xml:space="preserve">
+    <value>Demandez d’abord à cette personne. L’empreinte vocale reste sur ce PC.</value>
+    <comment>Ask this person first. The voiceprint stays on this PC.</comment>
+  </data>
   <data name="AskToStop" xml:space="preserve">
     <value>Demander s’il faut arrêter</value>
     <comment>Ask to stop</comment>

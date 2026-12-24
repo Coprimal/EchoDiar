@@ -518,6 +518,10 @@
     <value>Ask this person first. The voiceprint stays on this Mac.</value>
     <comment>Ask this person first. The voiceprint stays on this Mac.</comment>
   </data>
+  <data name="AskThisPersonFirstTheVoiceprintStaysOnThisPC" xml:space="preserve">
+    <value>Ask this person first. The voiceprint stays on this PC.</value>
+    <comment>Ask this person first. The voiceprint stays on this PC.</comment>
+  </data>
   <data name="AskToStop" xml:space="preserve">
     <value>Ask to stop</value>
     <comment>Ask to stop</comment>

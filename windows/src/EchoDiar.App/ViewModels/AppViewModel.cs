@@ -392,6 +392,7 @@ public sealed partial class AppViewModel : ObservableObject
             {
                 StartupTrace.Write($"begin Conversations = {list.Count}");
                 Conversations = list;
+                DropDeletedVoiceAttempts();
                 // An imported file's placeholder gives way to its listed conversation in the same update.
                 AdoptImportedConversations();
                 StartupTrace.Write("end Conversations");
@@ -427,6 +428,7 @@ public sealed partial class AppViewModel : ObservableObject
         StartHotKeys();
         // Reads the tags and folders off the UI thread; the library load does not wait for it (macOS observeOrganize).
         _ = ObserveOrganizeAsync();
+        _ = LoadRememberedVoicesAsync();
         // With the settings, before the library (macOS AppModel.start()).
         if (!Settings.OnboardingCompleted && !_closing) OnboardingRequested?.Invoke();
         StartupTrace.Write("begin library load");
@@ -849,6 +851,9 @@ public sealed partial class AppViewModel : ObservableObject
         try
         {
             await CancelAIJobAsync(id);
+            await StopSavingVoicesAsync(id);
+            // Its page may have been opened again meanwhile.
+            ReleasingAudio?.Invoke(id);
             // Its transcript stays in the warm chat model's state until that model is unloaded; nothing waits for it.
             _ = _services.AI.ReleaseWarmModelAsync(id);
             await _services.Library.DeleteAsync(id);
@@ -870,6 +875,9 @@ public sealed partial class AppViewModel : ObservableObject
         ReleasingAudio?.Invoke(id);
         try
         {
+            await StopSavingVoicesAsync(id);
+            // Its page may have been opened again meanwhile.
+            ReleasingAudio?.Invoke(id);
             await _services.Library.DeleteAudioAsync(id);
         }
         catch (Exception e)

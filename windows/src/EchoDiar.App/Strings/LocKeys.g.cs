@@ -182,6 +182,7 @@ public static partial class Loc
         "Ask across conversations",
         "Ask anything…",
         "Ask this person first. The voiceprint stays on this Mac.",
+        "Ask this person first. The voiceprint stays on this PC.",
         "Ask to stop",
         "Attach the indicator to the meeting window",
         "Audio",

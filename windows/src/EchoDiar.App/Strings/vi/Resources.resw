@@ -490,6 +490,10 @@
     <value>Hãy hỏi ý người này trước. Dấu giọng nói được giữ trên máy Mac này.</value>
     <comment>Ask this person first. The voiceprint stays on this Mac.</comment>
   </data>
+  <data name="AskThisPersonFirstTheVoiceprintStaysOnThisPC" xml:space="preserve">
+    <value>Hãy hỏi ý người này trước. Dấu giọng nói được giữ trên máy tính này.</value>
+    <comment>Ask this person first. The voiceprint stays on this PC.</comment>
+  </data>
   <data name="AskToStop" xml:space="preserve">
     <value>Hỏi có dừng không</value>
     <comment>Ask to stop</comment>

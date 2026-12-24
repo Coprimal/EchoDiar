@@ -490,6 +490,10 @@
     <value>请先征得此人同意。声纹会保留在这台 Mac 上。</value>
     <comment>Ask this person first. The voiceprint stays on this Mac.</comment>
   </data>
+  <data name="AskThisPersonFirstTheVoiceprintStaysOnThisPC" xml:space="preserve">
+    <value>请先征得此人同意。声纹会保留在这台电脑上。</value>
+    <comment>Ask this person first. The voiceprint stays on this PC.</comment>
+  </data>
   <data name="AskToStop" xml:space="preserve">
     <value>询问是否停止</value>
     <comment>Ask to stop</comment>

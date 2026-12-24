@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Remembered voices: tick "Remember this voice" when you name a speaker, and later transcriptions fill in the name when the voice clearly matches, with a mark you can confirm or correct. It is opt-in for each person, the voiceprint stays on your computer, and Settings > Transcription > Speakers lists, renames and deletes the remembered voices ([#13](https://github.com/Coprimal/EchoDiar/issues/13)).
+
 ### Fixed
 
 - Organize with AI no longer saves placeholder tag names such as `<name>`, or the angle brackets some AI models put around names and titles ([#12](https://github.com/Coprimal/EchoDiar/issues/12)).

@@ -1088,7 +1088,8 @@ public sealed class TranscriptionPipeline(
     /// <summary>The extracted file, or null when the channel is silent.</summary>
     private async Task<string?> ExtractAsync(ChannelSource source, string path, CancellationToken cancellationToken)
     {
-        var peak = await Task.Run(() => MonoAudio.Extract(source.Channel, source.Path, path, decoder is null ? null : decoder.DecodeToMono16k), cancellationToken).ConfigureAwait(false);
+        var peak = await Task.Run(() => MonoAudio.Extract(source.Channel, source.Path, path,
+            decoder is null ? null : (file, channel) => decoder.DecodeToMono16k(file, channel, cancellationToken)), cancellationToken).ConfigureAwait(false);
         if (peak >= MonoAudio.SilencePeak) return path;
         TryDelete(path);
         return null;

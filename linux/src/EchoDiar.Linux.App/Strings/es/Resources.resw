@@ -518,6 +518,10 @@
     <value>Pide permiso antes a esta persona. La huella de voz se queda en este Mac.</value>
     <comment>Ask this person first. The voiceprint stays on this Mac.</comment>
   </data>
+  <data name="AskThisPersonFirstTheVoiceprintStaysOnThisPC" xml:space="preserve">
+    <value>Pide permiso antes a esta persona. La huella de voz se queda en este PC.</value>
+    <comment>Ask this person first. The voiceprint stays on this PC.</comment>
+  </data>
   <data name="AskToStop" xml:space="preserve">
     <value>Preguntar si detener</value>
     <comment>Ask to stop</comment>

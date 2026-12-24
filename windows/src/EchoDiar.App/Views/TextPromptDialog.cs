@@ -27,8 +27,9 @@ internal static class TextPromptDialog
     /// "Description" box (with <paramref name="descriptionCaption"/> under it) when <paramref name="description"/> is
     /// not null, each filled with that text. Save is off while <paramref name="nameIsValid"/> is false for the trimmed
     /// name (a name box only). Save runs <paramref name="save"/> with the trimmed texts: an error text keeps the dialog
-    /// open with it shown (cleared once the name changes), null closes it. The texts saved, or null when cancelled or
-    /// when another dialog is open.
+    /// open with it shown (cleared once the name changes), null closes it. <paramref name="nameNote"/> gives a note to
+    /// show for the trimmed name, or null; an error shows in its place. The texts saved, or null when cancelled or when
+    /// another dialog is open.
     /// </summary>
     internal static async Task<TextPromptResult?> ShowAsync(
         Func<ContentDialog, Task<bool>> showDialog,
@@ -38,7 +39,8 @@ internal static class TextPromptDialog
         string? description = null,
         string? descriptionCaption = null,
         Func<string, bool>? nameIsValid = null,
-        Func<string, string, Task<string?>>? save = null)
+        Func<string, string, Task<string?>>? save = null,
+        Func<string, string?>? nameNote = null)
     {
         var theme = Theme(root);
         var content = new StackPanel { MinWidth = 400, Spacing = 12 };
@@ -79,6 +81,14 @@ internal static class TextPromptDialog
             Visibility = Visibility.Collapsed,
         };
         content.Children.Add(error);
+        var note = new TextBlock
+        {
+            Style = Application.Current.Resources["CaptionTextBlockStyle"] as Style,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = TagColors.ThemeBrush("TextFillColorSecondary", theme, SecondaryLight, SecondaryDark),
+            Visibility = Visibility.Collapsed,
+        };
+        content.Children.Add(note);
 
         var dialog = new ContentDialog
         {
@@ -102,6 +112,8 @@ internal static class TextPromptDialog
             nameBox.TextChanged += (_, _) =>
             {
                 error.Visibility = Visibility.Collapsed;
+                note.Text = nameNote?.Invoke(Trimmed(nameBox)) ?? "";
+                note.Visibility = note.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
                 UpdateSave();
             };
         }
@@ -141,6 +153,7 @@ internal static class TextPromptDialog
             }
             error.Text = message;
             error.Visibility = Visibility.Visible;
+            note.Visibility = Visibility.Collapsed;
             UpdateSave();
         };
         // Esc or Cancel waits for a save under way.

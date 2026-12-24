@@ -20,7 +20,7 @@ namespace EchoDiar.App.Views;
 /// <summary>
 /// Settings › Transcription (macOS ModelsSettingsView.swift), one page without inner tabs: General, Transcription model
 /// (the default engine's <see cref="DefaultEnginePicker"/> and, for a cloud engine, its "While recording" group),
-/// Vocabulary and Speakers (with the default diarizer's picker). Every setting shows <see cref="SettingsViewModel"/> and changes it;
+/// Vocabulary and Speakers (with the default diarizer's picker and the remembered voices). Every setting shows <see cref="SettingsViewModel"/> and changes it;
 /// the change is saved after its delay. The local models are downloaded in AI Providers › Local AI and the cloud engines
 /// set up in AI Providers › Cloud (macOS: the same).
 /// </summary>
@@ -57,6 +57,8 @@ public sealed partial class TranscriptionSettingsPage : UserControl
         new("Tell speakers apart", ["diarization", "speakers", "who spoke"]),
         new("Number of other speakers", ["speaker count", "diarization", "people"]),
         new("Default diarization model", ["diarization", "speakers", "speaker model", "pyannote", "cloud"]),
+        new("Remembered voices",
+            ["voice", "speaker", "recognize", "voiceprint", "remember", "forget", "delete", "names", "people"]),
     ];
 
     /// <summary>
@@ -101,7 +103,10 @@ public sealed partial class TranscriptionSettingsPage : UserControl
     /// <summary>The terms the vocabulary rows show, in order; the rows are rebuilt only when the terms change.</summary>
     private List<string> _shownTerms = [];
 
-    /// <summary>Shows the realtime consent in the toolbar's dialog queue; false when another dialog is open.</summary>
+    /// <summary>The people the remembered voices' rows show, in order; the rows are rebuilt only when these change.</summary>
+    private IReadOnlyList<RememberedPerson> _shownVoices = [];
+
+    /// <summary>Shows the realtime consent and the voices' dialogs in the toolbar's dialog queue; false when another dialog is open.</summary>
     internal Func<ContentDialog, Task<bool>>? ShowDialog { get; set; }
 
     public TranscriptionSettingsPage(AppViewModel model)
@@ -151,6 +156,7 @@ public sealed partial class TranscriptionSettingsPage : UserControl
             var index = SpeakerCountCombo.SelectedIndex;
             if (!_syncing && index >= 0) _settings.SpeakerCountHint = index == 0 ? null : min + index - 1;
         };
+        DeleteVoicesButton.Click += (_, _) => _ = ConfirmDeleteVoicesAsync();
 
         Loaded += (_, _) =>
         {
@@ -165,6 +171,7 @@ public sealed partial class TranscriptionSettingsPage : UserControl
             // The pickers offer the installed models (macOS refreshInstalledModels).
             _ = _models.LoadAsync();
             _ = _providers.RefreshKeysAsync();
+            _ = _model.LoadRememberedVoicesAsync();
         };
         Unloaded += (_, _) =>
         {
@@ -180,6 +187,7 @@ public sealed partial class TranscriptionSettingsPage : UserControl
     {
         // The default cloud engine's "While recording" group follows it (settings and models: _providers.Changed).
         if (e.PropertyName == nameof(AppViewModel.CloudEngineConfigs)) RefreshCloud();
+        if (e.PropertyName == nameof(AppViewModel.RememberedVoices)) RefreshVoices();
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
@@ -216,6 +224,7 @@ public sealed partial class TranscriptionSettingsPage : UserControl
                 : _model.DefaultCloudDiarizer() is not null
                     ? $"{Loc.T("A hint for telling the system audio's speakers apart.")} {Loc.T("Cloud diarization does not take this number.")}"
                     : Loc.T("A hint for telling the system audio's speakers apart.");
+            RefreshVoices();
         }
         finally
         {
@@ -328,6 +337,82 @@ public sealed partial class TranscriptionSettingsPage : UserControl
             Header = new TextBlock { Text = term, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap },
             Content = remove,
         };
+    }
+
+    /// <summary>
+    /// The remembered people as rows (rebuilt only when they change). "Delete all" also shows with nobody listed while a
+    /// voices file could not be read, as it may hold voices.
+    /// </summary>
+    private void RefreshVoices()
+    {
+        var voices = _model.RememberedVoices;
+        List<string> notes = [];
+        if (voices.HasUnreadableFile)
+            notes.Add(Loc.T("A voices file could not be read. \"Delete all\" removes it."));
+        else if (voices.People.Count == 0)
+            notes.Add(Loc.T("Tick \"Remember this voice\" when you name a speaker to recognize them in later conversations."));
+        if (voices.People.Count > 0 && !_settings.Diarization)
+            notes.Add(Loc.T("Not used while \"Tell speakers apart\" is off."));
+        RememberedVoicesCard.Description = string.Join(" ", notes);
+        DeleteVoicesButton.Visibility = Show(voices.People.Count > 0 || voices.HasUnreadableFile);
+        if (voices.People.SequenceEqual(_shownVoices)) return;
+        _shownVoices = voices.People;
+        VoicesList.Children.Clear();
+        foreach (var person in _shownVoices) VoicesList.Children.Add(VoiceRow(person));
+    }
+
+    /// <summary>A remembered person's row: the name on one line, then a "…" menu.</summary>
+    private SettingsCard VoiceRow(RememberedPerson person)
+    {
+        var rename = new MenuFlyoutItem { Text = Loc.T("Rename…") };
+        rename.Click += (_, _) => _ = RenameVoiceAsync(person);
+        var delete = new MenuFlyoutItem { Text = Loc.T("Delete") };
+        delete.Click += (_, _) => _ = DeleteVoicesAsync(() => _model.DeleteRememberedVoiceAsync(person.Id));
+        var more = new Button
+        {
+            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+            Content = new FontIcon { FontSize = 16, Glyph = "\uE712" },
+            Flyout = new MenuFlyout { Items = { rename, new MenuFlyoutSeparator(), delete } },
+        };
+        AutomationProperties.SetName(more, $"{Loc.T("More")}, {person.Name}");
+        ToolTipService.SetToolTip(more, Loc.T("More"));
+        return new SettingsCard
+        {
+            Header = new TextBlock { Text = person.Name, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap },
+            Content = more,
+        };
+    }
+
+    /// <summary>
+    /// Renames a remembered person; says when another one has the name, whose voice is then joined (macOS
+    /// <c>RenameVoiceSheet</c>). The names in transcripts stay.
+    /// </summary>
+    private async Task RenameVoiceAsync(RememberedPerson person)
+    {
+        if (XamlRoot is not { } root || ShowDialog is not { } show) return;
+        await TextPromptDialog.ShowAsync(show, root, Loc.T("Rename Voice"), name: person.Name,
+            nameIsValid: AppViewModel.CanRememberVoice,
+            save: (name, _) => _model.RenameRememberedVoiceAsync(person.Id, name),
+            nameNote: name => _model.OtherRememberedPerson(name, person.Id) is { } other
+                ? Loc.Format("%@ is remembered too. Saving joins the two voices.", other.Name)
+                : null);
+    }
+
+    private async Task ConfirmDeleteVoicesAsync()
+    {
+        if (XamlRoot is not { } root || ShowDialog is not { } show) return;
+        if (await TextPromptDialog.ConfirmAsync(show, root, Loc.T("Delete all remembered voices?"),
+                Loc.T("This cannot be undone. Names in your transcripts stay."), Loc.T("Delete")))
+            await DeleteVoicesAsync(_model.DeleteAllRememberedVoicesAsync);
+    }
+
+    /// <summary>Runs a deletion and shows why it failed, under the title row.</summary>
+    private async Task DeleteVoicesAsync(Func<Task<string?>> delete)
+    {
+        var error = await delete();
+        if (Closing) return;
+        VoicesErrorText.Text = error ?? "";
+        VoicesErrorText.Visibility = Show(error is not null);
     }
 
     private TextBlock Note(string text, string style) =>

@@ -620,8 +620,9 @@ struct TranscriptView: View {
         } else {
             nil
         }
-        let canRemember = offersRemember && unavailable == nil && AppModel.canRememberVoice(as: nameDraft)
-        let remembers = canRemember && rememberDraft
+        // Read again in `save`: the field keeps the `onSubmit` of an earlier update, from before the box was ticked.
+        var canRemember: Bool { offersRemember && unavailable == nil && AppModel.canRememberVoice(as: nameDraft) }
+        var remembers: Bool { canRemember && rememberDraft }
         func save() {
             // Return in the field may also press the default button.
             guard renaming == speaker else { return }
