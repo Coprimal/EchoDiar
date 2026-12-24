@@ -146,6 +146,17 @@ public sealed record LibraryFilter
         return true;
     }
 
+    /// <summary>
+    /// Puts <paramref name="target"/> in the place of <paramref name="source"/> among <see cref="TagIDs"/>, once.
+    /// Unchanged when <paramref name="source"/> is not there.
+    /// </summary>
+    public void ReplaceTag(Guid source, Guid target)
+    {
+        if (!TagIDs.Contains(source)) return;
+        // A new list: a copy made with "with" shares the old one.
+        TagIDs = TagIDs.Select(id => id == source ? target : id).Distinct().ToList();
+    }
+
     public bool Equals(LibraryFilter? other) =>
         other is not null && TagIDs.SequenceEqual(other.TagIDs) && SourceApps.SequenceEqual(other.SourceApps, StringComparer.Ordinal)
         && Folder == other.Folder && HasSummary == other.HasSummary;

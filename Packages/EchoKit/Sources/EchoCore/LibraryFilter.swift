@@ -82,6 +82,13 @@ public struct LibraryFilter: Codable, Equatable, Hashable, Sendable {
         return true
     }
 
+    /// Puts `target` in the place of `source` among `tagIDs`, once. Unchanged when `source` is not there.
+    public mutating func replaceTag(_ source: UUID, with target: UUID) {
+        guard tagIDs.contains(source) else { return }
+        var seen = Set<UUID>()
+        tagIDs = tagIDs.map { $0 == source ? target : $0 }.filter { seen.insert($0).inserted }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case tagIDs, sourceApps, folder, hasSummary
     }

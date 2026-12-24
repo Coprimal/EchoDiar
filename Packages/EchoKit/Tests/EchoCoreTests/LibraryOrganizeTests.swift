@@ -222,4 +222,71 @@ struct LibraryOrganizeTests {
         #expect(afterChild.defaultFolderID == nil)
         #expect(afterChild == AppSettings())
     }
+
+    /// Merging a tag moves its meetings (also one that already has five tags) and its smart folders to the target, once
+    /// each, and deletes it; the target keeps its own fields. Into itself, or with an unknown id, nothing changes.
+    @Test func mergingATagMovesItsMeetingsAndSmartFoldersToTheTarget() throws {
+        var organize = Organize()
+        let createdTarget = organize.tags.create(name: "Hiring", description: "Interviews", color: "teal")
+        let target = try #require(createdTarget)
+        let createdSource = organize.tags.create(name: "Recruiting", description: "Candidates", color: "red")
+        let source = try #require(createdSource)
+        let others = (1...4).compactMap { organize.tags.create(name: "Tag \($0)") }
+        let full = UUID()
+        let both = UUID()
+        for tag in [source] + others { organize.tags.assign(tag.id, to: [full]) }
+        for tag in [target, source] { organize.tags.assign(tag.id, to: [both]) }
+        let sourceAndTarget = LibraryFilter(tagIDs: [source.id, others[0].id, target.id])
+        organize.folders.saveSmartFolder(name: "Both", filter: sourceAndTarget)
+        organize.folders.saveSmartFolder(name: "Source", filter: LibraryFilter(tagIDs: [source.id]))
+
+        let before = organize
+        let intoItself = organize.mergeTag(source.id, into: source.id)
+        let fromUnknown = organize.mergeTag(UUID(), into: target.id)
+        let intoUnknown = organize.mergeTag(source.id, into: UUID())
+        #expect(!intoItself && !fromUnknown && !intoUnknown)
+        #expect(organize == before)
+
+        let merged = organize.mergeTag(source.id, into: target.id)
+
+        #expect(merged)
+        #expect(organize.tags.tagIDs(of: full) == [target.id] + others.map(\.id))
+        #expect(organize.tags.tagIDs(of: both) == [target.id])
+        #expect(organize.folders.smartFolders.map(\.filter.tagIDs) == [[target.id, others[0].id], [target.id]])
+        #expect(organize.tags.tags.map(\.id) == [target.id] + others.map(\.id))
+        let kept = try #require(organize.tags.tags.first)
+        #expect(kept.name == "Hiring" && kept.description == "Interviews" && kept.color == "teal")
+        #expect(Set(kept.conversationIDs) == [full, both] && kept.conversationIDs.count == 2)
+    }
+
+    /// A merge whose `folders.json` cannot be written leaves `tags.json` as it was, so it can be repeated.
+    @Test func aMergeThatCannotWriteTheFoldersKeepsBothTags() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("organize-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        let store = OrganizeStore(root: root)
+        let (source, target) = try await store.mutate { organize in
+            let createdSource = organize.tags.create(name: "Recruiting")
+            let source = try #require(createdSource)
+            let createdTarget = organize.tags.create(name: "Hiring")
+            let target = try #require(createdTarget)
+            organize.folders.saveSmartFolder(name: "Source", filter: LibraryFilter(tagIDs: [source.id]))
+            return (source.id, target.id)
+        }
+        // A directory in its place: the write fails.
+        let foldersURL = root.appendingPathComponent(LibraryFolders.fileName)
+        try fm.removeItem(at: foldersURL)
+        try fm.createDirectory(at: foldersURL, withIntermediateDirectories: false)
+
+        await #expect(throws: (any Error).self) {
+            try await store.mutate { $0.mergeTag(source, into: target) }
+        }
+        #expect(try LibraryTags.read(root: root).tags.map(\.id) == [source, target])
+
+        try fm.removeItem(at: foldersURL)
+        let merged = try await store.mutate { $0.mergeTag(source, into: target) }
+        #expect(merged)
+        #expect(try LibraryTags.read(root: root).tags.map(\.id) == [target])
+        #expect(try LibraryFolders.read(root: root).smartFolders.map(\.filter.tagIDs) == [[target]])
+    }
 }

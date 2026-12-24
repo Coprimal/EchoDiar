@@ -222,4 +222,74 @@ public sealed class LibraryOrganizeTests
         Assert.Null(afterChild.DefaultFolderID);
         Assert.Equal(child.Id, settings.DefaultFolderID);
     }
+
+    // Merging a tag moves its meetings (also one that already has five tags) and its smart folders to the target, once
+    // each, and deletes it; the target keeps its own fields. Into itself, or with an unknown id, nothing changes.
+    [Fact]
+    public void MergingATagMovesItsMeetingsAndSmartFoldersToTheTarget()
+    {
+        var organize = new Organize();
+        var target = organize.Tags.Create("Hiring", "Interviews", "teal")!;
+        var source = organize.Tags.Create("Recruiting", "Candidates", "red")!;
+        var others = Enumerable.Range(1, 4).Select(i => organize.Tags.Create($"Tag {i}")!).ToList();
+        var full = Guid.NewGuid();
+        var both = Guid.NewGuid();
+        foreach (var tag in others.Prepend(source)) organize.Tags.Assign(tag.Id, [full]);
+        foreach (var tag in new[] { target, source }) organize.Tags.Assign(tag.Id, [both]);
+        organize.Folders.SaveSmartFolder("Both", new LibraryFilter { TagIDs = [source.Id, others[0].Id, target.Id] });
+        organize.Folders.SaveSmartFolder("Source", new LibraryFilter { TagIDs = [source.Id] });
+
+        var tagsBefore = SwiftJson.Serialize(organize.Tags);
+        var foldersBefore = SwiftJson.Serialize(organize.Folders);
+        Assert.False(organize.MergeTag(source.Id, source.Id));
+        Assert.False(organize.MergeTag(Guid.NewGuid(), target.Id));
+        Assert.False(organize.MergeTag(source.Id, Guid.NewGuid()));
+        Assert.Equal(tagsBefore, SwiftJson.Serialize(organize.Tags));
+        Assert.Equal(foldersBefore, SwiftJson.Serialize(organize.Folders));
+
+        Assert.True(organize.MergeTag(source.Id, target.Id));
+
+        Assert.Equal(others.Select(t => t.Id).Prepend(target.Id), organize.Tags.TagIDs(full));
+        Assert.Equal([target.Id], organize.Tags.TagIDs(both));
+        Assert.Equal([target.Id, others[0].Id], organize.Folders.SmartFolders[0].Filter.TagIDs);
+        Assert.Equal([target.Id], organize.Folders.SmartFolders[1].Filter.TagIDs);
+        Assert.Equal(others.Select(t => t.Id).Prepend(target.Id), organize.Tags.Tags.Select(t => t.Id));
+        var kept = organize.Tags.Tags[0];
+        Assert.Equal(("Hiring", "Interviews", "teal"), (kept.Name, kept.Description, kept.Color));
+        Assert.Equal(2, kept.ConversationIDs.Count);
+    }
+
+    // A merge whose folders.json cannot be written leaves tags.json as it was, so it can be repeated.
+    [Fact]
+    public async Task AMergeThatCannotWriteTheFoldersKeepsBothTags()
+    {
+        var root = Directory.CreateTempSubdirectory("EchoDiarTests-").FullName;
+        try
+        {
+            var store = new OrganizeStore(root);
+            var (source, target) = await store.MutateAsync(organize =>
+            {
+                var from = organize.Tags.Create("Recruiting")!.Id;
+                var into = organize.Tags.Create("Hiring")!.Id;
+                organize.Folders.SaveSmartFolder("Source", new LibraryFilter { TagIDs = [from] });
+                return (from, into);
+            });
+            // A directory in its place: the write fails.
+            var foldersPath = Path.Combine(root, LibraryFolders.FileName);
+            File.Delete(foldersPath);
+            Directory.CreateDirectory(foldersPath);
+
+            await Assert.ThrowsAnyAsync<Exception>(() => store.MutateAsync(o => o.MergeTag(source, target)));
+            Assert.Equal([source, target], LibraryTags.Read(root).Tags.Select(t => t.Id));
+
+            Directory.Delete(foldersPath);
+            Assert.True(await store.MutateAsync(o => o.MergeTag(source, target)));
+            Assert.Equal([target], LibraryTags.Read(root).Tags.Select(t => t.Id));
+            Assert.Equal([target], LibraryFolders.Read(root).SmartFolders[0].Filter.TagIDs);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }

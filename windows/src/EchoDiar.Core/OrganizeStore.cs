@@ -15,6 +15,23 @@ public sealed record Organize
 {
     public LibraryTags Tags { get; set; } = new();
     public LibraryFolders Folders { get; set; } = new();
+
+    /// <summary>
+    /// Moves the source's meetings (stale ids too) and its place in every smart folder's filter to the target, then
+    /// deletes the source. The target keeps its name, description and color. False when both are the same tag or one is
+    /// unknown.
+    /// </summary>
+    public bool MergeTag(Guid source, Guid target)
+    {
+        if (source == target || Tags.Tags.FirstOrDefault(t => t.Id == source) is not { } from
+            || Tags.Tags.FirstOrDefault(t => t.Id == target) is not { } into) return false;
+        // Not Assign: it counts the source tag too, so it would skip a meeting that already has five tags.
+        foreach (var id in from.ConversationIDs)
+            if (!into.ConversationIDs.Contains(id)) into.ConversationIDs.Add(id);
+        foreach (var smart in Folders.SmartFolders) smart.Filter.ReplaceTag(source, target);
+        Tags.Delete(source);
+        return true;
+    }
 }
 
 /// <summary>
@@ -110,16 +127,18 @@ public sealed class OrganizeStore(string root)
         var changed = false;
         try
         {
-            if (!tags.AsSpan().SequenceEqual(_tags))
-            {
-                Write(LibraryTags.FileName, () => next.Tags.Write(Root));
-                _tags = tags;
-                changed = true;
-            }
+            // Folders before tags, for a merge: if the second write fails, both tags still exist and the merge can be
+            // repeated. The other way round, the source tag would already be gone.
             if (!folders.AsSpan().SequenceEqual(_folders))
             {
                 Write(LibraryFolders.FileName, () => next.Folders.Write(Root));
                 _folders = folders;
+                changed = true;
+            }
+            if (!tags.AsSpan().SequenceEqual(_tags))
+            {
+                Write(LibraryTags.FileName, () => next.Tags.Write(Root));
+                _tags = tags;
                 changed = true;
             }
         }
