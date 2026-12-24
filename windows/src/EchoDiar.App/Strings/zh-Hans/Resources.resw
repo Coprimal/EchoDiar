@@ -134,6 +134,10 @@
     <value>模板决定新摘要包含哪些部分。输出格式规则始终适用。</value>
     <comment>A template shapes the sections of new summaries. The output format rules always apply.</comment>
   </data>
+  <data name="AVoicesFileCouldNotBeReadDeleteAllRemovesIt" xml:space="preserve">
+    <value>无法读取某个声音文件。“全部删除”会将其删除。</value>
+    <comment>A voices file could not be read. "Delete all" removes it.</comment>
+  </data>
   <data name="About" xml:space="preserve">
     <value>关于</value>
     <comment>About</comment>
@@ -481,6 +485,10 @@
   <data name="AskAnything" xml:space="preserve">
     <value>问任何问题…</value>
     <comment>Ask anything…</comment>
+  </data>
+  <data name="AskThisPersonFirstTheVoiceprintStaysOnThisMac" xml:space="preserve">
+    <value>请先征得此人同意。声纹会保留在这台 Mac 上。</value>
+    <comment>Ask this person first. The voiceprint stays on this Mac.</comment>
   </data>
   <data name="AskToStop" xml:space="preserve">
     <value>询问是否停止</value>
@@ -1023,8 +1031,8 @@
     <comment>Concise: the main points, with every decision and action item.</comment>
   </data>
   <data name="Confirm" xml:space="preserve">
-    <value>确认…</value>
-    <comment>Confirm…</comment>
+    <value>确认</value>
+    <comment>Confirm</comment>
   </data>
   <data name="ConfirmTheEmbeddingProviderInSettingsAISettingsLibraryChat" xml:space="preserve">
     <value>请在“设置 › AI 设置 › 资料库聊天”中确认嵌入提供商。</value>
@@ -1033,6 +1041,10 @@
   <data name="ConfirmTheEmbeddingProviderInSettingsRAG" xml:space="preserve">
     <value>请在“设置 › RAG”中确认嵌入提供商。</value>
     <comment>Confirm the embedding provider in Settings › RAG.</comment>
+  </data>
+  <data name="Confirm_2" xml:space="preserve">
+    <value>确认…</value>
+    <comment>Confirm…</comment>
   </data>
   <data name="ConnectingTo" xml:space="preserve">
     <value>正在连接 {0}…</value>
@@ -1133,6 +1145,26 @@
   <data name="CouldNotPlayTheAudio" xml:space="preserve">
     <value>无法播放音频（{0}）。</value>
     <comment>Could not play the audio (%@).</comment>
+  </data>
+  <data name="CouldNotRememberTheVoiceOfSeveralPeopleSeemToShareThisSpeake" xml:space="preserve">
+    <value>无法记住 {0} 的声音：此说话人似乎包含多个人。</value>
+    <comment>Could not remember the voice of %@: several people seem to share this speaker.</comment>
+  </data>
+  <data name="CouldNotRememberTheVoiceOfSomethingWentWrong" xml:space="preserve">
+    <value>无法记住 {0} 的声音：出现问题。</value>
+    <comment>Could not remember the voice of %@: something went wrong.</comment>
+  </data>
+  <data name="CouldNotRememberTheVoiceOfTheAudioIsMissing" xml:space="preserve">
+    <value>无法记住 {0} 的声音：缺少音频。</value>
+    <comment>Could not remember the voice of %@: the audio is missing.</comment>
+  </data>
+  <data name="CouldNotRememberTheVoiceOfTheSpeakerModelIsNotInstalled" xml:space="preserve">
+    <value>无法记住 {0} 的声音：未安装说话人模型。</value>
+    <comment>Could not remember the voice of %@: the speaker model is not installed.</comment>
+  </data>
+  <data name="CouldNotRememberTheVoiceOfThereIsTooLittleClearSpeechAboutAM" xml:space="preserve">
+    <value>无法记住 {0} 的声音：清晰的语音太少（约需一分钟）。</value>
+    <comment>Could not remember the voice of %@: there is too little clear speech (about a minute is needed).</comment>
   </data>
   <data name="CreateOne" xml:space="preserve">
     <value>新建一个</value>
@@ -1254,6 +1286,10 @@
     <value>要删除重复日程吗？</value>
     <comment>Delete a repeating event?</comment>
   </data>
+  <data name="DeleteAll" xml:space="preserve">
+    <value>全部删除…</value>
+    <comment>Delete all…</comment>
+  </data>
   <data name="DeleteAllEarlierChats" xml:space="preserve">
     <value>删除所有之前的聊天</value>
     <comment>Delete all earlier chats</comment>
@@ -1261,6 +1297,10 @@
   <data name="DeleteAllEarlierChats_2" xml:space="preserve">
     <value>要删除所有之前的聊天吗？</value>
     <comment>Delete all earlier chats?</comment>
+  </data>
+  <data name="DeleteAllRememberedVoices" xml:space="preserve">
+    <value>要删除所有已记住的声音吗？</value>
+    <comment>Delete all remembered voices?</comment>
   </data>
   <data name="DeleteAllVideo" xml:space="preserve">
     <value>删除所有视频…</value>
@@ -1449,6 +1489,14 @@
   <data name="DiarizationModels" xml:space="preserve">
     <value>说话人分离模型</value>
     <comment>Diarization models</comment>
+  </data>
+  <data name="DifferentPeople" xml:space="preserve">
+    <value>不同的人</value>
+    <comment>Different people</comment>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>关闭</value>
+    <comment>Dismiss</comment>
   </data>
   <data name="DisplayLld" xml:space="preserve">
     <value>显示器 {0}</value>
@@ -2202,6 +2250,10 @@
     <value>{0} 不可用。</value>
     <comment>%@ is not available.</comment>
   </data>
+  <data name="IsRememberedTooSavingJoinsTheTwoVoices" xml:space="preserve">
+    <value>已记住 {0} 的声音。存储后，两个声音会合并。</value>
+    <comment>%@ is remembered too. Saving joins the two voices.</comment>
+  </data>
   <data name="IsStarting" xml:space="preserve">
     <value>{0} 即将开始</value>
     <comment>%@ is starting</comment>
@@ -2261,6 +2313,10 @@
   <data name="KeepUncompressedAudio" xml:space="preserve">
     <value>保留未压缩的音频</value>
     <comment>Keep uncompressed audio</comment>
+  </data>
+  <data name="KeepsBothVoices" xml:space="preserve">
+    <value>保留两个声音。</value>
+    <comment>Keeps both voices.</comment>
   </data>
   <data name="KeepsItAtTheWindowSTopRightCorner" xml:space="preserve">
     <value>将它保持在窗口的右上角。</value>
@@ -2810,6 +2866,10 @@
     <value>转写成功后将音频移到废纸篓。</value>
     <comment>Moves the audio to the Trash once a transcription succeeds.</comment>
   </data>
+  <data name="MovesTheRememberedVoiceTo" xml:space="preserve">
+    <value>将已记住的声音移到 {0}。</value>
+    <comment>Moves the remembered voice to %@.</comment>
+  </data>
   <data name="Multilingual" xml:space="preserve">
     <value>多语言</value>
     <comment>Multilingual</comment>
@@ -2841,6 +2901,10 @@
   <data name="NameOrTerm" xml:space="preserve">
     <value>名称或术语</value>
     <comment>Name or term</comment>
+  </data>
+  <data name="NameRecognizedByVoice" xml:space="preserve">
+    <value>通过声音识别的姓名</value>
+    <comment>Name recognized by voice</comment>
   </data>
   <data name="NameSpeakersFromZoomTeamsAndMeet" xml:space="preserve">
     <value>从 Zoom、Teams 和 Meet 获取说话人姓名</value>
@@ -2885,6 +2949,10 @@
   <data name="NeedsMoreThanHalfOfThisPCSMemory" xml:space="preserve">
     <value>需要这台电脑一半以上的内存。</value>
     <comment>Needs more than half of this PC's memory.</comment>
+  </data>
+  <data name="NeedsThePyannoteCommunity1ModelDownloadItInSettingsAIProvide" xml:space="preserve">
+    <value>需要 pyannote Community-1 模型：请在“设置 › AI 提供商 › 本地 AI”中下载。</value>
+    <comment>Needs the pyannote Community-1 model: download it in Settings › AI Providers › Local AI.</comment>
   </data>
   <data name="NeedsTheSpeakerModelDownloadItInSettingsAIProvidersLocalAI" xml:space="preserve">
     <value>需要说话人模型：请在“设置 › AI 提供商 › 本地 AI”中下载。</value>
@@ -3205,6 +3273,10 @@
   <data name="NotUsedByYourChoices" xml:space="preserve">
     <value>按你的选择不会用到。</value>
     <comment>Not used by your choices.</comment>
+  </data>
+  <data name="NotUsedWhileTellSpeakersApartIsOff" xml:space="preserve">
+    <value>“区分说话人”关闭时不使用。</value>
+    <comment>Not used while "Tell speakers apart" is off.</comment>
   </data>
   <data name="Notes" xml:space="preserve">
     <value>笔记</value>
@@ -4002,6 +4074,14 @@
     <value>记住上次的录制语言</value>
     <comment>Remember last record language</comment>
   </data>
+  <data name="RememberThisVoice" xml:space="preserve">
+    <value>记住此声音</value>
+    <comment>Remember this voice</comment>
+  </data>
+  <data name="RememberedVoices" xml:space="preserve">
+    <value>已记住的声音</value>
+    <comment>Remembered voices</comment>
+  </data>
   <data name="Remove" xml:space="preserve">
     <value>移除</value>
     <comment>Remove</comment>
@@ -4037,6 +4117,10 @@
   <data name="RenameTo" xml:space="preserve">
     <value>重命名为“{0}”？</value>
     <comment>Rename to "%@"?</comment>
+  </data>
+  <data name="RenameVoice" xml:space="preserve">
+    <value>重命名声音</value>
+    <comment>Rename Voice</comment>
   </data>
   <data name="Rename_2" xml:space="preserve">
     <value>重命名…</value>
@@ -4138,6 +4222,10 @@
     <value>销售电话</value>
     <comment>Sales call</comment>
   </data>
+  <data name="SamePerson" xml:space="preserve">
+    <value>同一个人</value>
+    <comment>Same person</comment>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>存储</value>
     <comment>Save</comment>
@@ -4181,6 +4269,10 @@
   <data name="SavesTheStreamedTranscriptInsteadOfUploadingTheRecordingAgai" xml:space="preserve">
     <value>保存实时流式转写文本，停止后不再重新上传录音，因此只需支付流式传输费用。连接中断期间漏掉的部分会在停止后发送到 {0}，前后各带约 30 秒音频，每次暂停前后也一样，以便说话人保持原有标签。云端说话人分离服务单独计费。实时流模型可能不如 {1} 准确。</value>
     <comment>Saves the streamed transcript instead of uploading the recording again after Stop, so you pay for streaming only. Parts missed while the connection was down are sent to %@ after Stop, with about 30 s of audio on each side, and around each pause, so speakers keep their labels. A cloud diarizer is billed separately. Realtime models can be less accurate than %@.</comment>
+  </data>
+  <data name="SavingTheVoiceOf" xml:space="preserve">
+    <value>正在存储 {0} 的声音…</value>
+    <comment>Saving the voice of %@…</comment>
   </data>
   <data name="Scan" xml:space="preserve">
     <value>扫描</value>
@@ -4525,6 +4617,10 @@
   <data name="SonnetOpusOrHaikuEmptyDefault" xml:space="preserve">
     <value>sonnet、opus 或 haiku（留空 = 默认）</value>
     <comment>sonnet, opus or haiku (empty = default)</comment>
+  </data>
+  <data name="SoundsLikeWhoseVoiceIsRememberedIsThisTheSamePerson" xml:space="preserve">
+    <value>{0} 的声音听起来像已记住的 {1}。这是同一个人吗？</value>
+    <comment>%@ sounds like %@, whose voice is remembered. Is this the same person?</comment>
   </data>
   <data name="SourceApps" xml:space="preserve">
     <value>来源应用</value>
@@ -5022,6 +5118,10 @@
     <value>{0} 个对话的音频将立即移到废纸篓，之后每天处理更旧的对话：</value>
     <comment>The audio of %lld conversations will be moved to the Trash now, then daily for older ones:</comment>
   </data>
+  <data name="TheAudioOfThisConversationWasDeleted" xml:space="preserve">
+    <value>此对话的音频已删除。</value>
+    <comment>The audio of this conversation was deleted.</comment>
+  </data>
   <data name="TheAudioOfTranscribedConversationsOlderThanLldDaysWillBeMove" xml:space="preserve">
     <value>超过 {0} 天的已转写对话的音频将每天移到废纸篓一次。目前没有匹配项。</value>
     <comment>The audio of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now.</comment>
@@ -5310,6 +5410,18 @@
     <value>超过 {0} 天的已转写对话的视频将每天移到废纸篓一次。目前没有匹配项。</value>
     <comment>The video of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now.</comment>
   </data>
+  <data name="TheVoiceCouldNotBeDeleted" xml:space="preserve">
+    <value>无法删除声音：{0}</value>
+    <comment>The voice could not be deleted: %@</comment>
+  </data>
+  <data name="TheVoiceCouldNotBeRenamed" xml:space="preserve">
+    <value>无法重命名声音：{0}</value>
+    <comment>The voice could not be renamed: %@</comment>
+  </data>
+  <data name="TheVoicesCouldNotBeDeleted" xml:space="preserve">
+    <value>无法删除这些声音：{0}</value>
+    <comment>The voices could not be deleted: %@</comment>
+  </data>
   <data name="ThereIsNotEnoughFreeDiskSpaceToRecord" xml:space="preserve">
     <value>没有足够的可用磁盘空间来录音。</value>
     <comment>There is not enough free disk space to record.</comment>
@@ -5357,6 +5469,10 @@
   <data name="ThisBuildOfEchoDiarCannotUseWindowsAITheSystemAIModelsCapabi" xml:space="preserve">
     <value>此版本的 EchoDiar 无法使用 Windows AI（缺少 systemAIModels 功能）。</value>
     <comment>This build of EchoDiar cannot use Windows AI (the systemAIModels capability is missing).</comment>
+  </data>
+  <data name="ThisCannotBeUndoneNamesInYourTranscriptsStay" xml:space="preserve">
+    <value>此操作无法撤销。转写文本中的姓名会保留。</value>
+    <comment>This cannot be undone. Names in your transcripts stay.</comment>
   </data>
   <data name="ThisConversationHasNoTranscriptYet" xml:space="preserve">
     <value>此对话还没有转写文本。</value>
@@ -5441,6 +5557,10 @@
   <data name="ThisVideoUsesHEVCInstallHEVCVideoExtensionsFromTheMicrosoftS" xml:space="preserve">
     <value>此视频使用 HEVC。请从 Microsoft Store 安装“HEVC 视频扩展”以播放此视频。</value>
     <comment>This video uses HEVC. Install HEVC Video Extensions from the Microsoft Store to play it.</comment>
+  </data>
+  <data name="TickRememberThisVoiceWhenYouNameASpeakerToRecognizeThemInLat" xml:space="preserve">
+    <value>为说话人命名时勾选“记住此声音”，即可在以后的对话中识别此人。</value>
+    <comment>Tick "Remember this voice" when you name a speaker to recognize them in later conversations.</comment>
   </data>
   <data name="Title" xml:space="preserve">
     <value>标题</value>

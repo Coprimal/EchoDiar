@@ -189,6 +189,9 @@ struct SettingsSearchItem: Identifiable {
         .init(title: "Default diarization model",
               keywords: ["diarization", "speakers", "speaker model", "pyannote", "Nemotron", "cloud"],
               tab: .transcription),
+        .init(title: "Remembered voices",
+              keywords: ["voice", "speaker", "recognize", "voiceprint", "remember", "forget", "delete", "names", "people"],
+              tab: .transcription),
 
         // AI Providers
         .init(title: "Language models",

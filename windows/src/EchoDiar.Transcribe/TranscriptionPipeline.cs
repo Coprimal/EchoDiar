@@ -926,7 +926,7 @@ public sealed class TranscriptionPipeline(
             if (voice.IsSeveralVoices(limits)) return new(RememberVoiceOutcome.SeveralVoices);
             cancellationToken.ThrowIfCancellationRequested();
             var sample = new VoiceStore.Sample { Embedder = embedder.Id, Vector = voice.Vector };
-            return await SaveAsync(sample, ticket, new Dictionary<string, bool>(), voiceStore).ConfigureAwait(false);
+            return await SaveAsync(sample, ticket, new Dictionary<string, bool>(), voiceStore, cancellationToken).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -941,17 +941,20 @@ public sealed class TranscriptionPipeline(
         if (voiceStore is null) return new(RememberVoiceOutcome.Failed);
         var answers = new Dictionary<string, bool>(pending.Answers) { [pending.PersonId] = samePerson };
         return await RememberingAsync(
-            () => SaveAsync(pending.Sample, pending.Ticket, answers, voiceStore), cancellationToken).ConfigureAwait(false);
+            () => SaveAsync(pending.Sample, pending.Ticket, answers, voiceStore, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Saves the voice once the user was asked about everybody else who sounds like it, the most alike first.</summary>
     private static async Task<RememberVoiceResult> SaveAsync(
-        VoiceStore.Sample sample, VoiceStore.Ticket ticket, Dictionary<string, bool> answers, VoiceStore voiceStore)
+        VoiceStore.Sample sample, VoiceStore.Ticket ticket, Dictionary<string, bool> answers, VoiceStore voiceStore,
+        CancellationToken cancellationToken)
     {
         var alike = await voiceStore.PeopleAlikeAsync(sample, ticket).ConfigureAwait(false);
         if (alike.FirstOrDefault(p => !answers.ContainsKey(p.Id)) is { } person)
             return new(RememberVoiceOutcome.SoundsLike, new PendingVoice(person, sample, ticket, answers));
         var same = answers.Where(a => a.Value).Select(a => a.Key).ToHashSet();
+        cancellationToken.ThrowIfCancellationRequested();
         var saved = await voiceStore.RememberAsync(sample, ticket, same).ConfigureAwait(false);
         return new(saved ? RememberVoiceOutcome.Saved : RememberVoiceOutcome.Dropped);
     }

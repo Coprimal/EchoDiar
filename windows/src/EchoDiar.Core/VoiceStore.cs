@@ -58,7 +58,7 @@ public sealed class VoiceStore(string root)
     /// <summary>Taken when a "Remember" starts and handed back to save it, seconds later: a delete in between wins.</summary>
     public sealed class Ticket
     {
-        /// <param name="personId">Who had the name then, as a rename may come before the delete.</param>
+        /// <param name="personId">Who had the name then: a rename may come before the save or the delete.</param>
         /// <param name="deletions">How many deletions there were.</param>
         internal Ticket(string name, string? personId, int deletions) =>
             (Name, PersonId, Deletions) = (name, personId, deletions);
@@ -113,20 +113,22 @@ public sealed class VoiceStore(string root)
     });
 
     /// <summary>
-    /// Who else sounds like the sample, the most alike first: the people over the similarity limit, without the one with
-    /// the ticket's name.
+    /// Who else sounds like the sample, the most alike first: the people over the similarity limit, without the one the
+    /// ticket is for.
     /// </summary>
     public Task<List<Person>> PeopleAlikeAsync(Sample sample, Ticket ticket) => Run(() =>
     {
         Load();
-        var others = _people.Where(p => !IsSameName(p.Name, ticket.Name)).ToList();
+        var others = _people.ToList();
+        if (TargetIndex(others, ticket) is >= 0 and var target) others.RemoveAt(target);
         return IdsAlike(sample, others).Select(id => others.First(p => p.Id == id)).ToList();
     });
 
     /// <summary>
-    /// Adds the sample to the person with the ticket's name (trimmed, any case), or to a new one.
+    /// Adds the sample to the person who had the ticket's name (trimmed, any case), also when renamed since, else to
+    /// whoever has it now, or to a new one.
     /// <para>
-    /// The voices of the people <paramref name="movingFrom"/> (ids; null = none) move to the name: their samples over the
+    /// The voices of the people <paramref name="movingFrom"/> (ids; null = none) move to that person: their samples over the
     /// similarity limit against <paramref name="sample"/> go along, and a person is removed when none is left. Nobody
     /// else is touched.
     /// </para>
@@ -148,7 +150,7 @@ public sealed class VoiceStore(string root)
                 people[from] = people[from] with { Samples = samples[false].ToList() };
                 added.InsertRange(0, samples[true]);
             }
-            var index = people.FindIndex(p => IsSameName(p.Name, ticket.Name));
+            var index = TargetIndex(people, ticket);
             if (index >= 0)
                 people[index] = people[index] with { Samples = Newest(people[index].Samples.Concat(added)) };
             else
@@ -207,6 +209,13 @@ public sealed class VoiceStore(string root)
     });
 
     // Rules
+
+    /// <summary>The index of the person the ticket's voice belongs to; -1 = a new one.</summary>
+    private static int TargetIndex(List<Person> people, Ticket ticket)
+    {
+        var index = people.FindIndex(p => p.Id == ticket.PersonId);
+        return index >= 0 ? index : people.FindIndex(p => IsSameName(p.Name, ticket.Name));
+    }
 
     /// <summary>The name, trimmed and in the composed form, as Swift compares strings whatever their form.</summary>
     private static string Checked(string name)

@@ -631,6 +631,8 @@ public sealed class PipelineTests : IDisposable
         var asked = await voices.Pipeline.RememberVoiceAsync(folder, null, "s1", first.Segments, "Alice", token);
         Assert.Equal((RememberVoiceOutcome.SoundsLike, "Alcie"), (asked.Outcome, asked.Pending?.PersonName));
         Assert.Equal(["Alcie"], await voices.NamesAsync());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => voices.Pipeline.RememberVoiceAsync(asked.Pending!, samePerson: true, new CancellationToken(canceled: true)));
         var moved = await voices.Pipeline.RememberVoiceAsync(asked.Pending!, samePerson: true, token);
 
         Assert.Equal(RememberVoiceOutcome.Saved, moved.Outcome);

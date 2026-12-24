@@ -145,6 +145,18 @@ public sealed class VoiceStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task LateRememberFollowsARename()
+    {
+        var store = new VoiceStore(_dir);
+        var bob = await Remember(store, "Bob", Sample(1));
+        var ticket = await store.TicketAsync("Bob");
+        await store.RenameAsync(bob, "Robert");
+        Assert.Empty(await store.PeopleAlikeAsync(Sample(2), ticket));
+        Assert.True(await store.RememberAsync(Sample(2), ticket));
+        Assert.Equal("Robert: 1 2", await Seconds(store));
+    }
+
+    [Fact]
     public async Task SameNameIsOnePersonWithTheNewestThree()
     {
         var store = new VoiceStore(_dir);

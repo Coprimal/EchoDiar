@@ -41,7 +41,7 @@ public actor VoiceStore {
     /// Taken when a "Remember" starts and handed back to save it, seconds later: a delete in between wins.
     public struct Ticket: Sendable {
         fileprivate let name: String
-        /// Who had the name then, as a rename may come before the delete.
+        /// Who had the name then: a rename may come before the save or the delete.
         fileprivate let personID: String?
         /// How many deletions there were.
         fileprivate let deletions: Int
@@ -106,17 +106,19 @@ public actor VoiceStore {
             name: name, personID: stored.first { Self.isSameName($0.name, name) }?.id, deletions: deletions.count)
     }
 
-    /// Who else sounds like the sample, the most alike first: the people over the similarity limit, without the one with
-    /// the ticket's name.
+    /// Who else sounds like the sample, the most alike first: the people over the similarity limit, without the one the
+    /// ticket is for.
     public func peopleAlike(_ sample: Sample, ticket: Ticket) -> [Person] {
         load()
-        let others = stored.filter { !Self.isSameName($0.name, ticket.name) }
+        let target = Self.target(of: ticket, in: stored).map { stored[$0].id }
+        let others = stored.filter { $0.id != target }
         return Self.idsAlike(sample, others).compactMap { id in others.first { $0.id == id } }
     }
 
-    /// Adds the sample to the person with the ticket's name (trimmed, any case), or to a new one.
+    /// Adds the sample to the person who had the ticket's name (trimmed, any case), also when renamed since, else to
+    /// whoever has it now, or to a new one. Throws `CancellationError` when cancelled before.
     ///
-    /// The voices of the people `ids` move to the name: their samples over the similarity limit against `sample` go
+    /// The voices of the people `ids` move to that person: their samples over the similarity limit against `sample` go
     /// along, and a person is removed when none is left. Nobody else is touched.
     ///
     /// False = dropped: since the ticket, the user deleted one of these people, or everyone.
@@ -129,6 +131,7 @@ public actor VoiceStore {
             }
         }
         guard !isDropped else { return false }
+        try Task.checkCancellation()
         try change { people in
             var added = [sample]
             for from in people.indices where ids.contains(people[from].id) {
@@ -136,7 +139,7 @@ public actor VoiceStore {
                 people[from].samples.removeAll { alike.contains($0) }
                 added = alike + added
             }
-            if let index = people.firstIndex(where: { Self.isSameName($0.name, ticket.name) }) {
+            if let index = Self.target(of: ticket, in: people) {
                 people[index].samples = Self.newest(people[index].samples + added)
             } else {
                 people.append(Person(id: UUID().uuidString, name: ticket.name, samples: Self.newest(added)))
@@ -191,6 +194,11 @@ public actor VoiceStore {
 
     private static func isSameName(_ a: String, _ b: String) -> Bool {
         a.caseInsensitiveCompare(b) == .orderedSame
+    }
+
+    /// The index of the person the ticket's voice belongs to; nil = a new one.
+    private static func target(of ticket: Ticket, in people: [Person]) -> Int? {
+        people.firstIndex { $0.id == ticket.personID } ?? people.firstIndex { isSameName($0.name, ticket.name) }
     }
 
     private static func isAlike(_ old: Sample, _ new: Sample) -> Bool {

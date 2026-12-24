@@ -118,6 +118,25 @@ final class VoiceStoreTests {
 
         // Remembered again after the delete.
         try await remember("Bob", sample(3), in: store)
+
+        // Cancelled right before the write.
+        let (forEve, late) = (try await store.ticket(for: "Eve"), sample(4))
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await store.remember(late, ticket: forEve)
+        }
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+        #expect(await seconds(store) == ["Bob": [3]])
+    }
+
+    @Test func lateRememberFollowsARename() async throws {
+        let store = VoiceStore(directory: folder)
+        let bob = try await remember("Bob", sample(1), in: store)
+        let ticket = try await store.ticket(for: "Bob")
+        try await store.rename(bob, to: "Robert")
+        #expect(await store.peopleAlike(sample(2), ticket: ticket).isEmpty)
+        #expect(try await store.remember(sample(2), ticket: ticket))
+        #expect(await seconds(store) == ["Robert": [1, 2]])
     }
 
     @Test func sameNameIsOnePersonWithTheNewestThree() async throws {

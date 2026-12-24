@@ -90,6 +90,10 @@ final class AppModel {
     var organize = Organize()
     /// A refused organize action to tell the user about (e.g. the 5-tag cap); nil = nothing to say.
     var organizeNotice: String?
+    /// The people whose voice is remembered (AppModel+Voices.swift).
+    var rememberedVoices = RememberedVoices()
+    /// The running, waiting or failed "Remember this voice" of each conversation's speakers; in memory only.
+    var voiceAttempts: [VoiceKey: VoiceAttempt] = [:]
     private var compressionJobs = 0
     private var transcriptionJobs = 0
     /// Progress of each queued or running transcription, by conversation id, written when its step (or detail)
@@ -428,6 +432,8 @@ final class AppModel {
     @ObservationIgnored let library: LibraryStore
     /// The one writer of `tags.json` and `folders.json` in the library's root.
     @ObservationIgnored let organizeStore: OrganizeStore
+    /// The one reader and writer of `voices.json`, beside the settings file.
+    @ObservationIgnored let voiceStore: VoiceStore
     /// Created with the model so FluidAudio's offline mode is set before any model load.
     @ObservationIgnored let modelStore: ModelStore
     /// The single "one heavy model at a time" lock, shared by the pipeline and the recording transcriber.
@@ -554,7 +560,8 @@ final class AppModel {
             indexRoot = out.appendingPathComponent("RAG", isDirectory: true)
         }
         #endif
-        self.store = store ?? SettingsStore()
+        let settingsStore = store ?? SettingsStore()
+        self.store = settingsStore
         library = LibraryStore(root: libraryRoot)
         organizeStore = OrganizeStore(root: libraryRoot)
         libraryIndex = LibraryIndex(root: indexRoot)
@@ -565,7 +572,15 @@ final class AppModel {
         snapshot = engine.currentSnapshot()
         let modelStore = ModelStore()
         self.modelStore = modelStore
-        pipeline = TranscriptionPipeline(modelStore: modelStore, gate: modelGate)
+        let voiceStore = VoiceStore(directory: settingsStore.directory)
+        self.voiceStore = voiceStore
+        pipeline = TranscriptionPipeline(
+            modelStore: modelStore, gate: modelGate, voiceStore: voiceStore,
+            voiceEmbedder: {
+                let id = PyannoteVoiceEmbedder.entryID
+                guard modelStore.isInstalled(id), let folder = modelStore.folder(for: id) else { return nil }
+                return PyannoteVoiceEmbedder(folder: folder)
+            })
         aiService = AIService(gate: modelGate)
     }
 
@@ -658,12 +673,14 @@ final class AppModel {
         startMeetingServices()
         refreshNotificationStatus()
         observeOrganize()
+        Task { await loadRememberedVoices() }
         Task {
             // Subscribed before the first refresh, whose emit would otherwise be missed.
             let changes = await library.changes()
             Task {
                 for await conversations in changes {
                     self.conversations = conversations
+                    dropVoiceAttempts(notIn: conversations)
                     adoptImportedConversations()
                     libraryLoaded = true
                     syncLibraryIndex()
