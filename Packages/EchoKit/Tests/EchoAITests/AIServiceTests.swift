@@ -771,6 +771,21 @@ struct AIServiceTests {
         #expect(filed?.folderPath == "Work / Clients")
     }
 
+    /// Only brackets around a whole value, or left alone by a cut, are the answer format's.
+    @Test
+    func organizeAnswerKeepsAngleBracketsInsideNamesAndTitles() {
+        let inside = AIService.parseOrganizeAnswer(
+            "Title: Refactor Result<T>\nNew tag: <List<T> — Uses of <T>>\nNew tag: <Hiring — Open roles>",
+            parts: [.title, .tags], tagSlots: 5, existingTagNames: [], folderPaths: [])
+        #expect(inside == OrganizeAnswer(
+            title: "Refactor Result<T>", tags: ["List<T>", "Hiring"],
+            newTagDescriptions: ["List<T>": "Uses of <T>", "Hiring": "Open roles"], folderPath: nil))
+        let titles = ["<at most 6 words, no date>\n<Weekly sync>", "Title: #<Weekly sync>"].map {
+            AIService.parseOrganizeAnswer($0, parts: .title, tagSlots: 5, existingTagNames: [], folderPaths: [])?.title
+        }
+        #expect(titles == ["Weekly sync", "Weekly sync"])
+    }
+
     @Test
     func malformedOrganizeAnswerKeepsOnlyWhatIsUsable() {
         let unlabeled = AIService.parseOrganizeAnswer(

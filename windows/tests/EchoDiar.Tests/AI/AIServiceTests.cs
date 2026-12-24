@@ -978,6 +978,24 @@ public sealed class AIServiceTests : IDisposable
         Assert.Equal("Work / Clients", filed.FolderPath);
     }
 
+    // Only brackets around a whole value, or left alone by a cut, are the answer format's.
+    [Fact]
+    public void OrganizeAnswerKeepsAngleBracketsInsideNamesAndTitles()
+    {
+        var inside = AIService.ParseOrganizeAnswer(
+            "Title: Refactor Result<T>\nNew tag: <List<T> — Uses of <T>>\nNew tag: <Hiring — Open roles>",
+            OrganizePart.Title | OrganizePart.Tags, tagSlots: 5, existingTagNames: [], folderPaths: []);
+        Assert.NotNull(inside);
+        Assert.Equal("Refactor Result<T>", inside.Title);
+        Assert.Equal(["List<T>", "Hiring"], inside.Tags);
+        Assert.Equal(
+            new Dictionary<string, string> { ["List<T>"] = "Uses of <T>", ["Hiring"] = "Open roles" },
+            inside.NewTagDescriptions);
+        string?[] titles = [.. new[] { "<at most 6 words, no date>\n<Weekly sync>", "Title: #<Weekly sync>" }.Select(answer =>
+            AIService.ParseOrganizeAnswer(answer, OrganizePart.Title, tagSlots: 5, existingTagNames: [], folderPaths: [])?.Title)];
+        Assert.Equal(["Weekly sync", "Weekly sync"], titles);
+    }
+
     [Fact]
     public void MalformedOrganizeAnswerKeepsOnlyWhatIsUsable()
     {

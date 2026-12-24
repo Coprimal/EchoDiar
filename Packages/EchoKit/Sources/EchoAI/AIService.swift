@@ -392,24 +392,21 @@ public actor AIService {
         .union(.whitespacesAndNewlines)
     /// Trimmed from both ends of a label or a value: Markdown emphasis, quotes and whitespace (not `#`: `C#` stays).
     private static let organizeMarks = CharacterSet(charactersIn: "*_`\"'“”‘’").union(.whitespacesAndNewlines)
-    /// `organizeMarks` and the angle brackets a model copies from the answer format. Not trimmed by `organizeLabel`: a
-    /// tag or folder stored with brackets still matches as written.
-    private static let organizeBracketMarks = organizeMarks.union(CharacterSet(charactersIn: "<>"))
 
     /// The parts of an organize answer that are requested in `parts` and usable; nil when none is. Lines are read by
     /// their English label (`Title:`, `Tags:`, `New tag:`, `Folder:`, any case, Markdown marks, quotes and bullets
-    /// around it ignored). Title: `titleLine` without angle brackets around it, control characters as spaces; the answer
-    /// format's placeholder is no title. Tags: the `Tags:` names (split on `;` and `,`), then those of
-    /// `New tag: name — description` lines (else ` - `, else `:`) with a description, normalized
-    /// (`LibraryTags.normalizedName`), an existing tag's name in its existing spelling, no repeats; a name that is not
-    /// an existing one as written loses its angle brackets (`cleanTagName`) and is matched again; the placeholders
-    /// `<name>`, `name` and `none` are dropped (the last two unless a tag has that name). A name neither existing nor
-    /// described is dropped, then the list is cut to `tagSlots`. `newTagDescriptions`: the descriptions of the kept
-    /// new names, without angle brackets around them, on one line, at most `LibraryTags.maxDescriptionLength`
-    /// characters. Folder: the path of `folderPaths` that matches ignoring case and the spaces around "/", as written,
-    /// else without angle brackets around it; nil for `None` or an unknown path. Without any label, the first line that
-    /// is not empty once cleaned (marks, quotes, a bullet and a leading label of 1-3 words ending in ":" or "："
-    /// removed) is the title, and nothing else is taken.
+    /// around it ignored). Angle brackets around a value are removed as in `unbracketed`. Title: `titleLine` without
+    /// angle brackets around it, control characters as spaces; the answer format's placeholder is no title. Tags: the
+    /// `Tags:` names (split on `;` and `,`), then those of `New tag: name — description` lines (else ` - `, else `:`)
+    /// with a description, normalized (`LibraryTags.normalizedName`), an existing tag's name in its existing spelling,
+    /// no repeats; a name that is not an existing one as written loses its angle brackets (`cleanTagName`) and is
+    /// matched again; the placeholders `<name>`, `name` and `none` are dropped (the last two unless a tag has that
+    /// name). A name neither existing nor described is dropped, then the list is cut to `tagSlots`.
+    /// `newTagDescriptions`: the descriptions of the kept new names, without angle brackets around them, on one line,
+    /// at most `LibraryTags.maxDescriptionLength` characters. Folder: the path of `folderPaths` that matches ignoring
+    /// case and the spaces around "/", as written, else without angle brackets around it; nil for `None` or an unknown
+    /// path. Without any label, the first line that is not empty once cleaned (marks, quotes, a bullet and a leading
+    /// label of 1-3 words ending in ":" or "：" removed) is the title, and nothing else is taken.
     static func parseOrganizeAnswer(
         _ answer: String, parts: OrganizePart, tagSlots: Int, existingTagNames: [String], folderPaths: [String]
     ) -> OrganizeAnswer? {
@@ -425,10 +422,7 @@ public actor AIService {
         for (label, value) in labeled {
             switch label {
             case "title":
-                let text = value.trimmingCharacters(in: organizeBracketMarks)
-                if parts.contains(.title), title == nil, !sameName(text, "at most 6 words, no date") {
-                    title = organizeTitle(text)
-                }
+                if parts.contains(.title), title == nil { title = organizeTitle(value) }
             case "tags":
                 if parts.contains(.tags) { tagNames += value.split { $0 == ";" || $0 == "," }.map(String.init) }
             case "new tag":
@@ -456,10 +450,34 @@ public actor AIService {
         return (label, text[text.index(after: colon)...].trimmingCharacters(in: organizeMarks))
     }
 
-    /// `titleLine` with control characters as spaces (`PromptBuilder.listText`); nil when nothing is left.
+    /// `text` without marks at either end, nor the angle brackets a model copies from the answer format: a pair around
+    /// the whole text, or one left alone when the value was split (`<Hiring`). Others stay (`List<T>`). Not done by
+    /// `organizeLabel`: a tag or folder stored with brackets still matches as written.
+    private static func unbracketed(_ text: some StringProtocol) -> String {
+        var text = text.trimmingCharacters(in: organizeMarks)
+        while true {
+            let inner = text.dropFirst().dropLast()
+            let unclosed = text.count { $0 == "<" } - text.count { $0 == ">" }
+            // `<A> and <B>`: the first bracket closes before the last one opens, so they are not a pair.
+            let apart = inner.first { $0 == "<" || $0 == ">" } == ">" && inner.contains("<")
+            if unclosed == 0, text.hasPrefix("<"), text.hasSuffix(">"), !apart {
+                text = inner.trimmingCharacters(in: organizeMarks)
+            } else if unclosed > 0, text.hasPrefix("<") {
+                text = text.dropFirst().trimmingCharacters(in: organizeMarks)
+            } else if unclosed < 0, text.hasSuffix(">") {
+                text = text.dropLast().trimmingCharacters(in: organizeMarks)
+            } else {
+                return text
+            }
+        }
+    }
+
+    /// `titleLine` of the `unbracketed` value, with control characters as spaces (`PromptBuilder.listText`); nil when
+    /// nothing is left or it is the answer format's placeholder.
     private static func organizeTitle(_ value: String) -> String? {
-        let title = PromptBuilder.listText(titleLine(value))
-        return title.isEmpty ? nil : title
+        let text = unbracketed(value.trimmingCharacters(in: organizeMarks.union(CharacterSet(charactersIn: "#"))))
+        let title = PromptBuilder.listText(titleLine(text))
+        return title.isEmpty || sameName(title, "at most 6 words, no date") ? nil : title
     }
 
     /// The title of an answer line without labels: marks, quotes and a bullet removed, then a leading label of 1-3
@@ -472,7 +490,7 @@ public actor AIService {
                 text = String(text[text.index(after: colon)...])
             }
         }
-        return organizeTitle(text.trimmingCharacters(in: organizeMarks))
+        return organizeTitle(text)
     }
 
     /// The name and the description of a `New tag:` value; nil without a separator or a description (the answer
@@ -482,17 +500,17 @@ public actor AIService {
             return nil
         }
         let description = PromptBuilder.listText(String(
-            PromptBuilder.listText(value[separator.upperBound...].trimmingCharacters(in: organizeBracketMarks))
+            PromptBuilder.listText(unbracketed(value[separator.upperBound...]))
                 .prefix(LibraryTags.maxDescriptionLength)))
         guard !description.isEmpty, !sameName(description, "one-line description") else { return nil }
         return (String(value[..<separator.lowerBound]), description)
     }
 
-    /// A tag name without marks and angle brackets at either end, normalized; nil when nothing is left. Repeated until
+    /// A tag name `unbracketed` and normalized; nil when nothing is left. Repeated until
     /// nothing changes: normalizing can uncover more of them (`#<Hiring>`).
     private static func cleanTagName(_ name: String) -> String? {
         var name = name
-        while let cleaned = LibraryTags.normalizedName(name.trimmingCharacters(in: organizeBracketMarks)) {
+        while let cleaned = LibraryTags.normalizedName(unbracketed(name)) {
             if cleaned == name { return cleaned }
             name = cleaned
         }
@@ -538,7 +556,7 @@ public actor AIService {
             path.split(separator: "/", omittingEmptySubsequences: false)
                 .map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "/")
         }
-        for value in [value, value.trimmingCharacters(in: organizeBracketMarks)] {
+        for value in [value, unbracketed(value)] {
             guard !sameName(value, "none") else { return nil }
             if let path = folderPaths.first(where: { sameName(key($0), key(value)) }) { return path }
         }
