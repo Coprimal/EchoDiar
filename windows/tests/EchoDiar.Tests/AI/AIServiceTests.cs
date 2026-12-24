@@ -952,6 +952,50 @@ public sealed class AIServiceTests : IDisposable
         Assert.Null(parsed.FolderPath);
     }
 
+    // Issue #12: a local model can copy the answer format's angle brackets and placeholders.
+    [Fact]
+    public void OrganizeAnswerDropsPlaceholdersAndAngleBrackets()
+    {
+        const string answer = "Tags: <name>; <Hiring>; none\nNew tag: <name> — Weekly topics\n"
+            + "New tag: <Hiring> — <Open roles>\nNew tag: #<Budget> — Costs\nNew tag: none — No tag fits";
+        var added = AIService.ParseOrganizeAnswer(
+            answer, OrganizePart.Tags, tagSlots: 5, existingTagNames: [], folderPaths: []);
+        var existing = AIService.ParseOrganizeAnswer(
+            "Tags: Hiring; <Name>", OrganizePart.Tags, tagSlots: 5, existingTagNames: ["<name>", "<Hiring>"],
+            folderPaths: []);
+        var filed = AIService.ParseOrganizeAnswer(
+            "Title: <Weekly sync>\nFolder: <Work / Clients>", OrganizePart.Title | OrganizePart.Folder, tagSlots: 5,
+            existingTagNames: [], folderPaths: ["Work / Clients"]);
+        Assert.NotNull(added);
+        Assert.Equal(["Hiring", "Budget"], added.Tags);
+        Assert.NotNull(existing);
+        Assert.Equal(["<Hiring>"], existing.Tags);
+        Assert.Equal(
+            new Dictionary<string, string> { ["Hiring"] = "Open roles", ["Budget"] = "Costs" }, added.NewTagDescriptions);
+        Assert.Empty(existing.NewTagDescriptions);
+        Assert.NotNull(filed);
+        Assert.Equal("Weekly sync", filed.Title);
+        Assert.Equal("Work / Clients", filed.FolderPath);
+    }
+
+    // Only brackets around a whole value, or left alone by a cut, are the answer format's.
+    [Fact]
+    public void OrganizeAnswerKeepsAngleBracketsInsideNamesAndTitles()
+    {
+        var inside = AIService.ParseOrganizeAnswer(
+            "Title: Refactor Result<T>\nNew tag: <List<T> — Uses of <T>>\nNew tag: <Hiring — Open roles>",
+            OrganizePart.Title | OrganizePart.Tags, tagSlots: 5, existingTagNames: [], folderPaths: []);
+        Assert.NotNull(inside);
+        Assert.Equal("Refactor Result<T>", inside.Title);
+        Assert.Equal(["List<T>", "Hiring"], inside.Tags);
+        Assert.Equal(
+            new Dictionary<string, string> { ["List<T>"] = "Uses of <T>", ["Hiring"] = "Open roles" },
+            inside.NewTagDescriptions);
+        string?[] titles = [.. new[] { "<at most 6 words, no date>\n<Weekly sync>", "Title: #<Weekly sync>" }.Select(answer =>
+            AIService.ParseOrganizeAnswer(answer, OrganizePart.Title, tagSlots: 5, existingTagNames: [], folderPaths: [])?.Title)];
+        Assert.Equal(["Weekly sync", "Weekly sync"], titles);
+    }
+
     [Fact]
     public void MalformedOrganizeAnswerKeepsOnlyWhatIsUsable()
     {

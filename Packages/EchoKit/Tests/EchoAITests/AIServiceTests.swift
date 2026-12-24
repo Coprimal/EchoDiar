@@ -745,6 +745,47 @@ struct AIServiceTests {
             title: "Weekly sync", tags: ["Roadmap"], newTagDescriptions: [:], folderPath: nil))
     }
 
+    /// Issue #12: a local model can copy the answer format's angle brackets and placeholders.
+    @Test
+    func organizeAnswerDropsPlaceholdersAndAngleBrackets() {
+        let new = AIService.parseOrganizeAnswer(
+            """
+            Tags: <name>; <Hiring>; none
+            New tag: <name> — Weekly topics
+            New tag: <Hiring> — <Open roles>
+            New tag: #<Budget> — Costs
+            New tag: none — No tag fits
+            """,
+            parts: .tags, tagSlots: 5, existingTagNames: [], folderPaths: [])
+        let existing = AIService.parseOrganizeAnswer(
+            "Tags: Hiring; <Name>", parts: .tags, tagSlots: 5, existingTagNames: ["<name>", "<Hiring>"],
+            folderPaths: [])
+        let filed = AIService.parseOrganizeAnswer(
+            "Title: <Weekly sync>\nFolder: <Work / Clients>", parts: [.title, .folder], tagSlots: 5,
+            existingTagNames: [], folderPaths: ["Work / Clients"])
+        #expect(new?.tags == ["Hiring", "Budget"])
+        #expect(existing?.tags == ["<Hiring>"])
+        #expect(new?.newTagDescriptions == ["Hiring": "Open roles", "Budget": "Costs"])
+        #expect(existing?.newTagDescriptions == [:])
+        #expect(filed?.title == "Weekly sync")
+        #expect(filed?.folderPath == "Work / Clients")
+    }
+
+    /// Only brackets around a whole value, or left alone by a cut, are the answer format's.
+    @Test
+    func organizeAnswerKeepsAngleBracketsInsideNamesAndTitles() {
+        let inside = AIService.parseOrganizeAnswer(
+            "Title: Refactor Result<T>\nNew tag: <List<T> — Uses of <T>>\nNew tag: <Hiring — Open roles>",
+            parts: [.title, .tags], tagSlots: 5, existingTagNames: [], folderPaths: [])
+        #expect(inside == OrganizeAnswer(
+            title: "Refactor Result<T>", tags: ["List<T>", "Hiring"],
+            newTagDescriptions: ["List<T>": "Uses of <T>", "Hiring": "Open roles"], folderPath: nil))
+        let titles = ["<at most 6 words, no date>\n<Weekly sync>", "Title: #<Weekly sync>"].map {
+            AIService.parseOrganizeAnswer($0, parts: .title, tagSlots: 5, existingTagNames: [], folderPaths: [])?.title
+        }
+        #expect(titles == ["Weekly sync", "Weekly sync"])
+    }
+
     @Test
     func malformedOrganizeAnswerKeepsOnlyWhatIsUsable() {
         let unlabeled = AIService.parseOrganizeAnswer(
