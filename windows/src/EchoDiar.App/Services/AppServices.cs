@@ -41,6 +41,7 @@ internal sealed class AppServices : IDisposable
         Paths = paths;
         Settings = new SettingsStore(paths);
         Library = new LibraryStore(paths.Conversations, new ShellFiles());
+        Voices = new VoiceStore(paths.Root);
         // No overall timeout: large models take longer than the 100 s default; cancellation stops a download. No
         // automatic redirects: ModelStore follows them itself, each target through its Offline check (CheckPolicy).
         _http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
@@ -67,7 +68,9 @@ internal sealed class AppServices : IDisposable
             Gate,
             decoder: decoder,
             deferral: Deferral,
-            exporter: decoder);
+            exporter: decoder,
+            voiceStore: Voices,
+            voiceEmbedder: (entry, folder) => new SherpaVoiceEmbedder(entry, folder));
         Engine = new RecordingEngine(OpenSystem, OpenMic, routes: _routes)
         {
             IsTargetPlayingOutput = IsTargetPlayingOutput,
@@ -93,6 +96,9 @@ internal sealed class AppServices : IDisposable
     public AppPaths Paths { get; }
     public SettingsStore Settings { get; }
     public LibraryStore Library { get; }
+
+    /// <summary>The one reader and writer of <c>voices.json</c>, beside the settings file.</summary>
+    public VoiceStore Voices { get; }
     public ModelStore Models { get; }
     public ModelLoadGate Gate { get; }
     public TranscriptionPipeline Pipeline { get; }

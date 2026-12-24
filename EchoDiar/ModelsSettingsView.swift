@@ -5,10 +5,15 @@ import SwiftUI
 
 /// The Transcription tab: the default language with the transcribe-while-recording switch and deleting the audio
 /// after transcription, the default transcription model (with the cloud engine's live options), the custom vocabulary,
-/// and speaker separation with the default diarizer. The local models are downloaded in AI Providers › Local AI and
-/// the cloud engines set up in AI Providers › Cloud: a row under each picker opens them.
+/// speaker separation with the default diarizer, and the remembered voices. The local models are downloaded in AI
+/// Providers › Local AI and the cloud engines set up in AI Providers › Cloud: a row under each picker opens them.
 struct ModelsSettingsView: View {
     let model: AppModel
+    /// The remembered person whose rename sheet is open.
+    @State private var renamingVoice: AppModel.RememberedVoices.Person?
+    @State private var confirmingDeleteVoices = false
+    /// Why the last deletion of a voice, or of all, failed.
+    @State private var voiceError: String?
 
     var body: some View {
         Form {
@@ -30,11 +35,72 @@ struct ModelsSettingsView: View {
                 }
                 DefaultEnginePicker(kind: .diarization, model: model)
                 AIProvidersLinkRow(model: model, caption: "Download local diarization models.", localAI: .diarization)
+                rememberedVoices
             }
         }
         .formStyle(.grouped)
         .scrollsToSettingsHighlight(model: model)
         .task { model.refreshInstalledModels() }
+        .task { await model.loadRememberedVoices() }
+        // On the Form, not a row: a lazily built row may not exist when its menu item is clicked.
+        .sheet(item: $renamingVoice) { RenameVoiceSheet(person: $0, model: model) }
+        .alert("Delete all remembered voices?", isPresented: $confirmingDeleteVoices) {
+            Button("Delete", role: .destructive) {
+                Task { voiceError = await model.deleteAllRememberedVoices() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This cannot be undone. Names in your transcripts stay.")
+        }
+    }
+
+    /// A title row, then a row per remembered person. "Delete all" also shows with nobody listed while a voices file
+    /// could not be read, as it may hold voices.
+    @ViewBuilder private var rememberedVoices: some View {
+        let voices = model.rememberedVoices
+        LabeledContent {
+            if !voices.people.isEmpty || voices.hasUnreadableFile {
+                Button("Delete all…") { confirmingDeleteVoices = true }
+                    .controlSize(.small)
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Remembered voices")
+                Group {
+                    if voices.hasUnreadableFile {
+                        Text("A voices file could not be read. \"Delete all\" removes it.")
+                    } else if voices.people.isEmpty {
+                        Text("Tick \"Remember this voice\" when you name a speaker to recognize them in later conversations.")
+                    }
+                    if !voices.people.isEmpty, !model.settings.diarization {
+                        Text("Not used while \"Tell speakers apart\" is off.")
+                    }
+                    if let voiceError { Text(verbatim: voiceError).foregroundStyle(.red) }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .settingsAnchor("Remembered voices", model: model)
+        ForEach(voices.people) { person in
+            LabeledContent {
+                Menu {
+                    Button("Rename…") { renamingVoice = person }
+                    Divider()
+                    Button("Delete", role: .destructive) {
+                        Task { voiceError = await model.deleteRememberedVoice(person.id) }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .accessibilityLabel("More")
+                }
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("More")
+            } label: {
+                Text(verbatim: person.name).lineLimit(1)
+            }
+        }
     }
 
     private var generalSection: some View {
@@ -77,6 +143,63 @@ struct ModelsSettingsView: View {
     private var defaultLanguage: Binding<String> {
         Binding(get: { model.settings.defaultLanguage },
                 set: { code in model.updateSettings { $0.defaultLanguage = code } })
+    }
+}
+
+/// Renames a remembered person, as the tag editor does; says when another one has the name, whose voice is then joined.
+/// The names in transcripts stay.
+private struct RenameVoiceSheet: View {
+    let person: AppModel.RememberedVoices.Person
+    let model: AppModel
+    @State private var name: String
+    @State private var error: String?
+    @State private var saving = false
+    @Environment(\.dismiss) private var dismiss
+
+    init(person: AppModel.RememberedVoices.Person, model: AppModel) {
+        self.person = person
+        self.model = model
+        _name = State(initialValue: person.name)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Rename Voice").font(.title3.weight(.semibold))
+            TextField("Name", text: $name)
+                .textFieldStyle(.plain)
+                .labelsHidden()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.inputSurface))
+            if let error {
+                Text(verbatim: error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            } else if let other = model.rememberedPerson(named: name, besides: person.id) {
+                Text("\(other.name) is remembered too. Saving joins the two voices.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    saving = true
+                    Task {
+                        error = await model.renameRememberedVoice(person.id, to: name)
+                        saving = false
+                        if error == nil { dismiss() }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(saving || !AppModel.canRememberVoice(as: name))
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+        .buttonBorderShape(.capsule)
+        .onChange(of: name) { error = nil }
     }
 }
 

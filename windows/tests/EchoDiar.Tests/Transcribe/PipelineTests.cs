@@ -6,6 +6,7 @@ using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
 using EchoDiar.Transcribe;
+using EchoDiar.Transcribe.Engines;
 
 namespace EchoDiar.Tests.Transcribe;
 
@@ -535,6 +536,224 @@ public sealed class PipelineTests : IDisposable
         Assert.Equal(prior.System.Count, system.Count);
         Assert.DoesNotContain(system, s => s.Text == "upload");
         Assert.Equal([Transcript.Speaker.System(1)], system.Select(s => s.Speaker).Distinct());
+    }
+
+    // Swift VoicePipelineTests: remembered voices through the pipeline, "Remember" on a transcript and the name in the
+    // next one. Alice (s1) and Bob (s2) take turns of 10 s for 120 s, so each has just enough speech; the fake embedder
+    // tells the voices apart by how loud a clip is.
+
+    // With streamed, a cloud realtime stream gave the transcript, so the job itself never extracts the system channel.
+    // Speakers off: the one speaker is everyone.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARememberedVoiceNamesItsSpeakerAndMarksIt(bool streamed)
+    {
+        var voices = new VoiceSetup(_root);
+        var (session, folder) = MakeVoiceRecording();
+        var first = await voices.TranscribeAsync(session, folder, streamed);
+        Assert.Empty(first.SpeakerNames);
+        Assert.Equal(streamed ? "rt-model" : null, first.ModelID);
+        var remembered = await voices.Pipeline.RememberVoiceAsync(
+            folder, null, "s1", first.Segments, "Alice", TestContext.Current.CancellationToken);
+        Assert.Equal(RememberVoiceOutcome.Saved, remembered.Outcome);
+
+        var second = await voices.TranscribeAsync(session, folder, streamed);
+        Assert.Equal(new Dictionary<string, string> { ["s1"] = "Alice" }, second.SpeakerNames);
+        Assert.Equal(["s1"], second.RecognizedSpeakers);
+
+        var calls = voices.Embedder.Calls;
+        var lumped = await voices.TranscribeAsync(session, folder, streamed, diarize: false);
+        Assert.Empty(lumped.SpeakerNames);
+        Assert.Empty(lumped.RecognizedSpeakers);
+        Assert.Equal(calls, voices.Embedder.Calls);
+    }
+
+    [Fact]
+    public async Task WithoutRememberedVoicesTheEmbedderIsNeverCalled()
+    {
+        var voices = new VoiceSetup(_root);
+        var (session, folder) = MakeVoiceRecording();
+
+        Assert.Empty((await voices.TranscribeAsync(session, folder)).SpeakerNames);
+        Assert.Equal((0, 0), (voices.Embedder.Calls, voices.FolderCalls));
+    }
+
+    // The embedder throws, or its files fail their check: the job still finishes, with "Speaker N".
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFailingEmbedderLeavesTheTranscriptUnnamed(bool corruptModel)
+    {
+        var voices = new VoiceSetup(_root) { CorruptModel = corruptModel };
+        voices.Embedder.Fails = true;
+        await voices.SeedAsync("Alice", [1, 0, 0]);
+        var (session, folder) = MakeVoiceRecording();
+
+        var transcript = await voices.TranscribeAsync(session, folder);
+
+        Assert.Equal((corruptModel ? 0 : 1, 1), (voices.Embedder.Calls, voices.FolderCalls));
+        Assert.Equal(["s1", "s2"], transcript.Segments.Select(s => s.Speaker).Distinct());
+        Assert.Empty(transcript.SpeakerNames);
+        Assert.Empty(transcript.RecognizedSpeakers);
+        Assert.Empty(transcript.Notes);
+        Assert.Equal(ConversationStatus.Transcribed, Conversation.Read(folder).Status);
+    }
+
+    // The first file is the user's own microphone, whose voice must never be stored as somebody else's.
+    [Fact]
+    public async Task TwoMonoFilesGiveTheVoiceOfTheSystemFile()
+    {
+        var voices = new VoiceSetup(_root);
+        var (_, folder) = MakeVoiceRecording(twoFiles: true);
+        var segments = VoiceTurns.Select(t => new Transcript.Segment
+        {
+            Start = t.Start, End = t.End, Channel = TranscriptChannel.System, Speaker = t.Speaker == "A" ? "s1" : "s2",
+        }).ToList();
+
+        var result = await voices.Pipeline.RememberVoiceAsync(
+            folder, "audio-system.caf", "s1", segments, "Alice", TestContext.Current.CancellationToken);
+
+        Assert.Equal(RememberVoiceOutcome.Saved, result.Outcome);
+        var person = Assert.Single(await voices.Store.PeopleAsync());
+        Assert.Equal([1f, 0f, 0f], Assert.Single(person.Samples).Vector);
+    }
+
+    [Fact]
+    public async Task AVoiceMovedToACorrectedNameIsRecognizedUnderIt()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var voices = new VoiceSetup(_root);
+        var (session, folder) = MakeVoiceRecording();
+        var first = await voices.TranscribeAsync(session, folder);
+        await voices.Pipeline.RememberVoiceAsync(folder, null, "s1", first.Segments, "Alcie", token);
+
+        var asked = await voices.Pipeline.RememberVoiceAsync(folder, null, "s1", first.Segments, "Alice", token);
+        Assert.Equal((RememberVoiceOutcome.SoundsLike, "Alcie"), (asked.Outcome, asked.Pending?.PersonName));
+        Assert.Equal(["Alcie"], await voices.NamesAsync());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => voices.Pipeline.RememberVoiceAsync(asked.Pending!, samePerson: true, new CancellationToken(canceled: true)));
+        var moved = await voices.Pipeline.RememberVoiceAsync(asked.Pending!, samePerson: true, token);
+
+        Assert.Equal(RememberVoiceOutcome.Saved, moved.Outcome);
+        Assert.Equal(["Alice"], await voices.NamesAsync());
+        Assert.Equal("Alice", (await voices.TranscribeAsync(session, folder)).SpeakerNames.GetValueOrDefault("s1"));
+    }
+
+    // Everybody alike is asked about, the most alike first, and only the people who are the same person move.
+    [Fact]
+    public async Task DifferentPeopleKeepTheirVoices()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var voices = new VoiceSetup(_root);
+        await voices.SeedAsync("Bea", [0.9f, 0.4f, 0]);
+        await voices.SeedAsync("Cara", [0.95f, 0.3f, 0]);
+        var cara = (await voices.Store.PeopleAsync())[1];
+        var (session, folder) = MakeVoiceRecording();
+        var transcript = await voices.TranscribeAsync(session, folder);
+
+        var result = await voices.Pipeline.RememberVoiceAsync(folder, null, "s1", transcript.Segments, "Alice", token);
+        var calls = voices.Embedder.Calls;
+        foreach (var (name, samePerson) in new[] { ("Cara", false), ("Bea", true) })
+        {
+            Assert.Equal((RememberVoiceOutcome.SoundsLike, name), (result.Outcome, result.Pending?.PersonName));
+            Assert.Equal(["Bea", "Cara"], await voices.NamesAsync());
+            result = await voices.Pipeline.RememberVoiceAsync(result.Pending!, samePerson, token);
+        }
+
+        Assert.Equal(RememberVoiceOutcome.Saved, result.Outcome);
+        Assert.Equal(calls, voices.Embedder.Calls);
+        Assert.Equal(["Cara", "Alice"], await voices.NamesAsync());
+        var people = await voices.Store.PeopleAsync();
+        Assert.Equal(cara, people[0]);
+        Assert.Equal([[0.9f, 0.4f, 0f], [1f, 0f, 0f]], people[1].Samples.Select(s => s.Vector));
+    }
+
+    private const short AliceLevel = 16_000, BobLevel = 8_000, MyLevel = 3_000;
+
+    private static readonly List<CloudSegment> VoiceTurns =
+        [.. Enumerable.Range(0, 12).Select(i => new CloudSegment(i * 10, i * 10 + 10, $"words {i}", i % 2 == 0 ? "A" : "B"))];
+
+    /// <summary>Alice and Bob on the system channel. The microphone is silent, or "me" all the time in a file of its own.</summary>
+    private (RecordingSession Session, string Folder) MakeVoiceRecording(bool twoFiles = false)
+    {
+        var session = new RecordingSession { State = SessionState.Stopped, AudioFileName = twoFiles ? "audio-mic.caf" : "audio.caf" };
+        var folder = session.Folder(Path.Combine(_root, "Conversations"));
+        session.Write(folder);
+        void Write(string file, Func<short, short[]> frame)
+        {
+            using var writer = new CafFile.Writer(Path.Combine(folder, file), 16_000, twoFiles ? 1 : 2, CafFile.SampleFormat.Int16);
+            foreach (var turn in VoiceTurns)
+            {
+                writer.Append(Enumerable.Repeat(frame(turn.Speaker == "A" ? AliceLevel : BobLevel), 160_000).SelectMany(f => f).ToArray());
+            }
+        }
+        Write(session.AudioFileName, system => twoFiles ? [MyLevel] : [0, system]);
+        if (twoFiles) Write("audio-system.caf", system => [system]);
+        return (session, folder);
+    }
+
+    /// <summary>A pipeline with a voice store and the fake embedder.</summary>
+    private sealed class VoiceSetup
+    {
+        public VoiceSetup(string root)
+        {
+            Store = new VoiceStore(Path.Combine(root, "Settings"));
+            Pipeline = new TranscriptionPipeline(
+                new Dictionary<ModelRuntime, TranscriptionPipeline.EngineFactory>(), null, e => e.Id == Diarizer,
+                e =>
+                {
+                    FolderCalls++;
+                    return CorruptModel ? throw new TranscriptionException(TranscriptionErrorKind.NeedsModel, e.Id) : "model";
+                },
+                new ModelLoadGate(), exporter: new FakeExporter(), voiceStore: Store, voiceEmbedder: (_, _) => Embedder);
+        }
+
+        public VoiceStore Store { get; }
+        public FakeEmbedder Embedder { get; } = new();
+        public TranscriptionPipeline Pipeline { get; }
+        public int FolderCalls { get; private set; }
+        public bool CorruptModel { get; init; }
+
+        public async Task SeedAsync(string name, float[] vector) => Assert.True(await Store.RememberAsync(
+            new VoiceStore.Sample { Embedder = Embedder.Id, Vector = vector }, await Store.TicketAsync(name)));
+
+        public async Task<IEnumerable<string>> NamesAsync() => (await Store.PeopleAsync()).Select(p => p.Name);
+
+        public async Task<Transcript> TranscribeAsync(
+            RecordingSession session, string folder, bool streamed = true, bool diarize = true)
+        {
+            var job = new TranscriptionJob
+            {
+                ConversationID = session.Id, Folder = folder, ProcessNow = true, Diarize = diarize,
+                Prior = streamed ? CloudPrior(120, [], Raw(VoiceTurns)) : null,
+            };
+            var asr = new ScriptedCloud((_, labels, _) => [.. VoiceTurns.Select(t => t with { Speaker = labels ? t.Speaker : null })]);
+            await Pipeline.TranscribeAsync(
+                job, new CloudEngine("cloud:fake", "Fake", "", asr), null, TestContext.Current.CancellationToken);
+            return Transcript.Read(folder);
+        }
+    }
+
+    private sealed class FakeEmbedder : IVoiceEmbedder
+    {
+        // A measured one: its similarity limit is about 0.83.
+        public string Id => "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced@0743f301363dec56491a490f6d6cbc9d67f9a3bf#2";
+        public int Calls { get; private set; }
+        public bool Fails { get; set; }
+
+        public Task<IReadOnlyList<ClipVoice>> EmbedAsync(IEnumerable<float[]> clips, CancellationToken cancellationToken)
+        {
+            Calls++;
+            if (Fails) throw new InvalidOperationException();
+            return Task.FromResult<IReadOnlyList<ClipVoice>>([.. clips.Select(clip => new ClipVoice(
+                ClipVoiceKind.Vector, (clip.Average() * 32_768) switch
+                {
+                    > AliceLevel - 500 => [1, 0, 0],
+                    > BobLevel - 500 => [0, 1, 0],
+                    _ => [0, 0, 1],
+                }))]);
+        }
     }
 
     private static PriorTranscription CloudPrior(

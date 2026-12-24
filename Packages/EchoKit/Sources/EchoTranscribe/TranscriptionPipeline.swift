@@ -7,8 +7,9 @@ import Foundation
 import os
 
 /// Batch transcription of recording folders: extract each channel to 16 kHz mono, skip silent channels, ASR mic,
-/// ASR system, diarize system (the cloud diarizer when given, else or after its failure the local one), merge, write
-/// `transcript.json`. Local jobs run one at a time; a cloud job starts at once, in parallel with any other job.
+/// ASR system, diarize system (the cloud diarizer when given, else or after its failure the local one), merge, name the
+/// speakers whose voice is remembered, write `transcript.json`. Local jobs run one at a time; a cloud job starts at
+/// once, in parallel with any other job.
 /// Models are loaded inside each step and unloaded before the next, while the job holds the `ModelLoadGate` (it waits
 /// while a recording transcriber holds it); a cloud job takes it only for a local diarization. A job with a usable
 /// `prior` keeps its segments and transcribes only its gaps, taking the gate only for gap fill or diarization. Never
@@ -16,6 +17,9 @@ import os
 public actor TranscriptionPipeline {
     public typealias EngineFactory = @Sendable (_ entry: ModelEntry, _ folder: URL, _ vocabulary: Vocabulary)
         -> any TranscriptionEngine
+
+    /// The embedder of remembered voices; nil while its model is not installed.
+    public typealias VoiceEmbedderFactory = @Sendable () -> (any VoiceEmbedder)?
 
     /// Batch engines by catalog runtime. Apple Speech only on macOS 26+ without `--force-fallbacks`; Qwen3 only when
     /// built with `ECHO_QWEN3` (not in the Intel slice). System engines get the Models root as `folder` and ignore it.
@@ -60,6 +64,9 @@ public actor TranscriptionPipeline {
     /// −60 dBFS: a channel whose peak stays below is silent and skips ASR.
     public static let silencePeak: Float = 0.001
 
+    /// The system channel's 16 kHz extract in a job's work folder.
+    private static let systemExtractName = "system.caf"
+
     /// Every job's progress, for a single consumer.
     public nonisolated let progress: AsyncStream<JobProgress>
     private nonisolated let continuation: AsyncStream<JobProgress>.Continuation
@@ -67,15 +74,24 @@ public actor TranscriptionPipeline {
     private let gate: ModelLoadGate
     private let deferWhenConstrained: Bool
     private let speakerCountHint: Int?
+    private let voiceStore: VoiceStore?
+    private let voiceEmbedder: VoiceEmbedderFactory?
+    /// One voice embedding at a time, across jobs and "Remember". Never the app's `gate` (see `ModelLoadGate`).
+    private let voiceGate = ModelLoadGate()
     private var tail: Task<Void, Never>?
 
+    /// `voiceStore` and `voiceEmbedder`: the remembered voices and what compares them; without both, no speaker is
+    /// recognized. The factory is asked each time, as the model can be installed or deleted while the app runs.
     public init(
-        modelStore: ModelStore, gate: ModelLoadGate, deferWhenConstrained: Bool = true, speakerCountHint: Int? = nil
+        modelStore: ModelStore, gate: ModelLoadGate, deferWhenConstrained: Bool = true, speakerCountHint: Int? = nil,
+        voiceStore: VoiceStore? = nil, voiceEmbedder: VoiceEmbedderFactory? = nil
     ) {
         self.modelStore = modelStore
         self.gate = gate
         self.deferWhenConstrained = deferWhenConstrained
         self.speakerCountHint = speakerCountHint
+        self.voiceStore = voiceStore
+        self.voiceEmbedder = voiceEmbedder
         (progress, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(64))
         // `supportedLanguages(for:)` is synchronous; Apple's locale list is async, so it is cached once here.
         if #available(macOS 26, *), PlatformFeatures.speechAnalyzer {
@@ -171,7 +187,8 @@ public actor TranscriptionPipeline {
             try Task.checkCancellation()
             if let cloud, let prior = job.prior, prior.engineID == cloud.engineID,
                let session = try? RecordingSession.read(from: job.folder),
-               let sources = try? channelSources(session: session, job: job), sources.mic != nil,
+               let sources = try? channelSources(
+                   session: session, folder: job.folder, systemFileName: job.systemFileName), sources.mic != nil,
                let audio = ConversationFiles.audioURL(in: job.folder, fileName: session.audioFileName),
                let duration = try? MonoAudio.duration(of: audio),
                prior.isUsable(
@@ -201,7 +218,8 @@ public actor TranscriptionPipeline {
                 return url
             }
             if cloud == nil, let prior = job.prior, let session = try? RecordingSession.read(from: job.folder),
-               let sources = try? channelSources(session: session, job: job), sources.mic != nil,
+               let sources = try? channelSources(
+                   session: session, folder: job.folder, systemFileName: job.systemFileName), sources.mic != nil,
                let entry = await usableEntry(for: prior, job: job, session: session) {
                 // Only gap fill and diarization need a model, so only they take the gate or wait for a cool Mac.
                 stored = session
@@ -238,7 +256,8 @@ public actor TranscriptionPipeline {
             stored = session
             // Never written back: the override only applies to this run.
             if let language = job.language { session.languageMarkers = [.init(fileTime: 0, language: language)] }
-            let sources = try channelSources(session: session, job: job)
+            let sources = try channelSources(
+                session: session, folder: job.folder, systemFileName: job.systemFileName)
             let ranges = LanguageRange.ranges(from: session.languageMarkers)
             let (diarizer, cloudDiarizer) = diarizers(for: job, cloud: cloudDiarizer)
 
@@ -340,7 +359,7 @@ public actor TranscriptionPipeline {
         let diarizes = !system.isEmpty && (diarizer != nil || cloudDiarizer != nil)
         if let source = sources.system, fillsSystem || diarizes {
             emit(job, .extracting, 0.4)
-            if let url = try await extract(source, to: work.appendingPathComponent("system.caf")) {
+            if let url = try await extract(source, to: work.appendingPathComponent(Self.systemExtractName)) {
                 if fillsSystem {
                     emit(job, .transcribingSystem, 0.45)
                     system += try await asr(url, source, .system) { [self] fraction in
@@ -400,11 +419,15 @@ public actor TranscriptionPipeline {
         if !vocabulary.terms.isEmpty {
             for index in segments.indices { segments[index].text = vocabulary.respell(segments[index].text) }
         }
-        // Call-app names only for real speaker labels: a lumped "Speaker 1" (speakers off, or no diarizer) is everyone.
+        // Names only for real speaker labels: a lumped "Speaker 1" (speakers off, or no diarizer) is everyone.
         let labelled = job.diarize && (!turns.isEmpty || providerSpeakers)
+        let callNames = labelled ? Self.callSpeakerNames(for: segments, in: job.folder) : [:]
+        let recognized = labelled
+            ? await recognizedNames(for: segments, besides: callNames, source: sources.system, work: work) : [:]
         let transcript = Transcript(
             segments: segments,
-            speakerNames: labelled ? Self.callSpeakerNames(for: segments, in: job.folder) : [:],
+            speakerNames: callNames.merging(recognized) { callName, _ in callName },
+            recognizedSpeakers: recognized.keys.sorted(),
             engineID: engineID,
             modelID: modelID,
             engineFallback: engineFallback,
@@ -428,6 +451,138 @@ public actor TranscriptionPipeline {
             // Error kind only: a decoding error can quote the file, and the file holds names.
             AppLog.warning("transcribe", "\(CallNames.fileName) unreadable: \(String(reflecting: type(of: error)))")
             return [:]
+        }
+    }
+
+    // MARK: - Remembered voices
+
+    /// The remembered names of the system speakers that `names` leaves out, by speaker id (`VoiceMatching.match`).
+    /// Nothing runs unless somebody is remembered with the installed embedder. A failure names nobody: the transcript
+    /// is worth more than a name.
+    private nonisolated func recognizedNames(
+        for segments: [Transcript.Segment], besides names: [String: String], source: ChannelSource?, work: URL
+    ) async -> [String: String] {
+        let speech = Self.systemSpeech(segments)
+        let unnamed = Set(speech.keys).subtracting(names.keys)
+        guard let source, let voiceStore, !unnamed.isEmpty else { return [:] }
+        let people = await voiceStore.people
+        guard !people.isEmpty, let embedder = voiceEmbedder?(),
+              let limits = VoiceMatching.MatchLimits.measured[embedder.id],
+              people.contains(where: { $0.samples.contains { $0.embedder == embedder.id } }) else { return [:] }
+        do {
+            let heard = try await voices(of: unnamed, in: speech, source: source, work: work, embedder: embedder)
+            return heard.compactMapValues { speaker in
+                guard case .success(let voice) = speaker.voice else { return nil }
+                let id = VoiceMatching.match(voice, people: people.map(\.voice), embedder: embedder.id, limits: limits)
+                return people.first { $0.id == id }?.name
+            }
+        } catch {
+            // A stopped job ends at the caller's commit point. Error kind only.
+            if !Task.isCancelled {
+                AppLog.warning("transcribe", "voice matching failed: \(String(reflecting: type(of: error)))")
+            }
+            return [:]
+        }
+    }
+
+    /// Remembers the voice of `speaker`, a system speaker of the recording in `folder`, under `name`. Runs beside any
+    /// job, outside the app's `ModelLoadGate`. Throws only `CancellationError`.
+    /// `systemFileName`: as `TranscriptionJob.systemFileName`; without it, the first of two mono files, the user's own
+    /// microphone, would count as the system channel.
+    /// `segments`: the whole transcript's, as shown when the user chose the name, as another transcription can
+    /// meanwhile give the speaker's id to somebody else.
+    public nonisolated func rememberVoice(
+        folder: URL, systemFileName: String?, speaker: String, segments: [Transcript.Segment], name: String
+    ) async throws -> RememberVoiceResult {
+        guard let voiceStore, speaker != Transcript.Speaker.me else { return .failed }
+        return try await remembering {
+            // First of all, so that a delete from now on wins.
+            let ticket = try await voiceStore.ticket(for: name)
+            guard let embedder = voiceEmbedder?() else { return .modelMissing }
+            guard let limits = VoiceMatching.MatchLimits.measured[embedder.id] else { return .failed }
+            let session = try RecordingSession.read(from: folder)
+            guard let source = try await channelSources(
+                session: session, folder: folder, systemFileName: systemFileName).system else { return .audioMissing }
+
+            let fm = FileManager.default
+            let work = fm.temporaryDirectory.appendingPathComponent("EchoDiar-voice-\(UUID().uuidString)")
+            try fm.createDirectory(at: work, withIntermediateDirectories: true)
+            defer { try? fm.removeItem(at: work) }
+            let heard = try await voices(
+                of: [speaker], in: Self.systemSpeech(segments), source: source, work: work, embedder: embedder)
+            switch heard[speaker]?.voice {
+            case .success(let voice) where voice.isSeveralVoices(limits): return .severalVoices
+            case .success(let voice):
+                try Task.checkCancellation()
+                let sample = VoiceStore.Sample(embedder: embedder.id, vector: voice.vector)
+                return try await save(sample, ticket: ticket, answers: [:], in: voiceStore)
+            case .failure(.severalVoices): return .severalVoices
+            case .failure(.tooLittleSpeech), .failure(.noVoice), nil: return .tooLittleSpeech
+            }
+        }
+    }
+
+    /// Goes on after `.soundsLike` with the user's answer: whether `pending.personID` is the same person as the new
+    /// name. Their voice then moves to it; else both are kept. Embeds nothing, and can ask about the next person.
+    public nonisolated func rememberVoice(
+        _ pending: PendingVoice, samePerson: Bool
+    ) async throws -> RememberVoiceResult {
+        guard let voiceStore else { return .failed }
+        return try await remembering {
+            try await save(
+                pending.sample, ticket: pending.ticket,
+                answers: pending.answers.merging([pending.personID: samePerson]) { $1 }, in: voiceStore)
+        }
+    }
+
+    /// Saves the voice once the user was asked about everybody else who sounds like it, the most alike first.
+    private nonisolated func save(
+        _ sample: VoiceStore.Sample, ticket: VoiceStore.Ticket, answers: [String: Bool], in voiceStore: VoiceStore
+    ) async throws -> RememberVoiceResult {
+        if let person = await voiceStore.peopleAlike(sample, ticket: ticket).first(where: { answers[$0.id] == nil }) {
+            return .soundsLike(PendingVoice(person: person, sample: sample, ticket: ticket, answers: answers))
+        }
+        let same = Set(answers.filter(\.value).keys)
+        return try await voiceStore.remember(sample, ticket: ticket, movingFrom: same) ? .saved : .dropped
+    }
+
+    /// `body`'s result, with its errors as results.
+    private nonisolated func remembering(
+        _ body: () async throws -> RememberVoiceResult
+    ) async throws -> RememberVoiceResult {
+        do {
+            return try await body()
+        } catch where Task.isCancelled {
+            throw CancellationError()
+        } catch TranscriptionError.audioUnreadable {
+            return .audioMissing
+        } catch {
+            // Error kind only.
+            AppLog.warning("voices", "remembering a voice failed: \(String(reflecting: type(of: error)))")
+            return .failed
+        }
+    }
+
+    /// The system channel's segments by speaker. Must stay as the calibration grouped them (`VoiceCalibrationTests`):
+    /// the match limits were measured with it.
+    private static func systemSpeech(_ segments: [Transcript.Segment]) -> [String: [VoiceMatching.Clip]] {
+        Dictionary(grouping: segments.filter { $0.channel == .system }, by: \.speaker)
+            .mapValues { $0.map { VoiceMatching.Clip(start: $0.start, end: $0.end) } }
+    }
+
+    /// `VoiceEmbedder.voices` of the system channel `source`, one call at a time. Uses the extract the job left in
+    /// `work`, or makes it. A silent channel has no voices.
+    private nonisolated func voices(
+        of labels: Set<String>, in speech: [String: [VoiceMatching.Clip]], source: ChannelSource, work: URL,
+        embedder: any VoiceEmbedder
+    ) async throws -> [String: HeardSpeaker] {
+        let extracted = work.appendingPathComponent(Self.systemExtractName)
+        if !FileManager.default.fileExists(atPath: extracted.path) {
+            guard try await extract(source, to: extracted) != nil else { return [:] }
+        }
+        let duration = try MonoAudio.duration(of: extracted)
+        return try await voiceGate.withExclusiveModel(owner: .transcriptionJob) {
+            try await embedder.voices(of: labels, segments: speech, channelURL: extracted, duration: duration)
         }
     }
 
@@ -829,18 +984,18 @@ public actor TranscriptionPipeline {
     /// Stereo: ch0 mic, ch1 system. Two mono files: `audioFileName` mic, `systemFileName` system. A single
     /// mono file is the system channel.
     private func channelSources(
-        session: RecordingSession, job: TranscriptionJob
+        session: RecordingSession, folder: URL, systemFileName: String?
     ) throws -> (mic: ChannelSource?, system: ChannelSource?) {
         func existing(_ name: String) throws -> URL {
-            guard let url = ConversationFiles.audioURL(in: job.folder, fileName: name),
+            guard let url = ConversationFiles.audioURL(in: folder, fileName: name),
                   FileManager.default.fileExists(atPath: url.path) else {
                 throw TranscriptionError.audioUnreadable("\(name) is missing")
             }
             return url
         }
         let audio = try existing(session.audioFileName)
-        if let systemName = job.systemFileName {
-            return (ChannelSource(url: audio, channel: 0), ChannelSource(url: try existing(systemName), channel: 0))
+        if let systemFileName {
+            return (ChannelSource(url: audio, channel: 0), ChannelSource(url: try existing(systemFileName), channel: 0))
         }
         guard try MonoAudio.channelCount(of: audio) >= 2 else { return (nil, ChannelSource(url: audio, channel: 0)) }
         return (
@@ -1077,6 +1232,48 @@ public struct CloudEngine: Sendable {
         self.name = name
         self.model = model
         self.transcriber = transcriber
+    }
+}
+
+/// How a "Remember this voice" ended, for the app to show.
+public enum RememberVoiceResult: Sendable {
+    case saved
+    /// Nothing is saved yet: the voice is like that of another remembered person. The user says whether the two are the
+    /// same person, and `rememberVoice(_:samePerson:)` goes on.
+    case soundsLike(PendingVoice)
+    /// Missing or unreadable.
+    case audioMissing
+    /// The embedder's model is not installed.
+    case modelMissing
+    case tooLittleSpeech
+    /// Several people share the speaker's label.
+    case severalVoices
+    /// The user deleted the person, or all voices, meanwhile.
+    case dropped
+    /// The name cannot be remembered (empty, "Me", "Speaker 2"), the speaker is the user, or the embedder or the write
+    /// failed.
+    case failed
+}
+
+/// A voice that waits for the user's answer about `personID`. In memory only, and a class so that printing it shows
+/// only its type.
+public final class PendingVoice: Sendable {
+    /// The remembered person who sounds like the new voice.
+    public let personID: String
+    public let personName: String
+    fileprivate let sample: VoiceStore.Sample
+    fileprivate let ticket: VoiceStore.Ticket
+    /// The people already asked about, by id: whether they are the same person.
+    fileprivate let answers: [String: Bool]
+
+    fileprivate init(
+        person: VoiceStore.Person, sample: VoiceStore.Sample, ticket: VoiceStore.Ticket, answers: [String: Bool]
+    ) {
+        personID = person.id
+        personName = person.name
+        self.sample = sample
+        self.ticket = ticket
+        self.answers = answers
     }
 }
 

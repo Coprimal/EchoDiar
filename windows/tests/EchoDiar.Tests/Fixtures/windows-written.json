@@ -252,6 +252,9 @@
     "notes": [
       "diarization model not installed"
     ],
+    "recognizedSpeakers": [
+      "s2"
+    ],
     "segments": [
       {
         "channel": "mic",

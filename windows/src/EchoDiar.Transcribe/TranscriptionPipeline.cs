@@ -5,14 +5,15 @@ using EchoDiar.Core.Audio;
 using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
+using EchoDiar.Transcribe.Engines;
 
 namespace EchoDiar.Transcribe;
 
 /// <summary>
 /// Batch transcription of recording folders, one local job at a time (Swift <c>TranscriptionPipeline</c>): extract each
-/// channel to 16 kHz mono, skip silent channels, ASR mic, ASR system, diarize system, merge, write
-/// <c>transcript.json</c>. Models are loaded inside each step and unloaded before the next, while the job holds the
-/// <see cref="ModelLoadGate"/> (it waits while a recording transcriber holds it). A job with a usable
+/// channel to 16 kHz mono, skip silent channels, ASR mic, ASR system, diarize system, merge, name the speakers whose voice
+/// is remembered, write <c>transcript.json</c>. Models are loaded inside each step and unloaded before the next, while the
+/// job holds the <see cref="ModelLoadGate"/> (it waits while a recording transcriber holds it). A job with a usable
 /// <see cref="TranscriptionJob.Prior"/> keeps its segments and transcribes only its gaps, taking the gate only for gap
 /// fill or diarization. While <paramref name="deferral"/> says so, a job waits before it takes a model (macOS
 /// <c>waitWhileConstrained</c>), unless <see cref="TranscriptionJob.ProcessNow"/> or <see cref="ProcessNow"/>.
@@ -35,6 +36,8 @@ namespace EchoDiar.Transcribe;
 /// <param name="decoder">Reads non-CAF (compressed m4a) audio; null = CAF only.</param>
 /// <param name="deferral">Holds jobs back while it says so (energy saver on); null = never.</param>
 /// <param name="exporter">Writes a channel as the mono m4a a cloud API gets; null = cloud jobs fail.</param>
+/// <param name="voiceStore">The remembered voices; null = no speaker is recognized.</param>
+/// <param name="voiceEmbedder">Makes the embedder of <see cref="VoiceModel"/> that compares them; null = no speaker is recognized.</param>
 public sealed class TranscriptionPipeline(
     IReadOnlyDictionary<ModelRuntime, TranscriptionPipeline.EngineFactory> engines,
     TranscriptionPipeline.DiarizerFactory? diarizer,
@@ -44,11 +47,19 @@ public sealed class TranscriptionPipeline(
     int? speakerCountHint = null,
     IAudioDecoder? decoder = null,
     IDeferralSignal? deferral = null,
-    IAudioExporter? exporter = null)
+    IAudioExporter? exporter = null,
+    VoiceStore? voiceStore = null,
+    TranscriptionPipeline.VoiceEmbedderFactory? voiceEmbedder = null)
 {
     public delegate ITranscriptionEngine EngineFactory(ModelEntry entry, string folder);
 
     public delegate ISpeakerDiarizer DiarizerFactory(ModelEntry entry, string folder, int? speakerCountHint);
+
+    /// <summary>Also called with an empty folder, only to read the <see cref="IVoiceEmbedder.Id"/>.</summary>
+    public delegate IVoiceEmbedder VoiceEmbedderFactory(ModelEntry entry, string folder);
+
+    /// <summary>The entry with the voice embedder; without it installed, no voice is remembered or recognized.</summary>
+    public static readonly ModelEntry VoiceModel = ModelCatalog.Entry("sherpa-pyannote-3")!;
 
     private sealed record ChannelSource(string Path, int Channel);
 
@@ -59,7 +70,13 @@ public sealed class TranscriptionPipeline(
     private delegate Task<IReadOnlyList<RawSegment>> ChannelAsr(
         string extracted, ChannelSource source, bool isMic, Action<double> progress, CancellationToken cancellationToken);
 
+    /// <summary>The system channel's 16 kHz extract in a job's work folder.</summary>
+    private const string SystemExtractName = "system.caf";
+
     private readonly SemaphoreSlim _queue = new(1, 1);
+
+    /// <summary>One voice embedding at a time, across jobs and "Remember". Never the app's gate (see <see cref="ModelLoadGate"/>).</summary>
+    private readonly SemaphoreSlim _voiceGate = new(1, 1);
 
     /// <summary>The jobs waiting for <c>deferral</c> by conversation id, each with its "process now" release.</summary>
     private readonly Dictionary<Guid, TaskCompletionSource> _waiting = [];
@@ -179,7 +196,7 @@ public sealed class TranscriptionPipeline(
             await WaitWhileDeferredAsync(job, cancellationToken).ConfigureAwait(false);
             // Never written back: the override only applies to this run.
             if (job.Language is { } language) session = session with { LanguageMarkers = [new() { FileTime = 0, Language = language }] };
-            var sources = ChannelSources(session, job);
+            var sources = ChannelSources(session, job.Folder, job.SystemFileName);
             var ranges = LanguageRange.Ranges(session.LanguageMarkers);
             var localDiarizer = Diarizer(job);
 
@@ -682,7 +699,7 @@ public sealed class TranscriptionPipeline(
     {
         try
         {
-            var sources = ChannelSources(session, job);
+            var sources = ChannelSources(session, job.Folder, job.SystemFileName);
             return sources.Mic is null ? null : sources;
         }
         catch (TranscriptionException)
@@ -719,8 +736,8 @@ public sealed class TranscriptionPipeline(
         string engineID, string? modelID, string? engineFallback, ISpeakerDiarizer? localDiarizer, CloudEngine? cloudDiarizer,
         bool gateDiarization, PriorTranscription? prior, ChannelAsr asr, CancellationToken cancellationToken)
     {
-        var work = Path.Combine(Path.GetTempPath(), "EchoDiar-transcribe-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(work);
+        // Owner-only on Linux, where the temp folder is shared.
+        var work = Directory.CreateTempSubdirectory("EchoDiar-transcribe-").FullName;
         try
         {
             var mic = new List<RawSegment>(prior?.Mic ?? []);
@@ -744,7 +761,7 @@ public sealed class TranscriptionPipeline(
             if (sources.System is { } systemSource && (fillsSystem || diarizes))
             {
                 Emit(job, JobStep.Extracting, 0.4);
-                if (await ExtractAsync(systemSource, Path.Combine(work, "system.caf"), cancellationToken).ConfigureAwait(false) is { } path)
+                if (await ExtractAsync(systemSource, Path.Combine(work, SystemExtractName), cancellationToken).ConfigureAwait(false) is { } path)
                 {
                     if (fillsSystem)
                     {
@@ -802,9 +819,15 @@ public sealed class TranscriptionPipeline(
             // Once here, so local, cloud and prior transcripts are all respelled; nothing changes with no terms.
             var vocabulary = new Vocabulary(job.Vocabulary ?? []);
             if (vocabulary.Terms.Count > 0) segments = [.. segments.Select(s => s with { Text = vocabulary.Respell(s.Text) })];
+            // Names only for real speaker labels: a lumped "Speaker 1" (speakers off, or no diarizer) is everyone.
+            var labelled = job.Diarize && (turns.Count > 0 || providerSpeakers);
+            var recognized = labelled
+                ? await RecognizedNamesAsync(segments, sources.System, work, cancellationToken).ConfigureAwait(false) : [];
             var transcript = new Transcript
             {
                 Segments = segments,
+                SpeakerNames = recognized,
+                RecognizedSpeakers = [.. recognized.Keys.Order(StringComparer.Ordinal)],
                 EngineID = engineID,
                 ModelID = modelID,
                 EngineFallback = engineFallback,
@@ -819,8 +842,193 @@ public sealed class TranscriptionPipeline(
         }
         finally
         {
-            try { Directory.Delete(work, recursive: true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            TryDeleteFolder(work);
+        }
+    }
+
+    // Remembered voices
+
+    /// <summary>
+    /// The remembered names of the system speakers by speaker id (<see cref="VoiceMatching.Match"/>; Swift
+    /// <c>recognizedNames</c>). Nothing runs unless somebody is remembered with the installed embedder. A failure names
+    /// nobody: the transcript is worth more than a name.
+    /// </summary>
+    private async Task<Dictionary<string, string>> RecognizedNamesAsync(
+        IReadOnlyList<Transcript.Segment> segments, ChannelSource? source, string work, CancellationToken cancellationToken)
+    {
+        var names = new Dictionary<string, string>();
+        var speech = SystemSpeech(segments);
+        if (source is null || voiceStore is null || speech.Count == 0) return names;
+        try
+        {
+            var people = await voiceStore.PeopleAsync().ConfigureAwait(false);
+            if (people.Count == 0 || InstalledVoiceEmbedder() is not { } embedder
+                || !VoiceMatching.MatchLimits.Measured.TryGetValue(embedder.Id, out var limits)
+                || !people.Any(p => p.Samples.Any(s => s.Embedder == embedder.Id))) return names;
+            var heard = await VoicesAsync(
+                speech.Keys.ToHashSet(), speech, source, work, embedder, cancellationToken).ConfigureAwait(false);
+            var voices = people.Select(p => p.Voice).ToList();
+            foreach (var (speaker, found) in heard)
+            {
+                if (found.Voice is { } voice && VoiceMatching.Match(voice, voices, embedder.Id, limits) is { } id)
+                    names[speaker] = people.First(p => p.Id == id).Name;
+            }
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The type only.
+            AppLog.Warning("transcribe", $"voice matching failed: {e.GetType().Name}");
+        }
+        return names;
+    }
+
+    /// <summary>
+    /// Remembers the voice of <paramref name="speaker"/>, a system speaker of the recording in <paramref name="folder"/>,
+    /// under <paramref name="name"/> (Swift <c>rememberVoice</c>). Runs beside any job, outside the app's
+    /// <see cref="ModelLoadGate"/>. Throws only on cancellation.
+    /// </summary>
+    /// <param name="systemFileName">As <see cref="TranscriptionJob.SystemFileName"/>; without it, the first of two mono
+    /// files, the user's own microphone, would count as the system channel.</param>
+    /// <param name="segments">The whole transcript's, as shown when the user chose the name, as another transcription can
+    /// meanwhile give the speaker's id to somebody else.</param>
+    public async Task<RememberVoiceResult> RememberVoiceAsync(
+        string folder, string? systemFileName, string speaker, IReadOnlyList<Transcript.Segment> segments, string name,
+        CancellationToken cancellationToken = default)
+    {
+        if (voiceStore is null || speaker == Transcript.Speaker.Me) return new(RememberVoiceOutcome.Failed);
+        return await RememberingAsync(async () =>
+        {
+            // First of all, so that a delete from now on wins.
+            var ticket = await voiceStore.TicketAsync(name).ConfigureAwait(false);
+            if (InstalledVoiceEmbedder() is not { } embedder) return new(RememberVoiceOutcome.ModelMissing);
+            if (!VoiceMatching.MatchLimits.Measured.TryGetValue(embedder.Id, out var limits)) return new(RememberVoiceOutcome.Failed);
+            var session = RecordingSession.Read(folder);
+            if (ChannelSources(session, folder, systemFileName).System is not { } source) return new(RememberVoiceOutcome.AudioMissing);
+
+            // Owner-only on Linux, where the temp folder is shared.
+            var work = Directory.CreateTempSubdirectory("EchoDiar-voice-").FullName;
+            HeardSpeaker? heard;
+            try
+            {
+                heard = (await VoicesAsync(
+                    new HashSet<string> { speaker }, SystemSpeech(segments), source, work, embedder, cancellationToken)
+                    .ConfigureAwait(false)).GetValueOrDefault(speaker);
+            }
+            finally
+            {
+                TryDeleteFolder(work);
+            }
+            if (heard?.Voice is not { } voice)
+            {
+                return new(heard?.Missing == MissingVoice.SeveralVoices
+                    ? RememberVoiceOutcome.SeveralVoices : RememberVoiceOutcome.TooLittleSpeech);
+            }
+            if (voice.IsSeveralVoices(limits)) return new(RememberVoiceOutcome.SeveralVoices);
+            cancellationToken.ThrowIfCancellationRequested();
+            var sample = new VoiceStore.Sample { Embedder = embedder.Id, Vector = voice.Vector };
+            return await SaveAsync(sample, ticket, new Dictionary<string, bool>(), voiceStore, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Goes on after <see cref="RememberVoiceOutcome.SoundsLike"/> with the user's answer: whether
+    /// <see cref="PendingVoice.PersonId"/> is the same person as the new name. Their voice then moves to it; else both are
+    /// kept. Embeds nothing, and can ask about the next person.
+    /// </summary>
+    public async Task<RememberVoiceResult> RememberVoiceAsync(
+        PendingVoice pending, bool samePerson, CancellationToken cancellationToken = default)
+    {
+        if (voiceStore is null) return new(RememberVoiceOutcome.Failed);
+        var answers = new Dictionary<string, bool>(pending.Answers) { [pending.PersonId] = samePerson };
+        return await RememberingAsync(
+            () => SaveAsync(pending.Sample, pending.Ticket, answers, voiceStore, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Saves the voice once the user was asked about everybody else who sounds like it, the most alike first.</summary>
+    private static async Task<RememberVoiceResult> SaveAsync(
+        VoiceStore.Sample sample, VoiceStore.Ticket ticket, Dictionary<string, bool> answers, VoiceStore voiceStore,
+        CancellationToken cancellationToken)
+    {
+        var alike = await voiceStore.PeopleAlikeAsync(sample, ticket).ConfigureAwait(false);
+        if (alike.FirstOrDefault(p => !answers.ContainsKey(p.Id)) is { } person)
+            return new(RememberVoiceOutcome.SoundsLike, new PendingVoice(person, sample, ticket, answers));
+        var same = answers.Where(a => a.Value).Select(a => a.Key).ToHashSet();
+        cancellationToken.ThrowIfCancellationRequested();
+        var saved = await voiceStore.RememberAsync(sample, ticket, same).ConfigureAwait(false);
+        return new(saved ? RememberVoiceOutcome.Saved : RememberVoiceOutcome.Dropped);
+    }
+
+    /// <summary><paramref name="body"/>'s result, with its errors as results.</summary>
+    private static async Task<RememberVoiceResult> RememberingAsync(
+        Func<Task<RememberVoiceResult>> body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await body().ConfigureAwait(false);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+        catch (TranscriptionException e) when (e.Kind == TranscriptionErrorKind.AudioUnreadable)
+        {
+            return new(RememberVoiceOutcome.AudioMissing);
+        }
+        catch (TranscriptionException e) when (e.Kind == TranscriptionErrorKind.NeedsModel)
+        {
+            return new(RememberVoiceOutcome.ModelMissing);
+        }
+        catch (Exception e)
+        {
+            // The type only.
+            AppLog.Warning("voices", $"remembering a voice failed: {e.GetType().Name}");
+            return new(RememberVoiceOutcome.Failed);
+        }
+    }
+
+    /// <summary>Null when <see cref="VoiceModel"/> is not installed.</summary>
+    private LazyVoiceEmbedder? InstalledVoiceEmbedder() => voiceEmbedder is not null && isInstalled(VoiceModel)
+        ? new(voiceEmbedder(VoiceModel, "").Id, () => voiceEmbedder(VoiceModel, modelFolder(VoiceModel)))
+        : null;
+
+    /// <summary>Asks for the model folder, which checks the files, only when there are clips to embed.</summary>
+    private sealed class LazyVoiceEmbedder(string id, Func<IVoiceEmbedder> create) : IVoiceEmbedder
+    {
+        public string Id => id;
+
+        public Task<IReadOnlyList<ClipVoice>> EmbedAsync(IEnumerable<float[]> clips, CancellationToken cancellationToken) =>
+            create().EmbedAsync(clips, cancellationToken);
+    }
+
+    /// <summary>
+    /// The system channel's segments by speaker. Must stay as the calibration grouped them (<c>VoiceCalibrationTests</c>):
+    /// the match limits were measured with it.
+    /// </summary>
+    private static Dictionary<string, List<VoiceMatching.Clip>> SystemSpeech(IReadOnlyList<Transcript.Segment> segments) =>
+        segments.Where(s => s.Channel == TranscriptChannel.System).GroupBy(s => s.Speaker)
+            .ToDictionary(g => g.Key, g => g.Select(s => new VoiceMatching.Clip(s.Start, s.End)).ToList());
+
+    /// <summary>
+    /// <see cref="VoiceEmbedderExtensions.VoicesAsync"/> of the system channel <paramref name="source"/>, one call at a
+    /// time. Uses the extract the job left in <paramref name="work"/>, or makes it. A silent channel has no voices.
+    /// </summary>
+    private async Task<Dictionary<string, HeardSpeaker>> VoicesAsync(
+        HashSet<string> labels, Dictionary<string, List<VoiceMatching.Clip>> speech, ChannelSource source, string work,
+        IVoiceEmbedder embedder, CancellationToken cancellationToken)
+    {
+        var extracted = Path.Combine(work, SystemExtractName);
+        if (!File.Exists(extracted)
+            && await ExtractAsync(source, extracted, cancellationToken).ConfigureAwait(false) is null) return [];
+        await _voiceGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await embedder.VoicesAsync(
+                speech, extracted, MonoAudio.Duration(extracted), cancellationToken, labels).ConfigureAwait(false);
+        }
+        finally
+        {
+            _voiceGate.Release();
         }
     }
 
@@ -880,7 +1088,8 @@ public sealed class TranscriptionPipeline(
     /// <summary>The extracted file, or null when the channel is silent.</summary>
     private async Task<string?> ExtractAsync(ChannelSource source, string path, CancellationToken cancellationToken)
     {
-        var peak = await Task.Run(() => MonoAudio.Extract(source.Channel, source.Path, path, decoder is null ? null : decoder.DecodeToMono16k), cancellationToken).ConfigureAwait(false);
+        var peak = await Task.Run(() => MonoAudio.Extract(source.Channel, source.Path, path,
+            decoder is null ? null : (file, channel) => decoder.DecodeToMono16k(file, channel, cancellationToken)), cancellationToken).ConfigureAwait(false);
         if (peak >= MonoAudio.SilencePeak) return path;
         TryDelete(path);
         return null;
@@ -890,15 +1099,16 @@ public sealed class TranscriptionPipeline(
     /// Stereo: ch0 mic, ch1 system. Two mono files: <c>audioFileName</c> mic, <see cref="TranscriptionJob.SystemFileName"/>
     /// system. A single mono file is the system channel.
     /// </summary>
-    private (ChannelSource? Mic, ChannelSource? System) ChannelSources(RecordingSession session, TranscriptionJob job)
+    private (ChannelSource? Mic, ChannelSource? System) ChannelSources(
+        RecordingSession session, string folder, string? systemFileName)
     {
         string Existing(string name) =>
-            ConversationFiles.AudioPath(job.Folder, name) is { } path && File.Exists(path)
+            ConversationFiles.AudioPath(folder, name) is { } path && File.Exists(path)
                 ? path
                 : throw new TranscriptionException(TranscriptionErrorKind.AudioUnreadable, $"{name} is missing");
 
         var audio = Existing(session.AudioFileName);
-        if (job.SystemFileName is { } systemName) return (new(audio, 0), new(Existing(systemName), 0));
+        if (systemFileName is { } systemName) return (new(audio, 0), new(Existing(systemName), 0));
         if (MonoAudio.ChannelCount(audio, decoder) < 2) return (null, new(audio, 0));
         return (new(audio, RecordingSession.Channel.Mic), new(audio, RecordingSession.Channel.System));
     }
@@ -1059,6 +1269,12 @@ public sealed class TranscriptionPipeline(
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    private static void TryDeleteFolder(string path)
+    {
+        try { Directory.Delete(path, recursive: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>
     /// Read-modify-write of <c>conversation.json</c>. A missing one (transcribed before compression) is created from
     /// <paramref name="session"/> with the session audio's duration; nothing is written without a session, or when
@@ -1112,3 +1328,51 @@ public interface IDeferralSignal
 /// <param name="Name">The provider name, for error reasons ("Deepgram: invalid API key").</param>
 /// <param name="Model">Written as the transcript's <c>modelID</c>; empty when the provider picks it.</param>
 public sealed record CloudEngine(string EngineID, string Name, string Model, ICloudTranscriber Transcriber);
+
+/// <summary>How a "Remember this voice" ended, for the app to show (Swift <c>RememberVoiceResult</c>).</summary>
+public enum RememberVoiceOutcome
+{
+    Saved,
+    /// <summary>
+    /// Nothing is saved yet: the voice is like that of another remembered person. The user says whether the two are the
+    /// same person, and the second <c>RememberVoiceAsync</c> goes on with <see cref="RememberVoiceResult.Pending"/>.
+    /// </summary>
+    SoundsLike,
+    /// <summary>Missing or unreadable.</summary>
+    AudioMissing,
+    /// <summary><see cref="TranscriptionPipeline.VoiceModel"/> is not installed, or its files failed their check.</summary>
+    ModelMissing,
+    TooLittleSpeech,
+    /// <summary>Several people share the speaker's label.</summary>
+    SeveralVoices,
+    /// <summary>The user deleted the person, or all voices, meanwhile.</summary>
+    Dropped,
+    /// <summary>
+    /// The name cannot be remembered (empty, "Me", "Speaker 2"), the speaker is the user, or the embedder or the write
+    /// failed.
+    /// </summary>
+    Failed,
+}
+
+/// <param name="Pending">Only with <see cref="RememberVoiceOutcome.SoundsLike"/>.</param>
+public sealed record RememberVoiceResult(RememberVoiceOutcome Outcome, PendingVoice? Pending = null);
+
+/// <summary>
+/// A voice that waits for the user's answer about <see cref="PersonId"/>. In memory only, and no record, so that printing
+/// it shows only its type.
+/// </summary>
+public sealed class PendingVoice
+{
+    /// <param name="answers">The people already asked about, by id: whether they are the same person.</param>
+    internal PendingVoice(
+        VoiceStore.Person person, VoiceStore.Sample sample, VoiceStore.Ticket ticket,
+        IReadOnlyDictionary<string, bool> answers) =>
+        (PersonId, PersonName, Sample, Ticket, Answers) = (person.Id, person.Name, sample, ticket, answers);
+
+    /// <summary>The remembered person who sounds like the new voice.</summary>
+    public string PersonId { get; }
+    public string PersonName { get; }
+    internal VoiceStore.Sample Sample { get; }
+    internal VoiceStore.Ticket Ticket { get; }
+    internal IReadOnlyDictionary<string, bool> Answers { get; }
+}

@@ -11,6 +11,11 @@ namespace EchoDiar.Core.Models;
 /// already running finishes first, so a recording transcriber started during it waits for its end.
 /// Waiters of the same priority are served in FIFO order. A holder that keeps its model loaded past its job (a chat
 /// model kept warm between questions) leaves as soon as another owner waits: <see cref="Contended"/>.
+/// <para>
+/// One exception: the voice embedder of remembered speakers (<c>IVoiceEmbedder</c>, not the text
+/// <see cref="Owner.Embedder"/>) runs outside the gate, one call at a time, because as a batch owner it could wait for
+/// a whole recording, hours after the user named a speaker.
+/// </para>
 /// </remarks>
 public sealed class ModelLoadGate
 {

@@ -134,6 +134,37 @@ public sealed class NativeSmokeTests : IDisposable
         Assert.Equal(2, speakers);
     }
 
+    // Guards that the embedder gives a usable vector per clip, and that vectors tell the fixture's two voices apart.
+    [Fact]
+    public async Task TheVoiceEmbedderTellsTheTwoVoicesApart()
+    {
+        var folder = await Installed(Diarizer);
+        var samples = FixtureSamples();
+        // One voice speaks at 1.0-4.1 s, the other at 4.7-8.1 s.
+        float[][] clips = [Cut(4.7, 6.4), Cut(6.4, 8.1), Cut(1.0, 4.1)];
+        var embedder = new SherpaVoiceEmbedder(Diarizer, folder);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var voices = await Native(() => embedder.EmbedAsync(clips, Token));
+        var elapsed = clock.ElapsedMilliseconds;
+
+        Assert.Equal(clips.Length, voices.Count);
+        Assert.All(voices, voice =>
+        {
+            Assert.Equal(ClipVoiceKind.Vector, voice.Kind);
+            Assert.Equal(192, voice.Vector!.Length);
+            Assert.All(voice.Vector, value => Assert.True(float.IsFinite(value)));
+        });
+        // The agreement of two vectors is their cosine.
+        var same = VoiceMatching.Combine([voices[0].Vector!, voices[1].Vector!])!.Agreement;
+        var different = VoiceMatching.Combine([voices[0].Vector!, voices[2].Vector!])!.Agreement;
+        Log($"embedder {embedder.Id}: same voice {same:0.000}, two voices {different:0.000}, {clips.Length} clips in {elapsed} ms");
+        Assert.True(same > different, $"same voice {same:0.000}, two voices {different:0.000}");
+
+        float[] Cut(double start, double end) =>
+            samples[(int)(start * MonoAudio.SampleRate)..(int)(end * MonoAudio.SampleRate)];
+    }
+
     // Opt-in: the model is 640 MB. Goes through ParakeetEngine (60 s slabs), never a raw sherpa stream.
     [Fact]
     public async Task ParakeetTranscribesTheFixture()

@@ -8,7 +8,8 @@
       "While recording" group (live with a local model, or with its realtime stream, and using the realtime result as
       the transcript), greyed while a master switch is off; both made in code (TranscriptionModelList).
     - Vocabulary: a field that adds a term (Enter or Add), then the terms as rows with a remove button (made in code).
-    - Speakers: tell speakers apart, the number of other speakers, the default diarization model (made in code).
+    - Speakers: tell speakers apart, the number of other speakers, the default diarization model (made in code), then
+      the remembered voices with "Delete all…" and a row per person (made in code).
     The local models are downloaded in AI Providers › Local AI; the cloud engines are set up in AI Providers › Cloud: a
     card under each picker opens them (macOS AIProvidersLinkRow).
     Each searchable element's Tag is its search entry's title (SearchEntries), so a search result can bring it into view.
@@ -172,6 +173,21 @@
                 <controls:SettingsCard Description="{local:T Text='Download local diarization models.'}" Header="{local:T Text='AI Providers'}">
                     <Button x:Name="DiarizationLocalAIButton" Content="{local:T Text='Local AI'}" />
                 </controls:SettingsCard>
+
+                <!-- Remembered voices (macOS rememberedVoices): the description and the people's rows are set in code. -->
+                <controls:SettingsCard
+                    x:Name="RememberedVoicesCard"
+                    Header="{local:T Text='Remembered voices'}"
+                    Tag="Remembered voices">
+                    <Button x:Name="DeleteVoicesButton" Content="{local:T Text='Delete all…'}" />
+                </controls:SettingsCard>
+                <!-- Why the last deletion of a voice, or of all, failed. -->
+                <TextBlock
+                    x:Name="VoicesErrorText"
+                    Margin="1,0,0,0"
+                    Style="{StaticResource CriticalNoteStyle}"
+                    Visibility="Collapsed" />
+                <StackPanel x:Name="VoicesList" Spacing="4" />
             </StackPanel>
         </Grid>
     </ScrollViewer>

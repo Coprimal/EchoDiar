@@ -79,6 +79,20 @@ public sealed record Transcript
     [JsonPropertyName("segments")] public List<Segment> Segments { get; set; } = [];
     /// <summary>Display names chosen by the user, by speaker id. Only overrides; see <see cref="DisplayName"/>.</summary>
     [JsonPropertyName("speakerNames")] public Dictionary<string, string> SpeakerNames { get; set; } = [];
+    /// <summary>
+    /// Ids of the speakers whose name came from a voice match and is not confirmed by the user; empty = none. Stored as
+    /// <c>recognizedSpeakers</c>, omitted when empty.
+    /// </summary>
+    [JsonIgnore] public List<string> RecognizedSpeakers { get; set; } = [];
+
+    /// <summary><see cref="RecognizedSpeakers"/> in the file: null (omitted) when empty; a missing key or <c>[]</c> reads as none.</summary>
+    [JsonInclude, JsonPropertyName("recognizedSpeakers")]
+    private List<string>? StoredRecognizedSpeakers
+    {
+        get => RecognizedSpeakers.Count == 0 ? null : RecognizedSpeakers;
+        set => RecognizedSpeakers = value ?? [];
+    }
+
     /// <summary>Catalog id of the engine that produced the segments.</summary>
     [JsonPropertyName("engineID")] public string? EngineID { get; set; }
     [JsonPropertyName("modelID")] public string? ModelID { get; set; }

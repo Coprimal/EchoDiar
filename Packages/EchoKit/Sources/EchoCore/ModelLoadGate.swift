@@ -8,6 +8,10 @@ import Foundation
 /// (the whole recording). A holder is never interrupted: a batch job already running finishes first, so a recording
 /// transcriber started during it waits for its end. A holder that keeps its model loaded past its job (a chat model
 /// kept warm between questions) leaves as soon as another owner waits: `waitForContention()`.
+///
+/// One exception: the voice embedder of remembered speakers (`VoiceEmbedder`, not the text `Owner.embedder`) runs
+/// outside the gate, one call at a time, because as a batch owner it could wait for a whole recording, hours after
+/// the user named a speaker.
 public actor ModelLoadGate {
     public enum Owner: String, Sendable {
         case liveTranscript, transcriptionJob, llm

@@ -121,7 +121,7 @@ public sealed class MediaFoundationAudio : IAudioDecoder, IAudioExporter
         return (double)(total / format.BlockAlign) / format.SampleRate;
     });
 
-    public float[] DecodeToMono16k(string path, int channel) => Decoding(path, () =>
+    public float[] DecodeToMono16k(string path, int channel, CancellationToken cancellationToken = default) => Decoding(path, () =>
     {
         using var reader = Open(path);
         var format = reader.Format;
@@ -134,6 +134,7 @@ public sealed class MediaFoundationAudio : IAudioDecoder, IAudioExporter
         int read;
         while ((read = reader.Read(bytes)) > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var frames = read / format.BlockAlign;
             var samples = MemoryMarshal.Cast<byte, float>(bytes.AsSpan(0, frames * format.BlockAlign));
             for (var i = 0; i < frames; i++) mono[i] = samples[i * format.Channels + channel];

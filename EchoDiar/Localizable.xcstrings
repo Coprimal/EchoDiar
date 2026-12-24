@@ -789,6 +789,40 @@
         }
       }
     },
+    "%@ is remembered too. Saving joins the two voices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La voz de %@ también está recordada. Al guardar, se unirán las dos voces."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est aussi une voix mémorisée. Enregistrer réunira les deux voix."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cũng đã được ghi nhớ. Khi lưu, hai giọng nói sẽ được gộp lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已记住 %@ 的声音。存储后，两个声音会合并。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已記住 %@ 的聲音。儲存後，兩個聲音會合併。"
+          }
+        }
+      }
+    },
     "%@ is starting" : {
       "comment" : "Floating pill: a calendar event's title",
       "localizations" : {
@@ -1241,6 +1275,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 拒絕了 API 金鑰。請在「設定 › API 金鑰」中檢查。"
+          }
+        }
+      }
+    },
+    "%@ sounds like %@, whose voice is remembered. Is this the same person?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ sounds like %2$@, whose voice is remembered. Is this the same person?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La voz de %1$@ se parece a la de %2$@, que está recordada. ¿Es la misma persona?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La voix de %1$@ ressemble à celle de %2$@, qui est mémorisée. Est-ce la même personne ?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giọng của %1$@ nghe giống %2$@, người đã được ghi nhớ giọng nói. Đây có phải là cùng một người không?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 的声音听起来像已记住的 %2$@。这是同一个人吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 的聲音聽起來像已記住的 %2$@。這是同一個人嗎？"
           }
         }
       }
@@ -2838,6 +2912,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "範本決定新摘要包含哪些部分。輸出格式規則始終適用。"
+          }
+        }
+      }
+    },
+    "A voices file could not be read. \"Delete all\" removes it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer un archivo de voces. “Eliminar todo” lo elimina."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un fichier de voix n’a pas pu être lu. “Tout supprimer” le supprime."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không đọc được một tệp giọng nói. “Xoá tất cả” sẽ xoá tệp đó."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取某个声音文件。“全部删除”会将其删除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取某個聲音檔案。「全部刪除」會將其刪除。"
           }
         }
       }
@@ -5937,6 +6045,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "問任何問題…"
+          }
+        }
+      }
+    },
+    "Ask this person first. The voiceprint stays on this Mac." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide permiso antes a esta persona. La huella de voz se queda en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez d’abord à cette personne. L’empreinte vocale reste sur ce Mac."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy hỏi ý người này trước. Dấu giọng nói được giữ trên máy Mac này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先征得此人同意。声纹会保留在这台 Mac 上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先徵得此人同意。聲紋會保留在這台 Mac 上。"
           }
         }
       }
@@ -9775,6 +9917,40 @@
         }
       }
     },
+    "Confirm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmer"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xác nhận"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認"
+          }
+        }
+      }
+    },
     "Confirm the embedding provider in Settings › AI Settings › Library chat." : {
       "localizations" : {
         "es" : {
@@ -10540,6 +10716,176 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法列出螢幕和視窗。"
+          }
+        }
+      }
+    },
+    "Could not remember the voice of %@: several people seem to share this speaker." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido recordar la voz de %@: parece que varias personas comparten este hablante."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de mémoriser la voix de %@ : plusieurs personnes semblent partager cet intervenant."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể ghi nhớ giọng của %@: có vẻ nhiều người đang dùng chung nhãn người nói này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法记住 %@ 的声音：此说话人似乎包含多个人。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法記住 %@ 的聲音：此說話者似乎包含多個人。"
+          }
+        }
+      }
+    },
+    "Could not remember the voice of %@: something went wrong." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido recordar la voz de %@: se ha producido un error."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de mémoriser la voix de %@ : un problème est survenu."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể ghi nhớ giọng của %@: đã xảy ra lỗi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法记住 %@ 的声音：出现问题。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法記住 %@ 的聲音：發生問題。"
+          }
+        }
+      }
+    },
+    "Could not remember the voice of %@: the audio is missing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido recordar la voz de %@: falta el audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de mémoriser la voix de %@ : l’audio est introuvable."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể ghi nhớ giọng của %@: không tìm thấy âm thanh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法记住 %@ 的声音：缺少音频。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法記住 %@ 的聲音：缺少音訊。"
+          }
+        }
+      }
+    },
+    "Could not remember the voice of %@: the speaker model is not installed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido recordar la voz de %@: el modelo de hablantes no está instalado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de mémoriser la voix de %@ : le modèle d’intervenants n’est pas installé."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể ghi nhớ giọng của %@: chưa cài mô hình người nói."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法记住 %@ 的声音：未安装说话人模型。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法記住 %@ 的聲音：未安裝說話者模型。"
+          }
+        }
+      }
+    },
+    "Could not remember the voice of %@: there is too little clear speech (about a minute is needed)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido recordar la voz de %@: hay muy poca voz clara (se necesita alrededor de un minuto)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de mémoriser la voix de %@ : il y a trop peu de parole claire (environ une minute est nécessaire)."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể ghi nhớ giọng của %@: có quá ít lời nói rõ ràng (cần khoảng một phút)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法记住 %@ 的声音：清晰的语音太少（约需一分钟）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法記住 %@ 的聲音：清晰的語音太少（約需一分鐘）。"
           }
         }
       }
@@ -11774,6 +12120,40 @@
         }
       }
     },
+    "Delete all remembered voices?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar todas las voces recordadas?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer toutes les voix mémorisées ?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá mọi giọng nói đã ghi nhớ?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要删除所有已记住的声音吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要刪除所有已記住的聲音嗎？"
+          }
+        }
+      }
+    },
     "Delete all video…" : {
       "localizations" : {
         "es" : {
@@ -11804,6 +12184,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刪除所有影片…"
+          }
+        }
+      }
+    },
+    "Delete all…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar todo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout supprimer…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xoá tất cả…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部删除…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部刪除…"
           }
         }
       }
@@ -13456,6 +13870,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "說話者分離模型"
+          }
+        }
+      }
+    },
+    "Different people" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personas distintas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnes différentes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hai người khác nhau"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不同的人"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不同的人"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorer"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bỏ qua"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
           }
         }
       }
@@ -19131,6 +19613,40 @@
         }
       }
     },
+    "Keeps both voices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserva las dos voces."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserve les deux voix."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giữ cả hai giọng nói."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留两个声音。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留兩個聲音。"
+          }
+        }
+      }
+    },
     "Keeps it at the window's top-right corner. Needs Accessibility access." : {
       "comment" : "A description of the meeting window's top-right corner.",
       "isCommentAutoGenerated" : true,
@@ -22725,6 +23241,40 @@
         }
       }
     },
+    "Moves the remembered voice to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasa la voz recordada a %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attribue la voix mémorisée à %@."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển giọng nói đã ghi nhớ sang %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将已记住的声音移到 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將已記住的聲音移到 %@。"
+          }
+        }
+      }
+    },
     "Multilingual" : {
       "localizations" : {
         "es" : {
@@ -23001,6 +23551,40 @@
         }
       }
     },
+    "Name recognized by voice" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre reconocido por la voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom reconnu à la voix"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tên được nhận ra qua giọng nói"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过声音识别的姓名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過聲音辨識的姓名"
+          }
+        }
+      }
+    },
     "Name speakers from Zoom, Teams and Meet" : {
       "localizations" : {
         "es" : {
@@ -23273,6 +23857,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要這台 Mac 一半以上的記憶體。"
+          }
+        }
+      }
+    },
+    "Needs the pyannote Community-1 model: download it in Settings › AI Providers › Local AI." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere el modelo pyannote Community-1: descárgalo en Ajustes › Proveedores de IA › IA local."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite le modèle pyannote Community-1 : téléchargez-le dans Réglages › Fournisseurs d’IA › IA locale."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần mô hình pyannote Community-1: hãy tải về trong Cài đặt › Nhà cung cấp AI › AI cục bộ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 pyannote Community-1 模型：请在“设置 › AI 提供商 › 本地 AI”中下载。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 pyannote Community-1 模型：請在「設定 › AI 供應商 › 本機 AI」中下載。"
           }
         }
       }
@@ -25834,6 +26452,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "依你的選擇不會用到。"
+          }
+        }
+      }
+    },
+    "Not used while \"Tell speakers apart\" is off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se usan mientras “Distinguir hablantes” está desactivado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non utilisées tant que “Distinguer les intervenants” est désactivé."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không dùng khi “Phân biệt người nói” đang tắt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“区分说话人”关闭时不使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「區分說話者」關閉時不使用。"
           }
         }
       }
@@ -31803,6 +32455,74 @@
         }
       }
     },
+    "Remember this voice" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordar esta voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mémoriser cette voix"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ghi nhớ giọng nói này"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记住此声音"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記住此聲音"
+          }
+        }
+      }
+    },
+    "Remembered voices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voces recordadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voix mémorisées"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giọng nói đã ghi nhớ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已记住的声音"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已記住的聲音"
+          }
+        }
+      }
+    },
     "Remove" : {
       "localizations" : {
         "es" : {
@@ -32111,6 +32831,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新命名為「%@」？"
+          }
+        }
+      }
+    },
+    "Rename Voice" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrar voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer la voix"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đổi tên giọng nói"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名声音"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名聲音"
           }
         }
       }
@@ -32779,6 +33533,40 @@
         }
       }
     },
+    "Same person" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misma persona"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Même personne"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cùng một người"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一个人"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一個人"
+          }
+        }
+      }
+    },
     "Save" : {
       "comment" : "A button that saves a key to the Keychain.",
       "isCommentAutoGenerated" : true,
@@ -33160,6 +33948,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存即時串流逐字稿，停止後不再重新上傳錄音，因此只需支付串流費用。連線中斷期間漏掉的部分會在停止後傳送到 %1$@，前後各帶約 30 秒音訊，每次暫停前後也一樣，以便說話者保持原有標籤。雲端說話者分離服務單獨計費。即時串流模型可能不如 %2$@ 準確。"
+          }
+        }
+      }
+    },
+    "Saving the voice of %@…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardando la voz de %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mémorisation de la voix de %@…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang lưu giọng của %@…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在存储 %@ 的声音…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在儲存 %@ 的聲音…"
           }
         }
       }
@@ -39951,6 +40773,40 @@
         }
       }
     },
+    "The audio of this conversation was deleted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El audio de esta conversación se ha eliminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio de cette conversation a été supprimé."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Âm thanh của cuộc hội thoại này đã bị xoá."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此对话的音频已删除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此對話的音訊已刪除。"
+          }
+        }
+      }
+    },
     "The audio of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -42214,6 +43070,108 @@
         }
       }
     },
+    "The voice could not be deleted: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar la voz: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La voix n’a pas pu être supprimée : %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xoá giọng nói: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法删除声音：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法刪除聲音：%@"
+          }
+        }
+      }
+    },
+    "The voice could not be renamed: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido renombrar la voz: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La voix n’a pas pu être renommée : %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đổi tên giọng nói: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法重命名声音：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法重新命名聲音：%@"
+          }
+        }
+      }
+    },
+    "The voices could not be deleted: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido eliminar las voces: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les voix n’ont pas pu être supprimées : %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xoá các giọng nói: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法删除这些声音：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法刪除這些聲音：%@"
+          }
+        }
+      }
+    },
     "There is not enough free disk space to record." : {
       "localizations" : {
         "es" : {
@@ -42486,6 +43444,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法單獨分離此 App 的音訊，因此正在錄製全部系統音訊。"
+          }
+        }
+      }
+    },
+    "This cannot be undone. Names in your transcripts stay." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta acción no se puede deshacer. Los nombres de tus transcripciones se conservan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette action est irréversible. Les noms dans vos transcriptions sont conservés."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể hoàn tác thao tác này. Tên trong các bản chép lời vẫn được giữ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此操作无法撤销。转写文本中的姓名会保留。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此操作無法復原。逐字稿中的姓名會保留。"
           }
         }
       }
@@ -42894,6 +43886,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此即時串流模型不會標註說話者，因此停止後會對錄音執行說話者分離；雲端說話者分離服務會單獨徵求你的同意。"
+          }
+        }
+      }
+    },
+    "Tick \"Remember this voice\" when you name a speaker to recognize them in later conversations." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marca “Recordar esta voz” al poner nombre a un hablante para reconocerlo en conversaciones posteriores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cochez “Mémoriser cette voix” quand vous nommez un intervenant pour le reconnaître dans les conversations suivantes."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đánh dấu “Ghi nhớ giọng nói này” khi đặt tên cho người nói để nhận ra họ trong các cuộc hội thoại sau."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为说话人命名时勾选“记住此声音”，即可在以后的对话中识别此人。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為說話者命名時勾選「記住此聲音」，即可在之後的對話中辨識此人。"
           }
         }
       }

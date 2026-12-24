@@ -138,6 +138,10 @@
     <value>A template shapes the sections of new summaries. The output format rules always apply.</value>
     <comment>A template shapes the sections of new summaries. The output format rules always apply.</comment>
   </data>
+  <data name="AVoicesFileCouldNotBeReadDeleteAllRemovesIt" xml:space="preserve">
+    <value>A voices file could not be read. "Delete all" removes it.</value>
+    <comment>A voices file could not be read. "Delete all" removes it.</comment>
+  </data>
   <data name="About" xml:space="preserve">
     <value>About</value>
     <comment>About</comment>
@@ -509,6 +513,14 @@
   <data name="AskAnything" xml:space="preserve">
     <value>Ask anything…</value>
     <comment>Ask anything…</comment>
+  </data>
+  <data name="AskThisPersonFirstTheVoiceprintStaysOnThisMac" xml:space="preserve">
+    <value>Ask this person first. The voiceprint stays on this Mac.</value>
+    <comment>Ask this person first. The voiceprint stays on this Mac.</comment>
+  </data>
+  <data name="AskThisPersonFirstTheVoiceprintStaysOnThisPC" xml:space="preserve">
+    <value>Ask this person first. The voiceprint stays on this PC.</value>
+    <comment>Ask this person first. The voiceprint stays on this PC.</comment>
   </data>
   <data name="AskToStop" xml:space="preserve">
     <value>Ask to stop</value>
@@ -1071,8 +1083,8 @@
     <comment>Concise: the main points, with every decision and action item.</comment>
   </data>
   <data name="Confirm" xml:space="preserve">
-    <value>Confirm…</value>
-    <comment>Confirm…</comment>
+    <value>Confirm</value>
+    <comment>Confirm</comment>
   </data>
   <data name="ConfirmTheEmbeddingProviderInSettingsAISettingsLibraryChat" xml:space="preserve">
     <value>Confirm the embedding provider in Settings › AI Settings › Library chat.</value>
@@ -1081,6 +1093,10 @@
   <data name="ConfirmTheEmbeddingProviderInSettingsRAG" xml:space="preserve">
     <value>Confirm the embedding provider in Settings › RAG.</value>
     <comment>Confirm the embedding provider in Settings › RAG.</comment>
+  </data>
+  <data name="Confirm_2" xml:space="preserve">
+    <value>Confirm…</value>
+    <comment>Confirm…</comment>
   </data>
   <data name="ConnectingTo" xml:space="preserve">
     <value>Connecting to {0}…</value>
@@ -1181,6 +1197,26 @@
   <data name="CouldNotPlayTheAudio" xml:space="preserve">
     <value>Could not play the audio ({0}).</value>
     <comment>Could not play the audio (%@).</comment>
+  </data>
+  <data name="CouldNotRememberTheVoiceOfSeveralPeopleSeemToShareThisSpeake" xml:space="preserve">
+    <value>Could not remember the voice of {0}: several people seem to share this speaker.</value>
+    <comment>Could not remember the voice of %@: several people seem to share this speaker.</comment>
+  </data>
+  <data name="CouldNotRememberTheVoiceOfSomethingWentWrong" xml:space="preserve">
+    <value>Could not remember the voice of {0}: something went wrong.</value>
+    <comment>Could not remember the voice of %@: something went wrong.</comment>
+  </data>
+  <data name="CouldNotRememberTheVoiceOfTheAudioIsMissing" xml:space="preserve">
+    <value>Could not remember the voice of {0}: the audio is missing.</value>
+    <comment>Could not remember the voice of %@: the audio is missing.</comment>
+  </data>
+  <data name="CouldNotRememberTheVoiceOfTheSpeakerModelIsNotInstalled" xml:space="preserve">
+    <value>Could not remember the voice of {0}: the speaker model is not installed.</value>
+    <comment>Could not remember the voice of %@: the speaker model is not installed.</comment>
+  </data>
+  <data name="CouldNotRememberTheVoiceOfThereIsTooLittleClearSpeechAboutAM" xml:space="preserve">
+    <value>Could not remember the voice of {0}: there is too little clear speech (about a minute is needed).</value>
+    <comment>Could not remember the voice of %@: there is too little clear speech (about a minute is needed).</comment>
   </data>
   <data name="CouldNotTurnOnTheGNOMEHelper" xml:space="preserve">
     <value>Could not turn on the GNOME helper.</value>
@@ -1310,6 +1346,10 @@
     <value>Delete a repeating event?</value>
     <comment>Delete a repeating event?</comment>
   </data>
+  <data name="DeleteAll" xml:space="preserve">
+    <value>Delete all…</value>
+    <comment>Delete all…</comment>
+  </data>
   <data name="DeleteAllEarlierChats" xml:space="preserve">
     <value>Delete all earlier chats</value>
     <comment>Delete all earlier chats</comment>
@@ -1317,6 +1357,10 @@
   <data name="DeleteAllEarlierChats_2" xml:space="preserve">
     <value>Delete all earlier chats?</value>
     <comment>Delete all earlier chats?</comment>
+  </data>
+  <data name="DeleteAllRememberedVoices" xml:space="preserve">
+    <value>Delete all remembered voices?</value>
+    <comment>Delete all remembered voices?</comment>
   </data>
   <data name="DeleteAllVideo" xml:space="preserve">
     <value>Delete all video…</value>
@@ -1533,6 +1577,14 @@
   <data name="DiarizationModels" xml:space="preserve">
     <value>Diarization models</value>
     <comment>Diarization models</comment>
+  </data>
+  <data name="DifferentPeople" xml:space="preserve">
+    <value>Different people</value>
+    <comment>Different people</comment>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+    <comment>Dismiss</comment>
   </data>
   <data name="DisplayLld" xml:space="preserve">
     <value>Display {0}</value>
@@ -2326,6 +2378,10 @@
     <value>{0} is not available.</value>
     <comment>%@ is not available.</comment>
   </data>
+  <data name="IsRememberedTooSavingJoinsTheTwoVoices" xml:space="preserve">
+    <value>{0} is remembered too. Saving joins the two voices.</value>
+    <comment>%@ is remembered too. Saving joins the two voices.</comment>
+  </data>
   <data name="IsStarting" xml:space="preserve">
     <value>{0} is starting</value>
     <comment>%@ is starting</comment>
@@ -2385,6 +2441,10 @@
   <data name="KeepUncompressedAudio" xml:space="preserve">
     <value>Keep uncompressed audio</value>
     <comment>Keep uncompressed audio</comment>
+  </data>
+  <data name="KeepsBothVoices" xml:space="preserve">
+    <value>Keeps both voices.</value>
+    <comment>Keeps both voices.</comment>
   </data>
   <data name="KeepsItAtTheWindowSTopRightCorner" xml:space="preserve">
     <value>Keeps it at the window's top-right corner.</value>
@@ -3002,6 +3062,10 @@
     <value>Moves the audio to the Trash once a transcription succeeds.</value>
     <comment>Moves the audio to the Trash once a transcription succeeds.</comment>
   </data>
+  <data name="MovesTheRememberedVoiceTo" xml:space="preserve">
+    <value>Moves the remembered voice to {0}.</value>
+    <comment>Moves the remembered voice to %@.</comment>
+  </data>
   <data name="Multilingual" xml:space="preserve">
     <value>Multilingual</value>
     <comment>Multilingual</comment>
@@ -3033,6 +3097,10 @@
   <data name="NameOrTerm" xml:space="preserve">
     <value>Name or term</value>
     <comment>Name or term</comment>
+  </data>
+  <data name="NameRecognizedByVoice" xml:space="preserve">
+    <value>Name recognized by voice</value>
+    <comment>Name recognized by voice</comment>
   </data>
   <data name="NameSpeakersFromZoomTeamsAndMeet" xml:space="preserve">
     <value>Name speakers from Zoom, Teams and Meet</value>
@@ -3077,6 +3145,10 @@
   <data name="NeedsMoreThanHalfOfThisPCSMemory" xml:space="preserve">
     <value>Needs more than half of this PC's memory.</value>
     <comment>Needs more than half of this PC's memory.</comment>
+  </data>
+  <data name="NeedsThePyannoteCommunity1ModelDownloadItInSettingsAIProvide" xml:space="preserve">
+    <value>Needs the pyannote Community-1 model: download it in Settings › AI Providers › Local AI.</value>
+    <comment>Needs the pyannote Community-1 model: download it in Settings › AI Providers › Local AI.</comment>
   </data>
   <data name="NeedsTheSpeakerModelDownloadItInSettingsAIProvidersLocalAI" xml:space="preserve">
     <value>Needs the speaker model: download it in Settings › AI Providers › Local AI.</value>
@@ -3405,6 +3477,10 @@
   <data name="NotUsedByYourChoices" xml:space="preserve">
     <value>Not used by your choices.</value>
     <comment>Not used by your choices.</comment>
+  </data>
+  <data name="NotUsedWhileTellSpeakersApartIsOff" xml:space="preserve">
+    <value>Not used while "Tell speakers apart" is off.</value>
+    <comment>Not used while "Tell speakers apart" is off.</comment>
   </data>
   <data name="Notes" xml:space="preserve">
     <value>Notes</value>
@@ -4202,6 +4278,14 @@
     <value>Remember last record language</value>
     <comment>Remember last record language</comment>
   </data>
+  <data name="RememberThisVoice" xml:space="preserve">
+    <value>Remember this voice</value>
+    <comment>Remember this voice</comment>
+  </data>
+  <data name="RememberedVoices" xml:space="preserve">
+    <value>Remembered voices</value>
+    <comment>Remembered voices</comment>
+  </data>
   <data name="Remove" xml:space="preserve">
     <value>Remove</value>
     <comment>Remove</comment>
@@ -4237,6 +4321,10 @@
   <data name="RenameTo" xml:space="preserve">
     <value>Rename to "{0}"?</value>
     <comment>Rename to "%@"?</comment>
+  </data>
+  <data name="RenameVoice" xml:space="preserve">
+    <value>Rename Voice</value>
+    <comment>Rename Voice</comment>
   </data>
   <data name="Rename_2" xml:space="preserve">
     <value>Rename…</value>
@@ -4346,6 +4434,10 @@
     <value>Sales call</value>
     <comment>Sales call</comment>
   </data>
+  <data name="SamePerson" xml:space="preserve">
+    <value>Same person</value>
+    <comment>Same person</comment>
+  </data>
   <data name="Save" xml:space="preserve">
     <value>Save</value>
     <comment>Save</comment>
@@ -4389,6 +4481,10 @@
   <data name="SavesTheStreamedTranscriptInsteadOfUploadingTheRecordingAgai" xml:space="preserve">
     <value>Saves the streamed transcript instead of uploading the recording again after Stop, so you pay for streaming only. Parts missed while the connection was down are sent to {0} after Stop, with about 30 s of audio on each side, and around each pause, so speakers keep their labels. A cloud diarizer is billed separately. Realtime models can be less accurate than {1}.</value>
     <comment>Saves the streamed transcript instead of uploading the recording again after Stop, so you pay for streaming only. Parts missed while the connection was down are sent to %@ after Stop, with about 30 s of audio on each side, and around each pause, so speakers keep their labels. A cloud diarizer is billed separately. Realtime models can be less accurate than %@.</comment>
+  </data>
+  <data name="SavingTheVoiceOf" xml:space="preserve">
+    <value>Saving the voice of {0}…</value>
+    <comment>Saving the voice of %@…</comment>
   </data>
   <data name="Scan" xml:space="preserve">
     <value>Scan</value>
@@ -4737,6 +4833,10 @@
   <data name="SonnetOpusOrHaikuEmptyDefault" xml:space="preserve">
     <value>sonnet, opus or haiku (empty = default)</value>
     <comment>sonnet, opus or haiku (empty = default)</comment>
+  </data>
+  <data name="SoundsLikeWhoseVoiceIsRememberedIsThisTheSamePerson" xml:space="preserve">
+    <value>{0} sounds like {1}, whose voice is remembered. Is this the same person?</value>
+    <comment>%@ sounds like %@, whose voice is remembered. Is this the same person?</comment>
   </data>
   <data name="SourceApps" xml:space="preserve">
     <value>Source apps</value>
@@ -5270,6 +5370,10 @@
     <value>The audio of {0} conversation will be moved to the Trash now, then daily for older ones:</value>
     <comment>The audio of %lld conversations will be moved to the Trash now, then daily for older ones:</comment>
   </data>
+  <data name="TheAudioOfThisConversationWasDeleted" xml:space="preserve">
+    <value>The audio of this conversation was deleted.</value>
+    <comment>The audio of this conversation was deleted.</comment>
+  </data>
   <data name="TheAudioOfTranscribedConversationsOlderThanLldDaysWillBeMove" xml:space="preserve">
     <value>The audio of transcribed conversations older than {0} days will be moved to the Trash once a day. Nothing matches now.</value>
     <comment>The audio of transcribed conversations older than %lld days will be moved to the Trash once a day. Nothing matches now.</comment>
@@ -5594,6 +5698,18 @@
     <value>The video of transcribed conversations older than {0} day will be moved to the Trash once a day. Nothing matches now.</value>
     <comment>The video of transcribed conversations older than %lld days will be moved to the Recycle Bin once a day. Nothing matches now.</comment>
   </data>
+  <data name="TheVoiceCouldNotBeDeleted" xml:space="preserve">
+    <value>The voice could not be deleted: {0}</value>
+    <comment>The voice could not be deleted: %@</comment>
+  </data>
+  <data name="TheVoiceCouldNotBeRenamed" xml:space="preserve">
+    <value>The voice could not be renamed: {0}</value>
+    <comment>The voice could not be renamed: %@</comment>
+  </data>
+  <data name="TheVoicesCouldNotBeDeleted" xml:space="preserve">
+    <value>The voices could not be deleted: {0}</value>
+    <comment>The voices could not be deleted: %@</comment>
+  </data>
   <data name="ThereIsNotEnoughFreeDiskSpaceToRecord" xml:space="preserve">
     <value>There is not enough free disk space to record.</value>
     <comment>There is not enough free disk space to record.</comment>
@@ -5641,6 +5757,10 @@
   <data name="ThisBuildOfEchoDiarCannotUseWindowsAITheSystemAIModelsCapabi" xml:space="preserve">
     <value>This build of EchoDiar cannot use Windows AI (the systemAIModels capability is missing).</value>
     <comment>This build of EchoDiar cannot use Windows AI (the systemAIModels capability is missing).</comment>
+  </data>
+  <data name="ThisCannotBeUndoneNamesInYourTranscriptsStay" xml:space="preserve">
+    <value>This cannot be undone. Names in your transcripts stay.</value>
+    <comment>This cannot be undone. Names in your transcripts stay.</comment>
   </data>
   <data name="ThisConversationHasNoTranscriptYet" xml:space="preserve">
     <value>This conversation has no transcript yet.</value>
@@ -5729,6 +5849,10 @@
   <data name="ThisVideoUsesHEVCInstallHEVCVideoExtensionsFromTheMicrosoftS" xml:space="preserve">
     <value>This video uses HEVC. Install HEVC Video Extensions from the Microsoft Store to play it.</value>
     <comment>This video uses HEVC. Install HEVC Video Extensions from the Microsoft Store to play it.</comment>
+  </data>
+  <data name="TickRememberThisVoiceWhenYouNameASpeakerToRecognizeThemInLat" xml:space="preserve">
+    <value>Tick "Remember this voice" when you name a speaker to recognize them in later conversations.</value>
+    <comment>Tick "Remember this voice" when you name a speaker to recognize them in later conversations.</comment>
   </data>
   <data name="Title" xml:space="preserve">
     <value>Title</value>

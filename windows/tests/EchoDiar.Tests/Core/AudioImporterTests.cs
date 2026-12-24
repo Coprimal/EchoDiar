@@ -76,7 +76,7 @@ public sealed class AudioImporterTests : IDisposable
 
         public double Duration(string path) => (double)channels[0].Length / SampleRate;
 
-        public float[] DecodeToMono16k(string path, int channel) => channels[channel];
+        public float[] DecodeToMono16k(string path, int channel, CancellationToken cancellationToken = default) => channels[channel];
     }
 
     private sealed class FailingDecoder : IAudioDecoder
@@ -85,6 +85,6 @@ public sealed class AudioImporterTests : IDisposable
 
         public double Duration(string path) => throw new IOException("unreadable");
 
-        public float[] DecodeToMono16k(string path, int channel) => throw new IOException("unreadable");
+        public float[] DecodeToMono16k(string path, int channel, CancellationToken cancellationToken = default) => throw new IOException("unreadable");
     }
 }

@@ -44,6 +44,8 @@ struct TranscriptView: View {
     /// The speaker whose rename popover is open.
     @State private var renaming: String?
     @State private var nameDraft = ""
+    /// "Remember this voice" is ticked in that popover; off each time it opens.
+    @State private var rememberDraft = false
     /// The "+N" popover listing the speakers without a chip is open.
     @State private var showingMoreSpeakers = false
     /// Language for the next Re-transcribe; "" keeps the recording's language markers.
@@ -206,6 +208,7 @@ struct TranscriptView: View {
                     controlRow(chips: variant.chips, compact: variant.compact)
                 }
             }
+            voiceNotes
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -513,10 +516,7 @@ struct TranscriptView: View {
     // MARK: - Speakers
 
     private func speakerChip(_ speaker: String) -> some View {
-        Button {
-            nameDraft = transcript?.speakerNames[speaker] ?? ""
-            renaming = speaker
-        } label: {
+        Button { openRenameForm(speaker) } label: {
             speakerLabel(speaker)
                 .modifier(SpeakerChipShape())
         }
@@ -525,7 +525,7 @@ struct TranscriptView: View {
         .fixedSize()
         // Older versions are view-only: a rename edits the newest.
         .disabled(model.isTranscribing(conversation.id) || shownVersion != nil)
-        .help("Rename this speaker")
+        .help(isRecognized(speaker) ? "Name recognized by voice" : "Rename this speaker")
         .popover(isPresented: Binding(
             get: { renaming == speaker && !showingMoreSpeakers },
             set: { if !$0 { renaming = nil } }
@@ -538,7 +538,20 @@ struct TranscriptView: View {
         HStack(spacing: 5) {
             Circle().fill(Self.color(for: speaker)).frame(width: 7, height: 7)
             Text(shownTranscript.map { Self.displayName(for: speaker, in: $0) } ?? speaker)
+            if isRecognized(speaker) { recognizedMark }
         }
+    }
+
+    /// The name came from a remembered voice and the user has not confirmed it, in the version shown.
+    private func isRecognized(_ speaker: String) -> Bool {
+        shownTranscript?.recognizedSpeakers.contains(speaker) == true
+    }
+
+    private var recognizedMark: some View {
+        Image(systemName: "waveform")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel("Name recognized by voice")
     }
 
     /// The speakers without a chip; its popover lists them, and a click on one renames it in the same popover.
@@ -547,8 +560,11 @@ struct TranscriptView: View {
             renaming = nil
             showingMoreSpeakers = true
         } label: {
-            Text(verbatim: "+\(hidden.count)")
-                .modifier(SpeakerChipShape())
+            HStack(spacing: 5) {
+                Text(verbatim: "+\(hidden.count)")
+                if hidden.contains(where: isRecognized) { recognizedMark }
+            }
+            .modifier(SpeakerChipShape())
         }
         .buttonStyle(.plain)
         .fixedSize()
@@ -568,10 +584,7 @@ struct TranscriptView: View {
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(hidden, id: \.self) { speaker in
-                        Button {
-                            nameDraft = transcript?.speakerNames[speaker] ?? ""
-                            renaming = speaker
-                        } label: {
+                        Button { openRenameForm(speaker) } label: {
                             speakerLabel(speaker)
                                 .font(.callout)
                                 .padding(.horizontal, 8)
@@ -580,7 +593,7 @@ struct TranscriptView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .help("Rename this speaker")
+                        .help(isRecognized(speaker) ? "Name recognized by voice" : "Rename this speaker")
                     }
                 }
                 .padding(6)
@@ -589,27 +602,85 @@ struct TranscriptView: View {
         }
     }
 
-    /// The name field of a speaker: Return saves, Esc or a click elsewhere cancels.
+    private func openRenameForm(_ speaker: String) {
+        nameDraft = transcript?.speakerNames[speaker] ?? ""
+        rememberDraft = false
+        renaming = speaker
+    }
+
+    /// The name field of a speaker, with "Remember this voice" for one heard in the system audio: Save or Return saves,
+    /// Esc or a click elsewhere cancels. A name recognized by voice can also be confirmed as it is.
     private func renameForm(_ speaker: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let offersRemember = speaker != Transcript.Speaker.me
+            && transcript?.segments.contains { $0.speaker == speaker && $0.channel == .system } == true
+        let unavailable: LocalizedStringKey? = if !conversation.hasAudio {
+            "The audio of this conversation was deleted."
+        } else if !model.installedModelIDs.contains(PyannoteVoiceEmbedder.entryID) {
+            "Needs the pyannote Community-1 model: download it in Settings › AI Providers › Local AI."
+        } else {
+            nil
+        }
+        // Read again in `save`: the field keeps the `onSubmit` of an earlier update, from before the box was ticked.
+        var canRemember: Bool { offersRemember && unavailable == nil && AppModel.canRememberVoice(as: nameDraft) }
+        var remembers: Bool { canRemember && rememberDraft }
+        func save() {
+            // Return in the field may also press the default button.
+            guard renaming == speaker else { return }
+            setName(speaker, to: nameDraft, remember: remembers)
+            renaming = nil
+        }
+        return VStack(alignment: .leading, spacing: 8) {
             Text("Name for \(Self.defaultName(for: speaker))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             TextField(Self.defaultName(for: speaker), text: $nameDraft)
-                .onSubmit {
-                    rename(speaker, to: nameDraft)
-                    renaming = nil
+                .onSubmit(save)
+            if isRecognized(speaker) {
+                Label("Name recognized by voice", systemImage: "waveform")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if offersRemember {
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle("Remember this voice", isOn: Binding(get: { remembers }, set: { rememberDraft = $0 }))
+                        .toggleStyle(.checkbox)
+                        .disabled(!canRemember)
+                    Text(unavailable ?? "Ask this person first. The voiceprint stays on this Mac.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+            HStack {
+                Spacer(minLength: 0)
+                if isRecognized(speaker) {
+                    // Only the name as it is: with an edit or the box ticked, that is Save's.
+                    Button("Confirm", action: save)
+                        .disabled(remembers || nameDraft != transcript?.speakerNames[speaker])
+                }
+                Button("Save", action: save)
+                    .keyboardShortcut(.defaultAction)
+            }
+            .controlSize(.small)
+            .buttonBorderShape(.capsule)
         }
         .padding(12)
-        .frame(width: 220)
+        .frame(width: 260)
     }
 
-    /// Saves the name into `transcript.json` (read fresh, only this name changes); a blank name restores the default.
-    private func rename(_ speaker: String, to name: String) {
+    /// Names the speaker in the shown transcript and in `transcript.json` (read fresh, only this speaker changes); a
+    /// blank name restores the default. The name is then the user's, also when it is unchanged: no longer "recognized".
+    /// `remember` also saves the voice under it.
+    private func setName(_ speaker: String, to name: String, remember: Bool) {
+        guard let current = transcript else { return }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard var updated = transcript, updated.speakerNames[speaker] != (name.isEmpty ? nil : name) else { return }
-        updated.speakerNames[speaker] = name.isEmpty ? nil : name
+        if remember {
+            model.rememberVoice(of: speaker, in: conversation, segments: current.segments, as: name)
+        } else if name != current.speakerNames[speaker] ?? "" {
+            // The voice is not to be saved under a name just taken back.
+            model.dropVoiceAttempt(voiceKey(speaker))
+        }
+        guard let updated = Self.naming(speaker, name, in: current) else { return }
         transcript = updated
         updateShownText()
         let folder = conversation.folder
@@ -617,14 +688,45 @@ struct TranscriptView: View {
         let model = model
         Task.detached(priority: .utility) {
             do {
-                var stored = try Transcript.read(from: folder)
-                stored.speakerNames[speaker] = name.isEmpty ? nil : name
+                guard let stored = Self.naming(speaker, name, in: try Transcript.read(from: folder)) else { return }
                 try stored.write(to: folder)
                 await model.transcriptEdited(id)
             } catch {
                 AppLog.error(
                     "library",
                     "could not save the speaker name in \(folder.lastPathComponent): \(AppLog.describe(error))")
+            }
+        }
+    }
+
+    /// `transcript` with the name the user gave or confirmed; nil when that changes nothing.
+    nonisolated private static func naming(
+        _ speaker: String, _ name: String, in transcript: Transcript
+    ) -> Transcript? {
+        var updated = transcript
+        updated.speakerNames[speaker] = name.isEmpty ? nil : name
+        updated.recognizedSpeakers.removeAll { $0 == speaker }
+        return updated == transcript ? nil : updated
+    }
+
+    private func voiceKey(_ speaker: String) -> AppModel.VoiceKey {
+        AppModel.VoiceKey(conversationID: conversation.id, speaker: speaker)
+    }
+
+    /// Under the chips, one below the other: the voices being saved, the failures and the "same person?" questions. Not
+    /// with an older version, whose speaker ids can be other people.
+    @ViewBuilder private var voiceNotes: some View {
+        if shownVersion == nil {
+            // Not `speakers`: a new transcription can lack the id of an attempt that waits for its answer.
+            let keys = model.voiceAttempts.keys.filter { $0.conversationID == conversation.id }
+            ForEach(keys.sorted { $0.speaker < $1.speaker }, id: \.self) { key in
+                if let attempt = model.voiceAttempts[key] {
+                    VoiceAttemptNote(attempt: attempt) {
+                        model.answerVoiceQuestion(key, samePerson: $0)
+                    } dismiss: {
+                        model.dropVoiceAttempt(key)
+                    }
+                }
             }
         }
     }
@@ -1056,6 +1158,62 @@ private struct PlaybackScrubber: View {
             }
             .disabled(!playback.isReady)
         }
+    }
+}
+
+/// The state of one "Remember this voice"; each text says whose voice it is about.
+private struct VoiceAttemptNote: View {
+    let attempt: AppModel.VoiceAttempt
+    let answer: (_ samePerson: Bool) -> Void
+    let dismiss: () -> Void
+    /// The saving row takes its place at once and shows once the saving takes long enough to notice.
+    @State private var showsSaving = false
+
+    var body: some View {
+        Group {
+            switch attempt.step {
+            case .saving:
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.mini)
+                    text(Text("Saving the voice of \(attempt.name)…"))
+                }
+                .opacity(showsSaving ? 1 : 0)
+                .task {
+                    try? await Task.sleep(for: .milliseconds(150))
+                    if !Task.isCancelled { showsSaving = true }
+                }
+                .onDisappear { showsSaving = false }
+            case .failed(let message):
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle")
+                    text(Text(message))
+                    Spacer(minLength: 0)
+                    Button("Dismiss", systemImage: "xmark", action: dismiss)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Dismiss")
+                }
+            case .soundsLike(let pending):
+                VStack(alignment: .leading, spacing: 6) {
+                    text(Text("\(attempt.name) sounds like \(pending.personName), whose voice is remembered. Is this the same person?"))
+                    HStack(spacing: 8) {
+                        Button("Same person") { answer(true) }
+                            .help("Moves the remembered voice to \(attempt.name).")
+                        Button("Different people") { answer(false) }
+                            .help("Keeps both voices.")
+                    }
+                    .controlSize(.small)
+                    .buttonBorderShape(.capsule)
+                }
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
+    /// Wrapped, never cut.
+    private func text(_ text: Text) -> some View {
+        text.fixedSize(horizontal: false, vertical: true)
     }
 }
 

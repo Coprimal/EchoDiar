@@ -123,6 +123,21 @@ public sealed class AudioCompressorTests : IDisposable
         Assert.Equal(1, new MediaFoundationAudio().ChannelCount(m4a));
     }
 
+    // Deleting a conversation cancels what reads its audio and waits: the decode must stop and close the file.
+    [Fact]
+    public void ACancelledDecodeStopsAndClosesTheFile()
+    {
+        var caf = Path.Combine(_dir, "audio.caf");
+        WriteCaf(caf);
+        var m4a = Path.Combine(_dir, AudioCompressor.MicFileName);
+        MediaFoundationAudio.EncodeAac(caf, m4a, RecordingSession.Channel.Mic, 96);
+
+        Assert.Throws<OperationCanceledException>(
+            () => new MediaFoundationAudio().DecodeToMono16k(m4a, 0, new CancellationToken(canceled: true)));
+
+        File.Move(m4a, m4a + ".moved");
+    }
+
     /// <summary>A stopped recording folder as the app leaves it: a 3 s stereo CAF, session.json, a transcribed conversation.json.</summary>
     private string MakeConversation(string audioFileName = AudioCompressor.CafFileName)
     {
@@ -168,6 +183,6 @@ public sealed class AudioCompressorTests : IDisposable
 
         public double Duration(string path) => duration;
 
-        public float[] DecodeToMono16k(string path, int channel) => throw new NotSupportedException();
+        public float[] DecodeToMono16k(string path, int channel, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Merge a tag into another one, in the tag's menu in Settings > Organize > Tags: its meetings, smart folders and the current library filter move to the other tag, and the tag is deleted ([#12](https://github.com/Coprimal/EchoDiar/issues/12)).
 - "Let AI create new tags", a switch in Settings > Organize > Tags, on by default. When off, Organize with AI only picks from your existing tags ([#12](https://github.com/Coprimal/EchoDiar/issues/12)).
+- Remembered voices: tick "Remember this voice" when you name a speaker, and later transcriptions fill in the name when the voice clearly matches, with a mark you can confirm or correct. It is opt-in for each person, the voiceprint stays on your computer, and Settings > Transcription > Speakers lists, renames and deletes the remembered voices ([#13](https://github.com/Coprimal/EchoDiar/issues/13)).
 
 ### Fixed
 

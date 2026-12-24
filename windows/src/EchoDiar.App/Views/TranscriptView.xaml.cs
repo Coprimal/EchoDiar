@@ -31,7 +31,8 @@ namespace EchoDiar.App.Views;
 /// <see cref="TranscriptViewModel"/> and the page's <see cref="PlaybackController"/>: the segments as one selectable
 /// text (macOS TranscriptTextView; a click on a start or a name plays from the segment; the one under the play head has
 /// a fill, and the text follows it while playing until the user scrolls), the version menu, the marked moments, the transcription's state, the speaker notes, playback, the
-/// speaker chips with their rename field, Show/Hide video, Copy, Search, Re-transcribe and Summarize.
+/// speaker chips with their rename field, Show/Hide video, Copy, Search, Re-transcribe and Summarize, and the voices
+/// being remembered.
 /// </summary>
 public sealed partial class TranscriptView : UserControl
 {
@@ -116,6 +117,12 @@ public sealed partial class TranscriptView : UserControl
     /// <summary>The speaker whose rename field is open.</summary>
     private SpeakerChip? _renaming;
 
+    /// <summary>"Remember this voice" was ticked in that field; off each time it opens.</summary>
+    private bool _rememberDraft;
+
+    /// <summary>What <see cref="VoiceNotesPanel"/> shows, one per child, in order; the ring of a voice being saved.</summary>
+    private readonly List<(VoiceAttempt Attempt, ProgressRing? Ring)> _voiceNotes = [];
+
     /// <summary>What the chips were last built from: they are rebuilt only when it changes, not on every job update.</summary>
     private IReadOnlyList<SpeakerChip>? _chipSpeakers;
     private bool _chipsEnabled;
@@ -190,6 +197,14 @@ public sealed partial class TranscriptView : UserControl
         NeedsModelBadge.Click += (_, _) => _model?.OpenLocalAI(ProvidersSettingsPage.TranscriptionGroup);
         NoticeDownloadButton.Click += (_, _) => _model?.OpenLocalAI(ProvidersSettingsPage.DiarizationGroup);
         RenameBox.KeyDown += OnRenameKeyDown;
+        RenameBox.TextChanged += (_, _) => UpdateRenameForm();
+        RememberBox.Click += (_, _) =>
+        {
+            _rememberDraft = RememberBox.IsChecked == true;
+            UpdateRenameForm();
+        };
+        ConfirmNameButton.Click += (_, _) => SaveName();
+        SaveNameButton.Click += (_, _) => SaveName();
         RenameFlyout.Opened += (_, _) =>
         {
             RenameBox.Focus(FocusState.Programmatic);
@@ -251,6 +266,7 @@ public sealed partial class TranscriptView : UserControl
         _model = null;
         _transcript = null;
         _playback = null;
+        UpdateVoiceNotes();
     }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
@@ -268,6 +284,9 @@ public sealed partial class TranscriptView : UserControl
                 break;
             case nameof(AppViewModel.Settings):
                 UpdateVideoToggle();
+                break;
+            case nameof(AppViewModel.VoiceAttempts):
+                UpdateVoiceNotes();
                 break;
         }
     }
@@ -390,6 +409,7 @@ public sealed partial class TranscriptView : UserControl
         SetHighlight(null);
         _speakingIndex = null;
         SpeakingIcon.Visibility = Visibility.Collapsed;
+        CloseToolTips();
         SegmentText.Blocks.Clear();
         _blocks.Clear();
         _playable = Playable;
@@ -399,6 +419,19 @@ public sealed partial class TranscriptView : UserControl
         foreach (var entry in document?.Entries ?? []) _indexById.TryAdd(entry.Id, entry.Index);
         SegmentScroller.ChangeView(null, 0, null, true);
         if (HasSegments) DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AddBatch(generation, 0));
+    }
+
+    /// <summary>
+    /// Closes the open tooltip before its link goes: WinUI crashes on one whose link is gone. Clearing the links'
+    /// tooltips instead crashed now and then (like microsoft-ui-xaml #13279).
+    /// </summary>
+    private void CloseToolTips()
+    {
+        if (XamlRoot is not { } root) return;
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(root))
+        {
+            if (popup.Child is ToolTip tip) tip.IsOpen = false;
+        }
     }
 
     /// <summary>The next <see cref="BatchSize"/> paragraphs from <paramref name="from"/>, then the next batch on a later turn.</summary>
@@ -992,6 +1025,8 @@ public sealed partial class TranscriptView : UserControl
             RenameFlyout.Hide();
             MoreSpeakersFlyout.Hide();
         }
+        UpdateRenameForm();
+        UpdateVoiceNotes();
         UpdateContent();
         UpdateStatus();
         UpdateNotice();
@@ -1395,16 +1430,17 @@ public sealed partial class TranscriptView : UserControl
         foreach (var chip in speakers.Take(MaxSpeakerChips))
         {
             var button = new Button { Content = SpeakerLabel(chip), IsEnabled = enabled };
-            AutomationProperties.SetName(button, chip.Name);
-            ToolTipService.SetToolTip(button, Loc.T("Rename this speaker"));
+            Describe(button, chip);
             button.Click += (_, _) => OpenRename(chip, button);
             ChipsPanel.Children.Add(button);
         }
         // Always the last child: the panel arranges it only while some speakers have no chip on screen. Its count until
         // the panel tells how many chips show (OnChipsShown), so it is measured with its text from the first.
-        var more = new Button { Content = $"+{Math.Max(1, speakers.Count - MaxSpeakerChips)}", IsEnabled = enabled };
-        AutomationProperties.SetName(more, Loc.T("Show the other speakers"));
-        ToolTipService.SetToolTip(more, Loc.T("Show the other speakers"));
+        var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        label.Children.Add(new TextBlock { VerticalAlignment = VerticalAlignment.Center });
+        label.Children.Add(RecognizedMark());
+        var more = new Button { Content = label, IsEnabled = enabled };
+        UpdateMore(more, speakers, MaxSpeakerChips);
         more.Click += (_, _) => OpenMoreSpeakers(speakers.Skip(_chipsShown).ToList(), more);
         ChipsPanel.Extra = Math.Max(0, speakers.Count - MaxSpeakerChips);
         ChipsPanel.Children.Add(more);
@@ -1422,19 +1458,43 @@ public sealed partial class TranscriptView : UserControl
         _chipsShown = shown;
         var children = ChipsPanel.Children;
         if (_chipSpeakers is not { } speakers || children.Count == 0 || children[^1] is not Button more) return;
-        more.Content = $"+{Math.Max(1, speakers.Count - shown)}";
+        UpdateMore(more, speakers, shown);
         // The chips behind "+N" (and "+N" while it is not shown) are not arranged: Tab skips them.
         for (var i = 0; i < children.Count - 1; i++)
             if (children[i] is Control chip) chip.IsTabStop = i < shown;
         more.IsTabStop = ChipsPanel.MoreShows(shown);
     }
 
-    /// <summary>A dot in the speaker's color, then the name.</summary>
+    /// <summary>"+N" for the speakers after the first <paramref name="shown"/>, marked when a voice named one of them.</summary>
+    private static void UpdateMore(Button more, IReadOnlyList<SpeakerChip> speakers, int shown)
+    {
+        var label = (StackPanel)more.Content;
+        ((TextBlock)label.Children[0]).Text = $"+{Math.Max(1, speakers.Count - shown)}";
+        var recognized = speakers.Skip(shown).Any(s => s.IsRecognized);
+        label.Children[1].Visibility = Shown(recognized);
+        var text = Loc.T("Show the other speakers");
+        if (recognized) text = $"{text}, {Loc.T("Name recognized by voice")}";
+        AutomationProperties.SetName(more, text);
+        ToolTipService.SetToolTip(more, text);
+    }
+
+    /// <summary>The accessible name and the tooltip of a speaker's button, here and behind "+N".</summary>
+    private static void Describe(Button button, SpeakerChip chip)
+    {
+        var recognized = Loc.T("Name recognized by voice");
+        AutomationProperties.SetName(button, chip.IsRecognized ? $"{chip.Name}, {recognized}" : chip.Name);
+        ToolTipService.SetToolTip(button, chip.IsRecognized ? recognized : Loc.T("Rename this speaker"));
+    }
+
+    private FontIcon RecognizedMark() => new() { Glyph = "\uEFA9", Style = (Style)Resources["VoiceIconStyle"] };
+
+    /// <summary>A dot in the speaker's color, then the name, with a mark when it was recognized by voice.</summary>
     private StackPanel SpeakerLabel(SpeakerChip chip)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
         panel.Children.Add(new TextBlock { Text = "●", Style = SpeakerStyle(chip.ColorIndex), VerticalAlignment = VerticalAlignment.Center });
         panel.Children.Add(new TextBlock { Text = chip.Name, VerticalAlignment = VerticalAlignment.Center });
+        if (chip.IsRecognized) panel.Children.Add(RecognizedMark());
         return panel;
     }
 
@@ -1450,8 +1510,7 @@ public sealed partial class TranscriptView : UserControl
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
             };
-            AutomationProperties.SetName(button, chip.Name);
-            ToolTipService.SetToolTip(button, Loc.T("Rename this speaker"));
+            Describe(button, chip);
             button.Click += (_, _) =>
             {
                 MoreSpeakersFlyout.Hide();
@@ -1473,22 +1532,140 @@ public sealed partial class TranscriptView : UserControl
     {
         if (_transcript is not { CanRename: true }) return;
         _renaming = chip;
+        _rememberDraft = false;
         var title = Loc.Format("Name for %@", chip.DefaultName);
         RenameTitle.Text = title;
         RenameBox.PlaceholderText = chip.DefaultName;
         RenameBox.Text = chip.CustomName;
         AutomationProperties.SetName(RenameBox, title);
+        UpdateRenameForm();
         RenameFlyout.ShowAt(target);
     }
 
-    /// <summary>Enter saves (a blank name restores the default); Esc closes the flyout, which cancels.</summary>
+    /// <summary>
+    /// What follows the name typed, the tick and the conversation. The box is ticked only while the voice can be
+    /// remembered. Confirm is for the name as it is: with an edit or the box ticked, that is Save's.
+    /// </summary>
+    private void UpdateRenameForm()
+    {
+        if (_renaming is not { } chip || _transcript is not { } transcript) return;
+        var offersRemember = transcript.OffersRemember(chip.Speaker);
+        var unavailable = transcript.RememberUnavailableReason;
+        var canRemember = offersRemember && unavailable is null && AppViewModel.CanRememberVoice(RenameBox.Text);
+        var remembers = canRemember && _rememberDraft;
+        RememberPanel.Visibility = Shown(offersRemember);
+        RememberBox.IsEnabled = canRemember;
+        RememberBox.IsChecked = remembers;
+        RememberNote.Text = unavailable ?? Loc.T("Ask this person first. The voiceprint stays on this PC.");
+        RecognizedNote.Visibility = Shown(chip.IsRecognized);
+        ConfirmNameButton.Visibility = Shown(chip.IsRecognized);
+        ConfirmNameButton.IsEnabled = !remembers && RenameBox.Text == chip.CustomName;
+    }
+
+    /// <summary>Enter saves; Esc closes the flyout, which cancels.</summary>
     private void OnRenameKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Enter || _renaming is not { } chip || _transcript is not { } transcript) return;
+        if (e.Key != VirtualKey.Enter) return;
         e.Handled = true;
-        var name = RenameBox.Text;
+        SaveName();
+    }
+
+    /// <summary>Save, Enter and Confirm: names the speaker (a blank name restores the default) and closes the flyout.</summary>
+    private void SaveName()
+    {
+        if (_renaming is not { } chip || _transcript is not { } transcript) return;
+        // The text box can still have to tell its last change.
+        UpdateRenameForm();
+        var remember = RememberBox.IsChecked == true;
+        // At once: Closed can come later, and a second click must not save again.
+        _renaming = null;
         RenameFlyout.Hide();
-        _ = transcript.RenameSpeakerAsync(chip.Speaker, name);
+        _ = transcript.RenameSpeakerAsync(chip.Speaker, RenameBox.Text, remember);
+    }
+
+    // Voice notes
+
+    /// <summary>One row per "Remember this voice" that is not done; a row whose attempt has not changed is kept.</summary>
+    private void UpdateVoiceNotes()
+    {
+        var attempts = _transcript?.VoiceAttempts ?? [];
+        var rows = VoiceNotesPanel.Children;
+        for (var i = _voiceNotes.Count - 1; i >= 0; i--)
+        {
+            var (attempt, ring) = _voiceNotes[i];
+            if (attempts.Any(a => ReferenceEquals(a.Value, attempt))) continue;
+            if (ring is not null) ring.IsActive = false;
+            _voiceNotes.RemoveAt(i);
+            rows.RemoveAt(i);
+        }
+        for (var i = 0; i < attempts.Count; i++)
+        {
+            var (key, attempt) = attempts[i];
+            if (i < _voiceNotes.Count && ReferenceEquals(_voiceNotes[i].Attempt, attempt)) continue;
+            var (row, ring) = VoiceNote(key, attempt);
+            _voiceNotes.Insert(i, (attempt, ring));
+            rows.Insert(i, row);
+            if (ring is not null) _ = ShowSavingAsync(attempt, row, ring);
+        }
+        VoiceNotesPanel.Visibility = Shown(attempts.Count > 0);
+    }
+
+    /// <summary>The state of one "Remember this voice" (macOS <c>VoiceAttemptNote</c>); each text says whose voice it is about.</summary>
+    private (FrameworkElement Row, ProgressRing? Ring) VoiceNote(VoiceKey key, VoiceAttempt attempt)
+    {
+        TextBlock Note(string text) => new() { Text = text, Style = (Style)Resources["VoiceNoteStyle"] };
+        if (attempt.Question is { } question)
+        {
+            var same = new Button { Content = Loc.T("Same person") };
+            ToolTipService.SetToolTip(same, Loc.Format("Moves the remembered voice to %@.", attempt.Name));
+            same.Click += (_, _) => _model?.AnswerVoiceQuestion(key, samePerson: true);
+            var different = new Button { Content = Loc.T("Different people") };
+            ToolTipService.SetToolTip(different, Loc.T("Keeps both voices."));
+            different.Click += (_, _) => _model?.AnswerVoiceQuestion(key, samePerson: false);
+            var text = Note(Loc.Format(
+                "%@ sounds like %@, whose voice is remembered. Is this the same person?", attempt.Name, question.PersonName));
+            var answers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { same, different } };
+            return (new StackPanel { Spacing = 6, Children = { text, answers } }, null);
+        }
+
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var note = Note(attempt.Failure ?? Loc.Format("Saving the voice of %@…", attempt.Name));
+        Grid.SetColumn(note, 1);
+        row.Children.Add(note);
+        if (attempt.Failure is null)
+        {
+            var ring = new ProgressRing { Width = 16, Height = 16, IsActive = false };
+            row.Children.Add(ring);
+            row.Opacity = 0;
+            return (row, ring);
+        }
+        row.Children.Add(new FontIcon { Glyph = "\uE7BA", Style = (Style)Resources["VoiceIconStyle"] });
+        var dismiss = new Button
+        {
+            Content = new FontIcon { Glyph = "\uE711", FontSize = 12 },
+            Width = 28,
+            Height = 28,
+            Padding = new Thickness(0),
+            Style = (Style)Application.Current.Resources["SubtleButtonStyle"],
+        };
+        AutomationProperties.SetName(dismiss, Loc.T("Dismiss"));
+        ToolTipService.SetToolTip(dismiss, Loc.T("Dismiss"));
+        dismiss.Click += (_, _) => _model?.DropVoiceAttempt(key);
+        Grid.SetColumn(dismiss, 2);
+        row.Children.Add(dismiss);
+        return (row, null);
+    }
+
+    /// <summary>The saving row takes its place at once and shows once the saving takes long enough to notice.</summary>
+    private async Task ShowSavingAsync(VoiceAttempt attempt, FrameworkElement row, ProgressRing ring)
+    {
+        await Task.Delay(150);
+        if (_model is not { IsClosing: false } || !_voiceNotes.Any(n => ReferenceEquals(n.Attempt, attempt))) return;
+        row.Opacity = 1;
+        ring.IsActive = true;
     }
 
     // Moments

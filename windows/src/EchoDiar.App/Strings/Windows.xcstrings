@@ -859,6 +859,42 @@
         }
       }
     },
+    "Ask this person first. The voiceprint stays on this PC." : {
+      "comment" : "Windows only: Views/TranscriptView.xaml.cs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide permiso antes a esta persona. La huella de voz se queda en este PC."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez d’abord à cette personne. L’empreinte vocale reste sur ce PC."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy hỏi ý người này trước. Dấu giọng nói được giữ trên máy tính này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先征得此人同意。声纹会保留在这台电脑上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先徵得此人同意。聲紋會保留在這台電腦上。"
+          }
+        }
+      }
+    },
     "Audio and transcripts stay on this PC." : {
       "comment" : "Windows only: Views/OnboardingWindow.xaml.",
       "extractionState" : "manual",

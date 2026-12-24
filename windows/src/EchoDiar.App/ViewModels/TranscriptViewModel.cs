@@ -7,6 +7,7 @@ using EchoDiar.AI.Cloud;
 using EchoDiar.Core.Diagnostics;
 using EchoDiar.Core.Model;
 using EchoDiar.Core.Models;
+using EchoDiar.Transcribe;
 
 namespace EchoDiar.App.ViewModels;
 
@@ -35,7 +36,11 @@ public sealed partial record TranscriptLineItem(
 /// <param name="DefaultName">"Me" or "Speaker N": the rename field's title ("Name for %@") and placeholder.</param>
 /// <param name="CustomName">The user's name in the newest transcript, else "": the rename field's starting text.</param>
 /// <param name="ColorIndex">See <see cref="TranscriptViewModel.ColorIndex"/>.</param>
-public sealed partial record SpeakerChip(string Speaker, string Name, string DefaultName, string CustomName, int ColorIndex)
+/// <param name="IsRecognized">
+/// The name came from a remembered voice and the user has not confirmed it, in the version shown.
+/// </param>
+public sealed partial record SpeakerChip(
+    string Speaker, string Name, string DefaultName, string CustomName, int ColorIndex, bool IsRecognized)
 {
     public override string ToString() => Name;
 }
@@ -180,6 +185,27 @@ public sealed partial class TranscriptViewModel : ObservableObject
     public bool CanRename => _transcript is not null && !IsTranscribing && !IsViewingOlderVersion;
 
     /// <summary>
+    /// Why no voice of the conversation can be remembered; null when one can. The missing model is the local speaker
+    /// model, also when a cloud diarizer told the speakers apart.
+    /// </summary>
+    public string? RememberUnavailableReason =>
+        _conversation is not { HasAudio: true } ? Loc.T("The audio of this conversation was deleted.")
+        : !_model.InstalledModelIds.Contains(TranscriptionPipeline.VoiceModel.Id)
+            ? Loc.T("Needs the speaker model: download it in Settings › AI Providers › Local AI.")
+            : null;
+
+    /// <summary>
+    /// The conversation's voices being saved, the failures and the "same person?" questions, by speaker id. Not with an
+    /// older version, whose speaker ids can be other people. Not only of <see cref="Speakers"/>: a new transcription can
+    /// lack the id of an attempt that waits for its answer.
+    /// </summary>
+    public IReadOnlyList<KeyValuePair<VoiceKey, VoiceAttempt>> VoiceAttempts =>
+        IsViewingOlderVersion
+            ? []
+            : _model.VoiceAttempts.Where(a => a.Key.ConversationId == ConversationId)
+                .OrderBy(a => a.Key.Speaker, StringComparer.Ordinal).ToList();
+
+    /// <summary>
     /// Re-transcribe is enabled: not while a job runs, the audio is still being recorded or compressed, the recording
     /// failed, or the audio was deleted.
     /// </summary>
@@ -230,27 +256,43 @@ public sealed partial class TranscriptViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Saves <paramref name="speaker"/>'s name into <c>transcript.json</c> (read fresh, only this name changes, no
-    /// version kept), off the UI thread; a blank name restores the default. The library then lists the conversation
-    /// again, which reloads the transcript.
+    /// "Remember this voice" is offered for <paramref name="speaker"/>: somebody heard in the system audio, not the user.
     /// </summary>
-    public async Task RenameSpeakerAsync(string speaker, string name)
+    public bool OffersRemember(string speaker) => speaker != Transcript.Speaker.Me
+        && _transcript?.Segments.Any(s => s.Speaker == speaker && s.Channel == TranscriptChannel.System) == true;
+
+    /// <summary>
+    /// Saves <paramref name="speaker"/>'s name into <c>transcript.json</c> (read fresh, only this speaker changes, no
+    /// version kept), off the UI thread; a blank name restores the default. The name is then the user's, also when it is
+    /// unchanged: no longer "recognized". <paramref name="remember"/> also saves the voice under it. The library then
+    /// lists the conversation again, which reloads the transcript.
+    /// </summary>
+    public async Task RenameSpeakerAsync(string speaker, string name, bool remember)
     {
         name = name.Trim();
         if (!CanRename || _transcript is not { } current || _conversation is not { } conversation) return;
-        var newName = name.Length == 0 ? null : name;
-        if (current.SpeakerNames.GetValueOrDefault(speaker) == newName) return;
-        _transcript = current with { SpeakerNames = WithName(current.SpeakerNames, speaker, newName) };
+        if (remember)
+        {
+            _model.RememberVoice(speaker, conversation, current.Segments, name);
+        }
+        else if (name != (current.SpeakerNames.GetValueOrDefault(speaker) ?? ""))
+        {
+            // The voice is not to be saved under a name just taken back.
+            _model.DropVoiceAttempt(new VoiceKey(ConversationId, speaker));
+        }
+        if (Naming(speaker, name, current) is not { } updated) return;
+        _transcript = updated;
         ApplyShownVersion();
         var folder = conversation.Folder;
         try
         {
-            await Task.Run(() =>
+            var saved = await Task.Run(() =>
             {
-                var stored = Transcript.Read(folder);
-                stored.SpeakerNames = WithName(stored.SpeakerNames, speaker, newName);
+                if (Naming(speaker, name, Transcript.Read(folder)) is not { } stored) return false;
                 stored.Write(folder, keepingPrevious: false);
+                return true;
             });
+            if (!saved) return;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
@@ -370,7 +412,8 @@ public sealed partial class TranscriptViewModel : ObservableObject
             ? []
             : SpeakerIds(shown).Select(id => new SpeakerChip(
                 id, shown.DisplayName(id), Transcript.DefaultName(id),
-                _transcript?.SpeakerNames.GetValueOrDefault(id) ?? "", ColorIndex(id))).ToList();
+                _transcript?.SpeakerNames.GetValueOrDefault(id) ?? "", ColorIndex(id),
+                shown.RecognizedSpeakers.Contains(id))).ToList();
         OnPropertyChanged(nameof(Transcript));
         OnPropertyChanged(nameof(ShownTranscript));
         OnPropertyChanged(nameof(Versions));
@@ -424,6 +467,22 @@ public sealed partial class TranscriptViewModel : ObservableObject
         speaker.StartsWith('s') && int.TryParse(speaker.AsSpan(1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number)
             ? number
             : null;
+
+    /// <summary>
+    /// <paramref name="transcript"/> with the name the user gave or confirmed; null when that changes nothing. New
+    /// collections: a <c>with</c> copy shares them with its original.
+    /// </summary>
+    private static Transcript? Naming(string speaker, string name, Transcript transcript)
+    {
+        var newName = name.Length == 0 ? null : name;
+        if (transcript.SpeakerNames.GetValueOrDefault(speaker) == newName && !transcript.RecognizedSpeakers.Contains(speaker))
+            return null;
+        return transcript with
+        {
+            SpeakerNames = WithName(transcript.SpeakerNames, speaker, newName),
+            RecognizedSpeakers = [.. transcript.RecognizedSpeakers.Where(s => s != speaker)],
+        };
+    }
 
     private static Dictionary<string, string> WithName(Dictionary<string, string> names, string speaker, string? name)
     {
