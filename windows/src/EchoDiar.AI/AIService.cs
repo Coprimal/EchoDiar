@@ -469,18 +469,29 @@ public sealed class AIService(ModelLoadGate gate)
     private const string OrganizeMarks = "*_`\"'“”‘’";
 
     /// <summary>
+    /// <see cref="OrganizeMarks"/> and the angle brackets a model copies from the answer format. Not trimmed by
+    /// <see cref="OrganizeLabel"/>: a tag or folder stored with brackets still matches as written.
+    /// </summary>
+    private const string OrganizeBracketMarks = OrganizeMarks + "<>";
+
+    /// <summary>
     /// The parts of an organize answer that are requested in <paramref name="parts"/> and usable; null when none is
     /// (Swift <c>parseOrganizeAnswer</c>). Lines are read by their English label (<c>Title:</c>, <c>Tags:</c>,
     /// <c>New tag:</c>, <c>Folder:</c>, any case, Markdown marks, quotes and bullets around it ignored). Title:
-    /// <see cref="TitleLine"/>, control characters as spaces. Tags: the <c>Tags:</c> names (split on <c>;</c> and
-    /// <c>,</c>), then those of <c>New tag: name — description</c> lines (else <c> - </c>, else <c>:</c>) with a
-    /// description, normalized (<see cref="LibraryTags.NormalizedName"/>), an existing tag's name in its existing
-    /// spelling, no repeats; a name neither existing nor described is dropped, then the list is cut to
-    /// <paramref name="tagSlots"/>. <see cref="OrganizeAnswer.NewTagDescriptions"/>: the descriptions of the kept new
-    /// names, on one line, at most <see cref="LibraryTags.MaxDescriptionLength"/> characters. Folder: the path of
-    /// <paramref name="folderPaths"/> that matches ignoring case and the spaces around "/"; null for <c>None</c> or an
-    /// unknown path. Without any label, the first line that is not empty once cleaned (marks, quotes, a bullet and a
-    /// leading label of 1-3 words ending in ":" or "：" removed) is the title, and nothing else is taken.
+    /// <see cref="TitleLine"/> without angle brackets around it, control characters as spaces; the answer format's
+    /// placeholder is no title. Tags: the <c>Tags:</c> names (split on <c>;</c> and <c>,</c>), then those of
+    /// <c>New tag: name — description</c> lines (else <c> - </c>, else <c>:</c>) with a description, normalized
+    /// (<see cref="LibraryTags.NormalizedName"/>), an existing tag's name in its existing spelling, no repeats;
+    /// a name that is not an existing one as written loses its angle brackets (<see cref="CleanTagName"/>) and is
+    /// matched again; the placeholders <c>&lt;name&gt;</c>, <c>name</c> and <c>none</c> are dropped (the
+    /// last two unless a tag has that name). A name neither existing nor described is dropped, then the list is cut to
+    /// <paramref name="tagSlots"/>. <see cref="OrganizeAnswer.NewTagDescriptions"/>:
+    /// the descriptions of the kept new names, without angle brackets around them, on one line, at most
+    /// <see cref="LibraryTags.MaxDescriptionLength"/> characters. Folder: the path of <paramref name="folderPaths"/>
+    /// that matches ignoring case and the spaces around "/", as written, else without angle brackets around it; null
+    /// for <c>None</c> or an unknown path. Without any label, the first line that is not empty once cleaned (marks,
+    /// quotes, a bullet and a leading label of 1-3 words ending in ":" or "：" removed) is the title, and nothing else
+    /// is taken.
     /// </summary>
     internal static OrganizeAnswer? ParseOrganizeAnswer(
         string answer, OrganizePart parts, int tagSlots, IReadOnlyList<string> existingTagNames,
@@ -501,7 +512,11 @@ public sealed class AIService(ModelLoadGate gate)
             switch (label)
             {
                 case "title":
-                    if (parts.HasFlag(OrganizePart.Title) && title is null) title = OrganizeTitle(value);
+                    var text = TrimMarks(value, OrganizeBracketMarks);
+                    if (parts.HasFlag(OrganizePart.Title) && title is null && !SameName(text, "at most 6 words, no date"))
+                    {
+                        title = OrganizeTitle(text);
+                    }
                     break;
                 case "tags":
                     if (parts.HasFlag(OrganizePart.Tags)) tagNames.AddRange(value.Split([';', ','], StringSplitOptions.RemoveEmptyEntries));
@@ -555,7 +570,10 @@ public sealed class AIService(ModelLoadGate gate)
         return OrganizeTitle(TrimMarks(text, OrganizeMarks));
     }
 
-    /// <summary>The name and the description of a <c>New tag:</c> value; null without a separator or a description.</summary>
+    /// <summary>
+    /// The name and the description of a <c>New tag:</c> value; null without a separator or a description (the answer
+    /// format's placeholder is none).
+    /// </summary>
     private static (string Name, string Description)? NewTag(string value)
     {
         string? separator = null;
@@ -571,9 +589,24 @@ public sealed class AIService(ModelLoadGate gate)
         }
         if (separator is null) return null;
         var description = PromptBuilder.ListText(PromptBuilder.PrefixCharacters(
-            PromptBuilder.ListText(TrimMarks(value[(index + separator.Length)..], OrganizeMarks)),
+            PromptBuilder.ListText(TrimMarks(value[(index + separator.Length)..], OrganizeBracketMarks)),
             LibraryTags.MaxDescriptionLength));
-        return description.Length == 0 ? null : (value[..index], description);
+        if (description.Length == 0 || SameName(description, "one-line description")) return null;
+        return (value[..index], description);
+    }
+
+    /// <summary>
+    /// A tag name without marks and angle brackets at either end, normalized; null when nothing is left. Repeated until
+    /// nothing changes: normalizing can uncover more of them (<c>#&lt;Hiring&gt;</c>, a leading U+200B).
+    /// </summary>
+    private static string? CleanTagName(string name)
+    {
+        while (LibraryTags.NormalizedName(TrimMarks(name, OrganizeBracketMarks)) is { } cleaned)
+        {
+            if (cleaned == name) return cleaned;
+            name = cleaned;
+        }
+        return null;
     }
 
     /// <summary>The tags of an organize answer and the descriptions of the new ones (see <see cref="ParseOrganizeAnswer"/>).</summary>
@@ -582,12 +615,21 @@ public sealed class AIService(ModelLoadGate gate)
         IReadOnlyList<string> existingTagNames)
     {
         string? Existing(string name) => existingTagNames.FirstOrDefault(e => SameName(e, name));
+        string? Resolved(string raw)
+        {
+            if (LibraryTags.NormalizedName(TrimMarks(raw, OrganizeMarks)) is not { } written
+                || SameName(written, "<name>")) return null;
+            if (Existing(written) is { } match) return match;
+            if (CleanTagName(raw) is not { } name || SameName(name, "name") || SameName(name, "none")) return null;
+            return Existing(name)
+                ?? existingTagNames.FirstOrDefault(e => CleanTagName(e) is { } cleaned && SameName(cleaned, name))
+                ?? name;
+        }
         var tags = new List<string>();
         var descriptions = new Dictionary<string, string>(StringComparer.Ordinal);
         void Add(string raw, string? description)
         {
-            if (LibraryTags.NormalizedName(TrimMarks(raw, OrganizeMarks)) is not { } normalized) return;
-            var name = Existing(normalized) ?? normalized;
+            if (Resolved(raw) is not { } name) return;
             var spelling = name;
             if (tags.FirstOrDefault(t => SameName(t, name)) is { } found) spelling = found;
             else tags.Add(name);
@@ -601,12 +643,19 @@ public sealed class AIService(ModelLoadGate gate)
         return (tags, kept);
     }
 
-    /// <summary>The path of <paramref name="folderPaths"/> that matches <paramref name="value"/> ignoring case and the spaces around "/"; null for <c>None</c>.</summary>
+    /// <summary>
+    /// The path of <paramref name="folderPaths"/> that matches <paramref name="value"/> ignoring case and the spaces
+    /// around "/", as written, else without angle brackets around it; null for <c>None</c>.
+    /// </summary>
     private static string? FolderPath(string value, IReadOnlyList<string> folderPaths)
     {
         static string Key(string path) => string.Join('/', path.Split('/').Select(p => p.Trim()));
-        if (SameName(value, "none")) return null;
-        return folderPaths.FirstOrDefault(p => SameName(Key(p), Key(value)));
+        foreach (var candidate in (string[])[value, TrimMarks(value, OrganizeBracketMarks)])
+        {
+            if (SameName(candidate, "none")) return null;
+            if (folderPaths.FirstOrDefault(p => SameName(Key(p), Key(candidate))) is { } path) return path;
+        }
+        return null;
     }
 
     /// <summary>Tag and folder names compare ignoring case, as <see cref="LibraryTags"/> does.</summary>

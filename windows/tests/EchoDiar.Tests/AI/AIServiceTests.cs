@@ -952,6 +952,32 @@ public sealed class AIServiceTests : IDisposable
         Assert.Null(parsed.FolderPath);
     }
 
+    // Issue #12: a local model can copy the answer format's angle brackets and placeholders.
+    [Fact]
+    public void OrganizeAnswerDropsPlaceholdersAndAngleBrackets()
+    {
+        const string answer = "Tags: <name>; <Hiring>; none\nNew tag: <name> — Weekly topics\n"
+            + "New tag: <Hiring> — <Open roles>\nNew tag: #<Budget> — Costs\nNew tag: none — No tag fits";
+        var added = AIService.ParseOrganizeAnswer(
+            answer, OrganizePart.Tags, tagSlots: 5, existingTagNames: [], folderPaths: []);
+        var existing = AIService.ParseOrganizeAnswer(
+            "Tags: Hiring; <Name>", OrganizePart.Tags, tagSlots: 5, existingTagNames: ["<name>", "<Hiring>"],
+            folderPaths: []);
+        var filed = AIService.ParseOrganizeAnswer(
+            "Title: <Weekly sync>\nFolder: <Work / Clients>", OrganizePart.Title | OrganizePart.Folder, tagSlots: 5,
+            existingTagNames: [], folderPaths: ["Work / Clients"]);
+        Assert.NotNull(added);
+        Assert.Equal(["Hiring", "Budget"], added.Tags);
+        Assert.NotNull(existing);
+        Assert.Equal(["<Hiring>"], existing.Tags);
+        Assert.Equal(
+            new Dictionary<string, string> { ["Hiring"] = "Open roles", ["Budget"] = "Costs" }, added.NewTagDescriptions);
+        Assert.Empty(existing.NewTagDescriptions);
+        Assert.NotNull(filed);
+        Assert.Equal("Weekly sync", filed.Title);
+        Assert.Equal("Work / Clients", filed.FolderPath);
+    }
+
     [Fact]
     public void MalformedOrganizeAnswerKeepsOnlyWhatIsUsable()
     {

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Organize with AI no longer saves placeholder tag names such as `<name>`, or angle brackets around tag names, descriptions and titles ([#12](https://github.com/Coprimal/EchoDiar/issues/12)).
+
 ## [1.11.0] - 2026-12-17
 
 ### Added
