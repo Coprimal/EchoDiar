@@ -19931,7 +19931,38 @@
       }
     },
     "Let AI create new tags" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar que la IA cree etiquetas nuevas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laisser l’IA créer de nouveaux tags"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để AI tạo thẻ mới"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让 AI 创建新标签"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓 AI 建立新標籤"
+          }
+        }
+      }
     },
     "Let AI organize new meetings" : {
       "localizations" : {
@@ -21415,10 +21446,72 @@
       }
     },
     "Merge" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combinar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fusionner"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gộp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合并"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合併"
+          }
+        }
+      }
     },
     "Merge Into" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combinar en"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fusionner dans"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gộp vào"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合并到"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合併到"
+          }
+        }
+      }
     },
     "Merge the tag \"%@\" into \"%@\"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone." : {
       "localizations" : {
@@ -21426,6 +21519,36 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Merge the tag \"%1$@\" into \"%2$@\"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Combinar la etiqueta \"%1$@\" en \"%2$@\"? Sus reuniones y carpetas inteligentes pasan a la otra etiqueta, y esta etiqueta se elimina. Esta acción no se puede deshacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fusionner le tag \"%1$@\" dans \"%2$@\" ? Ses réunions et ses dossiers intelligents passent à l’autre tag, et ce tag est supprimé. Cette action est irréversible."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gộp thẻ \"%1$@\" vào \"%2$@\"? Các cuộc họp và thư mục thông minh của thẻ này được chuyển sang thẻ kia, rồi thẻ này bị xoá. Không thể hoàn tác thao tác này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要将标签“%1$@”合并到“%2$@”吗？它的会议和智能文件夹会移到另一个标签，然后此标签会被删除。此操作无法撤销。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要將標籤「%1$@」合併到「%2$@」嗎？它的會議和智慧型資料夾會移到另一個標籤，然後此標籤會被刪除。此操作無法還原。"
           }
         }
       }
@@ -25128,7 +25251,38 @@
       }
     },
     "No tags yet. Add a tag, or let AI create new tags." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay etiquetas. Añade una etiqueta o deja que la IA cree etiquetas nuevas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de tag. Ajoutez un tag, ou laissez l’IA créer de nouveaux tags."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa có thẻ nào. Hãy thêm thẻ hoặc để AI tạo thẻ mới."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有标签。请添加标签，或让 AI 创建新标签。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有標籤。請新增標籤，或讓 AI 建立新標籤。"
+          }
+        }
+      }
     },
     "No templates yet." : {
       "localizations" : {
@@ -46502,7 +46656,38 @@
       }
     },
     "When off, the AI only picks from the tags below." : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si está desactivado, la IA solo elige entre las etiquetas de abajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si cette option est désactivée, l’IA choisit uniquement parmi les tags ci-dessous."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi tắt, AI chỉ chọn trong các thẻ bên dưới."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭后，AI 只会从下面的标签中选择。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉後，AI 只會從下面的標籤中選擇。"
+          }
+        }
+      }
     },
     "When the microphone disconnects" : {
       "localizations" : {

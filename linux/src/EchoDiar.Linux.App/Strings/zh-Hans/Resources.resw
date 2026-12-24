@@ -2454,6 +2454,10 @@
     <value>讲座</value>
     <comment>Lecture</comment>
   </data>
+  <data name="LetAICreateNewTags" xml:space="preserve">
+    <value>让 AI 创建新标签</value>
+    <comment>Let AI create new tags</comment>
+  </data>
   <data name="LetAIOrganizeNewMeetings" xml:space="preserve">
     <value>让 AI 整理新会议</value>
     <comment>Let AI organize new meetings</comment>
@@ -2725,6 +2729,18 @@
   <data name="MenuBarWhileRecording" xml:space="preserve">
     <value>录音时的菜单栏</value>
     <comment>Menu bar while recording</comment>
+  </data>
+  <data name="Merge" xml:space="preserve">
+    <value>合并</value>
+    <comment>Merge</comment>
+  </data>
+  <data name="MergeInto" xml:space="preserve">
+    <value>合并到</value>
+    <comment>Merge Into</comment>
+  </data>
+  <data name="MergeTheTagIntoItsMeetingsAndSmartFoldersMoveToTheOtherTagAn" xml:space="preserve">
+    <value>要将标签“{0}”合并到“{1}”吗？它的会议和智能文件夹会移到另一个标签，然后此标签会被删除。此操作无法撤销。</value>
+    <comment>Merge the tag "%@" into "%@"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone.</comment>
   </data>
   <data name="Mic" xml:space="preserve">
     <value>麦克风</value>
@@ -3189,6 +3205,10 @@
   <data name="NoTagsYet" xml:space="preserve">
     <value>还没有标签。</value>
     <comment>No tags yet.</comment>
+  </data>
+  <data name="NoTagsYetAddATagOrLetAICreateNewTags" xml:space="preserve">
+    <value>还没有标签。请添加标签，或让 AI 创建新标签。</value>
+    <comment>No tags yet. Add a tag, or let AI create new tags.</comment>
   </data>
   <data name="NoTemplatesYet" xml:space="preserve">
     <value>还没有模板。</value>
@@ -6093,6 +6113,10 @@
   <data name="WhenAMeetingStarts" xml:space="preserve">
     <value>会议开始时</value>
     <comment>When a meeting starts</comment>
+  </data>
+  <data name="WhenOffTheAIOnlyPicksFromTheTagsBelow" xml:space="preserve">
+    <value>关闭后，AI 只会从下面的标签中选择。</value>
+    <comment>When off, the AI only picks from the tags below.</comment>
   </data>
   <data name="WhenTheMicrophoneDisconnects" xml:space="preserve">
     <value>麦克风断开时</value>

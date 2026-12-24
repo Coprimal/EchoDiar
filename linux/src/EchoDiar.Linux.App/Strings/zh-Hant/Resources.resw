@@ -2454,6 +2454,10 @@
     <value>講座</value>
     <comment>Lecture</comment>
   </data>
+  <data name="LetAICreateNewTags" xml:space="preserve">
+    <value>讓 AI 建立新標籤</value>
+    <comment>Let AI create new tags</comment>
+  </data>
   <data name="LetAIOrganizeNewMeetings" xml:space="preserve">
     <value>讓 AI 整理新會議</value>
     <comment>Let AI organize new meetings</comment>
@@ -2725,6 +2729,18 @@
   <data name="MenuBarWhileRecording" xml:space="preserve">
     <value>錄音時的選單列</value>
     <comment>Menu bar while recording</comment>
+  </data>
+  <data name="Merge" xml:space="preserve">
+    <value>合併</value>
+    <comment>Merge</comment>
+  </data>
+  <data name="MergeInto" xml:space="preserve">
+    <value>合併到</value>
+    <comment>Merge Into</comment>
+  </data>
+  <data name="MergeTheTagIntoItsMeetingsAndSmartFoldersMoveToTheOtherTagAn" xml:space="preserve">
+    <value>要將標籤「{0}」合併到「{1}」嗎？它的會議和智慧型資料夾會移到另一個標籤，然後此標籤會被刪除。此操作無法還原。</value>
+    <comment>Merge the tag "%@" into "%@"? Its meetings and smart folders move to the other tag, and this tag is deleted. This cannot be undone.</comment>
   </data>
   <data name="Mic" xml:space="preserve">
     <value>麥克風</value>
@@ -3189,6 +3205,10 @@
   <data name="NoTagsYet" xml:space="preserve">
     <value>還沒有標籤。</value>
     <comment>No tags yet.</comment>
+  </data>
+  <data name="NoTagsYetAddATagOrLetAICreateNewTags" xml:space="preserve">
+    <value>還沒有標籤。請新增標籤，或讓 AI 建立新標籤。</value>
+    <comment>No tags yet. Add a tag, or let AI create new tags.</comment>
   </data>
   <data name="NoTemplatesYet" xml:space="preserve">
     <value>還沒有範本。</value>
@@ -6093,6 +6113,10 @@
   <data name="WhenAMeetingStarts" xml:space="preserve">
     <value>會議開始時</value>
     <comment>When a meeting starts</comment>
+  </data>
+  <data name="WhenOffTheAIOnlyPicksFromTheTagsBelow" xml:space="preserve">
+    <value>關閉後，AI 只會從下面的標籤中選擇。</value>
+    <comment>When off, the AI only picks from the tags below.</comment>
   </data>
   <data name="WhenTheMicrophoneDisconnects" xml:space="preserve">
     <value>麥克風中斷連線時</value>
