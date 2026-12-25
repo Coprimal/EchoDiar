@@ -4,6 +4,15 @@
         <title>EchoDiar</title>
         <link>https://echodiar.coprimal.dev/appcast.xml</link>
         <item>
+            <title>1.12.0</title>
+            <pubDate>Thu, 24 Dec 2026 18:34:55 -0600</pubDate>
+            <sparkle:fullReleaseNotesLink>https://github.com/Coprimal/EchoDiar/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
+            <sparkle:version>29</sparkle:version>
+            <sparkle:shortVersionString>1.12.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/Coprimal/EchoDiar/releases/download/v1.12.0/EchoDiar-1.12.0.zip" length="36232977" type="application/octet-stream" sparkle:edSignature="/RBpbSU45wjR4WZpLfIYyzhbs6jRQmTayiBif4yPtf9mlcw9Jduc7BMaHYtGknql3tm9zOmddH/ppsPO1igAAQ=="/>
+        </item>
+        <item>
             <title>1.11.0</title>
             <pubDate>Thu, 17 Dec 2026 14:24:29 -0600</pubDate>
             <sparkle:fullReleaseNotesLink>https://github.com/Coprimal/EchoDiar/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
