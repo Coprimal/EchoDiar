@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-24
+
 ### Added
 
 - Merge a tag into another one, in the tag's menu in Settings > Organize > Tags: its meetings, smart folders and the current library filter move to the other tag, and the tag is deleted ([#12](https://github.com/Coprimal/EchoDiar/issues/12)).
