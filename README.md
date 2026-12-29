@@ -14,7 +14,7 @@
 
 [Website](https://echodiar.coprimal.dev) · [Download](https://github.com/Coprimal/EchoDiar/releases/latest) · [Docs](https://echodiar.coprimal.dev/docs.html) · [Changelog](CHANGELOG.md)
 
-<img src="assets/poster.jpg" width="100%" alt="EchoDiar on macOS and Windows: a meeting with its screen recording, transcript and summary, and a live chat while recording">
+<img src="assets/poster.jpg" width="100%" alt="EchoDiar on macOS, Windows and Linux: a meeting with its screen recording and summary, a live chat while recording, and a chat about a past meeting">
 
 </div>
 
